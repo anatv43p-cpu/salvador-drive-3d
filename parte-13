@@ -1,4 +1,11 @@
-2,14.5],[cx+side*2.2,-10.8]],
+    (ou a pista esvaziar) e o trânsito para p/ eles */
+  [[-105,1],[ -30,-1],[55,1],[55,-1],[140,1],[200,-1]].forEach(function(c,i){
+    var cx=c[0],side=c[1];
+    var startZ=side>0?14.5:-10.8,targetZ=side>0?-10.8:14.5;
+    var npc=addNPC({name:["Clara","Rafael","Marta","Lucas","Sofia","Pedro"][i],
+      role:"rua",state:"cross",prio:0,crossCx:cx,
+      x:cx+side*2.2,z:startZ,speed:1.35,lines:LINES.rua,
+      waypoints:[[cx+side*2.2,14.5],[cx+side*2.2,-10.8]],
       look:look([0xe76f51,0x457b9d,0xf4f6f8,0x2a9d8f,0xffb703,0x7b2d8b][i],
         i%2?0x33566b:0x22262b,i%3?"pants":"shorts",{hairStyle:i%2?"long":"short"})});
     npc.wpIndex=side>0?1:0;
@@ -110,41 +117,50 @@ function updateNPCs(dt,t){
     }
     if(npc.state==="toCar"){
       /* aceitou a carona: vem até a porta do carona (lado direito) */
-      var carPose=S.mode==="car"?{x:S.pos.x,z:S.pos.z,heading:S.heading}
+      var carPose=(S.mode==="car"||S.mode==="moto")?{x:S.pos.x,z:S.pos.z,heading:S.heading}
         :S.mode==="foot"&&distP<26?{x:S.pos.x,z:S.pos.z,heading:S.heading}
         :{x:S.parkedCar.x,z:S.parkedCar.z,heading:S.parkedCar.heading};
       var doorRx=-Math.cos(carPose.heading),doorRz=Math.sin(carPose.heading);
-      var doorTx=carPose.x+doorRx*1.65,doorTz=carPose.z+doorRz*1.65;
-      var carSp=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
+      var doorDist=npc.rideKind==="moto"?1.0:1.65;
+      var doorTx=carPose.x+doorRx*doorDist,doorTz=carPose.z+doorRz*doorDist;
+      var carSp=(S.mode==="car"||S.mode==="moto")?Math.hypot(S.vel.x,S.vel.z):0;
       var dDoor=npcMoveToward(npc,doorTx,doorTz,2.7,dt);
       pose=dDoor>0.4?"run":"idle";speedNow=dDoor>0.4?2.7:0;
       npc.timer-=dt;
-      if(S.mode==="car"&&(carSp>7||Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z)>17)){
+      if((S.mode==="car"||S.mode==="moto")&&(carSp>7||Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z)>17)){
         npc.state=npc.returnState||npc.homeState;npcComing=null;npc.inviteCd=20;
         showBubble(npc,"Ei, espera! Assim não dá pra entrar!",2.8);
       }else if(npc.timer<0){
         npc.state=npc.returnState||npc.homeState;npcComing=null;
         showBubble(npc,"Deixa pra outra hora, tá?",2.4);
-      }else if(S.mode==="car"&&dDoor<1.2&&carSp<2.4){
+      }else if((S.mode==="car"||S.mode==="moto")&&dDoor<1.2&&carSp<2.4){
         startNpcRide(npc);
         pose="sit";
       }
     }else if(npc.state==="ride"){
       /* no banco do carona: conversa, reage e pede p/ descer */
-      if(S.mode!=="car"){dropNpcPassenger(true);pose="idle";}
+      if(S.mode!=="car"&&S.mode!=="moto"){dropNpcPassenger(true);pose="idle";}
       else{
-        var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
-        npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
-        npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
+        if(S.mode==="moto"){
+          npc.rideKind="moto";
+          npc.x=S.pos.x-Math.sin(S.heading)*0.82;
+          npc.z=S.pos.z-Math.cos(S.heading)*0.82;
+          pose="idle";
+        }else{
+          npc.rideKind="car";
+          var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
+          npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
+          npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
+          pose="sit";
+        }
         npc.heading=S.heading;
-        pose="sit";
         npc.rideT+=dt;npc.rideTalkCd-=dt;
         var rideSpeed=Math.hypot(S.vel.x,S.vel.z);
         var destDist=npc.rideDest?Math.hypot(npc.rideDest.x-npc.x,npc.rideDest.z-npc.z):999;
         if(destDist<30&&!npc.wantsOut){
           npc.wantsOut=true;
           showBubble(npc,"É aqui perto que eu fico! Para num lugar seguro pra eu descer?",3.6);
-          toast(npc.name.split(",")[0]+" quer descer perto de "+npc.rideDest.name+". Para o carro que ela desce.");
+          toast(npc.name.split(",")[0]+" quer descer perto de "+npc.rideDest.name+". Para "+(S.mode==="moto"?"a moto":"o carro")+" que ela desce.");
         }
         if(rideSpeed>19&&npc.rideTalkCd<0){
           npc.rideTalkCd=9;
@@ -174,14 +190,20 @@ function updateNPCs(dt,t){
       /* carona no carro do outro jogador (cena sincronizada) */
       var hostR=(typeof MP!=="undefined"&&MP&&MP.remotes)?MP.remotes[npc.rideHost]:null;
       if(hostR){
-        var hx=hostR.mode==="car"?hostR.x:hostR.px;
-        var hz=hostR.mode==="car"?hostR.z:hostR.pz;
-        var hh=hostR.mode==="car"?hostR.heading:hostR.ph;
-        npc.x=hx+(-Math.cos(hh))*0.42-Math.sin(hh)*0.05;
-        npc.z=hz+(Math.sin(hh))*0.42-Math.cos(hh)*0.05;
+        var hx=(hostR.mode==="car"||hostR.mode==="moto")?hostR.x:hostR.px;
+        var hz=(hostR.mode==="car"||hostR.mode==="moto")?hostR.z:hostR.pz;
+        var hh=(hostR.mode==="car"||hostR.mode==="moto")?hostR.heading:hostR.ph;
+        if(hostR.mode==="moto"){
+          npc.rideKind="moto";
+          npc.x=hx-Math.sin(hh)*0.82;npc.z=hz-Math.cos(hh)*0.82;
+        }else{
+          npc.rideKind="car";
+          npc.x=hx+(-Math.cos(hh))*0.42-Math.sin(hh)*0.05;
+          npc.z=hz+(Math.sin(hh))*0.42-Math.cos(hh)*0.05;
+        }
         npc.heading=hh;
       }
-      pose="sit";
+      pose=npc.rideKind==="moto"?"idle":"sit";
     }else if(npc.state==="talk"){
       /* conversando contigo: para, vira p/ você e gesticula */
       npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-3.2*dt,3.2*dt);
@@ -278,7 +300,7 @@ function updateNPCs(dt,t){
        npc.state!=="ride"&&npc.state!=="rideRemote"){
       S.pos.x+=dxP/distP*(0.62-distP);S.pos.z+=dzP/distP*(0.62-distP);
     }
-    var bobY=(npc.state==="ride"||npc.state==="rideRemote")?0.12:
+    var bobY=(npc.state==="ride"||npc.state==="rideRemote")?(npc.rideKind==="moto"?0.42:0.12):
       npc.state==="swim"?-0.58+Math.sin(t*1.7+npc.phase)*0.09:
       npc.state==="play"?Math.abs(Math.sin(t*6+npc.phase))*0.09:
       npc.state==="scooter"?0.18:0;
@@ -294,6 +316,15 @@ function updateNPCs(dt,t){
       npc.p.foreL.rotation.x=-0.35;npc.p.foreR.rotation.x=-0.35;
       npc.p.body.rotation.x=0.1;
     }else posePerson(npc.p,pose,t,npc.phase,speedNow);
+    if((npc.state==="ride"||npc.state==="rideRemote")&&npc.rideKind==="moto"){
+      npc.p.hips.position.y=0.58;
+      npc.p.legL.rotation.x=-1.12;npc.p.legR.rotation.x=-1.12;
+      npc.p.shinL.rotation.x=1.2;npc.p.shinR.rotation.x=1.2;
+      npc.p.armL.rotation.x=-0.72;npc.p.armR.rotation.x=-0.72;
+      npc.p.foreL.rotation.x=-0.55;npc.p.foreR.rotation.x=-0.55;
+      npc.p.body.rotation.x=0.18;
+      npc.p.group.rotation.z=-S.steer*clamp(S.speedKmh/90,0,1)*0.35;
+    }else npc.p.group.rotation.z=0;
     npc.p.headG.rotation.y=npc.headYaw;
     if(npc.vehicle){
       npc.vehicle.position.set(npc.x,0,npc.z);
@@ -381,15 +412,15 @@ function npcInviteDecision(npc){
 function inviteNpcToRide(npc,fromDialog){
   if(!npc)return null;
   if(npcPassenger||npcComing){
-    toast("O banco do carona já tá ocupado.");return null;
+    toast(S.mode==="moto"?"A garupa já tá ocupada.":"O banco do carona já tá ocupado.");return null;
   }
   if(remotePassengerInMyCar()){
-    toast(remotePassengerInMyCar().name+" já tá no banco do carona.");return null;
+    toast(remotePassengerInMyCar().name+(S.mode==="moto"?" já tá na garupa.":" já tá no banco do carona."));return null;
   }
   if(npc.inviteCd>0){
     showBubble(npc,"Já te falei que agora não, tá?",2.2);return null;
   }
-  if(!fromDialog)showBubbleMe("Oi! Quer uma carona? Entra aí no banco do carona!",2.6);
+  if(!fromDialog)showBubbleMe(S.mode==="moto"?"Oi! Quer ir de garupa comigo? Sobe aí atrás!":"Oi! Quer uma carona? Entra aí no banco do carona!",2.6);
   var decision=npcInviteDecision(npc);
   var who=npc;
   setTimeout(function(){
@@ -398,11 +429,11 @@ function inviteNpcToRide(npc,fromDialog){
       if(who.state==="talk")closeDialog();
       who.returnState=(who.state==="greet"||who.state==="aside")
         ?who.homeState:who.state;
-      who.state="toCar";who.timer=16;who.rideDest=decision.dest;
+      who.state="toCar";who.timer=16;who.rideDest=decision.dest;who.rideKind=S.mode==="moto"?"moto":"car";
       who.wantsOut=false;npcComing=who;
-      toast(who.name.split(",")[0]+" aceitou a carona e vem pro carro. Espera parado pra ela entrar.");
+      toast(who.name.split(",")[0]+" aceitou "+(who.rideKind==="moto"?"a garupa e vem pra moto":"a carona e vem pro carro")+". Espera parado pra ela entrar.");
       if(typeof mpSceneEvent==="function")
-        mpSceneEvent({type:"npcRide",index:npcs.indexOf(who)});
+        mpSceneEvent({type:"npcRide",index:npcs.indexOf(who),kind:who.rideKind});
     }else{
       who.inviteCd=25;who.memory.mood--;
       toast(who.name.split(",")[0]+" recusou a carona. Outra pessoa pode aceitar.");
@@ -412,13 +443,19 @@ function inviteNpcToRide(npc,fromDialog){
 }
 function startNpcRide(npc){
   npc.state="ride";npc.rideT=0;npc.rideTalkCd=7;npc.wantsOut=false;
-  npc.x=S.pos.x+(-Math.cos(S.heading))*0.42-Math.sin(S.heading)*0.05;
-  npc.z=S.pos.z+(Math.sin(S.heading))*0.42-Math.cos(S.heading)*0.05;
+  npc.rideKind=S.mode==="moto"?"moto":"car";
+  if(npc.rideKind==="moto"){
+    npc.x=S.pos.x-Math.sin(S.heading)*0.82;
+    npc.z=S.pos.z-Math.cos(S.heading)*0.82;
+  }else{
+    npc.x=S.pos.x+(-Math.cos(S.heading))*0.42-Math.sin(S.heading)*0.05;
+    npc.z=S.pos.z+(Math.sin(S.heading))*0.42-Math.cos(S.heading)*0.05;
+  }
   npc.heading=S.heading;
   npcPassenger=npc;npcComing=null;
   if(!npc.rideDest)npc.rideDest=pickRideDestination(npc);
-  showBubble(npc,"Entrei! Pode ir, vou de carona contigo.",3);
-  toast(npc.name.split(",")[0]+" entrou no banco do carona. Ela conversa, reage e pede pra descer perto de "+npc.rideDest.name+".");
+  showBubble(npc,npc.rideKind==="moto"?"Subi na garupa! Pode ir, tô segurando!":"Entrei! Pode ir, vou de carona contigo.",3);
+  toast(npc.name.split(",")[0]+(npc.rideKind==="moto"?" subiu na garupa.":" entrou no banco do carona.")+" Ela conversa, reage e pede pra descer perto de "+npc.rideDest.name+".");
   if(typeof mpSendPos==="function")mpSendPos(true);
   lastActionLabel="";updateActionUI();
 }
@@ -426,17 +463,18 @@ function dropNpcPassenger(forced){
   var npc=npcPassenger;
   if(!npc)return;
   npcPassenger=null;
-  var pose=S.mode==="car"?{x:S.pos.x,z:S.pos.z,heading:S.heading}
+  var pose=(S.mode==="car"||S.mode==="moto")?{x:S.pos.x,z:S.pos.z,heading:S.heading}
     :{x:S.parkedCar.x,z:S.parkedCar.z,heading:S.parkedCar.heading};
   var rx=-Math.cos(pose.heading),rz=Math.sin(pose.heading);
-  npc.x=pose.x+rx*2.1;npc.z=pose.z+rz*2.1;
+  var side=npc.rideKind==="moto"?1.25:2.1;
+  npc.x=pose.x+rx*side;npc.z=pose.z+rz*side;
   npc.heading=pose.heading;
   npc.home={x:npc.x,z:npc.z};
   npc.state=npc.waypoints?"walk":"idle";
   npc.greetCooldown=25;npc.inviteCd=30;
   if(!forced)npc.memory.mood+=2;
   showBubble(npc,forced?"Ué, já vai descer? Tá bom, obrigada pela carona!"
-    :"Valeu pela carona! Se cuida aí no trânsito.",3.4);
+    :(npc.rideKind==="moto"?"Valeu pela garupa! Se cuida aí no trânsito.":"Valeu pela carona! Se cuida aí no trânsito."),3.4);
   if(typeof mpSceneEvent==="function")
     mpSceneEvent({type:"npcDrop",index:npcs.indexOf(npc),
       x:Math.round(npc.x*10)/10,z:Math.round(npc.z*10)/10});
@@ -775,6 +813,7 @@ function exitToFoot(){
     placeBeside(S.pos.x,S.pos.z,S.heading,2.1);
     toast("A pé na Barra. ANDAR anda, CORRER corre sozinho, ◀ ▶ vira. Chega perto das pessoas p/ FALAR e dos bancos p/ SENTAR.");
   }else if(S.ride){
+    if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
     S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;
     placeBeside(S.pos.x,S.pos.z,S.heading,1.15);
     toast("Desceu do "+S.ride.name+". Ele fica aí esperando.");
@@ -799,7 +838,7 @@ function enterRide(ride){
   S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
   clearAllInput();updateModeUI();snapChaseCamera();
   syncRideables(0);syncAvatar(0,performance.now()/1000);
-  toast(ride.type==="moto"?"Pegou a moto! Verde acelera, RÉ manobra para trás.":
+  toast(ride.type==="moto"?"Você tá pilotando a moto! Verde acelera, RÉ manobra. Pare e toque CHAMAR pra levar alguém de garupa.":
     "Pegou o patinete elétrico! Verde anda, RÉ volta devagarinho.");
 }
 function sitDown(seat){
@@ -833,20 +872,21 @@ function myCarTakenByRemote(){
   return found;
 }
 function enterPassenger(r){
-  if(!r||r.mode!=="car")return;
+  if(!r||(r.mode!=="car"&&r.mode!=="moto"))return;
+  var kind=r.mode==="moto"?"moto":"car";
   var hostSpeed=Math.hypot(r.vx||0,r.vz||0);
-  if(hostSpeed>4.5){toast("O carro de "+r.name+" tá andando — espera parar pra entrar de carona.");return;}
-  if(r.occ){toast("O banco do carona de "+r.name+" já tá ocupado.");return;}
+  if(hostSpeed>4.5){toast((kind==="moto"?"A moto":"O carro")+" de "+r.name+" tá andando — espera parar pra "+(kind==="moto"?"subir na garupa.":"entrar de carona."));return;}
+  if(r.occ){toast((kind==="moto"?"A garupa":"O banco do carona")+" de "+r.name+" já tá ocupada.");return;}
   if(typeof closeDialog==="function")closeDialog();
   S.mode="passenger";S.ride=null;S.seated=null;
-  S.passengerHost=r.id;S.passengerName=r.name;
+  S.passengerHost=r.id;S.passengerName=r.name;S.passengerKind=kind;
   S.passengerOffer=false;
   S.passengerCarSpec=r.car||0;S.passengerCarColor=r.col||0;
   S.sharedHost=null;S.sharedName="";
   clearAllInput();updateModeUI();snapChaseCamera();
   syncPassenger();
   syncAvatar(0,performance.now()/1000);
-  toast("Você entrou no banco do carona de "+r.name+". Quem entrou primeiro dirige — você pode descer quando parar.");
+  toast(kind==="moto"?"Você subiu na garupa de "+r.name+". Segura firme — desce quando parar.":"Você entrou no banco do carona de "+r.name+". Quem entrou primeiro dirige — você pode descer quando parar.");
   if(typeof mpSendPos==="function")mpSendPos(true);
   lastActionLabel="";updateActionUI();
 }
@@ -900,14 +940,14 @@ function assumeWheel(){
 }
 function exitPassenger(){
   if(S.speedKmh>12&&!S.passengerOffer){
-    toast("Espera o carro parar pra descer da carona com segurança.");return;
+    toast("Espera "+(S.passengerKind==="moto"?"a moto":"o carro")+" parar pra descer com segurança.");return;
   }
-  var name=S.passengerName;
-  placeBeside(S.pos.x,S.pos.z,S.heading,2.3);
+  var name=S.passengerName,kind=S.passengerKind;
+  placeBeside(S.pos.x,S.pos.z,S.heading,kind==="moto"?1.25:2.3);
   S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
   clearAllInput();updateModeUI();snapChaseCamera();
   syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  toast("Você desceu da carona"+(name?" de "+name:"")+". Teu carro continua onde você deixou.");
+  toast("Você desceu "+(kind==="moto"?"da garupa":"da carona")+(name?" de "+name:"")+". Teu carro continua onde você deixou.");
   if(typeof mpSendPos==="function")mpSendPos(true);
   lastActionLabel="";updateActionUI();
 }
@@ -918,10 +958,11 @@ function syncPassenger(){
   if(!host)return; /* saída do motorista é tratada em mpRemoveRemote */
   S.passengerName=host.name;
   S.passengerCarSpec=host.car||0;S.passengerCarColor=host.col||0;
-  if(host.mode==="car"){
+  S.passengerKind=host.mode==="moto"?"moto":S.passengerKind;
+  if(host.mode==="car"||host.mode==="moto"){
     if(S.passengerOffer){
       S.passengerOffer=false;
-      toast(host.name+" voltou pro volante. Segue a carona!");
+      toast(host.name+(host.mode==="moto"?" voltou a pilotar. Segue na garupa!":" voltou pro volante. Segue a carona!"));
     }
     S.pos.set(host.x,0,host.z);S.heading=host.heading;
     S.vel.set(host.vx||0,0,host.vz||0);
@@ -929,6 +970,16 @@ function syncPassenger(){
     S.gear=S.speedKmh>1?1:0;
     S.rpm=clamp(0.22+S.speedKmh/160,0.22,0.95);
   }else{
+    if(S.passengerKind==="moto"){
+      /* piloto desceu: garupa desce do lado, sem ficar flutuando */
+      placeBeside(S.pos.x,S.pos.z,S.heading,1.25);
+      S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
+      clearAllInput();updateModeUI();snapChaseCamera();
+      toast(host.name+" desceu da moto, então você desceu da garupa também.");
+      if(typeof mpSendPos==="function")mpSendPos(true);
+      lastActionLabel="";updateActionUI();
+      return;
+    }
     S.pos.set(host.px,0,host.pz);S.heading=host.ph;
     S.vel.set(0,0,0);S.speedKmh=0;S.gear=0;S.rpm=0.14;
     if(!S.passengerOffer){
@@ -942,9 +993,9 @@ function syncPassenger(){
 /* botão CHAMAR: carona de pessoa da rua, deixar descer, assumir */
 function callAction(){
   if(!S.started||S.paused)return null;
-  if(S.mode==="passenger"&&S.passengerOffer)
+  if(S.mode==="passenger"&&S.passengerOffer&&S.passengerKind!=="moto")
     return{type:"assume",label:"ASSUMIR",sub:"o volante"};
-  if(S.mode!=="car")return null;
+  if(S.mode!=="car"&&S.mode!=="moto")return null;
   if(npcComing)
     return{type:"waiting",label:"AGUARDA",sub:npcComing.name.split(",")[0]+" entrar"};
   if(npcPassenger){
@@ -965,7 +1016,7 @@ function callAction(){
     if(d<bestD){bestD=d;best=npc;}
   }
   if(best)return{type:"invite",npc:best,label:"CHAMAR",
-    sub:best.name.split(",")[0]+" p/ carona"};
+    sub:best.name.split(",")[0]+(S.mode==="moto"?" p/ garupa":" p/ carona")};
   return null;
 }
 var lastCallLabel="";
@@ -1001,7 +1052,7 @@ function currentAction(){
   if(!S.started)return null;
   if(S.seated)return{type:"stand",label:"LEVANTAR",sub:S.seated.sub};
   if(S.mode==="passenger")
-    return{type:"exit",label:"DESCER",sub:"da carona de "+(S.passengerName||"")};
+    return{type:"exit",label:"DESCER",sub:(S.passengerKind==="moto"?"da garupa de ":"da carona de ")+(S.passengerName||"")};
   if(S.mode==="car")return{type:"exit",label:"DESCER",sub:"do carro"};
   if(S.mode==="moto"||S.mode==="scooter")
     return{type:"exit",label:"DESCER",sub:S.mode==="moto"?"da moto":"do patinete"};
@@ -1020,12 +1071,13 @@ function currentAction(){
   if(typeof MP!=="undefined"&&MP&&MP.remotes){
     Object.keys(MP.remotes).forEach(function(id){
       var r=MP.remotes[id];
-      if(r.mode==="car"){
+      if(r.mode==="car"||r.mode==="moto"){
         var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
         var hs=Math.hypot(r.vx||0,r.vz||0);
         if(d<4.4&&hs<4.5&&!r.occ)
           candidates.push({type:"passenger",remote:r,dist:d-0.3,
-            label:"CARONA",sub:"com "+r.name});
+            label:r.mode==="moto"?"ENTRAR":"CARONA",
+            sub:r.mode==="moto"?"garupa de "+r.name:"com "+r.name});
       }else{
         var d2=Math.hypot(S.pos.x-r.px,S.pos.z-r.pz);
         if(d2<4.2)
@@ -1037,7 +1089,7 @@ function currentAction(){
   rideables.forEach(function(r){
     var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
     if(d<3.2)candidates.push({type:"ride",ride:r,dist:d,
-      label:"PEGAR",sub:r.type==="moto"?"a moto":"o patinete"});
+      label:r.type==="moto"?"PILOTAR":"PEGAR",sub:r.type==="moto"?"a moto":"o patinete"});
   });
   /* qualquer carro parado pode ser pego */
   parkedCars.forEach(function(c){
@@ -1126,7 +1178,19 @@ function syncAvatar(dt,t){
   avatar.group.visible=show;
   if(!show)return;
   var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  if(S.mode==="passenger"){
+  if(S.mode==="passenger"&&S.passengerKind==="moto"){
+    avatar.group.position.set(S.pos.x-f.x*0.82,0.42,S.pos.z-f.z*0.82);
+    avatar.group.rotation.y=S.heading;
+    avatar.group.rotation.z=-S.steer*clamp(S.speedKmh/90,0,1)*0.35;
+    posePerson(avatar,"idle",t,0,0);
+    avatar.hips.position.y=0.58;
+    avatar.legL.rotation.x=-1.12;avatar.legR.rotation.x=-1.12;
+    avatar.shinL.rotation.x=1.2;avatar.shinR.rotation.x=1.2;
+    avatar.armL.rotation.x=-0.72;avatar.armR.rotation.x=-0.72;
+    avatar.foreL.rotation.x=-0.55;avatar.foreR.rotation.x=-0.55;
+    avatar.body.rotation.x=0.18;
+    avatar.headG.rotation.y=Math.sin(t*0.7)*0.15;
+  }else if(S.mode==="passenger"){
     var prx=-Math.cos(S.heading),prz=Math.sin(S.heading);
     avatar.group.position.set(S.pos.x+prx*0.42-f.x*0.05,0.12,
       S.pos.z+prz*0.42-f.z*0.05);
@@ -1345,7 +1409,7 @@ function chaseDistHeight(){
   var p=window.innerWidth<window.innerHeight;
   return S.mode==="foot"?{d:p?7.4:6.8,h:p?3.4:3.1}:
     S.mode==="scooter"?{d:p?8.6:8,h:p?3.6:3.4}:
-    S.mode==="passenger"?{d:p?12:10.5,h:p?5.0:4.4}:
+    S.mode==="passenger"?(S.passengerKind==="moto"?{d:p?9.8:9,h:p?4.0:3.8}:{d:p?12:10.5,h:p?5.0:4.4}):
     S.mode==="moto"?{d:p?9.8:9,h:p?4.0:3.8}:{d:p?12:10.5,h:p?5.0:4.4};
 }
 function snapChaseCamera(){
@@ -1541,9 +1605,9 @@ function drawMinimap(){
     g.strokeStyle="#ffffff";g.lineWidth=1.8;
     g.beginPath();g.arc(pt[0],pt[1],5,0,7);g.fill();g.stroke();
   });
-  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(g){
-    if(!g.car.group.visible)return;
-    var gpt=proj(g.x,g.z);
+  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(pg){
+    if(!pg.car.group.visible)return;
+    var gpt=proj(pg.x,pg.z);
     g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
     g.strokeStyle="#ffffff";g.lineWidth=1.8;
     g.beginPath();g.arc(gpt[0],gpt[1],5,0,7);g.fill();g.stroke();
@@ -1625,7 +1689,7 @@ var hudTick=0;
 function updateHUD(){
   $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
   var gearTxt;
-  if(S.mode==="passenger")gearTxt="CARONA";
+  if(S.mode==="passenger")gearTxt=S.passengerKind==="moto"?"GARUPA":"CARONA";
   else if(S.mode==="foot")gearTxt="PÉ";
   else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
   else if(cfg.gearbox==="auto"){
@@ -1637,7 +1701,7 @@ function updateHUD(){
     $("placeName").textContent=placeName();
     $("clockLabel").textContent="BARRA · "+clockLabel();
   }
-  if((hudTick%2)===0)drawMinimap();   /* gira suave junto com o carro */
+  if((hudTick%4)===0)drawMinimap();   /* 15x/s: gira suave sem pesar no A32 */
   hudTick++;
   if(cfg.steer!=="touch"){
     $("tiltBar").style.display="block";
@@ -1870,7 +1934,7 @@ function setCameraOpt(v){
   setCameraMode(v);
   toast(v==="driver"?(S.mode==="car"?"Câmera do motorista":"Visão do personagem"):"Câmera externa");
 }
-function setQuality(v){
+function setQuality(v){adaptiveScale=1;adaptiveLowT=0;adaptiveHighT=0;
   cfg.quality=v;applyQuality();
   toast("Qualidade "+QUALITY[v].label+": "+
     (v==="low"?"leve p/ aparelho simples, mais FPS":
@@ -1996,11 +2060,34 @@ function frame(now){
     sun.target.position.set(S.pos.x,0,S.pos.z);
     updateCamera(dt,t);
     updateHUD();
-    updateActionUI();
+    if((fpsTick%3)===0||S.mode==="passenger")updateActionUI();
     updateBubble();
     mpUpdate(dt,t);
     updateAudio();
     if((fpsTick++%20)===0)$("fps").textContent=Math.round(clamp(fpsEMA,0,240))+" FPS";
+    /* qualidade adaptativa silenciosa dentro do nível escolhido:
+       cai a resolução interna antes de virar travamento; volta sozinha
+       quando sobra fôlego. Não muda gente/trânsito/cena. */
+    if(S.playing&&!S.paused){
+      adaptiveCooldown=Math.max(0,adaptiveCooldown-dt);
+      if(fpsEMA<27&&adaptiveScale>0.58){
+        adaptiveLowT+=dt;adaptiveHighT=0;
+        if(adaptiveLowT>2.5&&adaptiveCooldown<=0){
+          adaptiveScale=Math.max(0.58,adaptiveScale-0.14);
+          adaptiveLowT=0;adaptiveCooldown=3;
+          renderer.setPixelRatio(Math.max(0.55,QUALITY[cfg.quality].pr*adaptiveScale));
+          resize();
+        }
+      }else if(fpsEMA>50&&adaptiveScale<1){
+        adaptiveHighT+=dt;adaptiveLowT=0;
+        if(adaptiveHighT>8&&adaptiveCooldown<=0){
+          adaptiveScale=Math.min(1,adaptiveScale+0.14);
+          adaptiveHighT=0;adaptiveCooldown=3;
+          renderer.setPixelRatio(Math.max(0.55,QUALITY[cfg.quality].pr*adaptiveScale));
+          resize();
+        }
+      }else{adaptiveLowT=0;adaptiveHighT=0;}
+    }
     /* se o FPS cair de verdade, oferece reduzir — sem mexer sozinho */
     if(S.playing&&!S.paused&&cfg.quality!=="low"&&!qualityHintShown){
       if(fpsEMA<24){lowFpsTime+=dt;
@@ -2031,161 +2118,8 @@ function frame(now){
    ~2x/s parado, e o outro jogador é interpolado entre os pacotes. */
 var MP_URL="wss://jfupfbhtfjjrygnifzoe.supabase.co/realtime/v1/websocket";
 var MP_KEY="sb_publishable_7Vit8rALW6YUXlT9r6VegA_1hG2ya15";
-var MP={ws:null,room:null,code:null,joined:false,connecting:false,created:false,
+var MP_MAX_PLAYERS=5;
+var MP={ws:null,room:null,code:null,joined:false,connecting:false,created:false,joinedAt:Date.now(),
   id:"p"+Math.random().toString(36).slice(2,9)+Date.now().toString(36),
   ref:0,remotes:{},presence:{},sendT:0,lastSig:"",lastSentAt:0,lastRide:null,
-  heartbeat:null,reconnectTimer:null,retries:0,manualClose:false,
-  spawnChecked:false,everJoined:false,sceneT:0,actorT:0,lastSceneAt:0,
-  lightOffset:0,lastActorSig:""};
-function mpEscape(s){
-  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
-    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
-function mpStatus(msg){
-  var a=$("mpStatus"),b=$("mpStatus2");
-  if(a)a.textContent=msg||"";
-  if(b)b.textContent=msg||"";
-}
-function mpNormalizeCode(raw){
-  var s=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if(/^\d{4}$/.test(s))return "BARRA-"+s;
-  if(/^BARRA\d{4}$/.test(s))return "BARRA-"+s.slice(5);
-  return null;
-}
-function mpReadName(){
-  var a=$("mpName"),b=$("mpName2");
-  var name=((a&&a.value)||(b&&b.value)||cfg.name||"").trim().slice(0,16);
-  cfg.name=name;
-  if(a&&a.value!==name)a.value=name;
-  if(b&&b.value!==name)b.value=name;
-  return name;
-}
-function mpRequireName(){
-  var name=mpReadName();
-  if(!name){
-    mpStatus("Escreve teu nome primeiro — é ele que aparece sobre a tua cabeça.");
-    toast("Escreve teu nome pra entrar na sala.");
-    var input=S.started?$("mpName2"):$("mpName");
-    if(input)input.focus();
-    return null;
-  }
-  return name;
-}
-function mpCreateRoom(){
-  if(!mpRequireName())return;
-  if(MP.joined&&MP.code){toast("Você já está na sala "+MP.code+".");return;}
-  var code="BARRA-"+(1000+Math.floor(Math.random()*9000));
-  mpConnect(code,true,false);
-}
-function mpJoinRoom(){
-  if(!mpRequireName())return;
-  var raw=(($("mpCode")&&$("mpCode").value)||($("mpCode2")&&$("mpCode2").value)||"");
-  var code=mpNormalizeCode(raw);
-  if(!code){
-    mpStatus("Código inválido. É tipo BARRA-1234 — confere o código que te mandaram.");
-    toast("Código inválido. É tipo BARRA-1234.");
-    return;
-  }
-  if(MP.joined&&MP.code===code){toast("Você já está na sala "+code+".");return;}
-  mpConnect(code,false,false);
-}
-function mpConnect(code,created,isReconnect){
-  mpReadName();
-  if(MP.ws){MP.manualClose=true;try{MP.ws.close();}catch(e){}MP.ws=null;}
-  clearTimeout(MP.reconnectTimer);
-  MP.code=code;MP.room="realtime:sd3d-"+code.toLowerCase();
-  MP.created=!!created;MP.manualClose=false;MP.joined=false;MP.connecting=true;
-  if(!isReconnect){MP.retries=0;MP.spawnChecked=false;MP.everJoined=false;}
-  var ci=$("mpCode"),ci2=$("mpCode2");
-  if(ci)ci.value=code;
-  if(ci2)ci2.value=code;
-  mpStatus(isReconnect?"Reconectando na sala "+code+"…":"Conectando na sala "+code+"…");
-  if(!isReconnect){
-    clearTimeout(MP.startTimer);
-    MP.startTimer=setTimeout(function(){
-      if(MP.code&&!MP.joined&&!S.started){
-        startGame(steerChosen?cfg.steer:"touch");
-        toast("A sala ainda está conectando — já pode passear, ela entra sozinha quando a internet responder.");
-      }
-    },9000);
-  }
-  mpUpdateChip();mpUpdateRoomInfo();
-  var ws;
-  try{ws=new WebSocket(MP_URL+"?apikey="+MP_KEY+"&vsn=1.0.0");}
-  catch(e){mpConnectionLost();return;}
-  MP.ws=ws;
-  ws.onopen=function(){
-    if(MP.ws!==ws)return;
-    mpRaw(MP.room,"phx_join",{config:{broadcast:{self:false,ack:false},
-      presence:{key:MP.id},postgres_changes:[],private:false},
-      access_token:MP_KEY});
-  };
-  ws.onmessage=function(ev){
-    if(MP.ws!==ws)return;
-    var m;
-    try{m=JSON.parse(ev.data);}catch(e){return;}
-    mpOnMessage(m);
-  };
-  ws.onerror=function(){try{ws.close();}catch(e){}};
-  ws.onclose=function(){
-    if(MP.ws!==ws)return;
-    MP.ws=null;MP.joined=false;MP.connecting=false;
-    clearInterval(MP.heartbeat);MP.heartbeat=null;
-    if(!MP.manualClose&&MP.code)mpConnectionLost();
-  };
-}
-function mpConnectionLost(){
-  MP.retries++;
-  var delay=Math.min(15000,1000*Math.pow(2,Math.min(MP.retries,4)));
-  mpStatus("Conexão da sala caiu. Tentando de novo em "+Math.round(delay/1000)+" s — o jogo continua.");
-  mpUpdateChip();
-  clearTimeout(MP.reconnectTimer);
-  MP.reconnectTimer=setTimeout(function(){
-    if(MP.code&&!MP.manualClose)mpConnect(MP.code,MP.created,true);
-  },delay);
-}
-function mpRaw(topic,event,payload){
-  if(!MP.ws||MP.ws.readyState!==1)return false;
-  MP.ref++;
-  try{
-    MP.ws.send(JSON.stringify({topic:topic,event:event,payload:payload,
-      ref:String(MP.ref),join_ref:"1"}));
-    return true;
-  }catch(e){return false;}
-}
-function mpBroadcast(event,payload){
-  if(!MP.joined)return false;
-  return mpRaw(MP.room,"broadcast",{type:"broadcast",event:event,payload:payload});
-}
-function mpTrackPresence(){
-  if(!MP.joined)return;
-  mpRaw(MP.room,"presence",{type:"presence",event:"track",
-    payload:{name:cfg.name||"Jogador",gender:cfg.gender,outfit:cfg.outfit}});
-}
-function mpOnMessage(m){
-  if(m.event==="phx_reply"&&m.topic===MP.room){
-    if(m.payload&&m.payload.status==="ok"&&!MP.joined)mpOnJoined();
-    return;
-  }
-  if(m.event==="presence_state"){mpOnPresenceState(m.payload||{});return;}
-  if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
-  if(m.event==="broadcast"&&m.payload){
-    var d=m.payload.payload||{};
-    if(d.i===MP.id)return;
-    if(m.payload.event==="pos")mpApplyPos(d);
-    else if(m.payload.event==="scene")mpApplyScene(d);
-    else if(m.payload.event==="actors"){
-      mpApplyActors(d.i,d.police,d.owners);
-      if(d.parked)mpReconcileParked(d.i,d.parked,false);
-    }
-    else if(m.payload.event==="sceneEvent")mpOnSceneEvent(d);
-    else if(m.payload.event==="bubble")
-      showBubble({name:d.name,x:d.x,z:d.z,scale:d.scale||0.95},
-        d.text,d.seconds||3,true);
-    else if(m.payload.event==="chat")mpOnChat(d);
-    else if(m.payload.event==="hello")mpSendPos(true);
-    else if(m.payload.event==="bye")mpRemoveRemote(d.i,true);
-    return;
-  }
-  if(m.event==="system"&&m.payload&&m.payload.status==="error"){
-    mpStatu
+  heartbeat:null,reconnectTimer:null,retries:0,manualC

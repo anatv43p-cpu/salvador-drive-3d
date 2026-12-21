@@ -1,4 +1,12 @@
-"#ffd83d";gr.beginPath();gr.moveTo(w/2,8);gr.lineTo(w-10,h/2);
+;
+  box(1.7,3.1,0.3,mat(0x3a2c1c,0.9),0,1.55,3.62,tower);   /* porta */
+  /* bandeira */
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,13,8),mat(0xd9dde0,0.4,0.6));
+  pole.position.set(19,11.5,11);g.add(pole);
+  flagMesh=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.4,8,1),
+    new THREE.MeshStandardMaterial({map:canvasTex(128,86,function(gr,w,h){
+      gr.fillStyle="#1e9e52";gr.fillRect(0,0,w,h);
+      gr.fillStyle="#ffd83d";gr.beginPath();gr.moveTo(w/2,8);gr.lineTo(w-10,h/2);
       gr.lineTo(w/2,h-8);gr.lineTo(10,h/2);gr.closePath();gr.fill();
       gr.fillStyle="#2743a6";gr.beginPath();gr.arc(w/2,h/2,17,0,7);gr.fill();
     }),side:THREE.DoubleSide,roughness:0.9}));
@@ -2117,11 +2125,4 @@ function buildNPCs(){
     waypoints:[[-140,-77.4],[205,-77.4]],lines:LINES.rua,
     look:look(0xe63946,0x22262b,"pants",{hairStyle:"long"})});
   /* pedestres atravessando na faixa: esperam o sinal fechar p/ os carros
-     (ou a pista esvaziar) e o trânsito para p/ eles */
-  [[-105,1],[ -30,-1],[55,1],[55,-1],[140,1],[200,-1]].forEach(function(c,i){
-    var cx=c[0],side=c[1];
-    var startZ=side>0?14.5:-10.8,targetZ=side>0?-10.8:14.5;
-    var npc=addNPC({name:["Clara","Rafael","Marta","Lucas","Sofia","Pedro"][i],
-      role:"rua",state:"cross",prio:0,crossCx:cx,
-      x:cx+side*2.2,z:startZ,speed:1.35,lines:LINES.rua,
-      waypoints:[[cx+side*2.
+ 

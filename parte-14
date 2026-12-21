@@ -1,4 +1,158 @@
-s("O canal da sala avisou: "+(m.payload.message||"erro")+".");
+lose:false,
+  spawnChecked:false,everJoined:false,sceneT:0,actorT:0,lastSceneAt:0,
+  lightOffset:0,lastActorSig:""};
+function mpEscape(s){
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function mpStatus(msg){
+  var a=$("mpStatus"),b=$("mpStatus2");
+  if(a)a.textContent=msg||"";
+  if(b)b.textContent=msg||"";
+}
+function mpNormalizeCode(raw){
+  var s=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(/^\d{4}$/.test(s))return "BARRA-"+s;
+  if(/^BARRA\d{4}$/.test(s))return "BARRA-"+s.slice(5);
+  return null;
+}
+function mpReadName(){
+  var a=$("mpName"),b=$("mpName2");
+  var name=((a&&a.value)||(b&&b.value)||cfg.name||"").trim().slice(0,16);
+  cfg.name=name;
+  if(a&&a.value!==name)a.value=name;
+  if(b&&b.value!==name)b.value=name;
+  return name;
+}
+function mpRequireName(){
+  var name=mpReadName();
+  if(!name){
+    mpStatus("Escreve teu nome primeiro — é ele que aparece sobre a tua cabeça.");
+    toast("Escreve teu nome pra entrar na sala.");
+    var input=S.started?$("mpName2"):$("mpName");
+    if(input)input.focus();
+    return null;
+  }
+  return name;
+}
+function mpCreateRoom(){
+  if(!mpRequireName())return;
+  if(MP.joined&&MP.code){toast("Você já está na sala "+MP.code+".");return;}
+  var code="BARRA-"+(1000+Math.floor(Math.random()*9000));
+  mpConnect(code,true,false);
+}
+function mpJoinRoom(){
+  if(!mpRequireName())return;
+  var raw=(($("mpCode")&&$("mpCode").value)||($("mpCode2")&&$("mpCode2").value)||"");
+  var code=mpNormalizeCode(raw);
+  if(!code){
+    mpStatus("Código inválido. É tipo BARRA-1234 — confere o código que te mandaram.");
+    toast("Código inválido. É tipo BARRA-1234.");
+    return;
+  }
+  if(MP.joined&&MP.code===code){toast("Você já está na sala "+code+".");return;}
+  mpConnect(code,false,false);
+}
+function mpConnect(code,created,isReconnect){
+  mpReadName();
+  if(MP.ws){MP.manualClose=true;try{MP.ws.close();}catch(e){}MP.ws=null;}
+  clearTimeout(MP.reconnectTimer);
+  MP.code=code;MP.room="realtime:sd3d-"+code.toLowerCase();
+  MP.created=!!created;MP.manualClose=false;MP.joined=false;MP.connecting=true;
+  if(!isReconnect){MP.retries=0;MP.spawnChecked=false;MP.everJoined=false;MP.joinedAt=Date.now();}
+  var ci=$("mpCode"),ci2=$("mpCode2");
+  if(ci)ci.value=code;
+  if(ci2)ci2.value=code;
+  mpStatus(isReconnect?"Reconectando na sala "+code+"…":"Conectando na sala "+code+"…");
+  if(!isReconnect){
+    clearTimeout(MP.startTimer);
+    MP.startTimer=setTimeout(function(){
+      if(MP.code&&!MP.joined&&!S.started){
+        startGame(steerChosen?cfg.steer:"touch");
+        toast("A sala ainda está conectando — já pode passear, ela entra sozinha quando a internet responder.");
+      }
+    },9000);
+  }
+  mpUpdateChip();mpUpdateRoomInfo();
+  var ws;
+  try{ws=new WebSocket(MP_URL+"?apikey="+MP_KEY+"&vsn=1.0.0");}
+  catch(e){mpConnectionLost();return;}
+  MP.ws=ws;
+  ws.onopen=function(){
+    if(MP.ws!==ws)return;
+    mpRaw(MP.room,"phx_join",{config:{broadcast:{self:false,ack:false},
+      presence:{key:MP.id},postgres_changes:[],private:false},
+      access_token:MP_KEY});
+  };
+  ws.onmessage=function(ev){
+    if(MP.ws!==ws)return;
+    var m;
+    try{m=JSON.parse(ev.data);}catch(e){return;}
+    mpOnMessage(m);
+  };
+  ws.onerror=function(){try{ws.close();}catch(e){}};
+  ws.onclose=function(){
+    if(MP.ws!==ws)return;
+    MP.ws=null;MP.joined=false;MP.connecting=false;
+    clearInterval(MP.heartbeat);MP.heartbeat=null;
+    if(!MP.manualClose&&MP.code)mpConnectionLost();
+  };
+}
+function mpConnectionLost(){
+  MP.retries++;
+  var delay=Math.min(15000,1000*Math.pow(2,Math.min(MP.retries,4)));
+  mpStatus("Conexão da sala caiu. Tentando de novo em "+Math.round(delay/1000)+" s — o jogo continua.");
+  mpUpdateChip();
+  clearTimeout(MP.reconnectTimer);
+  MP.reconnectTimer=setTimeout(function(){
+    if(MP.code&&!MP.manualClose)mpConnect(MP.code,MP.created,true);
+  },delay);
+}
+function mpRaw(topic,event,payload){
+  if(!MP.ws||MP.ws.readyState!==1)return false;
+  MP.ref++;
+  try{
+    MP.ws.send(JSON.stringify({topic:topic,event:event,payload:payload,
+      ref:String(MP.ref),join_ref:"1"}));
+    return true;
+  }catch(e){return false;}
+}
+function mpBroadcast(event,payload){
+  if(!MP.joined)return false;
+  return mpRaw(MP.room,"broadcast",{type:"broadcast",event:event,payload:payload});
+}
+function mpTrackPresence(){
+  if(!MP.joined)return;
+  mpRaw(MP.room,"presence",{type:"presence",event:"track",
+    payload:{name:cfg.name||"Jogador",gender:cfg.gender,outfit:cfg.outfit,joinedAt:MP.joinedAt,host:!!MP.created}});
+}
+function mpOnMessage(m){
+  if(m.event==="phx_reply"&&m.topic===MP.room){
+    if(m.payload&&m.payload.status==="ok"&&!MP.joined)mpOnJoined();
+    return;
+  }
+  if(m.event==="presence_state"){mpOnPresenceState(m.payload||{});return;}
+  if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
+  if(m.event==="broadcast"&&m.payload){
+    var d=m.payload.payload||{};
+    if(d.i===MP.id)return;
+    if(m.payload.event==="pos")mpApplyPos(d);
+    else if(m.payload.event==="scene")mpApplyScene(d);
+    else if(m.payload.event==="actors"){
+      mpApplyActors(d.i,d.police,d.owners);
+      if(d.parked)mpReconcileParked(d.i,d.parked,false);
+    }
+    else if(m.payload.event==="sceneEvent")mpOnSceneEvent(d);
+    else if(m.payload.event==="bubble")
+      showBubble({name:d.name,x:d.x,z:d.z,scale:d.scale||0.95},
+        d.text,d.seconds||3,true);
+    else if(m.payload.event==="chat")mpOnChat(d);
+    else if(m.payload.event==="hello")mpSendPos(true);
+    else if(m.payload.event==="bye")mpRemoveRemote(d.i,true);
+    return;
+  }
+  if(m.event==="system"&&m.payload&&m.payload.status==="error"){
+    mpStatus("O canal da sala avisou: "+(m.payload.message||"erro")+".");
   }
 }
 function mpOnJoined(){
@@ -35,6 +189,35 @@ function mpPresenceMeta(entry){
   if(entry&&entry.metas&&entry.metas[0])return entry.metas[0];
   return {};
 }
+function mpMembers(){
+  var list=Object.keys(MP.presence).map(function(id){
+    var m=MP.presence[id]||{};
+    return{id:id,name:m.name||"Jogador",joinedAt:m.joinedAt||0,host:!!m.host};
+  });
+  if(!list.some(function(m){return m.id===MP.id;}))
+    list.push({id:MP.id,name:cfg.name||"Jogador",joinedAt:MP.joinedAt,host:!!MP.created});
+  list.sort(function(a,b){return (a.joinedAt-b.joinedAt)||(a.id<b.id?-1:1);});
+  return list;
+}
+function mpCheckRoomFull(){
+  var members=mpMembers();
+  var rank=-1;
+  members.forEach(function(m,i){if(m.id===MP.id)rank=i;});
+  if(rank>=MP_MAX_PLAYERS){
+    mpLeaveRoom("Sala cheia: já tem "+MP_MAX_PLAYERS+" pessoas. Pede outro código ou espera alguém sair.");
+    return true;
+  }
+  return false;
+}
+function mpMaybePromoteHost(){
+  if(MP.created||!MP.joined)return;
+  var members=mpMembers();
+  if(members.some(function(m){return m.host&&m.id!==MP.id;}))return;
+  if(members.length&&members[0].id===MP.id){
+    MP.created=true;mpTrackPresence();
+    toast("Quem criou a sala saiu — você virou a fonte da cena pra sala continuar igual pra todo mundo.");
+  }
+}
 function mpOnPresenceState(state){
   MP.presence={};
   Object.keys(state).forEach(function(id){
@@ -52,6 +235,7 @@ function mpOnPresenceState(state){
       if(cfg.camera==="chase")snapChaseCamera();
     }
   }
+  if(mpCheckRoomFull())return;
   mpUpdateChip();mpUpdateRoomInfo();
 }
 function mpOnPresenceDiff(diff){
@@ -70,6 +254,8 @@ function mpOnPresenceDiff(diff){
     delete MP.presence[id];
     if(id!==MP.id)mpRemoveRemote(id,true,meta.name);
   });
+  if(mpCheckRoomFull())return;
+  mpMaybePromoteHost();
   mpUpdateChip();mpUpdateRoomInfo();
 }
 function mpPayload(){
@@ -81,7 +267,7 @@ function mpPayload(){
     fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),
     car:cfg.car,col:cfg.color,
     px:r2(S.parkedCar.x),pz:r2(S.parkedCar.z),ph:r2(S.parkedCar.heading),
-    seat:S.mode==="passenger"?S.passengerHost:null,
+    seat:S.mode==="passenger"?S.passengerHost:null,pk:S.mode==="passenger"?S.passengerKind:null,
     shared:S.sharedHost||null,
     occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
       (typeof npcComing!=="undefined"&&npcComing)||
@@ -92,7 +278,7 @@ function mpSendPos(force){
   if(!MP.joined)return;
   var d=mpPayload();
   var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
-    d.seat,d.shared,d.occ]);
+    d.seat,d.pk,d.shared,d.occ]);
   var now=performance.now();
   if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
   MP.lastSig=sig;MP.lastSentAt=now;
@@ -101,13 +287,13 @@ function mpSendPos(force){
 function mpEnsureRemote(d){
   var r=MP.remotes[d.i];
   if(r)return r;
-  if(Object.keys(MP.remotes).length>=6)return null;
+  if(Object.keys(MP.remotes).length>=MP_MAX_PLAYERS-1)return null; /* sala até 5 no total */
   r={id:d.i,name:d.n||"Jogador",gender:d.g||"m",outfit:d.o||"praia",
     mode:d.m||"foot",seated:!!d.se,
     x:d.x||0,z:d.z||0,heading:d.h||0,tx:d.x||0,tz:d.z||0,th:d.h||0,
     vx:0,vz:0,fs:0,wp:0,st:0,car:d.car||0,col:d.col||0,
     px:d.px||0,pz:d.pz||0,ph:d.ph||0,ride:d.ride||null,
-    seatHost:d.seat||null,sharedHost:d.shared||null,occ:!!d.occ,
+    seatHost:d.seat||null,seatKind:d.pk||null,sharedHost:d.shared||null,occ:!!d.occ,
     person:null,carBuilt:null,motoBuilt:null,scooterBuilt:null,
     lastSeen:performance.now(),bubbleUntil:0};
   var labels=$("mpLabels");
@@ -153,10 +339,10 @@ function mpApplyPos(d){
   var wasPassengerMine=r.mode==="passenger"&&r.seatHost===MP.id;
   var wasDrivingMine=r.mode==="car"&&r.sharedHost===MP.id;
   r.px=d.px||0;r.pz=d.pz||0;r.ph=d.ph||0;r.ride=d.ride||null;
-  r.seatHost=d.seat||null;r.sharedHost=d.shared||null;r.occ=!!d.occ;
+  r.seatHost=d.seat||null;r.seatKind=d.pk||r.seatKind||null;r.sharedHost=d.shared||null;r.occ=!!d.occ;
   r.lastSeen=performance.now();
   if(!wasPassengerMine&&r.mode==="passenger"&&r.seatHost===MP.id)
-    toast(r.name+" entrou no teu banco do carona! Quem entrou primeiro dirige: você.");
+    toast(r.seatKind==="moto"?r.name+" subiu na tua garupa! Você pilota.":r.name+" entrou no teu banco do carona! Quem entrou primeiro dirige: você.");
   if(!wasDrivingMine&&r.mode==="car"&&r.sharedHost===MP.id)
     toast(r.name+" entrou primeiro e tá dirigindo teu carro. Chega perto pra ir de carona.");
   /* devolveu meu carro parado: ele reaparece onde foi deixado */
@@ -176,8 +362,15 @@ function mpRemoveRemote(id,announce,nameHint){
   var r=MP.remotes[id];
   if(!r)return;
   if(S.mode==="passenger"&&S.passengerHost===id){
-    toast("O motorista saiu da sala — você assumiu o volante pra não ficar a pé.");
-    assumeWheel();
+    if(S.passengerKind==="moto"){
+      placeBeside(S.pos.x,S.pos.z,S.heading,1.25);
+      S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
+      clearAllInput();updateModeUI();snapChaseCamera();
+      toast("O piloto saiu da sala — você desceu da garupa.");
+    }else{
+      toast("O motorista saiu da sala — você assumiu o volante pra não ficar a pé.");
+      assumeWheel();
+    }
   }
   npcs.forEach(function(npc){
     if(npc.state==="rideRemote"&&npc.rideHost===id){
@@ -263,6 +456,21 @@ function mpPoseRemote(r,t){
   var p=r.person;
   p.group.visible=r.mode!=="car";
   if(r.mode==="car")return;
+  if(r.mode==="passenger"&&r.seatKind==="moto"){
+    var mx2=r.x,mz2=r.z,mh2=r.heading;
+    if(r.seatHost===MP.id&&S.mode==="moto"){mx2=S.pos.x;mz2=S.pos.z;mh2=S.heading;}
+    p.group.position.set(mx2-Math.sin(mh2)*0.82,0.42,mz2-Math.cos(mh2)*0.82);
+    p.group.rotation.y=mh2;
+    p.group.rotation.z=-r.st*clamp(speed/26,0,1)*0.35;
+    posePerson(p,"idle",t,0,0);
+    p.hips.position.y=0.58;
+    p.legL.rotation.x=-1.12;p.legR.rotation.x=-1.12;
+    p.shinL.rotation.x=1.2;p.shinR.rotation.x=1.2;
+    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
+    p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.55;
+    p.body.rotation.x=0.18;
+    return;
+  }
   if(r.mode==="passenger"){
     /* sentado no banco do carona do carro do motorista */
     var bx=r.x,bz=r.z,bh=r.heading;
@@ -431,7 +639,7 @@ function mpBuildScene(){
   return {i:MP.id,lt:performance.now()/1000,
     npcs:cand.slice(0,30).map(function(c){
       return [c.i,r1(c.npc.x),r1(c.npc.z),
-        Math.round(c.npc.heading*100)/100,npcStateCode(c.npc.state)];
+        Math.round(c.npc.heading*100)/100,npcStateCode(c.npc.state),c.npc.rideKind==="moto"?1:0];
     }),
     traffic:trafficCars.filter(function(c){return c.active;}).map(function(c){
       return [c.id,r1(c.x),r1(c.z),Math.round(c.heading*100)/100,r1(c.speed)];
@@ -500,7 +708,7 @@ function mpApplyScene(d){
   (d.npcs||[]).forEach(function(e){
     var npc=npcs[e[0]];if(!npc)return;
     npc.tx=e[1];npc.tz=e[2];npc.th=e[3];
-    npc.sceneState=NPC_STATE_CODES[e[4]]||"idle";
+    npc.sceneState=NPC_STATE_CODES[e[4]]||"idle";npc.rideKind=e[5]?"moto":"car";
     npc.sceneAt=performance.now();
     if(npc.tx!=null&&Math.hypot(npc.tx-npc.x,npc.tz-npc.z)>30){
       npc.x=npc.tx;npc.z=npc.tz;npc.heading=npc.th;
@@ -539,8 +747,8 @@ function mpOnSceneEvent(d){
   }else if(d.type==="npcRide"&&MP.created){
     var npc=npcs[d.index];
     if(npc&&npc!==npcPassenger){
-      npc.state="rideRemote";npc.rideHost=d.i;
-      toast(d.n+" chamou "+npc.name.split(",")[0]+" pra carona — ela aceitou!");
+      npc.state="rideRemote";npc.rideHost=d.i;npc.rideKind=d.kind||"car";
+      toast(d.n+" chamou "+npc.name.split(",")[0]+(d.kind==="moto"?" pra garupa":" pra carona")+" — ela aceitou!");
     }
   }else if(d.type==="npcDrop"&&MP.created){
     var npc2=npcs[d.index];
@@ -651,13 +859,21 @@ function updateGuestNPCs(dt,t){
     if(!npc.p.group.visible)return;
     var pose="idle",speedNow=0,bobY=0;
     if(npc===npcPassenger){
-      var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
-      npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
-      npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
-      npc.heading=S.heading;pose="sit";bobY=0.12;
+      npc.rideKind=S.mode==="moto"?"moto":"car";
+      if(npc.rideKind==="moto"){
+        npc.x=S.pos.x-Math.sin(S.heading)*0.82;
+        npc.z=S.pos.z-Math.cos(S.heading)*0.82;
+        pose="idle";bobY=0.42;
+      }else{
+        var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
+        npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
+        npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
+        pose="sit";bobY=0.12;
+      }
+      npc.heading=S.heading;
       npc.rideT+=dt;npc.rideTalkCd-=dt;
-      var rideSpeed=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
-      if(S.mode!=="car")dropNpcPassenger(true);
+      var rideSpeed=(S.mode==="car"||S.mode==="moto")?Math.hypot(S.vel.x,S.vel.z):0;
+      if(S.mode!=="car"&&S.mode!=="moto")dropNpcPassenger(true);
       else{
         var destDist=npc.rideDest?
           Math.hypot(npc.rideDest.x-npc.x,npc.rideDest.z-npc.z):999;
@@ -671,18 +887,19 @@ function updateGuestNPCs(dt,t){
           if(rideSpeed>24)npc.wantsOut=true;
         }else if(npc.rideTalkCd<0){
           npc.rideTalkCd=16+Math.random()*8;
-          showBubble(npc,"Obrigada pela carona! A Barra daqui é linda.",3.2);
+          showBubble(npc,npc.rideKind==="moto"?"Valeu pela garupa! A Barra daqui é linda.":"Obrigada pela carona! A Barra daqui é linda.",3.2);
         }
         if(npc.wantsOut&&rideSpeed<1.2)dropNpcPassenger(false);
       }
     }else if(npc===npcComing){
       var doorRx=-Math.cos(S.heading),doorRz=Math.sin(S.heading);
-      var tx2=(S.mode==="car"?S.pos.x:S.parkedCar.x)+doorRx*1.65;
-      var tz2=(S.mode==="car"?S.pos.z:S.parkedCar.z)+doorRz*1.65;
+      var doorD=npc.rideKind==="moto"?1.0:1.65;
+      var tx2=((S.mode==="car"||S.mode==="moto")?S.pos.x:S.parkedCar.x)+doorRx*doorD;
+      var tz2=((S.mode==="car"||S.mode==="moto")?S.pos.z:S.parkedCar.z)+doorRz*doorD;
       var dd=npcMoveToward(npc,tx2,tz2,2.7,dt);
       pose=dd>0.4?"run":"idle";speedNow=dd>0.4?2.7:0;
-      if(S.mode==="car"&&dd<1.2&&Math.hypot(S.vel.x,S.vel.z)<2.4){
-        startNpcRide(npc);pose="sit";bobY=0.12;
+      if((S.mode==="car"||S.mode==="moto")&&dd<1.2&&Math.hypot(S.vel.x,S.vel.z)<2.4){
+        startNpcRide(npc);pose=npc.rideKind==="moto"?"idle":"sit";bobY=npc.rideKind==="moto"?0.42:0.12;
       }
     }else if(dialog.open&&dialog.npc===npc){
       npc.heading+=clamp(angleDiff(Math.atan2(S.pos.x-npc.x,S.pos.z-npc.z),
@@ -697,10 +914,11 @@ function updateGuestNPCs(dt,t){
       npc.phase+=moved*3.4;
       speedNow=moved/Math.max(dt,0.001);
       var st=npc.sceneState||"idle";
-      pose=st==="ride"||st==="rideRemote"?"sit":
+      pose=(st==="ride"||st==="rideRemote")?(npc.rideKind==="moto"?"idle":"sit"):
         st==="toCar"||st==="aside"||st==="play"?"run":
         st==="cross"?"walk":st==="greet"||st==="talk"?"chat":st;
       if(pose==="sit")bobY=0.12;
+      if((st==="ride"||st==="rideRemote")&&npc.rideKind==="moto")bobY=0.42;
       if(st==="swim")bobY=-0.58+Math.sin(t*1.7+npc.phase)*0.09;
       if(st==="scooter")bobY=0.18;
     }
@@ -713,6 +931,14 @@ function updateGuestNPCs(dt,t){
       npc.p.armL.rotation.x=-0.7;npc.p.armR.rotation.x=-0.7;
       npc.p.foreL.rotation.x=-0.35;npc.p.foreR.rotation.x=-0.35;
     }else posePerson(npc.p,pose,t,npc.phase,speedNow);
+    if(npc.rideKind==="moto"&&(npc===npcPassenger||npc.sceneState==="ride"||npc.sceneState==="rideRemote")){
+      npc.p.hips.position.y=0.58;
+      npc.p.legL.rotation.x=-1.12;npc.p.legR.rotation.x=-1.12;
+      npc.p.shinL.rotation.x=1.2;npc.p.shinR.rotation.x=1.2;
+      npc.p.armL.rotation.x=-0.72;npc.p.armR.rotation.x=-0.72;
+      npc.p.foreL.rotation.x=-0.55;npc.p.foreR.rotation.x=-0.55;
+      npc.p.body.rotation.x=0.18;
+    }
     if(npc.vehicle){
       npc.vehicle.position.set(npc.x,0,npc.z);
       npc.vehicle.rotation.y=npc.heading;
@@ -721,18 +947,12 @@ function updateGuestNPCs(dt,t){
 }
 
 function mpNames(){
-  var names=[];
-  if(cfg.name)names.push(cfg.name);
-  Object.keys(MP.presence).forEach(function(id){
-    if(id===MP.id)return;
-    var n=MP.presence[id].name;
-    if(n&&names.indexOf(n)<0)names.push(n);
-  });
+  /* todos os nomes, mesmo repetidos: sala de até 5, lista completa */
+  var names=mpMembers().map(function(m){return m.name;});
   Object.keys(MP.remotes).forEach(function(id){
-    var n=MP.remotes[id].name;
-    if(n&&names.indexOf(n)<0)names.push(n);
+    if(!MP.presence[id])names.push(MP.remotes[id].name||"Jogador");
   });
-  return names;
+  return names.slice(0,MP_MAX_PLAYERS);
 }
 function mpUpdateChip(){
   var chip=$("mpChip");
@@ -742,7 +962,7 @@ function mpUpdateChip(){
   chip.className="hud plate"+(MP.joined
     ?(mpNames().length>1?"":" wait"):" off");
   var who=mpEscape(mpNames().join(" + "));
-  chip.innerHTML="<span class=\"dot\"></span>Sala "+MP.code+
+  chip.innerHTML="<span class=\"dot\"></span>Sala "+MP.code+" · "+mpNames().length+"/"+MP_MAX_PLAYERS+
     "<small>"+(MP.joined
       ?(who||"conectado")+(mpNames().length>1?"":" · esperando entrar…")
       :"reconectando…")+"</small>";
@@ -756,7 +976,7 @@ function mpUpdateRoomInfo(){
       info.innerHTML="<p>Você está na sala</p><div class=\"mpCodeBig\">"+MP.code+"</div>"+
         "<p>"+(MP.joined
           ?(mpNames().length>1?"Na sala: <b>"+who+"</b>. Vocês já se veem na Barra."
-            :"Esperando a outra pessoa entrar com esse código pelo link do jogo.")
+            :"Esperando entrar gente com esse código pelo link do jogo (até "+MP_MAX_PLAYERS+" pessoas).")
           :"Reconectando… o jogo continua, a sala volta sozinha.")+"</p>";
     }else{
       info.innerHTML="<p>Você está jogando sozinho. Cria uma sala e manda o código,"+
@@ -779,10 +999,14 @@ function mpCopyCode(){
     });
   }else toast("Código da sala: "+MP.code);
 }
-function mpLeaveRoom(){
+function mpLeaveRoom(reason){
   if(!MP.code)return;
-  if(S.mode==="passenger"){
-    toast("Você saiu da sala e assumiu o volante pra seguir o passeio.");
+  if(S.mode==="passenger"&&S.passengerKind==="moto"){
+    placeBeside(S.pos.x,S.pos.z,S.heading,1.25);
+    S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
+    clearAllInput();updateModeUI();snapChaseCamera();
+  }else if(S.mode==="passenger"){
+    if(!reason)toast("Você saiu da sala e assumiu o volante pra seguir o passeio.");
     assumeWheel();
   }
   mpClearGhosts();MP.lastSceneAt=0;
@@ -801,9 +1025,9 @@ function mpLeaveRoom(){
   MP.everJoined=false;
   $("btnChat").classList.add("hidden");
   mpCloseChat();
-  mpStatus("Você saiu da sala. Dá pra jogar sozinho ou entrar de novo quando quiser.");
+  mpStatus(reason||"Você saiu da sala. Dá pra jogar sozinho ou entrar de novo quando quiser.");
   mpUpdateChip();mpUpdateRoomInfo();
-  toast("Você saiu da sala. O passeio continua sozinho.");
+  toast(reason||"Você saiu da sala. O passeio continua sozinho.");
 }
 /* conversa da sala: barra fina + balãozinho na cabeça de quem fala */
 function mpOpenChat(){
@@ -952,7 +1176,7 @@ runBuildStep();
 window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
   toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
   stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
-  drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  build:"2026-12-21-garupa-sala5-perf",MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
   setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
   seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
   enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
