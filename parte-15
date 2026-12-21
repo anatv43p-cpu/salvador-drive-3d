@@ -1,4 +1,4 @@
-th,margin,window.innerWidth-margin)+"px";
+argin,window.innerWidth-margin)+"px";
   el.style.top=clamp((-v.y*0.5+0.5)*window.innerHeight,54,window.innerHeight-30)+"px";
   return true;
 }
@@ -2207,4 +2207,4 @@ requestAnimationFrame(frame);
 runBuildStep();
 /* estado exposto p/ conferência automatizada */
 window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
-  toggleCamera:toggleCamera,setQuality:
+  toggleCamera:toggleCamera,setQuality:setQ

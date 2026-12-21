@@ -1,5 +1,4 @@
-.
-     Linha amarela no meio separa os sentidos, setas no chão mostram
+   Linha amarela no meio separa os sentidos, setas no chão mostram
      a mão certa e a faixa branca é onde para no semáforo. */
   var centerMat=new THREE.MeshBasicMaterial({color:0xffc93c});
   [[480,0,2],[400,35,MID_Z],[420,35,-87.5]].forEach(function(cl){
@@ -2145,4 +2144,4 @@ function buildPoliceCar(){
   [-1,1].forEach(function(s){
     box(0.06,0.34,3.4,stripe,s*0.94,0.78,0,g,false);
     var sign=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.42),
-      new THREE.MeshBasicMaterial({map:s
+      new THREE.MeshBasicMaterial({map:signT

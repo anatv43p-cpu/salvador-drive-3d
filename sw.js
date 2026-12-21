@@ -1,6 +1,6 @@
 const BUILD = "2026-12-21-ilha-da-baia-sons-pwa";
 const CACHE = "salvador-drive-3d-" + BUILD;
-const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)));
 });
