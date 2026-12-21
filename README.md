@@ -1,0 +1,11 @@
+# Salvador Drive 3D
+
+Jogo 3D de dirigir e passear pela Barra, Salvador: Farol da Barra, Porto da Barra, orla, praia, gente viva, descer do carro, conversar, pegar moto/patinete/carro.
+
+## Como publicar
+1. Este repositório no GitHub.
+2. Vercel: importar o repositório, deploy automático a cada atualização.
+3. Supabase: rodar `supabase-schema.sql` no SQL Editor para o multiplayer em tempo real.
+
+## Atualizações
+Tudo que atualizar no Space do jogo é exportado, enviado para este repositório e a Vercel faz deploy automático.
