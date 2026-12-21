@@ -1,4 +1,251 @@
-argin,window.innerWidth-margin)+"px";
+("hidden");
+  voiceSyncPeers();
+  if(first){
+    mpStatus(MP.created
+      ?"Sala "+MP.code+" criada! Manda o código pra outra pessoa entrar pelo link do jogo."
+      :"Você entrou na sala "+MP.code+".");
+    if(!S.started){
+      startGame(steerChosen?cfg.steer:"touch");
+    }
+    toast(MP.created
+      ?"Sala "+MP.code+" criada! Manda esse código pra Érica entrar pelo link. Toque no selo da sala p/ copiar."
+      :"Você entrou na sala "+MP.code+". No minimapa cada pessoa tem setinha colorida com nome; toca no nome no topo p/ traçar rota até ela.");
+    if(S.paused)togglePause(false);
+  }else{
+    mpStatus("De volta à sala "+MP.code+".");
+    toast("Reconectou na sala "+MP.code+".");
+  }
+}
+function mpPresenceMeta(entry){
+  if(entry&&entry.metas&&entry.metas[0])return entry.metas[0];
+  return {};
+}
+function mpMembers(){
+  var list=Object.keys(MP.presence).map(function(id){
+    var m=MP.presence[id]||{};
+    return{id:id,name:m.name||"Jogador",joinedAt:m.joinedAt||0,host:!!m.host};
+  });
+  if(!list.some(function(m){return m.id===MP.id;}))
+    list.push({id:MP.id,name:cfg.name||"Jogador",joinedAt:MP.joinedAt,host:!!MP.created});
+  list.sort(function(a,b){return (a.joinedAt-b.joinedAt)||(a.id<b.id?-1:1);});
+  return list;
+}
+function mpCheckRoomFull(){
+  var members=mpMembers();
+  var rank=-1;
+  members.forEach(function(m,i){if(m.id===MP.id)rank=i;});
+  if(rank>=MP_MAX_PLAYERS){
+    mpLeaveRoom("Sala cheia: já tem "+MP_MAX_PLAYERS+" pessoas. Pede outro código ou espera alguém sair.");
+    return true;
+  }
+  return false;
+}
+function mpMaybePromoteHost(){
+  if(MP.created||!MP.joined)return;
+  var members=mpMembers();
+  if(members.some(function(m){return m.host&&m.id!==MP.id;}))return;
+  if(members.length&&members[0].id===MP.id){
+    MP.created=true;mpTrackPresence();
+    toast("Quem criou a sala saiu — você virou a fonte da cena pra sala continuar igual pra todo mundo.");
+  }
+}
+function mpOnPresenceState(state){
+  MP.presence={};
+  Object.keys(state).forEach(function(id){
+    MP.presence[id]=mpPresenceMeta(state[id]);
+  });
+  /* entrou numa sala que já tinha gente e ainda está no ponto de
+     partida: nasce do lado, não dentro do carro da outra pessoa */
+  if(!MP.spawnChecked){
+    MP.spawnChecked=true;
+    var others=Object.keys(MP.presence).filter(function(id){return id!==MP.id;});
+    if(others.length&&S.mode==="car"&&S.speedKmh<1&&
+       Math.abs(S.pos.x+126)<3&&Math.abs(S.pos.z+2.5)<3){
+      S.pos.x+=8;S.parkedCar.x+=8;
+      syncCarMesh(0);
+      if(cfg.camera==="chase")snapChaseCamera();
+    }
+  }
+  if(mpCheckRoomFull())return;
+  mpUpdateChip();mpUpdateRoomInfo();voiceSyncPeers();
+}
+function mpOnPresenceDiff(diff){
+  var joins=diff.joins||{},leaves=diff.leaves||{};
+  Object.keys(joins).forEach(function(id){
+    var meta=mpPresenceMeta(joins[id]);
+    var isNew=!MP.presence[id];
+    MP.presence[id]=meta;
+    if(id!==MP.id&&isNew&&MP.everJoined){
+      toast((meta.name||"Alguém")+" entrou na sala "+MP.code+"!");
+      mpSendPos(true);
+    }
+  });
+  Object.keys(leaves).forEach(function(id){
+    var meta=MP.presence[id]||mpPresenceMeta(leaves[id]);
+    delete MP.presence[id];
+    if(id!==MP.id)mpRemoveRemote(id,true,meta.name);
+  });
+  if(mpCheckRoomFull())return;
+  mpMaybePromoteHost();
+  mpUpdateChip();mpUpdateRoomInfo();voiceSyncPeers();
+}
+function mpPayload(){
+  var r2=function(v){return Math.round(v*100)/100;};
+  return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
+    m:S.mode,se:S.seated?1:0,
+    x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
+    vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
+    fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),
+    car:cfg.car,col:cfg.color,
+    px:r2(S.parkedCar.x),pz:r2(S.parkedCar.z),ph:r2(S.parkedCar.heading),
+    seat:S.mode==="passenger"?S.passengerHost:null,pk:S.mode==="passenger"?S.passengerKind:null,
+    ves:(S.mode==="boat"||S.mode==="jetski")&&S.ride?S.ride.id:null,
+    shared:S.sharedHost||null,
+    occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
+      (typeof npcComing!=="undefined"&&npcComing)||
+      (typeof remotePassengerInMyCar==="function"&&remotePassengerInMyCar()))?1:0,
+    cr:Math.round((S.roll||0)*100)/100,cp:Math.round((S.pitch||0)*100)/100,
+    cy:Math.round(((S.airY||0)-(S.sink||0))*100)/100,
+    ride:(S.mode==="foot"&&MP.lastRide)?MP.lastRide:null};
+}
+function mpSendPos(force){
+  if(!MP.joined)return;
+  var d=mpPayload();
+  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
+    d.seat,d.pk,d.ves,d.shared,d.occ,d.cr,d.cp,d.cy]);
+  var now=performance.now();
+  if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
+  MP.lastSig=sig;MP.lastSentAt=now;
+  mpBroadcast("pos",d);
+}
+function mpEnsureRemote(d){
+  var r=MP.remotes[d.i];
+  if(r)return r;
+  if(Object.keys(MP.remotes).length>=MP_MAX_PLAYERS-1)return null; /* sala até 5 no total */
+  r={id:d.i,name:d.n||"Jogador",gender:d.g||"m",outfit:d.o||"praia",
+    mode:d.m||"foot",seated:!!d.se,
+    x:d.x||0,z:d.z||0,heading:d.h||0,tx:d.x||0,tz:d.z||0,th:d.h||0,
+    vx:0,vz:0,fs:0,wp:0,st:0,car:d.car||0,col:d.col||0,
+    px:d.px||0,pz:d.pz||0,ph:d.ph||0,ride:d.ride||null,
+    seatHost:d.seat||null,seatKind:d.pk||null,vesselId:d.ves||null,sharedHost:d.shared||null,occ:!!d.occ,
+    crashRoll:d.cr||0,crashPitch:d.cp||0,crashY:d.cy||0,
+    person:null,carBuilt:null,motoBuilt:null,scooterBuilt:null,
+    lastSeen:performance.now(),bubbleUntil:0};
+  var labels=$("mpLabels");
+  r.nameEl=document.createElement("div");
+  r.nameEl.className="mpName";r.nameEl.textContent=r.name;
+  labels.appendChild(r.nameEl);
+  r.bubbleEl=document.createElement("div");
+  r.bubbleEl.className="mpBubble";
+  labels.appendChild(r.bubbleEl);
+  mpRebuildRemotePerson(r);
+  mpRebuildRemoteCar(r);
+  r.motoBuilt=buildMoto(0xd7263d);scene.add(r.motoBuilt.group);
+  r.scooterBuilt=buildScooter(0x2a9d8f);scene.add(r.scooterBuilt.group);
+  MP.remotes[d.i]=r;
+  mpUpdateChip();mpUpdateRoomInfo();
+  return r;
+}
+function mpRebuildRemotePerson(r){
+  if(r.person)scene.remove(r.person.group);
+  r.person=makePlayerPerson(r.gender,r.outfit);
+  r.person.group.visible=true;
+  if(r.person.detail)r.person.detail.visible=true;
+  scene.add(r.person.group);
+}
+function mpRebuildRemoteCar(r){
+  if(r.carBuilt)scene.remove(r.carBuilt.group);
+  var spec=CARS[clamp(r.car|0,0,CARS.length-1)];
+  var color=COLORS[clamp(r.col|0,0,COLORS.length-1)];
+  r.carBuilt=buildCar(spec,color,false);
+  scene.add(r.carBuilt.group);
+}
+function mpApplyPos(d){
+  if(!d||!d.i||d.i===MP.id)return;
+  var r=mpEnsureRemote(d);
+  if(!r)return;
+  var appearanceChanged=(r.gender!==(d.g||"m")||r.outfit!==(d.o||"praia"));
+  var carChanged=(r.car!==(d.car||0)||r.col!==(d.col||0));
+  r.name=d.n||r.name;r.gender=d.g||"m";r.outfit=d.o||"praia";
+  r.mode=d.m||"foot";r.seated=!!d.se;
+  r.tx=d.x||0;r.tz=d.z||0;r.th=d.h||0;
+  r.vx=d.vx||0;r.vz=d.vz||0;r.fs=d.fs||0;r.wp=d.wp||0;r.st=d.st||0;
+  r.car=d.car||0;r.col=d.col||0;
+  var wasPassengerMine=r.mode==="passenger"&&r.seatHost===MP.id;
+  var wasDrivingMine=r.mode==="car"&&r.sharedHost===MP.id;
+  r.px=d.px||0;r.pz=d.pz||0;r.ph=d.ph||0;r.ride=d.ride||null;
+  r.seatHost=d.seat||null;r.seatKind=d.pk||r.seatKind||null;r.vesselId=d.ves||null;
+  r.sharedHost=d.shared||null;r.occ=!!d.occ;
+  r.crashRoll=d.cr||0;r.crashPitch=d.cp||0;r.crashY=d.cy||0;
+  r.lastSeen=performance.now();
+  if(!wasPassengerMine&&r.mode==="passenger"&&r.seatHost===MP.id)
+    toast(r.seatKind==="moto"?r.name+" subiu na tua garupa! Você pilota.":r.name+" entrou no teu banco do carona! Quem entrou primeiro dirige: você.");
+  if(!wasDrivingMine&&r.mode==="car"&&r.sharedHost===MP.id)
+    toast(r.name+" entrou primeiro e tá dirigindo teu carro. Chega perto pra ir de carona.");
+  /* devolveu meu carro parado: ele reaparece onde foi deixado */
+  if(r.mode!=="car"&&r.sharedHost===MP.id&&S.mode!=="car"&&S.mode!=="passenger"){
+    if(Math.abs(S.parkedCar.x-r.px)>0.2||Math.abs(S.parkedCar.z-r.pz)>0.2){
+      S.parkedCar={x:r.px,z:r.pz,heading:r.ph};
+      syncCarMesh(0);
+    }
+  }
+  if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
+  if(appearanceChanged)mpRebuildRemotePerson(r);
+  if(carChanged)mpRebuildRemoteCar(r);
+  /* teleporte grande (entrou, voltou à rua): encaixa sem deslizar */
+  if(Math.hypot(r.tx-r.x,r.tz-r.z)>28){r.x=r.tx;r.z=r.tz;r.heading=r.th;}
+}
+function mpRemoveRemote(id,announce,nameHint){
+  var r=MP.remotes[id];
+  if(!r)return;
+  if(S.mode==="passenger"&&S.passengerHost===id){
+    if(S.passengerKind==="moto"||S.passengerKind==="jetski"||S.passengerKind==="boat"){
+      placeBeside(S.pos.x,S.pos.z,S.heading,1.25);
+      S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
+      clearAllInput();updateModeUI();snapChaseCamera();
+      toast("O piloto saiu da sala — você desceu da garupa.");
+    }else{
+      toast("O motorista saiu da sala — você assumiu o volante pra não ficar a pé.");
+      assumeWheel();
+    }
+  }
+  npcs.forEach(function(npc){
+    if(npc.state==="rideRemote"&&npc.rideHost===id){
+      npc.state="idle";npc.rideHost=null;npc.home={x:npc.x,z:npc.z};
+    }
+  });
+  var name=nameHint||r.name;
+  if(r.person)scene.remove(r.person.group);
+  if(r.carBuilt)scene.remove(r.carBuilt.group);
+  if(r.motoBuilt)scene.remove(r.motoBuilt.group);
+  if(r.scooterBuilt)scene.remove(r.scooterBuilt.group);
+  if(r.nameEl&&r.nameEl.parentNode)r.nameEl.parentNode.removeChild(r.nameEl);
+  if(r.bubbleEl&&r.bubbleEl.parentNode)r.bubbleEl.parentNode.removeChild(r.bubbleEl);
+  delete MP.remotes[id];
+  if(routeTargetId===id){routeTargetId=null;routeArrivedId=null;}
+  if(typeof voiceClosePeer==="function")voiceClosePeer(id);
+  if(announce&&MP.code)toast(name+" saiu da sala.");
+  mpUpdateChip();mpUpdateRoomInfo();
+}
+function mpOnChat(d){
+  if(!d||!d.text)return;
+  var r=MP.remotes[d.i];
+  if(!r){toast((d.n||"Alguém")+": "+String(d.text).slice(0,80));return;}
+  r.name=d.n||r.name;
+  r.bubbleEl.innerHTML="<b></b><br><span></span>";
+  r.bubbleEl.querySelector("b").textContent=r.name;
+  r.bubbleEl.querySelector("span").textContent=String(d.text).slice(0,120);
+  r.bubbleEl.style.display="block";
+  r.bubbleUntil=performance.now()+5200;
+  var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
+  if(dist>35)toast(r.name+": "+String(d.text).slice(0,80));
+}
+function mpPlace(el,x,y,z,margin){
+  var v=new THREE.Vector3(x,y,z);
+  v.project(camera);
+  if(v.z>1||v.x<-1.05||v.x>1.05||v.y<-1.05||v.y>1.05){el.style.display="none";return false;}
+  el.style.display="block";
+  el.style.left=clamp((v.x*0.5+0.5)*window.innerWidth,margin,window.innerWidth-margin)+"px";
   el.style.top=clamp((-v.y*0.5+0.5)*window.innerHeight,54,window.innerHeight-30)+"px";
   return true;
 }
@@ -1965,246 +2212,4 @@ function updateCarWater(dt){
     S.waterT=(S.waterT||0)+dt;
     var sinkTarget=clamp((depth-0.4)/9,0,1)*1.35;
     S.sink=lerp(S.sink||0,sinkTarget,Math.min(1,dt*(depth>5?0.34:0.16)));
-    S.vel.x*=Math.exp(-dt*(0.55+depth*0.09));
-    S.vel.z*=Math.exp(-dt*(0.55+depth*0.09));
-    if(!S.waterWarned){
-      S.waterWarned=true;
-      toast("Entrou no mar! A água segura o carro e ele começa a afundar. Volta de ré pra areia ou desce e nada.");
-    }
-    if(S.sink>0.62&&!S.engineDead){
-      S.engineDead=true;
-      toast("O motor apagou na água. Desce e nada pra praia — o resgate devolve o carro pra rua.");
-    }
-    if(S.engineDead||depth>13||S.sink>1.08){
-      ejectFromSinkingVehicle();
-      return;
-    }
-  }else{
-    S.waterT=0;S.waterWarned=false;
-    if(depth<-2){S.sink=lerp(S.sink||0,0,Math.min(1,dt*1.4));S.engineDead=false;}
-  }
-  if((S.sink||0)>0.02){
-    var t=performance.now()/1000;
-    S.pos.y=-(S.sink||0)+Math.sin(t*1.5)*0.045;
-    S.roll=lerp(S.roll||0,Math.sin(t*1.15)*0.045*(S.sink||0),Math.min(1,dt*3));
-    S.pitch=lerp(S.pitch||0,0.05*(S.sink||0),Math.min(1,dt*3));
-  }
-}
-function ejectFromSinkingVehicle(){
-  var wasMode=S.mode,ride=S.ride;
-  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-  if(wasMode==="car"){
-    S.parkedCar={x:S.pos.x,z:S.pos.z,heading:S.heading};
-    placeBeside(S.pos.x,S.pos.z,S.heading,2.5);
-    /* resgate: carro volta p/ orla depois de alguns segundos */
-    setTimeout(function(){
-      if(S.mode!=="car"){
-        var rx=clamp(S.parkedCar.x,-170,760);
-        S.parkedCar={x:rx,z:-2.5,heading:-Math.PI/2};
-        syncCarMesh(0);
-        toast("Resgate feito: teu carro foi rebocado de volta pra orla.");
-      }
-    },6500);
-  }else if(ride){
-    ride.x=ride.homeX||ride.x;ride.z=ride.homeZ||ride.z;ride.heading=ride.homeH||ride.heading;
-    placeBeside(S.pos.x,S.pos.z,S.heading,1.5);
-    toast("Você saiu nadando. A moto/patinete foi resgatado pra beira da praia.");
-  }
-  S.mode="foot";S.ride=null;S.sink=0;S.engineDead=false;S.waterWarned=false;
-  S.roll=0;S.pitch=0;S.pos.y=0;S.gear=0;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncRideables(0);syncAvatar(0,performance.now()/1000);
-  toast("Você saiu do veículo afundando e tá nadando. Volta pra areia, pro píer ou pega a lancha/jetski.");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-}
-function updateExpansion(dt,t){
-  /* chunk longe some do desenho; colisor e rota continuam existindo */
-  var far=cfg.quality==="ultra"?560:cfg.quality==="high"?470:cfg.quality==="med"?390:300;
-  expansionChunks.forEach(function(c){
-    c.group.visible=Math.abs(S.pos.x-c.cx)<far;
-  });
-  if(islandDetail){
-    var islandDist=Math.hypot(S.pos.x-ISLAND.x,S.pos.z-ISLAND.z);
-    var detailFar=cfg.quality==="ultra"?620:cfg.quality==="high"?540:cfg.quality==="med"?470:390;
-    islandDetail.visible=islandDist<detailFar;
-  }
-  islandBoats.forEach(function(b){
-    b.g.position.y=0.08+Math.sin(t*1.15+b.phase)*0.1;
-    b.g.rotation.z=Math.sin(t*0.9+b.phase)*0.045;
-  });
-  syncVessels(dt,t);
-}
-
-/* ============ montagem progressiva ============ */
-var buildSteps=[
-  ["Mar, praia e calçadão…",buildGroundAndSea],
-  ["Avenida da orla e ruas transversais…",buildRoads],
-  ["Prédios e comércio da Barra…",buildBuildings],
-  ["Farol da Barra e Forte de Santo Antônio…",buildLighthouse],
-  ["Porto da Barra, palmeiras e postes…",buildBeachAndPalms],
-  ["Carros parados e horizonte da baía…",function(){buildParkedCars();buildBackdrop();}],
-  ["Ondina, Rio Vermelho e sinalização…",buildExpansion],
-  ["Píer, lancha e jet ski…",buildPierAndVessels],
-  ["Ilha da Baía, mata e trilha…",buildIsland],
-  ["Trânsito, semáforos e faixas de pedestre…",function(){buildTrafficLights();buildTraffic();}],
-  ["Pessoas, moto e patinete elétrico…",buildPeopleAndRideables],
-  ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
-];
-var stepIdx=0;
-function runBuildStep(){
-  if(stepIdx>=buildSteps.length){
-    $("loadMsg").textContent="Barra, Ondina, Rio Vermelho e Ilha da Baía prontos. Dirige, anda a pé ou atravessa de lancha/jet ski até a ilha.";
-    $("loadFill").style.width="100%";
-    setTimeout(function(){
-      $("loadBar").classList.add("hidden");
-      $("loadMsg").classList.add("hidden");
-      $("startBody").classList.remove("hidden");
-    },250);
-    drawMinimap();
-    return;
-  }
-  var step=buildSteps[stepIdx];
-  $("loadMsg").textContent=step[0];
-  $("loadFill").style.width=Math.round(stepIdx/buildSteps.length*100)+"%";
-  requestAnimationFrame(function(){
-    step[1]();stepIdx++;
-    setTimeout(runBuildStep,30);
-  });
-}
-/* ============ PWA instalável + tela cheia + áudio no toque ============ */
-var deferredInstallPrompt=null,pwaReloading=false;
-function isStandaloneApp(){
-  return window.matchMedia("(display-mode: standalone)").matches||
-    window.navigator.standalone===true;
-}
-function isIOSDevice(){
-  var ua=(navigator.userAgent||"").toLowerCase();
-  return /iphone|ipad|ipod/.test(ua)||
-    (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-}
-function pwaHintText(){
-  if(isStandaloneApp())return "App instalado: abre em tela cheia e o jogo solo funciona offline depois do primeiro carregamento.";
-  if(isIOSDevice())return "No iPhone/iPad: toca em Compartilhar no Safari e depois em “Adicionar à Tela de Início”. A Apple não mostra botão automático de instalar.";
-  if(deferredInstallPrompt)return "Dá pra instalar como app, sem loja: toca em INSTALAR APP.";
-  return "Se o navegador liberar, o botão INSTALAR APP aparece aqui. Também dá pra usar o menu do navegador: “Instalar app” ou “Adicionar à tela inicial”.";
-}
-function refreshPwaUI(){
-  ["btnInstall0","btnInstall"].forEach(function(id){
-    var b=$(id);if(b)b.classList.toggle("hidden",!deferredInstallPrompt||isStandaloneApp());
-  });
-  ["pwaHint0","pwaHint"].forEach(function(id){
-    var el=$(id);if(el)el.textContent=pwaHintText();
-  });
-}
-window.addEventListener("beforeinstallprompt",function(e){
-  e.preventDefault();deferredInstallPrompt=e;refreshPwaUI();
-});
-window.addEventListener("appinstalled",function(){
-  deferredInstallPrompt=null;refreshPwaUI();
-  toast("Salvador Drive 3D instalado. Abre pelo ícone na tela inicial.");
-});
-function installApp(){
-  if(!deferredInstallPrompt){
-    toast(isIOSDevice()
-      ?"No Safari: Compartilhar → Adicionar à Tela de Início."
-      :"Usa o menu do navegador: Instalar app / Adicionar à tela inicial.");
-    return;
-  }
-  deferredInstallPrompt.prompt();
-  deferredInstallPrompt.userChoice.then(function(choice){
-    if(choice&&choice.outcome==="accepted")toast("Instalando o Salvador Drive 3D…");
-    deferredInstallPrompt=null;refreshPwaUI();
-  }).catch(function(){});
-}
-function toggleFullscreen(){
-  var el=document.documentElement;
-  var active=document.fullscreenElement||document.webkitFullscreenElement;
-  try{
-    if(active){
-      if(document.exitFullscreen)document.exitFullscreen();
-      else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
-    }else if(el.requestFullscreen){
-      var p=el.requestFullscreen();if(p&&p.catch)p.catch(function(){
-        toast("O navegador não liberou tela cheia aqui. Instala o app ou gira o aparelho.");
-      });
-    }else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
-    else toast(isIOSDevice()
-      ?"No iPhone, instala pela Tela de Início p/ abrir sem a barra do Safari."
-      :"Tela cheia não é suportada neste navegador.");
-  }catch(e){
-    toast("Tela cheia não liberada neste navegador.");
-  }
-  setTimeout(resize,180);
-}
-["btnInstall0","btnInstall"].forEach(function(id){
-  var b=$(id);if(b)b.addEventListener("click",installApp);
-});
-["btnFullscreen0","btnFullscreen"].forEach(function(id){
-  var b=$(id);if(b)b.addEventListener("click",toggleFullscreen);
-});
-refreshPwaUI();
-if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  window.addEventListener("load",function(){
-    navigator.serviceWorker.register("sw.js").then(function(reg){
-      function offerUpdate(worker){
-        if(!worker)return;
-        toast("Nova versão do Salvador Drive 3D pronta. Atualizar não apaga ajustes nem código da sala.",
-          "Atualizar agora",function(){
-            saveSettings();
-            worker.postMessage({type:"SKIP_WAITING"});
-          });
-      }
-      if(reg.waiting&&navigator.serviceWorker.controller)offerUpdate(reg.waiting);
-      reg.addEventListener("updatefound",function(){
-        var worker=reg.installing;if(!worker)return;
-        worker.addEventListener("statechange",function(){
-          if(worker.state==="installed"&&navigator.serviceWorker.controller)offerUpdate(worker);
-        });
-      });
-      setInterval(function(){reg.update().catch(function(){});},30*60*1000);
-    }).catch(function(){});
-  });
-  navigator.serviceWorker.addEventListener("controllerchange",function(){
-    if(pwaReloading)return;pwaReloading=true;saveSettings();location.reload();
-  });
-}
-window.addEventListener("offline",function(){
-  toast("Sem internet: jogo solo continua do cache; sala e voz esperam a conexão voltar.");
-});
-window.addEventListener("online",function(){
-  toast("Internet voltou. Sala e voz podem reconectar.");
-  if(typeof MP!=="undefined"&&MP.code&&!MP.joined&&!MP.manualClose)
-    mpConnect(MP.code,MP.created,true);
-});
-/* iOS/Android só liberam áudio depois de toque: destrava no primeiro */
-document.addEventListener("pointerdown",function(){
-  if(cfg.sound)initAudio();
-  if(AC&&AC.state==="suspended")AC.resume();
-  if(typeof VOICE!=="undefined"&&VOICE.audioCtx&&VOICE.audioCtx.state==="suspended")
-    VOICE.audioCtx.resume();
-},{passive:true});
-document.addEventListener("visibilitychange",function(){
-  if(!document.hidden){
-    resize();
-    if(AC&&AC.state==="suspended"&&cfg.sound)AC.resume();
-  }
-});
-detectQualitySuggestion();
-applyQuality();
-resize();
-refreshOptions();
-(function(){
-  var txt="Teu aparelho parece nível "+QUALITY[qualitySuggested].label+
-    " ("+qualitySuggestReason+") — já deixei nesse nível, troca na pausa quando quiser.";
-  if(cfg.name){$("mpName").value=cfg.name;$("mpName2").value=cfg.name;}
-  if(cfg.roomCode){$("mpCode").value=cfg.roomCode;$("mpCode2").value=cfg.roomCode;}
-  var a=$("qualitySuggest");if(a)a.textContent=txt;
-  var b=$("qualityHint");if(b)b.textContent=txt+
-    " Simples p/ aparelho fraco, Médio equilibrado, Alto e Ultra p/ aparelho forte/topo. Escolha manual vence a detecção.";
-})();
-drawMinimap();
-requestAnimationFrame(frame);
-runBuildStep();
-/* estado exposto p/ conferência automatizada */
-window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
-  toggleCamera:toggleCamera,setQuality:setQ
+    S.vel.x*=Math.exp(-dt*(0.55+depth*0.09

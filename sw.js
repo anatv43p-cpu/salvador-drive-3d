@@ -1,4 +1,4 @@
-const BUILD = "2026-12-21-ilha-da-baia-sons-pwa";
+const BUILD = "2026-12-21-sons-procedurais-v2";
 const CACHE = "salvador-drive-3d-" + BUILD;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {

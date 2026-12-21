@@ -1,4 +1,4 @@
-   Linha amarela no meio separa os sentidos, setas no chão mostram
+ Linha amarela no meio separa os sentidos, setas no chão mostram
      a mão certa e a faixa branca é onde para no semáforo. */
   var centerMat=new THREE.MeshBasicMaterial({color:0xffc93c});
   [[480,0,2],[400,35,MID_Z],[420,35,-87.5]].forEach(function(cl){
@@ -1742,19 +1742,40 @@ function setTrafficQuality(){
     c.active=i<n||!!c.keepActive;c.group.visible=c.active;
   });
 }
-function honk(dist,long){
-  if(!AC||!cfg.sound)return;
+function honk(dist,long,mode){
+  if(!AC||!cfg.sound||S.paused)return;
+  mode=mode||S.mode;
   var t=AC.currentTime;
-  var vol=clamp(0.16-dist*0.004,0.015,0.16);
-  [370,440].forEach(function(fr){
+  var fall=clamp(1-(dist||0)/72,0.08,1);
+  var spec={
+    car:{freqs:[392,494],vol:0.14,dur:long?0.62:0.34,type:"square"},
+    suv:{freqs:[349,440],vol:0.15,dur:long?0.62:0.34,type:"square"},
+    moto:{freqs:[587],vol:0.11,dur:long?0.5:0.27,type:"square"},
+    scooter:{freqs:[880],vol:0.07,dur:0.2,type:"sine"},
+    boat:{freqs:[196,247],vol:0.17,dur:long?0.95:0.55,type:"triangle"},
+    jetski:{freqs:[659],vol:0.09,dur:0.24,type:"square"}
+  }[mode]||{freqs:[392,494],vol:0.14,dur:0.34,type:"square"};
+  spec.freqs.forEach(function(fr){
     var o=AC.createOscillator(),g=AC.createGain();
-    o.type="square";o.frequency.value=fr;
-    g.gain.setValueAtTime(0,t);
-    g.gain.linearRampToValueAtTime(vol,t+0.02);
-    g.gain.setValueAtTime(vol,t+(long?0.55:0.28));
-    g.gain.exponentialRampToValueAtTime(0.001,t+(long?0.7:0.42));
-    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.75);
+    o.type=spec.type;o.frequency.value=fr;
+    var vol=spec.vol*fall/spec.freqs.length;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+0.018);
+    g.gain.setValueAtTime(vol,t+spec.dur*0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+spec.dur);
+    o.connect(g);g.connect(audioMaster||AC.destination);
+    o.start(t);o.stop(t+spec.dur+0.03);
   });
+  if(mode==="boat"&&audioNoiseBuf){
+    var src=AC.createBufferSource();src.buffer=audioNoiseBuf;src.loop=true;
+    var flt=AC.createBiquadFilter();flt.type="bandpass";flt.frequency.value=430;flt.Q.value=1.4;
+    var ng=AC.createGain();
+    ng.gain.setValueAtTime(0.0001,t);
+    ng.gain.exponentialRampToValueAtTime(0.035*fall,t+0.05);
+    ng.gain.exponentialRampToValueAtTime(0.0001,t+spec.dur);
+    src.connect(flt);flt.connect(ng);ng.connect(audioMaster);
+    src.start(t);src.stop(t+spec.dur+0.03);
+  }
 }
 var fleeingPeople=[]; /* donos dos carros tomados: tentam recuperar */
 function ownerCarPose(){
@@ -2122,26 +2143,4 @@ function checkPlayerRedLight(t){
   if(inside&&inside.state==="red"&&speed>4&&
      (!redLightPrev||redLightPrev!==inside.key)&&redLightCd<=0){
     redLightCd=18;
-    reportInfraction("vermelho","furar o sinal vermelho",1,{severity:1});
-  }
-  redLightPrev=inside?inside.key:null;
-}
-/* ---- polícia: perseguição com emoção e abordagem a pé ----
-   A viatura corre atrás, tenta encostar/bater de leve e pode ser
-   empurrada. Encostar ou parar um pouco NÃO captura: só é pego se
-   der tempo do policial descer, se aproximar a pé e apontar e mandar
-   descer, com o jogador parado/preso. Acelerou antes, a perseguição
-   continua. Sem tiro, sem violência gráfica. */
-var policeCars=[];
-var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,sirenDist:999,phase:"",
-  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0,sinceInfraction:999,
-  noContactT:0,losing:false,reason:"",heat:0,reports:[],reportCd:{},
-  wrongWayT:0,wrongWayCd:0,patrolSpawnCd:0};
-function buildPoliceCar(){
-  var built=buildCar(CARS[1],0xf4f6f8,false);
-  var g=built.group;
-  var stripe=mat(0x1d4e89,0.4,0.2);
-  [-1,1].forEach(function(s){
-    box(0.06,0.34,3.4,stripe,s*0.94,0.78,0,g,false);
-    var sign=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.42),
-      new THREE.MeshBasicMaterial({map:signT
+    reportInfraction("vermelho","furar o sinal ve

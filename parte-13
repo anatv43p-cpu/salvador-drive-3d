@@ -1,4 +1,26 @@
-ex("POLÍCIA","#1d4e89","#ffffff")}));
+rmelho",1,{severity:1});
+  }
+  redLightPrev=inside?inside.key:null;
+}
+/* ---- polícia: perseguição com emoção e abordagem a pé ----
+   A viatura corre atrás, tenta encostar/bater de leve e pode ser
+   empurrada. Encostar ou parar um pouco NÃO captura: só é pego se
+   der tempo do policial descer, se aproximar a pé e apontar e mandar
+   descer, com o jogador parado/preso. Acelerou antes, a perseguição
+   continua. Sem tiro, sem violência gráfica. */
+var policeCars=[];
+var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,sirenDist:999,phase:"",
+  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0,sinceInfraction:999,
+  noContactT:0,losing:false,reason:"",heat:0,reports:[],reportCd:{},
+  wrongWayT:0,wrongWayCd:0,patrolSpawnCd:0};
+function buildPoliceCar(){
+  var built=buildCar(CARS[1],0xf4f6f8,false);
+  var g=built.group;
+  var stripe=mat(0x1d4e89,0.4,0.2);
+  [-1,1].forEach(function(s){
+    box(0.06,0.34,3.4,stripe,s*0.94,0.78,0,g,false);
+    var sign=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.42),
+      new THREE.MeshBasicMaterial({map:signTex("POLÍCIA","#1d4e89","#ffffff")}));
     sign.position.set(s*0.98,0.8,0);sign.rotation.y=s>0?Math.PI/2:-Math.PI/2;g.add(sign);
   });
   box(1.5,0.1,0.5,mat(0x1c2126,0.7),0,1.52,-0.1,g,false);
@@ -1970,34 +1992,4 @@ function sitDown(seat){
   S.seated=seat;
   S.pos.set(seat.x,0,seat.z);S.heading=seat.heading;
   S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
-  clearAllInput();snapChaseCamera();
-  syncAvatar(0,performance.now()/1000);
-  toast("Sentado "+seat.sub+". Toque LEVANTAR pra sair.");
-  lastActionLabel="";updateActionUI();
-}
-function standUp(){
-  if(!S.seated)return;
-  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  S.pos.x+=f.x*0.9;S.pos.z+=f.z*0.9; /* levanta p/ frente do assento */
-  S.seated=null;S.vel.set(0,0,0);S.footSpeed=0;
-  clearAllInput();snapChaseCamera();
-  syncAvatar(0,performance.now()/1000);
-  toast("De pé de novo. ANDAR anda, CORRER corre sozinho.");
-  lastActionLabel="";updateActionUI();
-}
-
-/* ---- carona entre jogadores: primeiro que entra dirige ---- */
-function myCarTakenByRemote(){
-  if(typeof MP==="undefined"||!MP||!MP.remotes)return null;
-  var found=null;
-  Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    if(r.mode==="car"&&r.sharedHost===MP.id)found=r;
-  });
-  return found;
-}
-function enterPassenger(r){
-  if(!r||["car","moto","boat","jetski"].indexOf(r.mode)<0)return;
-  var kind=r.mode;
-  var hostSpeed=Math.hypot(r.vx||0,r.vz||0);
-  if(hostSpeed>4.5){toast("O veí
+  clearAllInput()
