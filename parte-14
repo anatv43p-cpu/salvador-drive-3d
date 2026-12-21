@@ -1,4 +1,99 @@
-pe="square";engOsc2.frequency.value=31;
+.shinR.rotation.x=1.22-rec*0.6;
+    avatar.armL.rotation.x=-0.52;avatar.armR.rotation.x=-0.52;
+    avatar.foreL.rotation.x=-0.3;avatar.foreR.rotation.x=-0.3;
+    avatar.headG.rotation.x=rec*0.55; /* olhar p/ frente mesmo reclinado */
+  }else{
+    var depthA=typeof waterDepthAt==="function"?waterDepthAt(S.pos.x,S.pos.z):-99;
+    var wade=S.onPier?PIER.deckY+0.14:
+      depthA>1.2?-0.58+Math.sin(t*1.7)*0.07:
+      depthA>0?clamp(depthA/3,0,1)*-0.42:0;
+    avatar.group.position.set(S.pos.x,wade,S.pos.z);
+    avatar.group.rotation.y=S.heading;
+    avatar.group.rotation.z=0;
+    var moving=Math.abs(S.footSpeed)>0.25;
+    posePerson(avatar,depthA>1.2&&!S.onPier?"swim":
+      moving?(Math.abs(S.footSpeed)>3.2?"run":"walk"):"idle",
+      t,S.walkPhase,Math.abs(S.footSpeed));
+    if(S.footSpeed<-0.25){ /* andando de costas, pernas ao contrário */
+      avatar.legL.rotation.x*=-1;avatar.legR.rotation.x*=-1;
+    }
+  }
+  if(S.mode!=="passenger")
+    avatar.headG.rotation.y=clamp(S.steer,-1,1)*0.35;
+}
+function buildPeopleAndRideables(){
+  buildRideables();
+  buildNPCs();
+  spawnAvatar();
+}
+
+
+/* ---- rotinas por horário e lugar ---- */
+var societyTimer=0;
+function updateSociety(dt,t){
+  gameClock.minutes+=dt*0.5;               /* 1 minuto do jogo a cada 2 s */
+  if(gameClock.minutes>18.6*60)gameClock.minutes=9.5*60; /* vira p/ manhã seguinte */
+  societyTimer-=dt;
+  if(societyTimer<0){
+    societyTimer=4;
+    setTrafficQuality();                   /* trânsito muda com o horário */
+    var period=clockPeriod();
+    /* luz do dia acompanha o relógio: fim de tarde dourado na baía */
+    if(period==="fimdetarde"){sun.color.setHex(0xffd9a8);sun.intensity=2.35;}
+    else if(period==="entardecer"){sun.color.setHex(0xffb37a);sun.intensity=2.0;}
+    else{sun.color.setHex(0xfff2d8);sun.intensity=2.6;}
+    npcs.forEach(function(npc){
+      if(npc.state==="talk"||npc.state==="cross"||npc.state==="ride"||
+         npc.state==="toCar"||npc.state==="rideRemote"||npc.state==="hit")return;
+      var distP=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+      if(npc.role==="corredor"){
+        /* corre de manhã, caminha no resto do dia */
+        if(period==="manha"){npc.state="run";npc.speed=3.4;}
+        else if(npc.state==="run"){npc.state="walk";npc.speed=1.6;}
+      }
+      if(npc.role==="banhista"&&period==="entardecer"&&distP>40&&npc.state==="swim"){
+        npc.state="sit";                   /* saiu do mar p/ ver o pôr do sol */
+        npc.z=46;npc.home.z=46;
+      }
+      if(npc.role==="banhista"&&period==="manha"&&distP>40&&npc.state==="sit"){
+        npc.state="swim";npc.z=60;npc.home.z=60;
+      }
+    });
+  }
+  updateTraffic(dt,t);
+  checkPlayerRedLight(t);
+  parkedCars.forEach(function(c){updateVehicleCrash(c,dt);});
+  if(S.playing)updatePolice(dt,t);
+  if(dialog.open&&dialog.npc){
+    var dd=Math.hypot(S.pos.x-dialog.npc.x,S.pos.z-dialog.npc.z);
+    if(dd>8||S.mode!=="foot")closeDialog();
+  }
+}
+
+/* ============ som: cada veículo tem sua voz + ambiente da Barra ============
+   Hatch agudo e esperto, sedã grave e macio, SUV pesado, moto gritando
+   alto, patinete elétrico com assobio de motor elétrico. Ambiente:
+   mar lambendo a areia perto da praia, rua/trânsito perto da avenida,
+   sirene da polícia quando ela está atrás. Tudo sintetizado, sem arquivo. */
+var AC=null,engOsc=null,engOsc2=null,engGain=null,engGain2=null,engFilter=null,skidGain=null;
+var seaGain=null,streetGain=null,sirenOsc=null,sirenGain=null,lastEngProfile="";
+var ENG_PROFILES={
+  hatch:{type:"sawtooth",type2:"square",base:58,range:235,sub:0.42,filter:520,vol:1},
+  sedan:{type:"triangle",type2:"sawtooth",base:46,range:185,sub:0.6,filter:420,vol:0.95},
+  suv:{type:"square",type2:"sawtooth",base:40,range:165,sub:0.75,filter:360,vol:1.1},
+  moto:{type:"sawtooth",type2:"square",base:82,range:330,sub:0.3,filter:900,vol:0.9},
+  scooter:{type:"sine",type2:"triangle",base:300,range:520,sub:0.12,filter:2400,vol:0.5},
+  boat:{type:"triangle",type2:"sawtooth",base:52,range:190,sub:0.55,filter:620,vol:0.9},
+  jetski:{type:"sawtooth",type2:"square",base:96,range:360,sub:0.28,filter:1050,vol:0.85}
+};
+function initAudio(){
+  if(AC||!cfg.sound)return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    engFilter=AC.createBiquadFilter();engFilter.type="lowpass";engFilter.frequency.value=520;
+    engGain=AC.createGain();engGain.gain.value=0;
+    engOsc=AC.createOscillator();engOsc.type="sawtooth";engOsc.frequency.value=62;
+    engOsc2=AC.createOscillator();engOsc2.type="square";engOsc2.frequency.value=31;
     engGain2=AC.createGain();engGain2.gain.value=0.5;
     engOsc.connect(engFilter);engOsc2.connect(engGain2);engGain2.connect(engFilter);
     engFilter.connect(engGain);engGain.connect(AC.destination);
@@ -21,6 +116,17 @@ pe="square";engOsc2.frequency.value=31;
     sirenOsc.connect(sirenGain);sirenGain.connect(AC.destination);
     sirenOsc.start();
   }catch(e){AC=null;}
+}
+/* um único oscilador de sirene p/ o jogo todo; parar é zerar o ganho
+   na hora, sem loop fantasma tocando depois do despiste/pausa */
+function stopSiren(immediate){
+  if(!sirenGain||!AC)return;
+  var t=AC.currentTime;
+  try{
+    sirenGain.gain.cancelScheduledValues(t);
+    if(immediate)sirenGain.gain.setValueAtTime(0,t);
+    else sirenGain.gain.setTargetAtTime(0,t,0.08);
+  }catch(e){}
 }
 function updateAudio(){
   if(!AC)return;
@@ -61,12 +167,22 @@ function updateAudio(){
   });
   streetGain.gain.setTargetAtTime(
     cfg.sound&&S.started&&!S.paused?(roadNear*0.012+trafficNear*0.03):0,t,0.3);
-  /* sirene: dois tons alternando, volume pela distância da viatura */
-  if(wanted.stars>0&&cfg.sound&&!S.paused){
+  /* sirene: só viatura próxima perseguindo (local ou da sala), volume
+     pela distância e ZERO além de 68 m — sem volume mínimo eterno.
+     Policial a pé abordando e viatura desistindo não tocam sirene. */
+  var sirenDist=wanted.stars>0?wanted.sirenDist:999;
+  if(typeof remoteGhosts!=="undefined"){
+    remoteGhosts.police.forEach(function(g){
+      if(!g.car.group.visible||g.officer)return;
+      if(!g.lastAt||performance.now()-g.lastAt>4500)return;
+      sirenDist=Math.min(sirenDist,Math.hypot(S.pos.x-g.x,S.pos.z-g.z));
+    });
+  }
+  if(cfg.sound&&S.started&&S.playing&&!S.paused&&sirenDist<68){
     sirenOsc.frequency.setTargetAtTime(Math.sin(now*7)>0?940:700,t,0.03);
-    sirenGain.gain.setTargetAtTime(
-      clamp(0.075-wanted.nearestDist*0.0009,0.008,0.075),t,0.12);
-  }else sirenGain.gain.setTargetAtTime(0,t,0.12);
+    var sf=1-sirenDist/68;
+    sirenGain.gain.setTargetAtTime(0.075*Math.pow(sf,1.35),t,0.12);
+  }else stopSiren(!cfg.sound||S.paused||wanted.stars<=0);
 }
 function thud(impact){
   if(!AC||!cfg.sound)return;
@@ -758,6 +874,7 @@ $("btnCamera").addEventListener("click",toggleCamera);
 $("btnSound").addEventListener("click",function(){
   cfg.sound=!cfg.sound;
   this.classList.toggle("on",!cfg.sound);
+  if(!cfg.sound&&typeof stopSiren==="function")stopSiren(true);
   if(cfg.sound)initAudio();
   toast(cfg.sound?"Som ligado":"Som desligado");
   if(typeof refreshOptions==="function")refreshOptions();
@@ -884,6 +1001,7 @@ function setSteerMode(v){
 function setSoundOpt(v){
   cfg.sound=v==="on";
   $("btnSound").classList.toggle("on",!cfg.sound);
+  if(!cfg.sound&&typeof stopSiren==="function")stopSiren(true);
   if(cfg.sound)initAudio();
   toast(cfg.sound?"Som ligado":"Som desligado");
 }
@@ -943,6 +1061,7 @@ $("btnInfo").addEventListener("click",function(){$("infoBox").classList.toggle("
 function togglePause(force){
   if(!S.started)return;
   S.paused=(force!=null)?force:!S.paused;
+  if(S.paused&&typeof stopSiren==="function")stopSiren(true);
   $("pauseOverlay").classList.toggle("hidden",!S.paused);
   if(S.paused)refreshOptions();
 }
@@ -1748,7 +1867,7 @@ function mpSceneEvent(ev){
 function mpActorsPayload(){
   var r1=function(v){return Math.round(v*10)/10;};
   return {
-    police:policeCars.map(function(p){
+    police:policeCars.filter(function(p){return p.state!=="leave";}).map(function(p){
       return [r1(p.x),r1(p.z),Math.round(p.heading*100)/100,r1(p.speed),
         p.state==="officer"?1:0,r1(p.ox),r1(p.oz),
         Math.round(p.oh*100)/100,p.officerPhase==="aim"?1:0];
@@ -1882,7 +2001,7 @@ function mpApplyScene(d){
 function mpSendActors(){
   var actors=mpActorsPayload();
   var parked=mpParkedList(true);
-  var sig=JSON.stringify([actors.police.length,actors.owners.length,
+  var sig=JSON.stringify([actors.police.length,actors.owners.length,actors.wanted,
     parked.map(function(e){return e[0];})]);
   if(!actors.police.length&&!actors.owners.length&&sig===MP.lastActorSig)return;
   MP.lastActorSig=sig;
@@ -1941,6 +2060,7 @@ function mpApplyActors(sender,police,owners){
   remoteGhosts.police.forEach(function(g,i){
     var e=police[i];
     g.car.group.visible=!!e;
+    g.lastAt=e?performance.now():0;
     if(!e){g.car.officer.group.visible=false;return;}
     if(Math.hypot(e[0]-g.x,e[1]-g.z)>30){g.x=e[0];g.z=e[1];g.heading=e[2];}
     g.tx=e[0];g.tz=e[1];g.th=e[2];g.speed=e[3];
@@ -1967,6 +2087,10 @@ function mpApplyActors(sender,police,owners){
 function mpUpdateGhosts(dt,t){
   var k=1-Math.exp(-dt*7);
   remoteGhosts.police.forEach(function(g){
+    /* sem pacote novo há 4,5 s (jogador saiu/despistou): some, sem fantasma */
+    if(g.lastAt&&performance.now()-g.lastAt>4500){
+      g.car.group.visible=false;g.car.officer.group.visible=false;g.lastAt=0;
+    }
     if(!g.car.group.visible)return;
     g.x+=(g.tx-g.x)*k;g.z+=(g.tz-g.z)*k;
     g.heading+=angleDiff(g.th,g.heading)*Math.min(1,dt*8);
@@ -2225,149 +2349,4 @@ function mpOpenChat(){
   if(typeof dialog!=="undefined"&&dialog.open)closeDialog();
   var bar=$("mpChat");
   bar.style.display="block";
-  var names=mpNames().filter(function(n){return n!==cfg.name;});
-  voiceRenderList();
-  $("mpChatTitle").textContent=names.length
-    ?"Conversando com "+names.join(", ")+" · "+MP.code
-    :"Sala "+MP.code+" · esperando entrar…";
-}
-function mpCloseChat(){
-  var bar=$("mpChat");
-  if(bar)bar.style.display="none";
-}
-function mpSendChat(text){
-  text=String(text||"").trim().slice(0,120);
-  if(!text)return;
-  if(!MP.joined){toast("A sala ainda está conectando — tenta de novo já já.");return;}
-  showBubbleMe(text,3.4);
-  mpBroadcast("chat",{i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,text:text});
-}
-/* ============ voz da sala: WebRTC em malha, sinal pelo Supabase ============
-   Até 5 pessoas: cada celular fala direto com os outros (mesh), o
-   canal Realtime da sala só carrega a sinalização (offer/answer/ICE).
-   Sem servidor de voz, sem gravar nada, sem chave nova. Microfone só
-   liga quando a pessoa toca MIC/Ligar; dá pra mutar o próprio e, na
-   lista em FALAR, mutar/desmutar cada um só no teu aparelho. */
-var VOICE={stream:null,enabled:false,muted:false,peers:{},remoteMuted:{},
-  remoteMic:{},speaking:{},analysers:{},audioCtx:null,levelTimer:null,
-  status:"Microfone desligado. Liga pra conversar por voz com quem tá na sala; nada é gravado."};
-function voiceSupported(){
-  return !!(window.RTCPeerConnection&&navigator.mediaDevices&&
-    navigator.mediaDevices.getUserMedia);
-}
-function voiceSetStatus(msg){
-  VOICE.status=msg;
-  var el=$("voiceStatus");if(el)el.textContent=msg;
-  voiceRenderList();
-}
-function voiceSend(to,kind,extra){
-  if(!MP.joined)return;
-  var payload={i:MP.id,to:to,kind:kind,mic:VOICE.enabled&&!VOICE.muted};
-  if(extra)Object.keys(extra).forEach(function(k){payload[k]=extra[k];});
-  mpBroadcast("voice",payload);
-}
-function voiceEnsureAnalyser(id,stream){
-  try{
-    if(!VOICE.audioCtx)
-      VOICE.audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    if(VOICE.audioCtx.state==="suspended")VOICE.audioCtx.resume();
-    var src=VOICE.audioCtx.createMediaStreamSource(stream);
-    var an=VOICE.audioCtx.createAnalyser();an.fftSize=512;
-    src.connect(an);
-    VOICE.analysers[id]={an:an,data:new Uint8Array(an.frequencyBinCount)};
-  }catch(e){}
-}
-function voiceLevel(id){
-  var a=VOICE.analysers[id];if(!a)return 0;
-  a.an.getByteTimeDomainData(a.data);
-  var sum=0;
-  for(var i=0;i<a.data.length;i++){var v=(a.data[i]-128)/128;sum+=v*v;}
-  return Math.sqrt(sum/a.data.length);
-}
-function voiceTickLevels(){
-  var changed=false;
-  Object.keys(VOICE.analysers).forEach(function(id){
-    var speaking=voiceLevel(id)>0.045&&
-      (id===MP.id?!VOICE.muted:!VOICE.remoteMuted[id]);
-    if(!!VOICE.speaking[id]!==speaking){VOICE.speaking[id]=speaking;changed=true;}
-  });
-  var micBtn=$("btnMic");
-  if(micBtn)micBtn.classList.toggle("speaking",!!VOICE.speaking[MP.id]);
-  Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    if(r.nameEl)r.nameEl.classList.toggle("speaking",!!VOICE.speaking[id]);
-  });
-  if(changed)voiceRenderList();
-}
-function voicePeer(id){
-  if(VOICE.peers[id])return VOICE.peers[id];
-  if(!window.RTCPeerConnection)return null;
-  var pc=new RTCPeerConnection({iceServers:[
-    {urls:"stun:stun.l.google.com:19302"},
-    {urls:"stun:stun1.l.google.com:19302"}]});
-  var peer={pc:pc,audio:null,pendingIce:[],makingOffer:false,polite:MP.id>id};
-  VOICE.peers[id]=peer;
-  if(VOICE.stream)VOICE.stream.getTracks().forEach(function(tr){
-    pc.addTrack(tr,VOICE.stream);});
-  else pc.addTransceiver("audio",{direction:"recvonly"});
-  pc.onicecandidate=function(ev){
-    if(ev.candidate)voiceSend(id,"ice",{candidate:ev.candidate.toJSON()});
-  };
-  pc.ontrack=function(ev){
-    var stream=ev.streams&&ev.streams[0];
-    if(!stream)return;
-    if(!peer.audio){
-      peer.audio=document.createElement("audio");
-      peer.audio.autoplay=true;peer.audio.playsInline=true;
-      peer.audio.style.display="none";
-      document.body.appendChild(peer.audio);
-    }
-    peer.audio.srcObject=stream;
-    peer.audio.muted=!!VOICE.remoteMuted[id];
-    var playPromise=peer.audio.play();
-    if(playPromise&&playPromise.catch)playPromise.catch(function(){
-      voiceSetStatus("O navegador segurou o áudio da sala. Toca em FALAR/MIC de novo pra liberar o som.");
-    });
-    voiceEnsureAnalyser(id,stream);
-    voiceRenderList();
-  };
-  pc.onnegotiationneeded=function(){voiceOffer(id);};
-  pc.onconnectionstatechange=function(){
-    if(pc.connectionState==="connected")
-      voiceSetStatus(VOICE.enabled
-        ?"Voz ligada na sala. Todo mundo com MIC aberto conversa; muta quem quiser em FALAR."
-        :"Ouvindo a sala. Liga teu MIC pra falar também.");
-    else if(pc.connectionState==="failed")
-      voiceSetStatus("A voz com um jogador falhou nesta rede (sem servidor de retransmissão). O balãozinho em FALAR continua funcionando.");
-    voiceRenderList();
-  };
-  return peer;
-}
-function voiceOffer(id){
-  var peer=VOICE.peers[id];
-  if(!peer||peer.makingOffer)return;
-  peer.makingOffer=true;
-  peer.pc.createOffer().then(function(offer){
-    return peer.pc.setLocalDescription(offer);
-  }).then(function(){
-    voiceSend(id,"offer",{sdp:peer.pc.localDescription});
-  }).catch(function(){
-    voiceSetStatus("Não consegui abrir a voz com um jogador. Tenta mutar e ligar o MIC de novo.");
-  }).then(function(){peer.makingOffer=false;});
-}
-function voiceOnSignal(d){
-  if(!d||d.to!==MP.id||d.i===MP.id)return;
-  var id=d.i;
-  VOICE.remoteMic[id]=!!d.mic;
-  if(d.kind==="bye"){voiceClosePeer(id);voiceRenderList();return;}
-  if(!window.RTCPeerConnection){
-    voiceSetStatus("Este navegador não tem WebRTC p/ voz. O balãozinho em FALAR continua funcionando.");
-    return;
-  }
-  var peer=voicePeer(id);if(!peer)return;
-  var pc=peer.pc;
-  if(d.kind==="hello"){
-    /* quem tem id menor oferece; o outro só responde — sem colisão */
-    if(MP.id<id)voiceOffer(id);
-    voiceSend(id,"mic",{});
-  }else if(d.kind==="offer"&&d.sdp){
+  var names=mpNames().filter(function(n){return n!==cf

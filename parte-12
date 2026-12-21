@@ -1,4 +1,4 @@
-leColliders.push({x:-82,z:29.6,r:1.0});
+ush({x:-82,z:29.6,r:1.0});
   /* placas direcionais nas esquinas da orla */
   [[-105,"← FAROL · PORTO"],["55","ORLA · PRAIA →"],[140,"← BARRA · FAROL"]].forEach(function(s){
     var sx=typeof s[0]==="string"?parseFloat(s[0]):s[0];
@@ -2074,8 +2074,9 @@ function checkPlayerRedLight(t){
    descer, com o jogador parado/preso. Acelerou antes, a perseguição
    continua. Sem tiro, sem violência gráfica. */
 var policeCars=[];
-var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,phase:"",
-  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0};
+var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,sirenDist:999,phase:"",
+  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0,sinceInfraction:999,
+  noContactT:0,losing:false};
 function buildPoliceCar(){
   var built=buildCar(CARS[1],0xf4f6f8,false);
   var g=built.group;
@@ -2126,44 +2127,38 @@ function clearPolice(){
     if(p.officer)scene.remove(p.officer.group);
   });
   policeCars.length=0;
-  wanted.nearestDist=999;wanted.phase="";wanted.stopT=0;
+  wanted.nearestDist=999;wanted.sirenDist=999;wanted.phase="";wanted.stopT=0;
+  wanted.escapeT=0;wanted.noContactT=0;wanted.losing=false;
+  if(typeof stopSiren==="function")stopSiren(true);
+}
+/* viatura desiste: sirene/flash desligam e ela volta p/ patrulha,
+   saindo pela avenida até sumir — nada de teleportar p/ perto de novo */
+function policeLeave(p){
+  if(!p||p.state==="leave")return;
+  p.state="leave";p.leaveT=0;p.stuckT=0;
+  p.officerPhase="in";p.aimT=0;
+  if(p.officer)p.officer.group.visible=false;
+  p.prop.visible=false;
+  p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+  var east=p.x<S.pos.x;
+  p.leaveX=east?790:-240;
+  p.leaveZ=east?5.5:-1.5; /* faixa da mão direita de cada sentido */
+}
+function endWantedDespistou(){
+  wanted.stars=0;wanted.escapeT=0;wanted.noContactT=0;wanted.losing=false;
+  wanted.phase="";wanted.nearestDist=999;wanted.sirenDist=999;
+  policeCars.forEach(policeLeave);
+  S.currentStolen=false;updateWantedUI();
+  if(typeof stopSiren==="function")stopSiren(true);
+  toast("Você despistou a polícia! A sirene parou e a viatura voltou pra patrulha.");
 }
 function wantedAdd(n){
   var before=wanted.stars;
   wanted.stars=clamp(wanted.stars+n,0,3);
-  wanted.escapeT=0;
+  wanted.escapeT=0;wanted.noContactT=0;wanted.sinceInfraction=0;wanted.losing=false;
   var maxPolice=cfg.quality==="low"?1:2;
   var want=Math.min(maxPolice,wanted.stars>=2?2:1);
-  while(policeCars.length<want)
-    spawnPoliceOne(policeCars.length===0?0:(Math.random()<0.5?-14:14));
-  if(before===0&&wanted.stars>0)
-    toast("A polícia foi acionada e vem atrás para recuperar o carro!");
-  updateWantedUI();
-}
-function updateWantedUI(){
-  var w=$("wanted");
-  if(wanted.stars<=0){w.style.display="none";return;}
-  var stars="";
-  for(var i=0;i<3;i++)stars+=i<wanted.stars?"★":"☆";
-  var label={chase:"POLÍCIA ATRÁS DE VOCÊ",nudge:"VIATURA TENTANDO ENCOSTAR",
-    stop:"VIATURA PARANDO PERTO",officer:"POLICIAL DESCENDO DA VIATURA",
-    aim:"POLICIAL MANDANDO DESCER",return:"ELE VOLTOU PRA VIATURA — FOGE!"}
-    [wanted.phase]||"POLÍCIA ATRÁS DE VOCÊ";
-  w.innerHTML=stars+" <small>"+label+"</small>";
-  w.style.display="block";
-}
-function setWantedPhase(ph){
-  if(wanted.phase!==ph){wanted.phase=ph;updateWantedUI();}
-}
-function policeCapture(){
-  var spot={x:S.pos.x,z:S.pos.z,heading:S.heading};
-  clearPolice();
-  wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
-  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-  if(S.ride){S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;}
-  S.mode="foot";S.ride=null;S.passengerHost=null;S.passengerOffer=false;
-  placeBeside(spot.x,spot.z,spot.heading,2.6);
-  var hadOwn=restoreOwnCar(spot);
-  S.currentStolen=false;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0)
+  /* viatura que estava desistindo volta p/ perseguição, sem duplicar */
+  policeCars.forEach(function(p){
+    if(p.state==="leave"&&policeCars.filter(function(q){return q.state!=="leave";}).length<want){
+      p.state="chase";p.leave

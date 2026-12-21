@@ -1,3 +1,149 @@
+g.name;});
+  voiceRenderList();
+  $("mpChatTitle").textContent=names.length
+    ?"Conversando com "+names.join(", ")+" · "+MP.code
+    :"Sala "+MP.code+" · esperando entrar…";
+}
+function mpCloseChat(){
+  var bar=$("mpChat");
+  if(bar)bar.style.display="none";
+}
+function mpSendChat(text){
+  text=String(text||"").trim().slice(0,120);
+  if(!text)return;
+  if(!MP.joined){toast("A sala ainda está conectando — tenta de novo já já.");return;}
+  showBubbleMe(text,3.4);
+  mpBroadcast("chat",{i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,text:text});
+}
+/* ============ voz da sala: WebRTC em malha, sinal pelo Supabase ============
+   Até 5 pessoas: cada celular fala direto com os outros (mesh), o
+   canal Realtime da sala só carrega a sinalização (offer/answer/ICE).
+   Sem servidor de voz, sem gravar nada, sem chave nova. Microfone só
+   liga quando a pessoa toca MIC/Ligar; dá pra mutar o próprio e, na
+   lista em FALAR, mutar/desmutar cada um só no teu aparelho. */
+var VOICE={stream:null,enabled:false,muted:false,peers:{},remoteMuted:{},
+  remoteMic:{},speaking:{},analysers:{},audioCtx:null,levelTimer:null,
+  status:"Microfone desligado. Liga pra conversar por voz com quem tá na sala; nada é gravado."};
+function voiceSupported(){
+  return !!(window.RTCPeerConnection&&navigator.mediaDevices&&
+    navigator.mediaDevices.getUserMedia);
+}
+function voiceSetStatus(msg){
+  VOICE.status=msg;
+  var el=$("voiceStatus");if(el)el.textContent=msg;
+  voiceRenderList();
+}
+function voiceSend(to,kind,extra){
+  if(!MP.joined)return;
+  var payload={i:MP.id,to:to,kind:kind,mic:VOICE.enabled&&!VOICE.muted};
+  if(extra)Object.keys(extra).forEach(function(k){payload[k]=extra[k];});
+  mpBroadcast("voice",payload);
+}
+function voiceEnsureAnalyser(id,stream){
+  try{
+    if(!VOICE.audioCtx)
+      VOICE.audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(VOICE.audioCtx.state==="suspended")VOICE.audioCtx.resume();
+    var src=VOICE.audioCtx.createMediaStreamSource(stream);
+    var an=VOICE.audioCtx.createAnalyser();an.fftSize=512;
+    src.connect(an);
+    VOICE.analysers[id]={an:an,data:new Uint8Array(an.frequencyBinCount)};
+  }catch(e){}
+}
+function voiceLevel(id){
+  var a=VOICE.analysers[id];if(!a)return 0;
+  a.an.getByteTimeDomainData(a.data);
+  var sum=0;
+  for(var i=0;i<a.data.length;i++){var v=(a.data[i]-128)/128;sum+=v*v;}
+  return Math.sqrt(sum/a.data.length);
+}
+function voiceTickLevels(){
+  var changed=false;
+  Object.keys(VOICE.analysers).forEach(function(id){
+    var speaking=voiceLevel(id)>0.045&&
+      (id===MP.id?!VOICE.muted:!VOICE.remoteMuted[id]);
+    if(!!VOICE.speaking[id]!==speaking){VOICE.speaking[id]=speaking;changed=true;}
+  });
+  var micBtn=$("btnMic");
+  if(micBtn)micBtn.classList.toggle("speaking",!!VOICE.speaking[MP.id]);
+  Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    if(r.nameEl)r.nameEl.classList.toggle("speaking",!!VOICE.speaking[id]);
+  });
+  if(changed)voiceRenderList();
+}
+function voicePeer(id){
+  if(VOICE.peers[id])return VOICE.peers[id];
+  if(!window.RTCPeerConnection)return null;
+  var pc=new RTCPeerConnection({iceServers:[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:"stun:stun1.l.google.com:19302"}]});
+  var peer={pc:pc,audio:null,pendingIce:[],makingOffer:false,polite:MP.id>id};
+  VOICE.peers[id]=peer;
+  if(VOICE.stream)VOICE.stream.getTracks().forEach(function(tr){
+    pc.addTrack(tr,VOICE.stream);});
+  else pc.addTransceiver("audio",{direction:"recvonly"});
+  pc.onicecandidate=function(ev){
+    if(ev.candidate)voiceSend(id,"ice",{candidate:ev.candidate.toJSON()});
+  };
+  pc.ontrack=function(ev){
+    var stream=ev.streams&&ev.streams[0];
+    if(!stream)return;
+    if(!peer.audio){
+      peer.audio=document.createElement("audio");
+      peer.audio.autoplay=true;peer.audio.playsInline=true;
+      peer.audio.style.display="none";
+      document.body.appendChild(peer.audio);
+    }
+    peer.audio.srcObject=stream;
+    peer.audio.muted=!!VOICE.remoteMuted[id];
+    var playPromise=peer.audio.play();
+    if(playPromise&&playPromise.catch)playPromise.catch(function(){
+      voiceSetStatus("O navegador segurou o áudio da sala. Toca em FALAR/MIC de novo pra liberar o som.");
+    });
+    voiceEnsureAnalyser(id,stream);
+    voiceRenderList();
+  };
+  pc.onnegotiationneeded=function(){voiceOffer(id);};
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==="connected")
+      voiceSetStatus(VOICE.enabled
+        ?"Voz ligada na sala. Todo mundo com MIC aberto conversa; muta quem quiser em FALAR."
+        :"Ouvindo a sala. Liga teu MIC pra falar também.");
+    else if(pc.connectionState==="failed")
+      voiceSetStatus("A voz com um jogador falhou nesta rede (sem servidor de retransmissão). O balãozinho em FALAR continua funcionando.");
+    voiceRenderList();
+  };
+  return peer;
+}
+function voiceOffer(id){
+  var peer=VOICE.peers[id];
+  if(!peer||peer.makingOffer)return;
+  peer.makingOffer=true;
+  peer.pc.createOffer().then(function(offer){
+    return peer.pc.setLocalDescription(offer);
+  }).then(function(){
+    voiceSend(id,"offer",{sdp:peer.pc.localDescription});
+  }).catch(function(){
+    voiceSetStatus("Não consegui abrir a voz com um jogador. Tenta mutar e ligar o MIC de novo.");
+  }).then(function(){peer.makingOffer=false;});
+}
+function voiceOnSignal(d){
+  if(!d||d.to!==MP.id||d.i===MP.id)return;
+  var id=d.i;
+  VOICE.remoteMic[id]=!!d.mic;
+  if(d.kind==="bye"){voiceClosePeer(id);voiceRenderList();return;}
+  if(!window.RTCPeerConnection){
+    voiceSetStatus("Este navegador não tem WebRTC p/ voz. O balãozinho em FALAR continua funcionando.");
+    return;
+  }
+  var peer=voicePeer(id);if(!peer)return;
+  var pc=peer.pc;
+  if(d.kind==="hello"){
+    /* quem tem id menor oferece; o outro só responde — sem colisão */
+    if(MP.id<id)voiceOffer(id);
+    voiceSend(id,"mic",{});
+  }else if(d.kind==="offer"&&d.sdp){
     var collision=peer.makingOffer||pc.signalingState!=="stable";
     if(collision&&!peer.polite)return;
     Promise.resolve(collision?pc.setLocalDescription({type:"rollback"}):null)
@@ -963,14 +1109,14 @@ runBuildStep();
 window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
   toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
   stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
-  build:"2026-12-21-ondina-rio-vermelho-pier-mar",MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  build:"2026-12-21-sirene-despiste",MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
   setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
   seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
   enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
   trafficCars:trafficCars,parkedCars:parkedCars,policeCars:policeCars,wanted:wanted,
   takeCar:takeCar,lightState:lightState,gameClock:gameClock,dialog:dialog,
   sayToNPC:sayToNPC,closeDialog:closeDialog,updateTraffic:updateTraffic,
-  updatePolice:updatePolice,wantedAdd:wantedAdd,
+  updatePolice:updatePolice,wantedAdd:wantedAdd,stopSiren:stopSiren,policeLeave:policeLeave,endWantedDespistou:endWantedDespistou,
   getAvatar:function(){return avatar;},getPlayer:function(){return player;},
   mp:MP,mpCreateRoom:mpCreateRoom,mpJoinRoom:mpJoinRoom,mpLeaveRoom:mpLeaveRoom,
   mpSendChat:mpSendChat,mpApplyPos:mpApplyPos,mpOnChat:mpOnChat,mpUpdate:mpUpdate,
