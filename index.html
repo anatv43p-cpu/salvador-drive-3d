@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
 <title>Salvador Drive 3D — Barra, Ondina e Rio Vermelho</title>
-<meta name="sd3d-build" content="2026-12-21-sirene-despiste">
+<meta name="sd3d-build" content="2026-12-21-policia-realista">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#79bcd9;
@@ -2145,7 +2145,7 @@ function launchPedestrian(npc,vx,vz,speed){
   showBubble(npc,speed<6?"Opa! Cuidado aí!":
     ["Ai! Você me atropelou!","Socorro! Que pancada!","Meu Deus, voei longe!"]
       [Math.floor(Math.random()*3)],3.2);
-  if(speed>9)wantedAdd(1);
+  if(speed>9)reportInfraction("atropelamento","atropelamento",speed>15?2:1,{severity:speed>15?3:2,x:npc.x,z:npc.z});
   return true;
 }
 function updateHitPedestrian(npc,dt){
@@ -2241,7 +2241,7 @@ function crashDetect(dt){
       o.hitCooldown=6;honk(dist,true);
       showBubble({name:o.driverName,x:o.x,z:o.z,scale:0.95},
         closing>14?"Você capotou meu carro! Polícia!":"Você bateu no meu carro! Vou chamar a polícia!",3.6);
-      wantedAdd(1);
+      reportInfraction("batida","batida forte e fuga",closing>14?2:1,{severity:closing>14?3:2,witnessName:o.driverName,forceChance:0.92});
     }
   });
 }
@@ -3080,7 +3080,7 @@ function updateFleeingPeople(dt,t){
       if(f.callT>2.2&&!f.called){
         f.called=true;f.state="watch";f.timer=30;
         showBubble(f,"Alô, polícia! Tomaram meu carro aqui na Barra!",3.6);
-        wantedAdd(2);
+        reportInfraction("roubo","carro tomado (dono denunciou)",2,{severity:3,forceReport:true,delay:1.2,witnessName:f.name,skipCooldown:true});
       }
     }else{ /* watch */
       poseName="idle";f.timer-=dt;
@@ -3159,7 +3159,7 @@ function updateTraffic(dt,t){
         honk(distPlayer,true);
         showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
           "Você bateu no meu carro! Vou chamar a polícia!",3.4);
-        wantedAdd(1);
+        reportInfraction("batida","batida forte",1,{severity:2,witnessName:car.driverName,forceChance:0.9});
       }
       if(car.speed<0.4&&fwdP>0&&fwdP<11&&S.speedKmh<4)car.blockedT+=dt;
       else car.blockedT=0;
@@ -3248,9 +3248,8 @@ function updateTraffic(dt,t){
   updateFleeingPeople(dt,t);
 }
 
-/* jogador pode passar em qualquer sinal; furar o vermelho com
-   testemunha (viatura perto ou motorista do trânsito vendo) pode
-   chamar a polícia. Sem testemunha, só aviso — nunca trava o jogo. */
+/* jogador pode passar em qualquer sinal; polícia só corre atrás se
+   viatura perto realmente viu, ou se testemunha denunciar com atraso. */
 var redLightCd=0,redLightPrev=null;
 function checkPlayerRedLight(t){
   redLightCd-=0.016;
@@ -3272,12 +3271,7 @@ function checkPlayerRedLight(t){
   if(inside&&inside.state==="red"&&speed>4&&
      (!redLightPrev||redLightPrev!==inside.key)&&redLightCd<=0){
     redLightCd=18;
-    var witness=policeCars.length>0||trafficCars.some(function(c){
-      return c.active&&Math.hypot(c.x-S.pos.x,c.z-S.pos.z)<38;});
-    if(witness){
-      toast("Você furou o sinal vermelho e viram! A polícia foi acionada.");
-      wantedAdd(1);
-    }else toast("Você passou no vermelho. Ninguém viu dessa vez…");
+    reportInfraction("vermelho","furar o sinal vermelho",1,{severity:1});
   }
   redLightPrev=inside?inside.key:null;
 }
@@ -3290,7 +3284,8 @@ function checkPlayerRedLight(t){
 var policeCars=[];
 var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,sirenDist:999,phase:"",
   stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0,sinceInfraction:999,
-  noContactT:0,losing:false};
+  noContactT:0,losing:false,reason:"",heat:0,reports:[],reportCd:{},
+  wrongWayT:0,wrongWayCd:0,patrolSpawnCd:0};
 function buildPoliceCar(){
   var built=buildCar(CARS[1],0xf4f6f8,false);
   var g=built.group;
@@ -3322,18 +3317,206 @@ function buildPoliceCar(){
     officer:officer,prop:prop,x:0,z:0,heading:0,speed:0,stuckT:0,
     state:"chase",nudgeCd:2+Math.random()*3,nudgeT:0,nudgeSide:1,
     ox:0,oz:0,oh:0,ophase:0,officerPhase:"in",aimT:0,warned:false,
-    lane:Math.random()<0.5?-2.5:2.5};
+    lane:Math.random()<0.5?-2.5:2.5,patrolDir:1,patrolParked:false,
+    patrolSlot:-1,scanBase:0,reactT:0,targetStars:1,reason:"",
+    searchX:0,searchZ:0,searchT:0,pendingStars:1};
 }
-function spawnPoliceOne(offsetSide){
+/* ===== polícia realista: patrulha visível, só persegue quem viu =====
+   Viaturas patrulham vias/esquinas com luz apagada. Infração só vira
+   perseguição se policial perto, com distância/ângulo/linha de visão
+   (prédio bloqueia), realmente viu — ou se motorista/pedestre
+   testemunha denunciar com atraso e a viatura for ao local. Sem
+   testemunha: nenhuma estrela, sirene ou viatura mágica grudada. */
+var PATROL_SLOTS=[
+  {x:55,z:-13.5,heading:0,parked:true},      /* esquina Barra, olhando a transversal */
+  {x:300,z:5.5,heading:Math.PI/2,parked:false,dir:1},   /* Ondina, mão direita */
+  {x:620,z:-1.5,heading:-Math.PI/2,parked:false,dir:-1} /* Rio Vermelho, mão direita */
+];
+function spawnPatrol(slotIdx){
+  var slot=PATROL_SLOTS[slotIdx%PATROL_SLOTS.length];
   var p=buildPoliceCar();
-  var back=54+Math.random()*14;
-  p.x=clamp(S.pos.x-Math.sin(S.heading)*back+offsetSide,-225,765);
-  p.z=clamp(S.pos.z-Math.cos(S.heading)*back,-90,10);
-  if(p.z>-8&&p.z<12)p.z=S.heading>0?5.5:-1.5;
-  p.heading=Math.atan2(S.pos.x-p.x,S.pos.z-p.z);
+  p.state="patrol";p.patrolSlot=slotIdx;p.patrolParked=!!slot.parked;
+  p.patrolDir=slot.dir||1;p.x=slot.x;p.z=slot.z;p.heading=slot.heading;
+  p.scanBase=slot.heading;p.speed=0;
+  p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
   p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
   policeCars.push(p);
   return p;
+}
+function ensurePatrols(){
+  if(!S.playing||S.paused)return;
+  var want=cfg.quality==="low"?2:3;
+  if(policeCars.length>=want)return;
+  for(var i=0;i<PATROL_SLOTS.length&&policeCars.length<want;i++){
+    var used=policeCars.some(function(p){return p.patrolSlot===i;});
+    if(!used)spawnPatrol(i);
+  }
+  while(policeCars.length<want)spawnPatrol(policeCars.length);
+}
+function segHitsBox(x1,z1,x2,z2,b){
+  /* segmento x caixa (prédio): slab test, encolhendo 0,6 m da borda */
+  var minX=b.minX+0.6,maxX=b.maxX-0.6,minZ=b.minZ+0.6,maxZ=b.maxZ-0.6;
+  if(minX>=maxX||minZ>=maxZ)return false;
+  var dx=x2-x1,dz=z2-z1,t0=0.04,t1=0.96;
+  if(Math.abs(dx)<1e-6){if(x1<minX||x1>maxX)return false;}
+  else{
+    var ta=(minX-x1)/dx,tb=(maxX-x1)/dx;
+    if(ta>tb){var tt=ta;ta=tb;tb=tt;}
+    t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return false;
+  }
+  if(Math.abs(dz)<1e-6){if(z1<minZ||z1>maxZ)return false;}
+  else{
+    var tc=(minZ-z1)/dz,td=(maxZ-z1)/dz;
+    if(tc>td){var tu=tc;tc=td;td=tu;}
+    t0=Math.max(t0,tc);t1=Math.min(t1,td);if(t0>t1)return false;
+  }
+  return true;
+}
+function hasLineOfSight(x1,z1,x2,z2){
+  for(var i=0;i<colliders.length;i++){
+    var b=colliders[i];
+    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&segHitsBox(x1,z1,x2,z2,b))return false;
+  }
+  return true;
+}
+function canSeeFrom(ox,oz,heading,x,z,maxDist,fov){
+  var dx=x-ox,dz=z-oz,dist=Math.hypot(dx,dz);
+  if(dist>maxDist)return false;
+  if(dist>13){
+    var ang=Math.abs(angleDiff(Math.atan2(dx,dz),heading));
+    if(ang>fov)return false; /* fora do campo de visão */
+  }
+  return hasLineOfSight(ox,oz,x,z);
+}
+function policeWitness(x,z){
+  var best=null,bd=1e9;
+  policeCars.forEach(function(p){
+    if(p.state!=="patrol"&&p.state!=="respond"&&p.state!=="dispatch"&&
+       p.state!=="search"&&p.state!=="chase"&&p.state!=="officer")return;
+    var ox=p.state==="officer"?p.ox:p.x,oz=p.state==="officer"?p.oz:p.z;
+    var oh=p.state==="officer"?p.oh:p.heading;
+    var d=Math.hypot(x-ox,z-oz);
+    if(d<bd&&canSeeFrom(ox,oz,oh,x,z,58,1.28)){bd=d;best=p;}
+  });
+  return best;
+}
+function civilianWitness(x,z){
+  var best=null,bd=1e9;
+  if(typeof trafficCars!=="undefined")trafficCars.forEach(function(c){
+    if(!c.active)return;
+    var d=Math.hypot(x-c.x,z-c.z);
+    if(d<bd&&d<44&&canSeeFrom(c.x,c.z,c.heading,x,z,44,1.95)){
+      bd=d;best={name:c.driverName||"Um motorista",kind:"motorista"};
+    }
+  });
+  if(typeof npcs!=="undefined")npcs.forEach(function(n){
+    if(n.state==="hit"||n.state==="ride"||n.state==="rideRemote"||
+       n.state==="toCar")return;
+    var d=Math.hypot(x-n.x,z-n.z);
+    if(d<bd&&d<36&&canSeeFrom(n.x,n.z,n.heading,x,z,36,1.95)){
+      bd=d;best={name:n.name,kind:"pedestre"};
+    }
+  });
+  return best;
+}
+function activatePolice(p,stars,reason,delay){
+  if(!p)return;
+  if(p.state==="chase"||p.state==="nudge"||p.state==="stop"||p.state==="officer"){
+    wanted.stars=clamp(Math.max(wanted.stars,stars),0,3);
+    wanted.reason=reason;wanted.sinceInfraction=0;updateWantedUI();return;
+  }
+  p.state="respond";p.reactT=delay==null?0.8+Math.random()*0.7:delay;
+  p.targetStars=stars;p.reason=reason;p.patrolParked=false;
+  wanted.reason=reason;wanted.sinceInfraction=0;
+  policeBubble(p,"Polícia! Eu vi — encosta o carro!",2.8);
+  updateWantedUI();
+}
+function dispatchToReport(rep){
+  /* viatura mais perto do local denunciado vai até lá; não nasce grudada */
+  var best=null,bd=1e9;
+  policeCars.forEach(function(p){
+    if(p.state!=="patrol")return;
+    var d=Math.hypot(rep.x-p.x,rep.z-p.z);
+    if(d<bd){bd=d;best=p;}
+  });
+  if(!best){ /* todas ocupadas: denúncia fica registrada, sem mágica */
+    toast("Denúncia registrada ("+rep.label+"), mas as viaturas estão ocupadas.");
+    return;
+  }
+  best.state="dispatch";best.searchX=rep.x;best.searchZ=rep.z;
+  best.pendingStars=rep.stars;best.reason="denúncia: "+rep.label;
+  best.patrolParked=false;best.searchT=0;
+  wanted.reason=best.reason;
+  toast("Denúncia de "+rep.witness+" ("+rep.label+"): viatura a caminho do local. Se te achar, persegue.");
+  updateWantedUI();
+}
+function reportInfraction(kind,label,stars,opts){
+  opts=opts||{};
+  var x=opts.x==null?S.pos.x:opts.x,z=opts.z==null?S.pos.z:opts.z;
+  var severity=opts.severity||1;
+  if(!opts.skipCooldown&&(wanted.reportCd[kind]||0)>0)return "cooldown";
+  wanted.reportCd[kind]=severity>=3?10:16;
+  wanted.heat=Math.min(6,wanted.heat+severity*0.7);
+  if(wanted.heat>=2.5){ /* reincidência: patrulha distante ruma p/ a área */
+    var nearPatrol=policeCars.some(function(pp){
+      return pp.state==="patrol"&&Math.hypot(x-pp.x,z-pp.z)<170;});
+    if(!nearPatrol)policeCars.forEach(function(pp){
+      if(pp.state==="patrol"&&pp.patrolParked){
+        pp.patrolParked=false;pp.patrolDir=x>pp.x?1:-1;
+      }
+    });
+  }
+  /* 1) policial perto realmente viu? */
+  var cop=policeWitness(x,z);
+  if(cop){
+    activatePolice(cop,stars,"polícia viu: "+label);
+    toast("A viatura da esquina viu "+label+" e vem atrás!");
+    if(stars>=2){ /* segunda viatura só se estiver perto do local */
+      var second=null,sd=1e9;
+      policeCars.forEach(function(p){
+        if(p===cop||p.state!=="patrol")return;
+        var d=Math.hypot(x-p.x,z-p.z);
+        if(d<sd&&d<110){sd=d;second=p;}
+      });
+      if(second)dispatchToReport({x:x,z:z,stars:stars,label:label,witness:"viatura"});
+    }
+    return "police-saw";
+  }
+  /* 2) testemunha civil pode ligar, com atraso */
+  var wit=opts.witnessName?{name:opts.witnessName,kind:"testemunha"}:civilianWitness(x,z);
+  if(wit){
+    var chance=opts.forceReport?1:(opts.forceChance!=null?opts.forceChance:
+      Math.min(0.92,0.34+severity*0.17+wanted.heat*0.035));
+    if(Math.random()<chance){
+      var delay=opts.delay!=null?opts.delay:
+        (severity>=3?4+Math.random()*5:7+Math.random()*8);
+      wanted.reports.push({t:delay,x:x,z:z,stars:stars,label:label,witness:wit.name});
+      toast(wit.name+" viu "+label+" e tá ligando pra polícia… Sem viatura perto, ainda não tem perseguição.");
+      updateWantedUI();
+      return "reported";
+    }
+    toast(wit.name+" viu "+label+", mas não denunciou."+
+      (wanted.stars>0?" A procura atual continua.":" Nenhuma viatura perto viu."));
+    return "witness-no-report";
+  }
+  /* 3) ninguém viu */
+  toast("Ninguém viu "+label+" — sem testemunha e sem viatura perto"+
+    (wanted.stars>0?", mas a procura atual continua.":", sem perseguição."));
+  return "no-witness";
+}
+function checkWrongWay(dt){
+  wanted.wrongWayCd-=dt;
+  if(!S.playing||S.paused||(S.mode!=="car"&&S.mode!=="moto")){wanted.wrongWayT=0;return;}
+  var speed=Math.hypot(S.vel.x,S.vel.z);
+  var east=Math.sin(S.heading)>0.72,west=Math.sin(S.heading)<-0.72;
+  /* avenida da orla: leste na faixa z≈5,5; oeste em z≈-1,5 (mão direita) */
+  var wrong=speed>9&&((east&&S.pos.z<-3.4)||(west&&S.pos.z>7.4))&&
+    S.pos.z>-9&&S.pos.z<13;
+  if(wrong)wanted.wrongWayT+=dt;else wanted.wrongWayT=0;
+  if(wanted.wrongWayT>2.4&&wanted.wrongWayCd<=0){
+    wanted.wrongWayCd=30;wanted.wrongWayT=0;
+    reportInfraction("contramao","contramão perigosa",1,{severity:2});
+  }
 }
 function clearPolice(){
   policeCars.forEach(function(p){
@@ -3343,6 +3526,7 @@ function clearPolice(){
   policeCars.length=0;
   wanted.nearestDist=999;wanted.sirenDist=999;wanted.phase="";wanted.stopT=0;
   wanted.escapeT=0;wanted.noContactT=0;wanted.losing=false;
+  wanted.reports.length=0;wanted.reason="";
   if(typeof stopSiren==="function")stopSiren(true);
 }
 /* viatura desiste: sirene/flash desligam e ela volta p/ patrulha,
@@ -3360,6 +3544,7 @@ function policeLeave(p){
 }
 function endWantedDespistou(){
   wanted.stars=0;wanted.escapeT=0;wanted.noContactT=0;wanted.losing=false;
+  wanted.reports.length=0;wanted.reason="";wanted.heat*=0.4;
   wanted.phase="";wanted.nearestDist=999;wanted.sirenDist=999;
   policeCars.forEach(policeLeave);
   S.currentStolen=false;updateWantedUI();
@@ -3367,26 +3552,21 @@ function endWantedDespistou(){
   toast("Você despistou a polícia! A sirene parou e a viatura voltou pra patrulha.");
 }
 function wantedAdd(n){
-  var before=wanted.stars;
-  wanted.stars=clamp(wanted.stars+n,0,3);
-  wanted.escapeT=0;wanted.noContactT=0;wanted.sinceInfraction=0;wanted.losing=false;
-  var maxPolice=cfg.quality==="low"?1:2;
-  var want=Math.min(maxPolice,wanted.stars>=2?2:1);
-  /* viatura que estava desistindo volta p/ perseguição, sem duplicar */
-  policeCars.forEach(function(p){
-    if(p.state==="leave"&&policeCars.filter(function(q){return q.state!=="leave";}).length<want){
-      p.state="chase";p.leaveT=0;
-    }
-  });
-  while(policeCars.filter(function(q){return q.state!=="leave";}).length<want)
-    spawnPoliceOne(policeCars.length===0?0:(Math.random()<0.5?-14:14));
-  if(before===0&&wanted.stars>0)
-    toast("A polícia foi acionada e vem atrás para recuperar o carro!");
-  updateWantedUI();
+  /* compatibilidade: nunca mais nasce viatura grudada atrás */
+  return reportInfraction("generico","a infração",n,{severity:n>=2?3:2});
 }
 function updateWantedUI(){
   var w=$("wanted");
-  if(wanted.stars<=0){w.style.display="none";return;}
+  if(wanted.stars<=0){
+    var pending=wanted.reports.length>0||policeCars.some(function(p){
+      return p.state==="dispatch"||p.state==="search"||p.state==="respond";});
+    if(!pending){w.style.display="none";return;}
+    w.innerHTML="⚠ <small>"+
+      (wanted.reports.length?"DENÚNCIA A CAMINHO — viatura ainda não te achou":
+       "VIATURA INDO AO LOCAL DA DENÚNCIA")+
+      (wanted.reason?" · "+wanted.reason:"")+"</small>";
+    w.style.display="block";return;
+  }
   var stars="";
   for(var i=0;i<3;i++)stars+=i<wanted.stars?"★":"☆";
   var label={chase:"POLÍCIA ATRÁS DE VOCÊ",nudge:"VIATURA TENTANDO ENCOSTAR",
@@ -3394,7 +3574,8 @@ function updateWantedUI(){
     aim:"POLICIAL MANDANDO DESCER",return:"ELE VOLTOU PRA VIATURA — FOGE!",
     losing:"PERDENDO TEU RASTRO — CONTINUA FUGINDO"}
     [wanted.phase]||"POLÍCIA ATRÁS DE VOCÊ";
-  w.innerHTML=stars+" <small>"+label+"</small>";
+  w.innerHTML=stars+" <small>"+label+
+    (wanted.reason?" · "+wanted.reason:"")+"</small>";
   w.style.display="block";
 }
 function setWantedPhase(ph){
@@ -3404,6 +3585,7 @@ function policeCapture(){
   var spot={x:S.pos.x,z:S.pos.z,heading:S.heading};
   clearPolice();
   wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;wanted.sinceInfraction=999;
+  wanted.reports.length=0;wanted.reason="";wanted.heat*=0.3;
   updateWantedUI();if(typeof stopSiren==="function")stopSiren(true);
   if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
   if(S.ride){S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;}
@@ -3422,8 +3604,19 @@ function policeBubble(p,text,seconds){
   showBubble({name:"Polícia",x:p.ox||p.x,z:p.oz||p.z,scale:1},text,seconds||3);
 }
 function updatePolice(dt,t){
-  if(wanted.stars<=0&&policeCars.length===0)return;
+  ensurePatrols();
   wanted.approachCd-=dt;wanted.pushToastT-=dt;
+  wanted.heat=Math.max(0,wanted.heat-dt*0.012);
+  for(var rk in wanted.reportCd)wanted.reportCd[rk]-=dt;
+  /* denúncias vencem com atraso: só então a viatura é acionada */
+  for(var ri=wanted.reports.length-1;ri>=0;ri--){
+    wanted.reports[ri].t-=dt;
+    if(wanted.reports[ri].t<=0){
+      var repDone=wanted.reports.splice(ri,1)[0];
+      dispatchToReport(repDone);
+    }
+  }
+  if(wanted.stars<=0&&policeCars.length===0)return;
   if(wanted.stars>0)wanted.sinceInfraction+=dt;
   var playerSpeed=S.vel?Math.hypot(S.vel.x,S.vel.z):0;
   var inVehicle=S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski"||S.mode==="scooter";
@@ -3431,7 +3624,8 @@ function updatePolice(dt,t){
   var pr={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
   var nearest=999,primary=null,sirenNearest=999,officerNearest=999;
   policeCars.forEach(function(p){
-    if(p.state==="leave")return;
+    if(p.state==="leave"||p.state==="patrol"||p.state==="dispatch"||
+       p.state==="search"||p.state==="respond")return;
     var d=Math.hypot(S.pos.x-p.x,S.pos.z-p.z);
     if(d<nearest){nearest=d;primary=p;}
     if(p.state==="chase"||p.state==="nudge"||p.state==="stop")
@@ -3457,14 +3651,107 @@ function updatePolice(dt,t){
       p.z+=Math.cos(p.heading)*p.speed*dt;
       p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
       p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
-      if(p.leaveT>14||Math.hypot(S.pos.x-p.x,S.pos.z-p.z)>105||
-         Math.hypot(ldx,ldz)<4)p.dead=true;
+      if(p.leaveT>10||Math.hypot(S.pos.x-p.x,S.pos.z-p.z)>105){
+        /* volta a patrulhar a via, luz apagada — não some nem gruda */
+        p.state="patrol";p.patrolParked=false;
+        p.patrolDir=p.x<S.pos.x?1:-1;
+        p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+      }
       return;
     }
     p.nudgeCd-=dt;
     var dxP=S.pos.x-p.x,dzP=S.pos.z-p.z;
     var dist=Math.hypot(dxP,dzP);
     var flash=Math.sin(t*11+pi*2)>0;
+    if(p.state==="patrol"){
+      /* patrulha: luz apagada, sem sirene, mão direita da via */
+      p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+      if(p.patrolParked){
+        p.speed=0;
+        p.heading=p.scanBase+Math.sin(t*0.35+pi*2.1)*0.85; /* olhando a esquina */
+      }else{
+        if(p.x>745)p.patrolDir=-1;
+        if(p.x<-175)p.patrolDir=1;
+        var laneZ=p.patrolDir>0?5.5:-1.5;
+        var ptx=p.x+p.patrolDir*40,ptz=laneZ;
+        var ph=Math.atan2(ptx-p.x,ptz-p.z);
+        p.heading+=clamp(angleDiff(ph,p.heading),-0.9*dt,0.9*dt);
+        var pDesired=8.2;
+        trafficCars.forEach(function(c){
+          if(!c.active)return;
+          var rx=c.x-p.x,rz=c.z-p.z,d2=Math.hypot(rx,rz);
+          if(d2<13&&d2>0.1&&(rx*Math.sin(p.heading)+rz*Math.cos(p.heading))/d2>0.8)
+            pDesired=Math.min(pDesired,Math.max(0,(d2-6.5)*0.8));
+        });
+        p.speed+=clamp(pDesired-p.speed,-7*dt,3.4*dt);
+        p.x+=Math.sin(p.heading)*p.speed*dt;
+        p.z+=Math.cos(p.heading)*p.speed*dt;
+      }
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      return;
+    }
+    if(p.state==="respond"){
+      /* viu a infração: tempo de reação, luz acende, depois persegue */
+      p.redMat.emissiveIntensity=flash?2.6:0.15;
+      p.blueMat.emissiveIntensity=flash?0.15:2.6;
+      p.reactT-=dt;
+      p.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),p.heading),-1.6*dt,1.6*dt);
+      p.speed+=clamp(0-p.speed,-8*dt,3*dt);
+      p.x+=Math.sin(p.heading)*p.speed*dt;
+      p.z+=Math.cos(p.heading)*p.speed*dt;
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      if(p.reactT<=0){
+        p.state="chase";
+        wanted.stars=clamp(Math.max(wanted.stars,p.targetStars),0,3);
+        wanted.reason=p.reason;wanted.escapeT=0;wanted.losing=false;
+        policeBubble(p,"Encosta! Polícia!",2.4);
+        updateWantedUI();
+      }
+      return;
+    }
+    if(p.state==="dispatch"||p.state==="search"){
+      /* denúncia: vai ao local; só persegue se te localizar de verdade */
+      p.redMat.emissiveIntensity=flash?2.2:0.2;
+      p.blueMat.emissiveIntensity=flash?0.2:2.2;
+      if(canSeeFrom(p.x,p.z,p.heading,S.pos.x,S.pos.z,58,1.35)){
+        p.state="chase";
+        wanted.stars=clamp(Math.max(wanted.stars,p.pendingStars),0,3);
+        wanted.reason=p.reason;wanted.escapeT=0;wanted.losing=false;
+        policeBubble(p,"Achei! Encosta o carro!",2.6);
+        toast("A viatura da denúncia te localizou e vem atrás!");
+        updateWantedUI();
+        return;
+      }
+      var sdx=p.searchX-p.x,sdz=p.searchZ-p.z,sdist=Math.hypot(sdx,sdz);
+      if(p.state==="dispatch"){
+        var dh=Math.atan2(sdx,sdz);
+        p.heading+=clamp(angleDiff(dh,p.heading),-1.15*dt,1.15*dt);
+        var dDesired=sdist>30?15.5:clamp(sdist*0.7,2.5,11);
+        if(Math.abs(angleDiff(dh,p.heading))>1.0)dDesired=Math.min(dDesired,5);
+        p.speed+=clamp(dDesired-p.speed,-8*dt,5.5*dt);
+        if(sdist<16){p.state="search";p.searchT=16;
+          policeBubble(p,"Chegamos ao local da denúncia. Procurando…",2.8);}
+      }else{
+        p.searchT-=dt;
+        p.heading+=dt*0.55; /* varrendo a esquina com o olhar */
+        p.speed+=clamp(2.2-p.speed,-6*dt,3*dt);
+        if(p.searchT<=0){
+          p.state="patrol";p.patrolParked=false;
+          p.patrolDir=p.x<S.pos.x?1:-1;
+          p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+          if(wanted.stars<=0){wanted.reason="";updateWantedUI();}
+          toast("A viatura foi ao local da denúncia, não te achou e voltou pra patrulha.");
+        }
+      }
+      p.x+=Math.sin(p.heading)*p.speed*dt;
+      p.z+=Math.cos(p.heading)*p.speed*dt;
+      p.x=clamp(p.x,-238,788);p.z=clamp(p.z,-110,12);
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      return;
+    }
     p.redMat.emissiveIntensity=flash?2.6:0.15;
     p.blueMat.emissiveIntensity=flash?0.15:2.6;
     /* ---------- policial a pé ---------- */
@@ -3687,7 +3974,8 @@ function updatePolice(dt,t){
      e a sirene ficava ligada p/ sempre. Agora perde o rastro por
      distância, por sair do carro e correr, por entrar no mar e
      pelo tempo sem infração nova; contato perto zera o progresso. */
-  var activePolice=policeCars.filter(function(p){return p.state!=="leave";});
+  var activePolice=policeCars.filter(function(p){
+    return p.state==="chase"||p.state==="nudge"||p.state==="stop"||p.state==="officer";});
   var officerClose=officerOut&&officerNearest<18;
   var lostDist=S.mode==="foot"?34:(S.mode==="boat"||S.mode==="jetski")?30:48;
   var lost=activePolice.length===0||nearest>lostDist;
@@ -3764,7 +4052,9 @@ function takeCar(v){
   syncCarMesh(0);syncAvatar(0,performance.now()/1000);
   if(stolen){
     toast("Você tomou o carro de "+v.driverName+"! Se não correr logo, o dono tenta tomar de volta; fugindo, ele chama a polícia.");
+    reportInfraction("roubo","tomar o carro de "+v.driverName,2,{severity:3});
   }else{
+    reportInfraction("roubo","pegar carro parado de outra pessoa",1,{severity:2});
     toast("Pegou o "+CARS[v.specIdx].name+" que estava parado. Teu carro ficou onde você deixou, dá p/ voltar nele.");
   }
   lastActionLabel="";updateActionUI();
@@ -5473,6 +5763,7 @@ function updateSociety(dt,t){
   }
   updateTraffic(dt,t);
   checkPlayerRedLight(t);
+  checkWrongWay(dt);
   parkedCars.forEach(function(c){updateVehicleCrash(c,dt);});
   if(S.playing)updatePolice(dt,t);
   if(dialog.open&&dialog.npc){
@@ -5584,7 +5875,7 @@ function updateAudio(){
   var sirenDist=wanted.stars>0?wanted.sirenDist:999;
   if(typeof remoteGhosts!=="undefined"){
     remoteGhosts.police.forEach(function(g){
-      if(!g.car.group.visible||g.officer)return;
+      if(!g.car.group.visible||g.officer||g.chasing===false)return;
       if(!g.lastAt||performance.now()-g.lastAt>4500)return;
       sirenDist=Math.min(sirenDist,Math.hypot(S.pos.x-g.x,S.pos.z-g.z));
     });
@@ -6043,7 +6334,8 @@ function drawMinimap(){
   });
   policeCars.forEach(function(p){
     var pt=proj(p.x,p.z);
-    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.fillStyle=p.state==="patrol"?"#1d4e89":
+      (Math.sin(performance.now()/160)>0?"#e63946":"#2563eb");
     g.strokeStyle="#ffffff";g.lineWidth=1.8;
     g.beginPath();g.arc(pt[0],pt[1],5,0,7);g.fill();g.stroke();
   });
@@ -7278,10 +7570,12 @@ function mpSceneEvent(ev){
 function mpActorsPayload(){
   var r1=function(v){return Math.round(v*10)/10;};
   return {
-    police:policeCars.filter(function(p){return p.state!=="leave";}).map(function(p){
+    police:policeCars.filter(function(p){
+      return p.state!=="leave"&&p.state!=="patrol";}).map(function(p){
       return [r1(p.x),r1(p.z),Math.round(p.heading*100)/100,r1(p.speed),
         p.state==="officer"?1:0,r1(p.ox),r1(p.oz),
-        Math.round(p.oh*100)/100,p.officerPhase==="aim"?1:0];
+        Math.round(p.oh*100)/100,p.officerPhase==="aim"?1:0,
+        (p.state==="chase"||p.state==="nudge"||p.state==="stop")?1:0];
     }),
     owners:fleeingPeople.map(function(f){
       return [r1(f.x),r1(f.z),Math.round(f.heading*100)/100,f.state,f.name];
@@ -7476,6 +7770,7 @@ function mpApplyActors(sender,police,owners){
     if(Math.hypot(e[0]-g.x,e[1]-g.z)>30){g.x=e[0];g.z=e[1];g.heading=e[2];}
     g.tx=e[0];g.tz=e[1];g.th=e[2];g.speed=e[3];
     g.officer=!!e[4];g.ox=e[5];g.oz=e[6];g.oh=e[7];g.aim=!!e[8];
+    g.chasing=e[9]==null?true:!!e[9];
   });
   while(remoteGhosts.owners.length<owners.length){
     var female=remoteGhosts.owners.length%2===1;
@@ -8879,6 +9174,10 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   takeCar:takeCar,lightState:lightState,gameClock:gameClock,dialog:dialog,
   sayToNPC:sayToNPC,closeDialog:closeDialog,updateTraffic:updateTraffic,
   updatePolice:updatePolice,wantedAdd:wantedAdd,stopSiren:stopSiren,policeLeave:policeLeave,endWantedDespistou:endWantedDespistou,
+  reportInfraction:reportInfraction,policeWitness:policeWitness,
+  civilianWitness:civilianWitness,canSeeFrom:canSeeFrom,
+  hasLineOfSight:hasLineOfSight,ensurePatrols:ensurePatrols,
+  policeCars:policeCars,wanted:wanted,checkWrongWay:checkWrongWay,
   getAvatar:function(){return avatar;},getPlayer:function(){return player;},
   mp:MP,mpCreateRoom:mpCreateRoom,mpJoinRoom:mpJoinRoom,mpLeaveRoom:mpLeaveRoom,
   mpSendChat:mpSendChat,mpApplyPos:mpApplyPos,mpOnChat:mpOnChat,mpUpdate:mpUpdate,
