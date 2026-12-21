@@ -11,3 +11,4 @@ Jogo 3D de dirigir e passear pela Barra, Salvador: Farol da Barra, Porto da Barr
 Tudo que atualizar no Space do jogo é exportado, enviado para este repositório e a Vercel faz deploy automático.
 
 - 2026-12-21: correção do erro do minimapa (g.beginPath), qualidade adaptativa p/ reduzir travamento, sala multiplayer até 5 pessoas e garupa na moto (jogador e pessoa da rua).
+- 2026-12-21: física de batida (pedestre voa e levanta, carro vira/rola/capota e destomba), CHAMAR sempre visível e confiável, buzina que chama p/ carona/garupa, voz WebRTC na sala até 5 com MIC e mutar por pessoa.
