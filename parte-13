@@ -1,4 +1,70 @@
-else{
+ignTex("POLÍCIA","#1d4e89","#ffffff")}));
+    sign.position.set(s*0.98,0.8,0);sign.rotation.y=s>0?Math.PI/2:-Math.PI/2;g.add(sign);
+  });
+  box(1.5,0.1,0.5,mat(0x1c2126,0.7),0,1.52,-0.1,g,false);
+  var redMat=new THREE.MeshStandardMaterial({color:0xe63946,emissive:0xe63946,emissiveIntensity:2});
+  var blueMat=new THREE.MeshStandardMaterial({color:0x2563eb,emissive:0x2563eb,emissiveIntensity:0.2});
+  box(0.62,0.16,0.42,redMat,-0.36,1.64,-0.1,g,false);
+  box(0.62,0.16,0.42,blueMat,0.36,1.64,-0.1,g,false);
+  scene.add(g);
+  var female=Math.random()<0.4;
+  var officer=buildPerson({skin:SKIN[Math.floor(Math.random()*SKIN.length)],
+    top:0x1d3557,bottom:0x16283f,bottomType:"pants",gender:female?"f":"m",
+    hair:HAIR[Math.floor(Math.random()*HAIR.length)],
+    hairStyle:female?"bun":"short",cap:0x1d3557,badge:true,
+    bodyType:"strong",shoes:0x14171a,scale:0.97});
+  officer.group.visible=false;
+  scene.add(officer.group);
+  var prop=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.1,0.24),mat(0x14171a,0.7));
+  prop.position.set(0,-0.37,0.07);prop.visible=false;
+  officer.foreR.add(prop);
+  return {group:g,wheels:built.wheels,redMat:redMat,blueMat:blueMat,
+    officer:officer,prop:prop,x:0,z:0,heading:0,speed:0,stuckT:0,
+    state:"chase",nudgeCd:2+Math.random()*3,nudgeT:0,nudgeSide:1,
+    ox:0,oz:0,oh:0,ophase:0,officerPhase:"in",aimT:0,warned:false,
+    lane:Math.random()<0.5?-2.5:2.5,patrolDir:1,patrolParked:false,
+    patrolSlot:-1,scanBase:0,reactT:0,targetStars:1,reason:"",
+    searchX:0,searchZ:0,searchT:0,pendingStars:1};
+}
+/* ===== polícia realista: patrulha visível, só persegue quem viu =====
+   Viaturas patrulham vias/esquinas com luz apagada. Infração só vira
+   perseguição se policial perto, com distância/ângulo/linha de visão
+   (prédio bloqueia), realmente viu — ou se motorista/pedestre
+   testemunha denunciar com atraso e a viatura for ao local. Sem
+   testemunha: nenhuma estrela, sirene ou viatura mágica grudada. */
+var PATROL_SLOTS=[
+  {x:55,z:-13.5,heading:0,parked:true},      /* esquina Barra, olhando a transversal */
+  {x:300,z:5.5,heading:Math.PI/2,parked:false,dir:1},   /* Ondina, mão direita */
+  {x:620,z:-1.5,heading:-Math.PI/2,parked:false,dir:-1} /* Rio Vermelho, mão direita */
+];
+function spawnPatrol(slotIdx){
+  var slot=PATROL_SLOTS[slotIdx%PATROL_SLOTS.length];
+  var p=buildPoliceCar();
+  p.state="patrol";p.patrolSlot=slotIdx;p.patrolParked=!!slot.parked;
+  p.patrolDir=slot.dir||1;p.x=slot.x;p.z=slot.z;p.heading=slot.heading;
+  p.scanBase=slot.heading;p.speed=0;
+  p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+  p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+  policeCars.push(p);
+  return p;
+}
+function ensurePatrols(){
+  if(!S.playing||S.paused)return;
+  var want=cfg.quality==="low"?2:3;
+  if(policeCars.length>=want)return;
+  for(var i=0;i<PATROL_SLOTS.length&&policeCars.length<want;i++){
+    var used=policeCars.some(function(p){return p.patrolSlot===i;});
+    if(!used)spawnPatrol(i);
+  }
+  while(policeCars.length<want)spawnPatrol(policeCars.length);
+}
+function segHitsBox(x1,z1,x2,z2,b){
+  /* segmento x caixa (prédio): slab test, encolhendo 0,6 m da borda */
+  var minX=b.minX+0.6,maxX=b.maxX-0.6,minZ=b.minZ+0.6,maxZ=b.maxZ-0.6;
+  if(minX>=maxX||minZ>=maxZ)return false;
+  var dx=x2-x1,dz=z2-z1,t0=0.04,t1=0.96;
+  if(Math.abs(dx)<1e-6){if(x1<minX||x1>maxX)return false;}
+  else{
     var ta=(minX-x1)/dx,tb=(maxX-x1)/dx;
     if(ta>tb){var tt=ta;ta=tb;tb=tt;}
     t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return false;
@@ -944,6 +1010,65 @@ function buildNPCs(){
       look:look([0xf4f6f8,0xe63946,0x2a9d8f][i],0x33566b,"shorts",
         {hairStyle:i===1?"long":"short"})});
   });
+
+  /* Ilha da Baía: moradores, barraqueiros, pescadores, banhistas e
+     gente na trilha. Mesma ordem em todos os aparelhos p/ cena da sala. */
+  var islandLines={
+    morador:["Moro aqui na Ilha da Baía. A travessia de lancha é o nosso ônibus.",
+      "Segue a trilha que tu chega no mirante sem se perder na mata.",
+      "Quando o mar tá calmo, dá pra ver o Farol da Barra daqui."],
+    barraca:["Peixe frito, água de coco e suco gelado! Chega mais.",
+      "Banheiro é ali do lado da barraca, pode usar.",
+      "Depois da trilha, volta aqui que o coco tá geladinho."],
+    pescador:["Saí cedo, o peixe hoje tá bom perto das boias.",
+      "Cuidado no raso da ilha, atraca pelo píer que é seguro.",
+      "Jet ski passa longe dos barquinhos, viu? A onda balança tudo."],
+    trilha:["A trilha dá a volta inteira: vila, mata, mirante e praia.",
+      "Lá do mirante Salvador parece um cartão-postal.",
+      "Leva água, a subida do mirante esquenta."],
+    praiaIlha:["A água da ilha é morninha e sem onda forte.",
+      "A gente veio de lancha e fica até o fim da tarde.",
+      "Banho bom é perto da areia, sem ir pro canal das boias."]
+  };
+  var ilhaMae=addNPC({name:"Dona Cida · Ilha",role:"moradora da ilha",state:"walk",
+    x:-80,z:392,speed:1.15,waypoints:ISLAND.trail,lines:islandLines.morador,friendly:true,
+    look:look(0x2a9d8f,0xf4f6f8,"skirt",{gender:"f",hairStyle:"bun",elderly:true})});
+  var ilhaFilho=addNPC({name:"Kaique · Ilha",role:"morador da ilha",state:"walk",
+    x:-80.5,z:393,speed:1.15,lines:islandLines.trilha,
+    look:look(0xffb703,0x33566b,"shorts",{scale:0.68,cap:0xe76f51})});
+  follow(ilhaMae,ilhaFilho,1.0,0.15);
+  addNPC({name:"Seu Tonho · Ilha",role:"barraqueiro",state:"idle",x:-116,z:397,heading:Math.PI,
+    lines:islandLines.barraca,friendly:true,
+    look:look(0xf4f6f8,0x8a6d4a,"shorts",{gender:"m",cap:0xe76f51,apron:0xf2ead8,bodyType:"soft",beard:true})});
+  addNPC({name:"Naiara · Ilha",role:"barraqueira",state:"idle",x:-100,z:404,heading:Math.PI,
+    lines:islandLines.barraca,friendly:true,
+    look:look(0xe63946,0xf4f6f8,"skirt",{gender:"f",hairStyle:"curlyLong"})});
+  addNPC({name:"Raimundo · Ilha",role:"pescador",state:"idle",x:-94,z:326,heading:Math.PI,
+    lines:islandLines.pescador,friendly:true,
+    look:look(0x457b9d,0x33566b,"shorts",{gender:"m",cap:0xffb703,bodyType:"strong",beard:true})});
+  addNPC({name:"Jaci · Ilha",role:"pescadora",state:"chat",x:-64,z:386,heading:-0.6,
+    lines:islandLines.pescador,look:look(0x2ec4b6,0x22262b,"shorts",{gender:"f",hairStyle:"long",cap:0xf4f6f8})});
+  addNPC({name:"Pedro · Ilha",role:"trilheiro",state:"walk",x:-122,z:452,speed:1.35,
+    waypoints:ISLAND.trail.slice().reverse(),lines:islandLines.trilha,
+    look:look(0xe76f51,0x33566b,"shorts",{cap:0x2a9d8f,sunglasses:true})});
+  addNPC({name:"Luma · Ilha",role:"trilheira",state:"walk",x:-34,z:398,speed:1.3,
+    waypoints:ISLAND.trail,lines:islandLines.trilha,friendly:true,
+    look:look(0x7b2d8b,0x22262b,"shorts",{gender:"f",hairStyle:"long"})});
+  var mir1=addNPC({name:"Caio · Ilha",role:"visitante",state:"chat",x:-101,z:466,heading:Math.PI,
+    lines:islandLines.trilha,look:look(0xf4f6f8,0x14532d,"shorts",{sunglasses:true})});
+  var mir2=addNPC({name:"Maya · Ilha",role:"visitante",state:"chat",x:-99.6,z:466.4,heading:Math.PI,
+    lines:islandLines.trilha,look:look(0xffb703,0xe63946,"skirt",{gender:"f",hairStyle:"curlyLong"})});
+  linkChat(mir1,mir2);
+  [[-140,392,0xd7263d],[-122,384,0xffb703],[-28,384,0x2a9d8f],[-12,410,0x457b9d]].forEach(function(b,i){
+    addNPC({name:["Iara","Davi","Luna","Gael"][i]+" · Ilha",role:"banhista da ilha",state:"swim",
+      x:b[0],z:b[1],heading:Math.PI,lines:islandLines.praiaIlha,
+      look:look(i%2?b[2]:null,b[2],"swim",{hairStyle:i%2?"long":"short",shoes:null})});
+  });
+  var ilhaAreia=addNPC({name:"Sueli · Ilha",role:"moradora da ilha",state:"sit",x:-48,z:388,heading:Math.PI,
+    lines:islandLines.praiaIlha,look:look(0x2a9d8f,0x2a9d8f,"swim",{gender:"f",hairStyle:"long",shoes:null})});
+  var ilhaAreia2=addNPC({name:"Fabio · Ilha",role:"morador da ilha",state:"chat",x:-46.6,z:388.4,heading:Math.PI,
+    lines:islandLines.morador,look:look(null,0x14532d,"swim",{gender:"m",sunglasses:true,shoes:null})});
+  linkChat(ilhaAreia,ilhaAreia2);
   /* prioridade de simulação: quem atravessa e o núcleo da Barra primeiro;
      o resto entra conforme a qualidade (Baixa menos gente, Alta mais) */
   npcs.forEach(function(n,i){if(n.prio==null)n.prio=i<26?1:2;});
@@ -986,7 +1111,7 @@ function placeBubble(el,x,y,z){
 function updateBubble(){
   var b=$("bubble"),bm=$("bubbleMe");
   if(!bubbleNpc||performance.now()>bubbleUntil||S.paused)b.style.display="none";
-  else placeBubble(b,bubbleNpc.x,2.05*bubbleNpc.scale+0.3,bubbleNpc.z);
+  else placeBubble(b,bubbleNpc.x,groundYAt(bubbleNpc.x,bubbleNpc.z)+2.05*bubbleNpc.scale+0.3,bubbleNpc.z);
   if(performance.now()>bubbleMeUntil||S.paused||!S.started)bm.style.display="none";
   else if(cfg.camera==="driver"&&S.mode!=="car"){
     /* visão do personagem: balão discreto embaixo, no centro */
@@ -994,7 +1119,7 @@ function updateBubble(){
     bm.style.left=(window.innerWidth/2)+"px";
     bm.style.top=(window.innerHeight-120)+"px";
   }
-  else placeBubble(bm,S.pos.x,S.seated?1.62:S.mode==="passenger"?1.95:2.18,S.pos.z);
+  else placeBubble(bm,S.pos.x,(S.mode==="foot"?groundYAt(S.pos.x,S.pos.z):0)+(S.seated?1.62:S.mode==="passenger"?1.95:2.18),S.pos.z);
 }
 function npcMoveToward(npc,tx,tz,speed,dt){
   var dx=tx-npc.x,dz=tz-npc.z,dist=Math.hypot(dx,dz);
@@ -1078,7 +1203,7 @@ function updateNPCs(dt,t){
       }
     }else if(npc.state==="ride"){
       /* no banco do carona: conversa, reage e pede p/ descer */
-      if(S.mode!=="car"&&S.mode!=="moto"){dropNpcPassenger(true);pose="idle";}
+      if(["car","moto","boat","jetski"].indexOf(S.mode)<0){dropNpcPassenger(true);pose="idle";}
       else{
         npc.rideKind=S.mode;
         var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
@@ -1254,7 +1379,7 @@ function updateNPCs(dt,t){
       npc.state==="scooter"?0.18:0;
     if(npc.p.detail)npc.p.detail.visible=
       distP<(cfg.quality==="ultra"?85:cfg.quality==="high"?50:cfg.quality==="med"?32:20);
-    npc.p.group.position.set(npc.x,bobY,npc.z);
+    npc.p.group.position.set(npc.x,bobY+((npc.state==="ride"||npc.state==="rideRemote"||npc.state==="swim"||npc.state==="hit")?0:groundYAt(npc.x,npc.z)),npc.z);
     npc.p.group.rotation.order="YXZ";
     npc.p.group.rotation.y=npc.heading;
     npc.p.group.rotation.x=npc.state==="hit"?(npc.hitSpin||0):0;
@@ -1330,7 +1455,7 @@ function pickRideDestination(npc){
     {name:"o calçadão da orla",x:120,z:18},
     {name:"Ondina",x:430,z:16},
     {name:"o Rio Vermelho",x:610,z:16},
-    {name:"o píer da Barra",x:-28,z:70}];
+    {name:"o píer da Barra",x:-28,z:70},{name:"a Ilha da Baía",x:-80,z:350}];
   var far=places.filter(function(pl){
     return Math.hypot(pl.x-npc.x,pl.z-npc.z)>55;
   });
@@ -1440,7 +1565,10 @@ function dropNpcPassenger(forced){
   var side=npc.rideKind==="moto"||npc.rideKind==="jetski"?1.25:
     npc.rideKind==="boat"?2.6:2.1;
   if(npc.rideKind==="boat"||npc.rideKind==="jetski"){
-    pose={x:PIER.x,z:clamp(pose.z,PIER.z0+4,PIER.z1+6),heading:Math.PI};rx=1;rz=0;side=0;
+    if(pose.z>240){var ipD=ISLAND.pier;
+      pose={x:ipD.x,z:clamp(pose.z,ipD.z0+4,ipD.z1+4),heading:0};}
+    else pose={x:PIER.x,z:clamp(pose.z,PIER.z0+4,PIER.z1+6),heading:Math.PI};
+    rx=1;rz=0;side=0;
   }
   npc.x=pose.x+rx*side;npc.z=pose.z+rz*side;
   npc.heading=pose.heading;
@@ -1595,6 +1723,8 @@ function pickDialogLine(npc,topic){
 function dialogContextLine(npc,topic){
   /* tempero de contexto: lugar, roupa, horário, polícia, companhia */
   var extras=[];
+  if(onIsland(npc.x,npc.z)&&(topic==="lugar"||topic==="dica"||topic==="oi"))
+    extras.push("A trilha dá a volta: vila, barracas, mata, mirante e praia. Banheiro fica na vila.");
   if(wanted.stars>0&&topic!=="policia")
     extras.push("E fica de olho: tem viatura rodando a orla atrás de alguém.");
   if(cfg.outfit==="praia"&&(roleKey(npc)==="praia"||roleKey(npc)==="vendedor")&&topic==="oi")
@@ -1647,7 +1777,12 @@ function dialogChoices(npc){
       first.push(["carona","Quer uma carona no meu carro?"]);
     return first;
   }
-  var follow=[["dica","Me dá uma dica da Barra"],["farol","Como chego no Farol?"],
+  var follow=onIsland(npc.x,npc.z)
+    ?[["dica","Me dá uma dica da ilha"],["lugar","Como chego no mirante?"],
+      ["tempo","Que dia bonito, né?"],["nome","Como é teu nome?"],
+      ["mar","E o mar, tá bom?"],["comida","Onde como um peixe bom?"],
+      ["rotina","Você mora aqui na ilha?"],["obrigado","Valeu pela conversa!"]]
+    :[["dica","Me dá uma dica da Barra"],["farol","Como chego no Farol?"],
     ["tempo","Que dia bonito, né?"],["nome","Como é teu nome?"],
     ["mar","E o mar, tá bom?"],["comida","Onde como um acarajé bom?"],
     ["onibus","Como vou pra Ondina?"],["obrigado","Valeu pela conversa!"]];
@@ -1750,18 +1885,23 @@ function stepFoot(dt){
   var dir=((input.gas||input.hand)?1:0)-((input.brake||input.reverse)?1:0);
   var targetSpeed=dir>0?(input.hand?4.8:2.35):dir<0?-1.7:0;
   var depthF=typeof waterDepthAt==="function"?waterDepthAt(S.pos.x,S.pos.z):-99;
-  var onPier=Math.abs(S.pos.x-PIER.x)<PIER.half+0.4&&S.pos.z>PIER.z0-4&&S.pos.z<PIER.z1+10;
-  S.onPier=onPier;
-  if(depthF>1.2&&!onPier)targetSpeed*=input.hand?0.62:0.55; /* nadando */
-  else if(S.pos.z>27&&dir>0)targetSpeed*=0.82; /* areia segura o passo */
+  var ipF=ISLAND.pier;
+  var onPier=(Math.abs(S.pos.x-PIER.x)<PIER.half+0.4&&S.pos.z>PIER.z0-4&&S.pos.z<PIER.z1+10)||
+    (Math.abs(S.pos.x-ipF.x)<ipF.half+0.4&&S.pos.z>ipF.z0-6&&S.pos.z<ipF.z1+8);
+  S.onPier=onPier;S.onIsland=onIsland(S.pos.x,S.pos.z);
+  if(depthF>1.2&&!onPier&&!S.onIsland)targetSpeed*=input.hand?0.62:0.55; /* nadando */
+  else if(((S.pos.z>27&&!S.onIsland)||islandQ(S.pos.x,S.pos.z)>0.82)&&dir>0)targetSpeed*=0.82;
   S.footSpeed=lerp(S.footSpeed,targetSpeed,Math.min(1,dt*7));
   if(Math.abs(S.footSpeed)<0.03&&dir===0)S.footSpeed=0;
   S.vel.x=Math.sin(S.heading)*S.footSpeed;
   S.vel.z=Math.cos(S.heading)*S.footSpeed;
   S.pos.x+=S.vel.x*dt;S.pos.z+=S.vel.z*dt;
   collide();
-  if(onPier&&S.pos.z>PIER.z0+1&&S.pos.z<PIER.z1+8)
+  if(onPier&&Math.abs(S.pos.x-PIER.x)<PIER.half+0.4&&S.pos.z>PIER.z0+1&&S.pos.z<PIER.z1+8)
     S.pos.x=clamp(S.pos.x,PIER.x-PIER.half+0.35,PIER.x+PIER.half-0.35);
+  if(onPier&&Math.abs(S.pos.x-ipF.x)<ipF.half+0.4&&S.pos.z>ipF.z0-2&&S.pos.z<ipF.z1+5)
+    S.pos.x=clamp(S.pos.x,ipF.x-ipF.half+0.35,ipF.x+ipF.half-0.35);
+  S.pos.y=groundYAt(S.pos.x,S.pos.z);
   S.pos.x=clamp(S.pos.x,WORLD_MIN_X,WORLD_MAX_X);
   S.pos.z=clamp(S.pos.z,-128,SEA_MAX_Z-18); /* nadar até o limite seguro */
   S.speedKmh=Math.abs(S.footSpeed)*3.6;
@@ -1860,195 +2000,4 @@ function enterPassenger(r){
   if(!r||["car","moto","boat","jetski"].indexOf(r.mode)<0)return;
   var kind=r.mode;
   var hostSpeed=Math.hypot(r.vx||0,r.vz||0);
-  if(hostSpeed>4.5){toast("O veículo de "+r.name+" tá andando — espera parar pra entrar.");return;}
-  if(r.occ){toast("O lugar de passageiro de "+r.name+" já tá ocupado.");return;}
-  if(typeof closeDialog==="function")closeDialog();
-  S.mode="passenger";S.ride=null;S.seated=null;
-  S.passengerHost=r.id;S.passengerName=r.name;S.passengerKind=kind;
-  S.passengerOffer=false;
-  S.passengerCarSpec=r.car||0;S.passengerCarColor=r.col||0;
-  S.sharedHost=null;S.sharedName="";
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncPassenger();
-  syncAvatar(0,performance.now()/1000);
-  toast(kind==="moto"||kind==="jetski"?"Você subiu na garupa de "+r.name+". Segura firme — desce quando parar.":
-    kind==="boat"?"Você subiu na lancha de "+r.name+". Aproveita a vista da costa!":
-    "Você entrou no banco do carona de "+r.name+". Quem entrou primeiro dirige — você pode descer quando parar.");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastActionLabel="";updateActionUI();
-}
-function driveRemoteCar(r){
-  if(!r)return;
-  if(typeof closeDialog==="function")closeDialog();
-  var oldEntry=registerParkedCar(cfg.car,cfg.color,
-    S.parkedCar.x,S.parkedCar.z,S.parkedCar.heading,S.carIsOwn!==false);
-  S.lastParkedEntry=oldEntry;
-  if(S.carIsOwn!==false)S.ownEntry=oldEntry;
-  cfg.car=r.car||0;cfg.color=r.col||0;
-  spawnPlayer();refreshOptions();applyCameraVisibility();
-  S.mode="car";S.ride=null;S.seated=null;
-  S.pos.set(r.px,0,r.pz);S.heading=r.ph;
-  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
-  S.parkedCar={x:r.px,z:r.pz,heading:r.ph};
-  S.carIsOwn=false;S.currentStolen=false;
-  S.sharedHost=r.id;S.sharedName=r.name;
-  S.passengerHost=null;S.passengerOffer=false;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  toast("Você entrou primeiro e vai dirigindo o carro de "+r.name+". Se "+r.name+" chegar perto, entra no banco do carona.");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastActionLabel="";updateActionUI();
-}
-function assumeWheel(){
-  if(S.mode!=="passenger")return;
-  var host=(typeof MP!=="undefined"&&MP&&MP.remotes)
-    ?MP.remotes[S.passengerHost]:null;
-  var carX=host?host.px:S.pos.x,carZ=host?host.pz:S.pos.z;
-  var carH=host?host.ph:S.heading;
-  var hostId=S.passengerHost,hostName=S.passengerName;
-  var oldEntry=registerParkedCar(cfg.car,cfg.color,
-    S.parkedCar.x,S.parkedCar.z,S.parkedCar.heading,S.carIsOwn!==false);
-  S.lastParkedEntry=oldEntry;
-  if(S.carIsOwn!==false)S.ownEntry=oldEntry;
-  cfg.car=S.passengerCarSpec||0;cfg.color=S.passengerCarColor||0;
-  spawnPlayer();refreshOptions();applyCameraVisibility();
-  S.mode="car";S.ride=null;S.seated=null;
-  S.pos.set(carX,0,carZ);S.heading=carH;
-  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
-  S.parkedCar={x:carX,z:carZ,heading:carH};
-  S.carIsOwn=false;S.currentStolen=false;
-  S.sharedHost=hostId;S.sharedName=hostName;
-  S.passengerHost=null;S.passengerOffer=false;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  toast("Você assumiu o volante. "+(hostName?hostName+" pode entrar de carona quando chegar perto.":""));
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastActionLabel="";updateActionUI();
-}
-function exitPassenger(){
-  if(S.speedKmh>14&&!S.passengerOffer){
-    toast("Espera parar pra descer com segurança.");return;
-  }
-  var name=S.passengerName,kind=S.passengerKind;
-  if(kind==="boat"||kind==="jetski"){
-    S.pos.set(PIER.x,PIER.deckY,clamp(S.pos.z,PIER.z0+4,PIER.z1+7));S.heading=Math.PI;
-    S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
-  }else placeBeside(S.pos.x,S.pos.z,S.heading,kind==="moto"?1.25:2.3);
-  S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  toast("Você desceu "+(kind==="moto"||kind==="jetski"?"da garupa":kind==="boat"?"da lancha":"da carona")+(name?" de "+name:"")+".");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastActionLabel="";updateActionUI();
-}
-function syncPassenger(){
-  if(S.mode!=="passenger")return;
-  var host=(typeof MP!=="undefined"&&MP&&MP.remotes)
-    ?MP.remotes[S.passengerHost]:null;
-  if(!host)return; /* saída do motorista é tratada em mpRemoveRemote */
-  S.passengerName=host.name;
-  S.passengerCarSpec=host.car||0;S.passengerCarColor=host.col||0;
-  if(["car","moto","boat","jetski"].indexOf(host.mode)>=0)S.passengerKind=host.mode;
-  if(["car","moto","boat","jetski"].indexOf(host.mode)>=0){
-    if(S.passengerOffer){
-      S.passengerOffer=false;
-      toast(host.name+" voltou a pilotar. Segue de passageiro!");
-    }
-    S.pos.set(host.x,host.crashY||0,host.z);S.heading=host.heading;
-    S.roll=host.crashRoll||0;S.pitch=host.crashPitch||0;S.airY=host.crashY||0;
-    S.vel.set(host.vx||0,0,host.vz||0);
-    S.speedKmh=Math.hypot(S.vel.x,S.vel.z)*3.6;
-    S.gear=S.speedKmh>1?1:0;
-    S.rpm=clamp(0.22+S.speedKmh/160,0.22,0.95);
-  }else{
-    if(S.passengerKind==="moto"||S.passengerKind==="jetski"||S.passengerKind==="boat"){
-      /* piloto desceu: passageiro desce no píer, sem ficar flutuando */
-      S.pos.set(PIER.x,PIER.deckY,clamp(S.pos.z,PIER.z0+4,PIER.z1+7));S.heading=Math.PI;
-      S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
-      S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
-      clearAllInput();updateModeUI();snapChaseCamera();
-      toast(host.name+" desceu, então você desceu no píer também.");
-      if(typeof mpSendPos==="function")mpSendPos(true);
-      lastActionLabel="";updateActionUI();
-      return;
-    }
-    S.pos.set(host.px,0,host.pz);S.heading=host.ph;
-    S.vel.set(0,0,0);S.speedKmh=0;S.gear=0;S.rpm=0.14;
-    if(!S.passengerOffer){
-      S.passengerOffer=true;
-      toast(host.name+" desceu do carro. Você pode assumir o volante ou descer da carona.",
-        "Assumir o volante",function(){assumeWheel();});
-      lastActionLabel="";updateActionUI();
-    }
-  }
-}
-/* botão CHAMAR: sempre visível no veículo (e a pé perto do carro).
-   Antes sumia por raio curto (7,5 m), estados excluídos demais
-   (conversando/atravessando/sentado) e atualização só a cada 3 frames.
-   Agora: raio 11 m, quase todo pedestre conta, atualização todo frame,
-   e sem candidato ele fica apagado ensinando "chega perto". */
-function callCandidate(){
-  var best=null,bestD=11;
-  for(var i=0;i<npcs.length;i++){
-    var npc=npcs[i];
-    if(npc.state==="swim"||npc.state==="scooter"||npc.state==="ride"||
-       npc.state==="toCar"||npc.state==="rideRemote"||npc.state==="hit")continue;
-    if(npc.state==="cross"&&npc.crossing)continue;
-    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
-    if(d<bestD){bestD=d;best=npc;}
-  }
-  return best?{npc:best,dist:bestD}:null;
-}
-function callAction(){
-  if(!S.started||S.paused)return null;
-  if(S.mode==="passenger"&&S.passengerOffer&&S.passengerKind!=="moto")
-    return{type:"assume",label:"ASSUMIR",sub:"o volante"};
-  var inVehicle=["car","moto","boat","jetski"].indexOf(S.mode)>=0;
-  var onFootNearCar=S.mode==="foot"&&
-    Math.hypot(S.pos.x-S.parkedCar.x,S.pos.z-S.parkedCar.z)<15;
-  if(!inVehicle&&!onFootNearCar)return null;
-  if(npcComing)
-    return{type:"waiting",label:"AGUARDA",sub:npcComing.name.split(",")[0]+" entrar"};
-  if(npcPassenger){
-    if(S.speedKmh<=12)
-      return{type:"dropNpc",label:"DEIXAR",sub:npcPassenger.name.split(",")[0]+" descer"};
-    if(npcPassenger.wantsOut)
-      return{type:"stopForNpc",label:"PARAR",sub:"pra ela descer"};
-    return{type:"occupied",label:"CHAMAR",sub:"vaga ocupada"};
-  }
-  if(remotePassengerInMyCar())
-    return{type:"occupied",label:"CHAMAR",sub:"vaga ocupada"};
-  var cand=callCandidate();
-  if(!cand)return{type:"none",label:"CHAMAR",sub:"chega perto"};
-  if(inVehicle&&S.speedKmh>24)
-    return{type:"slow",npc:cand.npc,label:"CHAMAR",sub:"diminui p/ chamar"};
-  return{type:"invite",npc:cand.npc,label:"CHAMAR",
-    sub:cand.npc.name.split(",")[0]+(S.mode==="moto"||S.mode==="jetski"?" p/ garupa":
-      S.mode==="boat"?" p/ lancha":" p/ carona")};
-}
-var lastCallLabel="";
-function updateCallUI(){
-  var btn=$("btnCall"),horn=$("btnHorn");
-  if(horn)horn.classList.toggle("hidden",
-    !(S.playing&&["car","moto","scooter","boat","jetski"].indexOf(S.mode)>=0));
-  if(!btn)return;
-  var action=S.playing?callAction():null;
-  if(!action){btn.classList.add("hidden");lastCallLabel="";return;}
-  btn.classList.remove("hidden");
-  var ready=action.type==="invite"||action.type==="assume"||
-    action.type==="dropNpc"||action.type==="waiting"||action.type==="stopForNpc";
-  btn.classList.toggle("ready",ready);
-  btn.classList.toggle("dim",!ready);
-  var label=action.label+"|"+action.sub;
-  if(label!==lastCallLabel){
-    lastCallLabel=label;
-    btn.innerHTML=action.label+"<br>"+action.sub;
-    btn.setAttribute("aria-label",action.label+" "+action.sub);
-  }
-}
-function doCallAction(){
-  if(!S.playing||S.paused)return;
-  var action=callAction();
-  if(!action)return;
-  initAudio();
-  if(action.type=
+  if(hostSpeed>4.5){toast("O 
