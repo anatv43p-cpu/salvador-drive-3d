@@ -1,47 +1,4 @@
-));
-    S.vel.z*=Math.exp(-dt*(0.55+depth*0.09));
-    if(!S.waterWarned){
-      S.waterWarned=true;
-      toast("Entrou no mar! A água segura o carro e ele começa a afundar. Volta de ré pra areia ou desce e nada.");
-    }
-    if(S.sink>0.62&&!S.engineDead){
-      S.engineDead=true;
-      toast("O motor apagou na água. Desce e nada pra praia — o resgate devolve o carro pra rua.");
-    }
-    if(S.engineDead||depth>13||S.sink>1.08){
-      ejectFromSinkingVehicle();
-      return;
-    }
-  }else{
-    S.waterT=0;S.waterWarned=false;
-    if(depth<-2){S.sink=lerp(S.sink||0,0,Math.min(1,dt*1.4));S.engineDead=false;}
-  }
-  if((S.sink||0)>0.02){
-    var t=performance.now()/1000;
-    S.pos.y=-(S.sink||0)+Math.sin(t*1.5)*0.045;
-    S.roll=lerp(S.roll||0,Math.sin(t*1.15)*0.045*(S.sink||0),Math.min(1,dt*3));
-    S.pitch=lerp(S.pitch||0,0.05*(S.sink||0),Math.min(1,dt*3));
-  }
-}
-function ejectFromSinkingVehicle(){
-  var wasMode=S.mode,ride=S.ride;
-  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-  if(wasMode==="car"){
-    S.parkedCar={x:S.pos.x,z:S.pos.z,heading:S.heading};
-    placeBeside(S.pos.x,S.pos.z,S.heading,2.5);
-    /* resgate: carro volta p/ orla depois de alguns segundos */
-    setTimeout(function(){
-      if(S.mode!=="car"){
-        var rx=clamp(S.parkedCar.x,-170,760);
-        S.parkedCar={x:rx,z:-2.5,heading:-Math.PI/2};
-        syncCarMesh(0);
-        toast("Resgate feito: teu carro foi rebocado de volta pra orla.");
-      }
-    },6500);
-  }else if(ride){
-    ride.x=ride.homeX||ride.x;ride.z=ride.homeZ||ride.z;ride.heading=ride.homeH||ride.heading;
-    placeBeside(S.pos.x,S.pos.z,S.heading,1.5);
-    toast("Você saiu nadando. A moto/patinete foi resgatado pra beira da praia.");
+aia.");
   }
   S.mode="foot";S.ride=null;S.sink=0;S.engineDead=false;S.waterWarned=false;
   S.roll=0;S.pitch=0;S.pos.y=0;S.gear=0;
@@ -242,7 +199,7 @@ runBuildStep();
 window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
   toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
   stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
-  build:"2026-12-21-sons-procedurais-v2",audioProfiles:ENG_PROFILES,audioRpmFor:audioRpmFor,initAudio:initAudio,updateAudio:updateAudio,audioOneShot:audioOneShot,honk:honk,thud:thud,getAudioState:function(){return{ctx:!!AC,state:AC?AC.state:null,master:!!audioMaster,profile:lastEngProfile,engineOn:audioEngineOn};},MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  build:"2026-12-21-sons-anteriores-sem-agudo",audioProfiles:ENG_PROFILES,audioRpmFor:audioRpmFor,initAudio:initAudio,updateAudio:updateAudio,audioOneShot:audioOneShot,honk:honk,thud:thud,getAudioState:function(){return{ctx:!!AC,state:AC?AC.state:null,master:!!audioMaster,profile:lastEngProfile,engineOn:audioEngineOn};},MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
   setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
   seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
   enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,

@@ -1,49 +1,3 @@
-("hidden");
-  voiceSyncPeers();
-  if(first){
-    mpStatus(MP.created
-      ?"Sala "+MP.code+" criada! Manda o código pra outra pessoa entrar pelo link do jogo."
-      :"Você entrou na sala "+MP.code+".");
-    if(!S.started){
-      startGame(steerChosen?cfg.steer:"touch");
-    }
-    toast(MP.created
-      ?"Sala "+MP.code+" criada! Manda esse código pra Érica entrar pelo link. Toque no selo da sala p/ copiar."
-      :"Você entrou na sala "+MP.code+". No minimapa cada pessoa tem setinha colorida com nome; toca no nome no topo p/ traçar rota até ela.");
-    if(S.paused)togglePause(false);
-  }else{
-    mpStatus("De volta à sala "+MP.code+".");
-    toast("Reconectou na sala "+MP.code+".");
-  }
-}
-function mpPresenceMeta(entry){
-  if(entry&&entry.metas&&entry.metas[0])return entry.metas[0];
-  return {};
-}
-function mpMembers(){
-  var list=Object.keys(MP.presence).map(function(id){
-    var m=MP.presence[id]||{};
-    return{id:id,name:m.name||"Jogador",joinedAt:m.joinedAt||0,host:!!m.host};
-  });
-  if(!list.some(function(m){return m.id===MP.id;}))
-    list.push({id:MP.id,name:cfg.name||"Jogador",joinedAt:MP.joinedAt,host:!!MP.created});
-  list.sort(function(a,b){return (a.joinedAt-b.joinedAt)||(a.id<b.id?-1:1);});
-  return list;
-}
-function mpCheckRoomFull(){
-  var members=mpMembers();
-  var rank=-1;
-  members.forEach(function(m,i){if(m.id===MP.id)rank=i;});
-  if(rank>=MP_MAX_PLAYERS){
-    mpLeaveRoom("Sala cheia: já tem "+MP_MAX_PLAYERS+" pessoas. Pede outro código ou espera alguém sair.");
-    return true;
-  }
-  return false;
-}
-function mpMaybePromoteHost(){
-  if(MP.created||!MP.joined)return;
-  var members=mpMembers();
-  if(members.some(function(m){return m.host&&m.id!==MP.id;}))return;
   if(members.length&&members[0].id===MP.id){
     MP.created=true;mpTrackPresence();
     toast("Quem criou a sala saiu — você virou a fonte da cena pra sala continuar igual pra todo mundo.");
@@ -2212,4 +2166,47 @@ function updateCarWater(dt){
     S.waterT=(S.waterT||0)+dt;
     var sinkTarget=clamp((depth-0.4)/9,0,1)*1.35;
     S.sink=lerp(S.sink||0,sinkTarget,Math.min(1,dt*(depth>5?0.34:0.16)));
-    S.vel.x*=Math.exp(-dt*(0.55+depth*0.09
+    S.vel.x*=Math.exp(-dt*(0.55+depth*0.09));
+    S.vel.z*=Math.exp(-dt*(0.55+depth*0.09));
+    if(!S.waterWarned){
+      S.waterWarned=true;
+      toast("Entrou no mar! A água segura o carro e ele começa a afundar. Volta de ré pra areia ou desce e nada.");
+    }
+    if(S.sink>0.62&&!S.engineDead){
+      S.engineDead=true;
+      toast("O motor apagou na água. Desce e nada pra praia — o resgate devolve o carro pra rua.");
+    }
+    if(S.engineDead||depth>13||S.sink>1.08){
+      ejectFromSinkingVehicle();
+      return;
+    }
+  }else{
+    S.waterT=0;S.waterWarned=false;
+    if(depth<-2){S.sink=lerp(S.sink||0,0,Math.min(1,dt*1.4));S.engineDead=false;}
+  }
+  if((S.sink||0)>0.02){
+    var t=performance.now()/1000;
+    S.pos.y=-(S.sink||0)+Math.sin(t*1.5)*0.045;
+    S.roll=lerp(S.roll||0,Math.sin(t*1.15)*0.045*(S.sink||0),Math.min(1,dt*3));
+    S.pitch=lerp(S.pitch||0,0.05*(S.sink||0),Math.min(1,dt*3));
+  }
+}
+function ejectFromSinkingVehicle(){
+  var wasMode=S.mode,ride=S.ride;
+  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
+  if(wasMode==="car"){
+    S.parkedCar={x:S.pos.x,z:S.pos.z,heading:S.heading};
+    placeBeside(S.pos.x,S.pos.z,S.heading,2.5);
+    /* resgate: carro volta p/ orla depois de alguns segundos */
+    setTimeout(function(){
+      if(S.mode!=="car"){
+        var rx=clamp(S.parkedCar.x,-170,760);
+        S.parkedCar={x:rx,z:-2.5,heading:-Math.PI/2};
+        syncCarMesh(0);
+        toast("Resgate feito: teu carro foi rebocado de volta pra orla.");
+      }
+    },6500);
+  }else if(ride){
+    ride.x=ride.homeX||ride.x;ride.z=ride.homeZ||ride.z;ride.heading=ride.homeH||ride.heading;
+    placeBeside(S.pos.x,S.pos.z,S.heading,1.5);
+    toast("Você saiu nadando. A moto/patinete foi resgatado pra beira da pr

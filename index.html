@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="data:,">
 <title>Salvador Drive 3D — Barra, Ondina e Rio Vermelho</title>
-<meta name="sd3d-build" content="2026-12-21-sons-procedurais-v2">
+<meta name="sd3d-build" content="2026-12-21-sons-anteriores-sem-agudo">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#79bcd9;
@@ -5932,15 +5932,15 @@ var remoteOsc=null,remoteGain=null,remoteFilter=null,remoteNoiseGain=null,lastRe
 var audioGearSeen=1,audioShiftDipUntil=0,audioPrevMode="foot",audioPrevThrottle=0;
 var audioPrevRpm=0,audioPopCd=0,audioBirdAt=0,audioClickAt=0,audioEngineOn=false;
 var ENG_PROFILES={
-  hatch:{type:"sawtooth",type2:"square",type3:"triangle",base:52,range:270,sub:0.5,harm:3.01,harmGain:0.24,filter:620,noise:900,noiseGain:0.38,vol:1,pulse:1.5,pulseDepth:0.34,rough:0.55,exhaust:0.5,starter:0.62,pop:0.25},
-  sedan:{type:"triangle",type2:"sawtooth",type3:"sine",base:42,range:205,sub:0.68,harm:2.0,harmGain:0.13,filter:460,noise:540,noiseGain:0.18,vol:0.95,pulse:2,pulseDepth:0.16,rough:0.18,exhaust:0.28,starter:0.5,pop:0.08},
-  suv:{type:"square",type2:"sawtooth",type3:"triangle",base:35,range:178,sub:0.9,harm:1.5,harmGain:0.28,filter:380,noise:460,noiseGain:0.42,vol:1.14,pulse:2,pulseDepth:0.42,rough:0.62,exhaust:0.62,starter:0.78,pop:0.12},
-  sport:{type:"sawtooth",type2:"square",type3:"sawtooth",base:46,range:330,sub:0.72,harm:2.0,harmGain:0.3,filter:850,noise:1050,noiseGain:0.4,vol:1.08,pulse:4,pulseDepth:0.2,rough:0.35,exhaust:0.75,starter:0.55,pop:0.8},
-  police:{type:"triangle",type2:"sawtooth",type3:"sine",base:44,range:220,sub:0.7,harm:2.0,harmGain:0.16,filter:520,noise:600,noiseGain:0.24,vol:1,pulse:2,pulseDepth:0.2,rough:0.25,exhaust:0.35,starter:0.5,pop:0.1},
-  moto:{type:"sawtooth",type2:"square",type3:"sawtooth",base:76,range:430,sub:0.3,harm:2.0,harmGain:0.34,filter:1100,noise:1400,noiseGain:0.46,vol:0.94,pulse:0.5,pulseDepth:0.48,rough:0.58,exhaust:0.82,starter:0.42,pop:0.65},
-  scooter:{type:"sine",type2:"triangle",type3:"sine",base:280,range:620,sub:0.08,harm:2.0,harmGain:0.07,filter:2600,noise:1900,noiseGain:0.04,vol:0.42,pulse:1,pulseDepth:0.03,rough:0.03,exhaust:0.02,starter:0.08,pop:0},
-  boat:{type:"triangle",type2:"sawtooth",type3:"square",base:40,range:190,sub:0.78,harm:1.5,harmGain:0.24,filter:560,noise:680,noiseGain:0.52,vol:1,pulse:2,pulseDepth:0.3,rough:0.38,exhaust:0.55,starter:0.7,pop:0.05},
-  jetski:{type:"sawtooth",type2:"square",type3:"sawtooth",base:90,range:500,sub:0.28,harm:2.0,harmGain:0.38,filter:1300,noise:1750,noiseGain:0.62,vol:0.92,pulse:1.5,pulseDepth:0.32,rough:0.45,exhaust:0.7,starter:0.38,pop:0.3}
+  hatch:{type:"sawtooth",type2:"square",type3:"triangle",base:54,range:255,sub:0.46,harm:2.98,harmGain:0.2,filter:560,noise:780,noiseGain:0.32,vol:1,pulse:1,pulseDepth:0,pop:0},
+  sedan:{type:"triangle",type2:"sawtooth",type3:"sine",base:43,range:198,sub:0.64,harm:2.02,harmGain:0.13,filter:430,noise:520,noiseGain:0.2,vol:0.95,pulse:1,pulseDepth:0,pop:0},
+  suv:{type:"square",type2:"sawtooth",type3:"triangle",base:37,range:172,sub:0.82,harm:1.51,harmGain:0.24,filter:360,noise:430,noiseGain:0.36,vol:1.12,pulse:1,pulseDepth:0,pop:0},
+  sport:{type:"sawtooth",type2:"square",type3:"triangle",base:48,range:260,sub:0.62,harm:2.0,harmGain:0.18,filter:620,noise:760,noiseGain:0.3,vol:1.02,pulse:1,pulseDepth:0,pop:0},
+  police:{type:"triangle",type2:"sawtooth",type3:"sine",base:43,range:198,sub:0.64,harm:2.02,harmGain:0.13,filter:430,noise:520,noiseGain:0.2,vol:0.95,pulse:1,pulseDepth:0,pop:0},
+  moto:{type:"sawtooth",type2:"square",type3:"sawtooth",base:78,range:390,sub:0.32,harm:2.01,harmGain:0.3,filter:980,noise:1250,noiseGain:0.42,vol:0.92,pulse:1,pulseDepth:0,pop:0},
+  scooter:{type:"sine",type2:"triangle",type3:"sine",base:290,range:560,sub:0.1,harm:2.0,harmGain:0.08,filter:2400,noise:1800,noiseGain:0.05,vol:0.48,pulse:1,pulseDepth:0,pop:0},
+  boat:{type:"triangle",type2:"sawtooth",type3:"square",base:42,range:178,sub:0.72,harm:1.5,harmGain:0.22,filter:520,noise:620,noiseGain:0.5,vol:0.98,pulse:1,pulseDepth:0,pop:0},
+  jetski:{type:"sawtooth",type2:"square",type3:"sawtooth",base:92,range:455,sub:0.3,harm:2.02,harmGain:0.34,filter:1180,noise:1550,noiseGain:0.58,vol:0.9,pulse:1,pulseDepth:0,pop:0}
 };
 function audioProfileName(mode,carIdx){
   if(mode==="car")return CARS[carIdx||0].id;
@@ -5984,8 +5984,8 @@ function initAudio(){
     engFilter=AC.createBiquadFilter();engFilter.type="lowpass";engFilter.frequency.value=560;
     engDrive=AC.createWaveShaper();
     var curve=new Float32Array(256);
-    for(var ci=0;ci<256;ci++){var x=ci/128-1;curve[ci]=Math.tanh(1.7*x);}
-    engDrive.curve=curve;engDrive.oversample="2x";
+    for(var ci=0;ci<256;ci++){var x=ci/128-1;curve[ci]=x; /* sem saturação: timbre anterior, sem agudo extra */}
+    engDrive.curve=curve;engDrive.oversample="none";
     engGain=AC.createGain();engGain.gain.value=0;
     engOsc=AC.createOscillator();engOsc.type="sawtooth";engOsc.frequency.value=62;
     engOsc2=AC.createOscillator();engOsc2.type="square";engOsc2.frequency.value=31;
@@ -6006,7 +6006,7 @@ function initAudio(){
     remoteOsc.start();
     var rn=noiseLoop("bandpass",760,0.7);remoteNoiseGain=rn.gain;
     skidGain=noiseLoop("bandpass",1050,1.15).gain;
-    brakeGain=noiseLoop("bandpass",2900,7).gain;      /* chiado de pastilha */
+    brakeGain=noiseLoop("bandpass",1400,2).gain;      /* chiado de pastilha */
     scrapeGain=noiseLoop("bandpass",620,0.8).gain;    /* lata raspando/capotando */
     wakeGain=noiseLoop("bandpass",820,0.5).gain;
     var en=noiseLoop("bandpass",760,0.65);
@@ -6014,8 +6014,8 @@ function initAudio(){
     seaGain=noiseLoop("lowpass",520,0.4).gain;
     streetGain=noiseLoop("bandpass",340,0.5).gain;
     windGain=noiseLoop("bandpass",480,0.35).gain;
-    crowdGain=noiseLoop("bandpass",920,0.45).gain;
-    forestGain=noiseLoop("highpass",2600,0.4).gain;
+    crowdGain=noiseLoop("bandpass",520,0.45).gain;
+    forestGain=noiseLoop("lowpass",700,0.4).gain;
     sirenOsc=AC.createOscillator();sirenOsc.type="triangle";sirenOsc.frequency.value=760;
     sirenGain=AC.createGain();sirenGain.gain.value=0;
     sirenOsc.connect(sirenGain);sirenGain.connect(audioMaster);
@@ -6054,13 +6054,13 @@ function audioOneShot(kind,profileName,vol){
     else{
       var cranks=profileName==="suv"||profileName==="boat"?5:4;
       for(var i=0;i<cranks;i++){
-        tone("square",prof.base*0.72,prof.base*0.55,0.085,0.045,i*0.105);
-        noise(0.055,prof.noise*0.7,0.028,i*0.105,1.2);
+        tone("triangle",prof.base*0.72,prof.base*0.55,0.085,0.02,i*0.105);
+        noise(0.055,prof.noise*0.6,0.012,i*0.105,1.2);
       }
       var at=cranks*0.105;
-      tone(prof.type,prof.base*0.8,prof.base*1.75,0.34,0.075,at);
+      tone(prof.type,prof.base*0.8,prof.base*1.45,0.3,0.045,at);
       tone("sine",prof.base*0.5,prof.base*0.9,0.34,0.06,at);
-      noise(0.28,prof.noise,0.045,at,0.7);
+      noise(0.24,prof.noise*0.8,0.02,at,0.7);
     }
   }else if(kind==="stop"){
     tone(prof.type,prof.base*1.25,prof.base*0.42,0.38,0.055);
@@ -6068,7 +6068,6 @@ function audioOneShot(kind,profileName,vol){
     tone("sine",prof.base*0.62,prof.base*0.3,0.42,0.04,0.03);
   }else if(kind==="door"){
     noise(0.09,420,0.09,0,1.1);tone("sine",118,58,0.14,0.075,0.015);
-    noise(0.045,1900,0.028,0.055,2.4);
   }else if(kind==="click"){
     noise(0.028,2100,0.035,0,3);tone("square",1450,1250,0.025,0.012);
   }else if(kind==="pop"){
@@ -6107,7 +6106,6 @@ function updateAudio(){
   var gearNow=S.mode==="car"?(cfg.gearbox==="auto"?S.autoGear:S.gear):S.gear;
   if(S.mode==="car"&&gearNow!==audioGearSeen&&gearNow>0&&audioGearSeen>0){
     audioShiftDipUntil=performance.now()+170;
-    if(cfg.gearbox==="manual")audioOneShot("click",profileName,0.7);
   }
   audioGearSeen=gearNow;
   var shiftDip=performance.now()<audioShiftDipUntil?0.72:1;
@@ -6128,26 +6126,13 @@ function updateAudio(){
   }
   audioEngineOn=drivingMode&&!S.engineDead;
   audioPrevMode=S.mode;
-  /* pipoco ao tirar o pé em giro alto, só quem tem escape pra isso */
-  if(cfg.sound&&S.playing&&!S.paused&&drivingMode&&prof.pop>0.2&&
-     audioPrevThrottle>0.62&&load<0.16&&rpmEff>0.52&&
-     performance.now()>audioPopCd){
-    audioPopCd=performance.now()+900;
-    audioOneShot("pop",profileName);
-  }
   audioPrevThrottle=load;audioPrevRpm=rpmEff;
-  /* clique de seta quando vira forte devagar, como manobra de esquina */
-  if(cfg.sound&&S.playing&&!S.paused&&S.mode==="car"&&
-     Math.abs(S.steer)>0.68&&S.speedKmh>3&&S.speedKmh<42&&
-     performance.now()>audioClickAt){
-    audioClickAt=performance.now()+620;
-    audioOneShot("click",profileName,0.55);
-  }
   var f=prof.base+rpmEff*prof.range+load*prof.range*0.07-reverseLoad*prof.range*0.04;
   engOsc.frequency.setTargetAtTime(f,t,0.045);
   engOsc2.frequency.setTargetAtTime(f*0.5+1.5,t,0.045);
-  engOsc3.frequency.setTargetAtTime(f*prof.harm+3,t,0.05);
-  engFilter.frequency.setTargetAtTime(prof.filter+rpmEff*1650+load*620,t,0.075);
+  engOsc3.frequency.setTargetAtTime(Math.min(f*prof.harm+3,1150),t,0.05);
+  engGain3.gain.setTargetAtTime(prof.harmGain*(1-rpmEff*0.5),t,0.09);
+  engFilter.frequency.setTargetAtTime(Math.min(prof.filter+rpmEff*950+load*320,1500),t,0.075);
   var engVol=cfg.sound&&S.playing&&!S.paused&&S.mode!=="foot"&&!S.engineDead
     ?(0.03+load*0.052+reverseLoad*0.026+rpmEff*0.021)*prof.vol*shiftDip:0;
   if(audioMode==="scooter"&&S.speedKmh<1&&!S.throttle)engVol*=0.22;
@@ -6156,10 +6141,10 @@ function updateAudio(){
     engPulseOsc.frequency.setTargetAtTime(
       Math.max(7,f*prof.pulse*0.5),t,0.05);
     engPulseGain.gain.setTargetAtTime(
-      engVol*prof.pulseDepth*(1-rpmEff*0.45),t,0.08);
+      0,t,0.08);
   }
   if(engNoiseGain){
-    engNoiseFilter.frequency.setTargetAtTime(prof.noise+rpmEff*900+load*350,t,0.09);
+    engNoiseFilter.frequency.setTargetAtTime(Math.min(prof.noise+rpmEff*520+load*180,1650),t,0.09);
     engNoiseGain.gain.setTargetAtTime(engVol*prof.noiseGain,t,0.09);
   }
   if(wakeGain){
@@ -6184,11 +6169,11 @@ function updateAudio(){
       var rSpeed=Math.hypot(nearest.vx||0,nearest.vz||0)*3.6;
       var rRpm=audioRpmFor(nearest.mode,rSpeed,clamp(rSpeed/70,0.12,0.8),1);
       remoteOsc.frequency.setTargetAtTime(rProf.base+rRpm*rProf.range,t,0.09);
-      remoteFilter.frequency.setTargetAtTime(rProf.filter+rRpm*900,t,0.12);
+      remoteFilter.frequency.setTargetAtTime(Math.min(rProf.filter+rRpm*650,1300),t,0.12);
       var fall=Math.pow(1-nearestDist/78,1.6);
       remoteGain.gain.setTargetAtTime((0.012+rSpeed/900)*fall*rProf.vol,t,0.14);
       if(remoteNoiseGain)remoteNoiseGain.gain.setTargetAtTime(
-        (0.004+rSpeed/2600)*fall*rProf.noiseGain*2.2,t,0.14);
+        0,t,0.14);
     }else{
       remoteGain.gain.setTargetAtTime(0,t,0.12);
       if(remoteNoiseGain)remoteNoiseGain.gain.setTargetAtTime(0,t,0.12);
@@ -6198,10 +6183,10 @@ function updateAudio(){
   skidGain.gain.setTargetAtTime(audioLive?S.drift*0.1:0,t,0.06);
   if(brakeGain)brakeGain.gain.setTargetAtTime(
     audioLive&&S.mode==="car"&&S.brakeVal>0.45&&S.speedKmh>9&&S.speedKmh<72
-      ?clamp((S.brakeVal-0.4)*0.045,0,0.03):0,t,0.09);
+      ?clamp((S.brakeVal-0.4)*0.02,0,0.013):0,t,0.09);
   if(scrapeGain)scrapeGain.gain.setTargetAtTime(
     audioLive&&(S.crashT>0.15||Math.abs(S.rollVel)>1.4)
-      ?clamp(0.018+Math.abs(S.rollVel)*0.008,0,0.055):0,t,0.07);
+      ?clamp(0.01+Math.abs(S.rollVel)*0.004,0,0.028):0,t,0.07);
   /* ambiente: mar perto da praia, rua perto da avenida */
   var now=performance.now()/1000;
   var beachNear=clamp((S.pos.z-4)/42,0,1);if(S.mode==="boat"||S.mode==="jetski"||onIsland(S.pos.x,S.pos.z))beachNear=1;
@@ -6220,7 +6205,7 @@ function updateAudio(){
     cfg.sound&&S.started&&!S.paused?(roadNear*0.012+trafficNear*0.03):0,t,0.3);
   var islandHere=onIsland(S.pos.x,S.pos.z);
   if(windGain)windGain.gain.setTargetAtTime(audioLive?
-    clamp(S.speedKmh/150,0,1)*0.035+(beachNear*0.008):0,t,0.35);
+    clamp(S.speedKmh/150,0,1)*0.012:0,t,0.35);
   var crowdNear=0;
   for(var ci2=0;ci2<npcs.length;ci2++){
     var npcA=npcs[ci2];
@@ -6229,13 +6214,9 @@ function updateAudio(){
     if(nd<17)crowdNear=Math.max(crowdNear,1-nd/17);
   }
   if(crowdGain)crowdGain.gain.setTargetAtTime(
-    audioLive?crowdNear*0.014:0,t,0.4);
+    0,t,0.4);
   if(forestGain)forestGain.gain.setTargetAtTime(
-    audioLive&&islandHere?0.011+0.006*Math.max(0,Math.sin(now*1.7)):0,t,0.5);
-  if(audioLive&&(beachNear>0.45||islandHere)&&performance.now()>audioBirdAt){
-    audioBirdAt=performance.now()+4200+Math.random()*7000;
-    audioOneShot("bird",profileName,islandHere?1:0.7);
-  }
+    audioLive&&islandHere?0.004:0,t,0.5);
   /* sirene: só viatura próxima perseguindo (local ou da sala), volume
      pela distância e ZERO além de 68 m — sem volume mínimo eterno.
      Policial a pé abordando e viatura desistindo não tocam sirene. */
@@ -6266,21 +6247,13 @@ function thud(impact){
     var src=AC.createBufferSource();src.buffer=audioNoiseBuf;
     src.playbackRate.value=0.65+Math.random()*0.4;
     var flt=AC.createBiquadFilter();flt.type="bandpass";
-    flt.frequency.value=impact>7?1150:720;flt.Q.value=0.75;
+    flt.frequency.value=impact>7?760:560;flt.Q.value=0.75;
     var ng=AC.createGain();
     ng.gain.setValueAtTime(vol*0.85,t);
     ng.gain.exponentialRampToValueAtTime(0.001,t+(impact>7?0.42:0.24));
     src.connect(flt);flt.connect(ng);ng.connect(audioMaster);
     src.start(t,Math.random()*0.8);src.stop(t+0.5);
   }
-  if(impact>6.5)[523,784,1175].forEach(function(fr,i){
-    var mo=AC.createOscillator(),mg=AC.createGain();
-    mo.type="triangle";mo.frequency.setValueAtTime(fr*(0.94+Math.random()*0.1),t);
-    mo.frequency.exponentialRampToValueAtTime(fr*0.72,t+0.3);
-    mg.gain.setValueAtTime(vol*(0.16-i*0.035),t);
-    mg.gain.exponentialRampToValueAtTime(0.001,t+0.34);
-    mo.connect(mg);mg.connect(audioMaster);mo.start(t);mo.stop(t+0.38);
-  });
 }
 /* ============ câmera ============ */
 var camPos=new THREE.Vector3(-112,5.2,-5),camLook=new THREE.Vector3();
@@ -9974,7 +9947,7 @@ runBuildStep();
 window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
   toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
   stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
-  build:"2026-12-21-sons-procedurais-v2",audioProfiles:ENG_PROFILES,audioRpmFor:audioRpmFor,initAudio:initAudio,updateAudio:updateAudio,audioOneShot:audioOneShot,honk:honk,thud:thud,getAudioState:function(){return{ctx:!!AC,state:AC?AC.state:null,master:!!audioMaster,profile:lastEngProfile,engineOn:audioEngineOn};},MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  build:"2026-12-21-sons-anteriores-sem-agudo",audioProfiles:ENG_PROFILES,audioRpmFor:audioRpmFor,initAudio:initAudio,updateAudio:updateAudio,audioOneShot:audioOneShot,honk:honk,thud:thud,getAudioState:function(){return{ctx:!!AC,state:AC?AC.state:null,master:!!audioMaster,profile:lastEngProfile,engineOn:audioEngineOn};},MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
   setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
   seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
   enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,

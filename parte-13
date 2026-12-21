@@ -1,4 +1,4 @@
-rmelho",1,{severity:1});
+nal vermelho",1,{severity:1});
   }
   redLightPrev=inside?inside.key:null;
 }
@@ -1992,4 +1992,4 @@ function sitDown(seat){
   S.seated=seat;
   S.pos.set(seat.x,0,seat.z);S.heading=seat.heading;
   S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
-  clearAllInput()
+  clearAllI

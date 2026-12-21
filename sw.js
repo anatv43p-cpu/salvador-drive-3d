@@ -1,4 +1,4 @@
-const BUILD = "2026-12-21-sons-procedurais-v2";
+const BUILD = "2026-12-21-sons-anteriores-sem-agudo";
 const CACHE = "salvador-drive-3d-" + BUILD;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {
