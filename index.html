@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
 <title>Salvador Drive 3D — Etapa 1: Barra</title>
-<meta name="sd3d-build" content="2026-12-21-fisica-buzina-voz">
+<meta name="sd3d-build" content="2026-12-21-mapa-rota-transito">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#79bcd9;
@@ -274,6 +274,25 @@
   }
 
   /* ===== multiplayer: sala privada, nome sobre a cabeça, balão ===== */
+  #playerBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);
+    top:calc(62px + env(safe-area-inset-top,0px));display:none;gap:6px;
+    max-width:min(96vw,620px);overflow-x:auto;padding:3px;scrollbar-width:none}
+  #playerBar::-webkit-scrollbar{display:none}
+  .playerPill{flex:0 0 auto;min-height:38px;border:1.5px solid rgba(255,255,255,.45);
+    border-radius:999px;background:rgba(7,34,46,.72);color:#fff;font-weight:800;
+    font-size:12px;padding:5px 11px 5px 8px;cursor:pointer;display:flex;
+    align-items:center;gap:6px;white-space:nowrap}
+  .playerPill .pdot{width:11px;height:11px;border-radius:50%;border:2px solid #fff;flex:0 0 auto}
+  .playerPill.target{background:#ffb703;color:#17303c;border-color:#fff}
+  .playerPill.me{opacity:.92;cursor:default}
+  #routeGuide{position:fixed;z-index:6;left:50%;transform:translateX(-50%);
+    top:calc(108px + env(safe-area-inset-top,0px));display:none;padding:6px 14px;
+    font-weight:800;font-size:13.5px;white-space:nowrap;color:#07303a;
+    background:rgba(46,196,182,.94);border:1.5px solid #fff;border-radius:999px}
+  @media (max-width:640px){#playerBar{top:calc(56px + env(safe-area-inset-top,0px));max-width:58vw}
+    #routeGuide{top:calc(100px + env(safe-area-inset-top,0px));font-size:12.5px}}
+  @media (max-height:520px){#playerBar{top:calc(50px + env(safe-area-inset-top,0px))}
+    #routeGuide{top:calc(92px + env(safe-area-inset-top,0px))}}
   #mpChip{top:calc(96px + env(safe-area-inset-top,0px));left:10px;padding:6px 11px;
     font-weight:800;font-size:12.5px;display:none;cursor:pointer;color:#fff;
     font-family:inherit;text-align:left}
@@ -409,6 +428,8 @@
 </div>
 
 <button class="hud plate" id="mpChip" aria-label="Sala multiplayer: toque para copiar o código"></button>
+<div id="playerBar" aria-label="Quem está na sala: toque num nome para traçar rota até a pessoa"></div>
+<div id="routeGuide" role="status"></div>
 <div id="mpChat" role="dialog" aria-label="Conversa na sala">
   <div id="mpChatHead">
     <div id="mpChatTitle">Conversa na sala</div>
@@ -440,6 +461,8 @@
       <b>Porto da Barra</b>. <b>Desça do carro</b>, ande a pé, <b>converse</b> com as pessoas escolhendo o que falar
       (ou escrevendo), pegue <b>moto, patinete ou qualquer carro</b> parado, <b>sente</b> nos bancos do calçadão, nas cadeiras de praia e nas mesas do quiosque.
       De carro ou moto, o botão <b>CHAMAR</b> fica visível: encosta devagar numa pessoa e ele acende com o nome dela p/ <b>carona/garupa</b>; <b>BUZINAR</b> perto também chama. Batida forte tem física: pedestre voa longe e levanta, carro pode virar, rolar e capotar — depois destomba e segue jogável, sem sangue.
+      Trânsito na <b>mão direita brasileira</b>: setas no chão, <b>semáforo</b> verde segue, amarelo atenção,
+      vermelho para — tu pode passar em qualquer sinal, mas furar o vermelho com testemunha chama a polícia.
       Se tomar o carro de alguém e não correr logo, o <b>dono tenta tomar de volta</b>; fugindo, ele chama a
       <b>polícia</b>, que persegue, encosta na viatura e só te pega na <b>abordagem a pé</b> se você parar.
       Cada veículo tem seu som. Ondina e Rio Vermelho vêm depois.</p>
@@ -451,7 +474,9 @@
         mesmos carros do trânsito</b>, nos mesmos lugares. A sala aceita <b>até 5 pessoas</b>.
         No carro, <b>quem entrar primeiro dirige e o outro entra no banco do carona</b>;
         na moto, um <b>pilota</b> e outro pode ir de <b>garupa</b> (CHAMAR também chama pessoa da rua).
-        Um cria a sala e manda o código; os outros entram com o código. Na sala, botão <b>MIC</b> liga a <b>voz de todo mundo</b> (até 5, sem gravar); em FALAR dá pra mutar quem tu não quer ouvir. Sem sala, joga sozinho normal.</p>
+        Um cria a sala e manda o código; os outros entram com o código. Na sala, botão <b>MIC</b> liga a <b>voz de todo mundo</b> (até 5, sem gravar); em FALAR dá pra mutar quem tu não quer ouvir.
+        No <b>minimapa</b> cada pessoa é uma setinha colorida com nome, distância e direção que ela tá virada;
+        <b>toca no nome da pessoa no topo</b> que traça a <b>rota pelas ruas</b> até ela, com seta no mundo. Sem sala, joga sozinho normal.</p>
         <div class="mpInputs">
           <input id="mpName" type="text" maxlength="16" placeholder="Teu nome — ex.: Jefferson" autocomplete="off">
           <input id="mpCode" type="text" maxlength="10" placeholder="Código — ex.: BARRA-1234" autocomplete="off" autocapitalize="characters">
@@ -607,8 +632,9 @@
       <h2>Multiplayer — sala privada</h2>
       <p>Criar sala com código tipo BARRA-1234 e entrar com o código, nome, personagem
       (homem ou mulher) e roupa de cada um; ver o outro jogador passeando a pé, sentado e
-      dirigindo carro, moto e patinete em tempo real, com nome sobre a cabeça, ponto rosa
-      no minimapa e conversa em balãozinho sobre a cabeça de quem fala; quem entrar primeiro
+      dirigindo carro, moto e patinete em tempo real, com nome sobre a cabeça, setinha
+      colorida com nome/distância/direção no minimapa, lista clicável no topo traçando
+      rota pelas ruas até a pessoa e conversa em balãozinho sobre a cabeça de quem fala; quem entrar primeiro
       no carro dirige e o outro entra no banco do carona, podendo descer ou assumir o
       volante se o motorista descer; quem cria a sala manda a cena — pessoas da rua,
       trânsito, polícia e dono do carro tomado aparecem iguais pros dois, resumidos e
@@ -1117,6 +1143,64 @@ function buildRoads(){
     zebras.setMatrixAt(i,zm);
   });
   scene.add(zebras);
+  /* ===== trânsito Brasil (CTB art. 29): mão direita =====
+     Quem vai p/ leste anda no lado sul da via (z maior); quem volta
+     p/ oeste, no lado norte. Nas transversais, quem desce p/ orla
+     (sul) anda no lado oeste da rua e quem sobe, no lado leste.
+     Linha amarela no meio separa os sentidos, setas no chão mostram
+     a mão certa e a faixa branca é onde para no semáforo. */
+  var centerMat=new THREE.MeshBasicMaterial({color:0xffc93c});
+  [[480,0,2],[400,35,MID_Z],[420,35,-87.5]].forEach(function(cl){
+    var cm=new THREE.Mesh(new THREE.PlaneGeometry(cl[0],0.24),centerMat);
+    cm.rotation.x=-Math.PI/2;cm.position.set(cl[1],0.125,cl[2]);scene.add(cm);
+  });
+  CROSS.forEach(function(cx){
+    var cm=new THREE.Mesh(new THREE.PlaneGeometry(0.24,100),centerMat);
+    cm.rotation.x=-Math.PI/2;cm.position.set(cx,0.125,-40);scene.add(cm);
+  });
+  var arrowTex=canvasTex(64,96,function(g,w,h){
+    g.clearRect(0,0,w,h);g.fillStyle="rgba(255,255,255,.92)";
+    g.beginPath();g.moveTo(w/2,4);g.lineTo(w-8,42);g.lineTo(w/2+9,42);
+    g.lineTo(w/2+9,h-6);g.lineTo(w/2-9,h-6);g.lineTo(w/2-9,42);
+    g.lineTo(8,42);g.closePath();g.fill();
+  });
+  var arrowMat=new THREE.MeshBasicMaterial({map:arrowTex,transparent:true,depthWrite:false});
+  var arrowGeo=new THREE.PlaneGeometry(2.1,3.4);
+  function roadArrow(x,z,dir){ /* dir: 0 norte, 1 leste, 2 sul, 3 oeste */
+    var a=new THREE.Mesh(arrowGeo,arrowMat);
+    a.rotation.set(-Math.PI/2,0,[0,-Math.PI/2,Math.PI,Math.PI/2][dir]);
+    a.position.set(x,0.14,z);scene.add(a);
+  }
+  for(var ax=-205;ax<225;ax+=36){
+    if(CROSS.some(function(c){return Math.abs(ax-c)<15;}))continue;
+    roadArrow(ax,5.5,1);roadArrow(ax+17,-1.5,3);          /* orla */
+    if(ax>-155&&ax<220){roadArrow(ax,MID_Z+3.5,1);roadArrow(ax+17,MID_Z-3.5,3);}
+    if(ax>-165&&ax<225){roadArrow(ax,-84,1);roadArrow(ax+17,-91,3);}
+  }
+  CROSS.forEach(function(cx){
+    [-24,-66].forEach(function(az){
+      roadArrow(cx-3.5,az,2);                              /* desce p/ orla: lado oeste */
+      roadArrow(cx+3.5,az-9,0);                            /* sobe: lado leste */
+    });
+    /* linhas de parada antes dos semáforos da orla e da rua do meio */
+    [[2,10],[MID_Z,7]].forEach(function(it){
+      var zc=it[0],half=it[1];
+      [[cx-half-2.2,zc+3.5,0.55,half*0.72],[cx+half+2.2,zc-3.5,0.55,half*0.72],
+       [cx-3.5,zc-half-2.2,half*0.72,0.55],[cx+3.5,zc+half+2.2,half*0.72,0.55]
+      ].forEach(function(sl){
+        var sm=new THREE.Mesh(new THREE.PlaneGeometry(sl[2],sl[3]),zebra);
+        sm.rotation.x=-Math.PI/2;sm.position.set(sl[0],0.135,sl[1]);scene.add(sm);
+      });
+    });
+  });
+  /* setas da rotatória: gira anti-horário, prioridade de quem já está nela */
+  for(var ra=0;ra<4;ra++){
+    var phi=ra*Math.PI/2+0.5;
+    var rArrow=new THREE.Mesh(arrowGeo,arrowMat);
+    rArrow.rotation.set(-Math.PI/2,0,phi);
+    rArrow.position.set(222+Math.cos(phi)*12,0.14,2-Math.sin(phi)*12);
+    scene.add(rArrow);
+  }
   /* vagas pintadas no estacionamento do Porto + placa */
   var lineMat=new THREE.MeshBasicMaterial({color:0xf5f2e4});
   for(var vx=-110;vx<=-54;vx+=6){
@@ -1125,10 +1209,10 @@ function buildRoads(){
   }
   var parkSign=new THREE.Mesh(new THREE.BoxGeometry(9,1.9,0.3),
     new THREE.MeshStandardMaterial({map:signTex("PORTO DA BARRA · PRAIA","#0e6f8e","#ffffff"),roughness:0.8}));
-  parkSign.position.set(-82,3.1,13.8);parkSign.castShadow=true;scene.add(parkSign);
-  box(0.22,2.4,0.22,mat(0x555c63,0.6,0.4),-85.6,1.2,13.8);
-  box(0.22,2.4,0.22,mat(0x555c63,0.6,0.4),-78.4,1.2,13.8);
-  circleColliders.push({x:-82,z:13.8,r:1.0});
+  parkSign.position.set(-82,3.1,29.6);parkSign.castShadow=true;scene.add(parkSign);
+  box(0.22,2.4,0.22,mat(0x555c63,0.6,0.4),-85.6,1.2,29.6);
+  box(0.22,2.4,0.22,mat(0x555c63,0.6,0.4),-78.4,1.2,29.6);
+  circleColliders.push({x:-82,z:29.6,r:1.0});
   /* placas direcionais nas esquinas da orla */
   [[-105,"← FAROL · PORTO"],["55","ORLA · PRAIA →"],[140,"← BARRA · FAROL"]].forEach(function(s){
     var sx=typeof s[0]==="string"?parseFloat(s[0]):s[0];
@@ -1447,6 +1531,18 @@ function buildBeachAndPalms(){
   }
   CROSS.forEach(function(cx){for(var z=-70;z<-6;z+=19){palmSpots.push([cx-10.6,z]);palmSpots.push([cx+10.6,z+8]);}});
   palmSpots.push([-150,24],[-140,29],[-160,28],[-18,32],[72,32],[152,31]); /* beira da areia */
+  /* auditoria das ruas: árvore/poste nunca dentro da pista, do
+     estacionamento nem no cruzamento — só calçada, praça e areia */
+  function inRoadway(x,z,m){
+    m=m||0.7;
+    if(x>-240-m&&x<240+m&&z>-8-m&&z<12+m)return true;                 /* orla */
+    if(x>-165-m&&x<235+m&&z>MID_Z-7-m&&z<MID_Z+7+m)return true;       /* meio */
+    if(x>-175-m&&x<245+m&&z>-95-m&&z<-80+m)return true;              /* trás */
+    if(x>-114-m&&x<-50+m&&z>12-m&&z<29+m)return true;                /* estacionamento */
+    if(Math.hypot(x-222,z-2)<15.5+m)return true;                      /* rotatória */
+    return CROSS.some(function(c){return Math.abs(x-c)<8+m&&z>-94-m&&z<14+m;});
+  }
+  palmSpots=palmSpots.filter(function(pt){return !inRoadway(pt[0],pt[1],0.55);});
   var trunkGeo=new THREE.CylinderGeometry(0.17,0.3,6.4,7);
   trunkGeo.translate(0,3.2,0);
   var trunks=new THREE.InstancedMesh(trunkGeo,mat(0x8a6d4a,1),palmSpots.length);
@@ -1480,6 +1576,7 @@ function buildBeachAndPalms(){
   for(var lx2=-207;lx2<235;lx2+=26)lampSpots.push([lx2,-8.6]);
   for(var lx3=-158;lx3<230;lx3+=34)lampSpots.push([lx3,MID_Z+9.9]);
   for(var lx4=-170;lx4<230;lx4+=38)lampSpots.push([lx4,-79.6]);
+  lampSpots=lampSpots.filter(function(pt){return !inRoadway(pt[0],pt[1],0.45);});
   var poleGeo=new THREE.CylinderGeometry(0.11,0.14,6.8,7);poleGeo.translate(0,3.4,0);
   var poles=new THREE.InstancedMesh(poleGeo,mat(0x3c454d,0.55,0.5),lampSpots.length);
   var headGeo=new THREE.SphereGeometry(0.34,10,8);
@@ -1679,9 +1776,13 @@ function registerParkedCar(specIdx,colorIdx,x,z,heading,own,forcedId){
 }
 function buildParkedCars(){
   /* 0=oeste, 2=leste, 1=sul (frente p/ praia), -1=norte */
-  var spots=[[-96,-6.2,0],[-8,-6.2,0],[86,-6.2,0],[168,-6.2,0],
-             [48.8,-68,1],[61.2,-28,-1],[133.8,-70,1],[-111.2,-28,-1],
-             [-70,MID_Z-4.8,2],[20,MID_Z+4.8,0],[105,MID_Z-4.8,2],[170,-92.5,2],
+  /* estacionado junto ao meio-fio, no sentido do fluxo daquela mão
+     (CTB art. 48), sem fechar a faixa de circulação nem ficar de
+     frente p/ quem vem: orla norte = sentido oeste, orla sul = leste,
+     transversal lado oeste = descendo, lado leste = subindo */
+  var spots=[[-88,-6.4,0],[86,-6.4,0],[168,-6.4,0],[20,9.7,2],
+             [48.9,-68,1],[61.1,-28,-1],[133.9,-70,1],[-98.9,-28,-1],
+             [-70,MID_Z+4.9,2],[20,MID_Z-4.9,0],[105,MID_Z+4.9,2],[170,-82.6,2],
              [-104,24.8,1],[-92,24.8,1],[-68,24.8,1]];
   spots.forEach(function(s,i){
     var heading=s[2]===0?-Math.PI/2:s[2]===2?Math.PI/2:(s[2]>0?0:Math.PI);
@@ -2618,7 +2719,7 @@ function buildRideables(){
     {type:"moto",name:"moto",x:-88,z:20.5,heading:-Math.PI/2,color:0xd7263d},
     {type:"scooter",name:"patinete elétrico",x:-146,z:20.8,heading:-Math.PI/2,color:0x2a9d8f},
     {type:"scooter",name:"patinete elétrico",x:84,z:-10.6,heading:Math.PI/2,color:0xffb703},
-    {type:"moto",name:"moto",x:58,z:-38.5,heading:Math.PI/2,color:0x1d3557}
+    {type:"moto",name:"moto",x:66.5,z:-38.5,heading:Math.PI/2,color:0x1d3557}
   ];
   defs.forEach(function(d){
     var built=d.type==="moto"?buildMoto(d.color):buildScooter(d.color);
@@ -2687,24 +2788,31 @@ function lightState(cxIndex,t){
 }
 function buildTrafficLights(){
   var poleMat=mat(0x3c454e,0.6,0.4);
+  /* semáforos nos cruzamentos da orla e da rua do meio, postes nas
+     esquinas fora da pista, farol virado p/ quem vem naquela mão.
+     Verde segue, amarelo atenção, vermelho para. A fase é função do
+     relógio + semente do cruzamento; na sala, o convidado usa o
+     relógio do anfitrião (lightOffset) e vê a mesma fase. */
   CROSS.forEach(function(cx,ci){
-    /* [x,z,rotY,eixo]: farol virado p/ quem vem naquela mão */
-    var heads=[
-      [cx+9.6,11.2,-Math.PI/2,"horiz"],   /* quem vai p/ leste */
-      [cx-9.6,-7.2,Math.PI/2,"horiz"],    /* quem vai p/ oeste */
-      [cx-9.6,11.2,Math.PI,"vert"],       /* quem desce p/ orla */
-      [cx+9.6,-7.2,0,"vert"]              /* quem sobe da orla */
-    ];
-    heads.forEach(function(hd){
-      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,3.6,8),poleMat);
-      pole.position.set(hd[0],1.8,hd[1]);pole.castShadow=true;scene.add(pole);
-      var head=new THREE.Mesh(new THREE.PlaneGeometry(0.46,1.12),
-        new THREE.MeshBasicMaterial({map:lightTex("red"),side:THREE.DoubleSide}));
-      head.position.set(hd[0],3.55,hd[1]);head.rotation.y=hd[2];scene.add(head);
-      var back=box(0.5,1.18,0.16,mat(0x1c2126,0.8),hd[0],3.55,hd[1],scene,false);
-      back.rotation.y=hd[2];
-      trafficHeads.push({mesh:head,axis:hd[3],cxIndex:ci,last:""});
-      circleColliders.push({x:hd[0],z:hd[1],r:0.32});
+    [[2,10.8,ci],[MID_Z,8.8,ci+2]].forEach(function(it){
+      var zc=it[0],off=it[1],seed=it[2];
+      var heads=[
+        [cx+9.7,zc+off,-Math.PI/2,"horiz"],   /* quem vai p/ leste */
+        [cx-9.7,zc-off,Math.PI/2,"horiz"],    /* quem vai p/ oeste */
+        [cx-9.7,zc+off,Math.PI,"vert"],       /* quem desce p/ orla */
+        [cx+9.7,zc-off,0,"vert"]              /* quem sobe da orla */
+      ];
+      heads.forEach(function(hd){
+        var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,3.6,8),poleMat);
+        pole.position.set(hd[0],1.8,hd[1]);pole.castShadow=true;scene.add(pole);
+        var head=new THREE.Mesh(new THREE.PlaneGeometry(0.46,1.12),
+          new THREE.MeshBasicMaterial({map:lightTex("red"),side:THREE.DoubleSide}));
+        head.position.set(hd[0],3.55,hd[1]);head.rotation.y=hd[2];scene.add(head);
+        var back=box(0.5,1.18,0.16,mat(0x1c2126,0.8),hd[0],3.55,hd[1],scene,false);
+        back.rotation.y=hd[2];
+        trafficHeads.push({mesh:head,axis:hd[3],cxIndex:seed,last:""});
+        circleColliders.push({x:hd[0],z:hd[1],r:0.32});
+      });
     });
   });
 }
@@ -2717,11 +2825,17 @@ function updateTrafficLights(t){
 /* ---- trânsito circulando, com mão certa e rotas pelos quarteirões ---- */
 var trafficCars=[];
 var TRAFFIC_QUALITY={low:3,med:7,high:9,ultra:12};
+/* rotas em quarteirão fechado, sempre na mão direita: leste pelo
+   lado sul da via, oeste pelo lado norte, descendo p/ orla pelo lado
+   oeste da transversal e subindo pelo lado leste. Nada de voltar
+   pela mesma faixa na contramão p/ fechar o giro. */
 var TRAFFIC_ROUTES=[
-  [[-190,5.5],[143.5,5.5],[143.5,-51.5],[-108.5,-51.5],[-108.5,5.5]],
-  [[190,-1.5],[-33.5,-1.5],[-33.5,-44.5],[58.5,-44.5],[58.5,-1.5]],
-  [[-60,5.5],[203.5,5.5],[203.5,-51.5],[51.5,-51.5],[51.5,5.5]],
-  [[120,-1.5],[-108.5,-1.5],[-108.5,-44.5],[-26.5,-44.5],[-26.5,-1.5]]
+  [[-108.5,5.5],[143.5,5.5],[143.5,-51.5],[-108.5,-51.5]],
+  [[51.5,-1.5],[-26.5,-1.5],[-26.5,-44.5],[51.5,-44.5]],
+  [[51.5,5.5],[203.5,5.5],[203.5,-51.5],[51.5,-51.5]],
+  [[-33.5,-1.5],[-101.5,-1.5],[-101.5,-44.5],[-33.5,-44.5]],
+  [[-108.5,-44.5],[203.5,-44.5],[203.5,-91],[-108.5,-91]],
+  [[136.5,-1.5],[58.5,-1.5],[58.5,-44.5],[136.5,-44.5]]
 ];
 var DRIVER_NAMES=["Marcos","Aline","Roberto","Camila","Diego","Fernanda","Igor","Patrícia","André","Juliana"];
 function buildTraffic(){
@@ -3002,6 +3116,7 @@ function updateTraffic(dt,t){
     var distWp=Math.hypot(dxw,dzw);
     if(distWp<5.5)car.wpIndex=(car.wpIndex+1)%car.route.length;
     var desiredHeading=Math.atan2(dxw,dzw);
+    var avoidSteer=0; /* desvio p/ não travar atrás de parado/lento */
     var headDiff=angleDiff(desiredHeading,car.heading);
     var desired=car.cruise;
     if(Math.abs(headDiff)>0.45)desired=Math.min(desired,4.2); /* curva devagar */
@@ -3038,7 +3153,26 @@ function updateTraffic(dt,t){
       }
     }
     trafficCars.forEach(function(other){
-      if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
+      if(other!==car&&other.active){
+        var relx2=other.x-car.x,relz2=other.z-car.z;
+        var fwd2=relx2*f.x+relz2*f.z,lat2=relx2*r.x+relz2*r.z;
+        obstacle(other.x,other.z,6.4);
+        /* ultrapassagem pela esquerda (CTB): se o da frente tá lento/
+           parado na tua faixa, desvia p/ esquerda e volta p/ rota */
+        if(fwd2>2&&fwd2<17&&Math.abs(lat2)<2.3&&(other.speed||0)<car.cruise*0.55)
+          avoidSteer=Math.max(avoidSteer,0.42*(1-fwd2/20));
+      }
+    });
+    /* carro estacionado na borda: passa ao lado, sem travar atrás */
+    parkedCars.forEach(function(pc){
+      var relx3=pc.x-car.x,relz3=pc.z-car.z;
+      var fwd3=relx3*f.x+relz3*f.z,lat3=relx3*r.x+relz3*r.z;
+      if(fwd3>0&&fwd3<18&&Math.abs(lat3)<2.7){
+        if(Math.abs(lat3)<1.55)
+          desired=Math.min(desired,clamp((fwd3-5.6)*0.8,2.2,car.cruise));
+        /* parado fica à direita do fluxo: desvia p/ esquerda */
+        avoidSteer=Math.max(avoidSteer,(lat3>=-0.4?0.46:-0.3)*(1-fwd3/22));
+      }
     });
     /* pedestre na faixa: para, sempre */
     for(var ni=0;ni<npcActive;ni++){
@@ -3046,26 +3180,39 @@ function updateTraffic(dt,t){
       if(npc.state==="cross"&&npc.crossing)obstacle(npc.x,npc.z,5.8);
     }
     fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.6);});
-    /* semáforo da orla */
-    if(Math.abs(Math.sin(car.heading))>0.7&&car.z>-8&&car.z<12){
+    /* semáforos orla + rua do meio: verde segue, amarelo reduz e só
+       para se der tempo, vermelho para na linha. NPC respeita; o
+       jogador pode passar em qualquer sinal (polícia reage se vir). */
+    function lightSlow(d,state){
+      if(d<=1.2||d>=18||state==="green")return;
+      if(state==="yellow"){
+        if(d>9)desired=Math.min(desired,3.6); /* atenção: reduz */
+        return;                               /* perto demais: passa */
+      }
+      desired=Math.min(desired,clamp((d-2.2)*0.85,0,car.cruise));
+    }
+    if(Math.abs(Math.sin(car.heading))>0.7){
       var dir=Math.sign(Math.sin(car.heading));
-      CROSS.forEach(function(cx,ci){
-        var stopX=dir>0?cx-10.5:cx+10.5;
-        var d=(stopX-car.x)*dir;
-        if(d>1.2&&d<17&&lightState(ci,t).horiz!=="green")
-          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
+      [[2,10,0],[MID_Z,7,2]].forEach(function(it){
+        if(Math.abs(car.z-it[0])>it[1]+2)return;
+        CROSS.forEach(function(cx,ci){
+          var stopX=dir>0?cx-it[1]-2.2:cx+it[1]+2.2;
+          lightSlow((stopX-car.x)*dir,lightState(ci+it[2],t).horiz);
+        });
       });
     }
-    if(Math.abs(Math.cos(car.heading))>0.7&&car.z>-30&&car.z<25){
+    if(Math.abs(Math.cos(car.heading))>0.7){
       var dirZ=Math.sign(Math.cos(car.heading));
       CROSS.forEach(function(cx,ci){
         if(Math.abs(car.x-cx)>8.5)return;
-        var stopZ=dirZ>0?-11.5:15.5;
-        var d=(stopZ-car.z)*dirZ;
-        if(d>1.2&&d<15&&lightState(ci,t).vert!=="green")
-          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
+        [[2,10,0],[MID_Z,7,2]].forEach(function(it){
+          var stopZ=dirZ>0?it[0]-it[1]-2.2:it[0]+it[1]+2.2;
+          lightSlow((stopZ-car.z)*dirZ,lightState(ci+it[2],t).vert);
+        });
       });
     }
+    if(avoidSteer)desiredHeading+=avoidSteer;
+    headDiff=angleDiff(desiredHeading,car.heading);
     car.braking=desired<car.speed-0.6;
     car.speed+=clamp(desired-car.speed,-7.5*dt,3.1*dt);
     if(car.speed<0.02&&desired===0)car.speed=0;
@@ -3081,6 +3228,39 @@ function updateTraffic(dt,t){
   updateFleeingPeople(dt,t);
 }
 
+/* jogador pode passar em qualquer sinal; furar o vermelho com
+   testemunha (viatura perto ou motorista do trânsito vendo) pode
+   chamar a polícia. Sem testemunha, só aviso — nunca trava o jogo. */
+var redLightCd=0,redLightPrev=null;
+function checkPlayerRedLight(t){
+  redLightCd-=0.016;
+  if(!S.playing||S.paused||(S.mode!=="car"&&S.mode!=="moto")){redLightPrev=null;return;}
+  var speed=Math.hypot(S.vel.x,S.vel.z);
+  var lt=t+((typeof isSceneGuest==="function"&&isSceneGuest())?(MP.lightOffset||0):0);
+  var horiz=Math.abs(Math.sin(S.heading))>0.7;
+  var vert=Math.abs(Math.cos(S.heading))>0.7;
+  var inside=null;
+  CROSS.forEach(function(cx,ci){
+    [[2,10,0],[MID_Z,7,2]].forEach(function(it){
+      if(Math.abs(S.pos.x-cx)<it[1]+1&&Math.abs(S.pos.z-it[0])<it[1]+1){
+        var st=lightState(ci+it[2],lt);
+        var mine=horiz?st.horiz:vert?st.vert:null;
+        if(mine)inside={key:ci+"_"+it[0],state:mine};
+      }
+    });
+  });
+  if(inside&&inside.state==="red"&&speed>4&&
+     (!redLightPrev||redLightPrev!==inside.key)&&redLightCd<=0){
+    redLightCd=18;
+    var witness=policeCars.length>0||trafficCars.some(function(c){
+      return c.active&&Math.hypot(c.x-S.pos.x,c.z-S.pos.z)<38;});
+    if(witness){
+      toast("Você furou o sinal vermelho e viram! A polícia foi acionada.");
+      wantedAdd(1);
+    }else toast("Você passou no vermelho. Ninguém viu dessa vez…");
+  }
+  redLightPrev=inside?inside.key:null;
+}
 /* ---- polícia: perseguição com emoção e abordagem a pé ----
    A viatura corre atrás, tenta encostar/bater de leve e pode ser
    empurrada. Encostar ou parar um pouco NÃO captura: só é pego se
@@ -5059,6 +5239,7 @@ function updateSociety(dt,t){
     });
   }
   updateTraffic(dt,t);
+  checkPlayerRedLight(t);
   parkedCars.forEach(function(c){updateVehicleCrash(c,dt);});
   if(S.playing)updatePolice(dt,t);
   if(dialog.open&&dialog.npc){
@@ -5282,6 +5463,198 @@ function updateCamera(dt,t){
    igual GPS em modo direção. A seta fica fixa apontando p/ cima e quem
    gira é a cidade em volta. O "N" da bússola mostra p/ onde ficou o
    norte de verdade. Toque amplia (vê mais rua em volta, mesmo giro). */
+
+/* ===== quem tá na sala: cor por pessoa, lista clicável e rota =====
+   Toque no nome no topo traça rota pelas ruas até a pessoa: linha e
+   setas no minimapa, seta flutuante no mundo e distância em metros.
+   Toque de novo no mesmo nome cancela. Vale alvo a pé ou de veículo. */
+var PLAYER_COLORS=["#ffb703","#ef476f","#2ec4b6","#4cc9f0","#b388ff"];
+var routeTargetId=null,routeArrivedId=null;
+var routeArrow=null,routeRing=null;
+function mpPlayerColor(id){
+  if(typeof MP==="undefined"||!MP)return PLAYER_COLORS[0];
+  var members=(typeof mpMembers==="function")?mpMembers():[];
+  for(var i=0;i<members.length;i++)
+    if(members[i].id===id)return PLAYER_COLORS[i%PLAYER_COLORS.length];
+  var h=0;for(var j=0;j<id.length;j++)h=(h*31+id.charCodeAt(j))>>>0;
+  return PLAYER_COLORS[h%PLAYER_COLORS.length];
+}
+function routeTarget(){
+  if(!routeTargetId||typeof MP==="undefined"||!MP.remotes)return null;
+  return MP.remotes[routeTargetId]||null;
+}
+function toggleRouteTarget(id){
+  if(routeTargetId===id){
+    routeTargetId=null;routeArrivedId=null;
+    toast("Rota cancelada.");
+  }else{
+    routeTargetId=id;routeArrivedId=null;
+    var r=routeTarget();
+    toast("Rota até "+(r?r.name:"a pessoa")+" traçada — segue a linha no mapa e a seta no mundo. Toque no nome de novo p/ cancelar.");
+  }
+  renderPlayerBar();drawMinimap();
+}
+var ROAD_SEGS=[
+  {x1:-232,z1:2,x2:240,z2:2},{x1:-168,z1:MID_Z,x2:238,z2:MID_Z},
+  {x1:-182,z1:-87.5,x2:238,z2:-87.5}
+];
+CROSS.forEach(function(cx){ROAD_SEGS.push({x1:cx,z1:-92,x2:cx,z2:9});});
+function snapToRoad(x,z){
+  var best=null,bd=1e18;
+  ROAD_SEGS.forEach(function(sg,si){
+    var dx=sg.x2-sg.x1,dz=sg.z2-sg.z1,len2=dx*dx+dz*dz;
+    var tt=clamp(((x-sg.x1)*dx+(z-sg.z1)*dz)/len2,0,1);
+    var px=sg.x1+dx*tt,pz=sg.z1+dz*tt;
+    var d=Math.hypot(x-px,z-pz);
+    if(d<bd){bd=d;best={x:px,z:pz,seg:si,t:tt};}
+  });
+  return best;
+}
+function computeRoute(tx,tz){
+  /* grafo pequeno das ruas da Barra: cruzamentos + projeções */
+  var direct=Math.hypot(tx-S.pos.x,tz-S.pos.z);
+  if(direct<16)return[{x:S.pos.x,z:S.pos.z},{x:tx,z:tz}];
+  var start=snapToRoad(S.pos.x,S.pos.z),goal=snapToRoad(tx,tz);
+  var nodes=[{x:S.pos.x,z:S.pos.z},{x:start.x,z:start.z,seg:start.seg,t:start.t},
+             {x:goal.x,z:goal.z,seg:goal.seg,t:goal.t},{x:tx,z:tz}];
+  [2,MID_Z,-87.5].forEach(function(zc){
+    CROSS.forEach(function(cx){
+      var segH=zc===2?0:zc===MID_Z?1:2;
+      var sg=ROAD_SEGS[segH];
+      nodes.push({x:cx,z:zc,seg:segH,t:(cx-sg.x1)/(sg.x2-sg.x1),
+        seg2:3+CROSS.indexOf(cx),t2:(zc+92)/101});
+    });
+  });
+  var adj=nodes.map(function(){return[];});
+  function link(a,b){
+    var d=Math.hypot(nodes[a].x-nodes[b].x,nodes[a].z-nodes[b].z);
+    adj[a].push([b,d]);adj[b].push([a,d]);
+  }
+  link(0,1);link(2,3);
+  ROAD_SEGS.forEach(function(sg,si){
+    var on=[];
+    nodes.forEach(function(n,i){
+      if(n.seg===si)on.push([n.t,i]);
+      if(n.seg2===si)on.push([n.t2,i]);
+    });
+    on.sort(function(a,b){return a[0]-b[0];});
+    for(var i=1;i<on.length;i++)link(on[i-1][1],on[i][1]);
+  });
+  var dist=nodes.map(function(){return 1e18;}),prev=nodes.map(function(){return -1;});
+  var done=nodes.map(function(){return false;});dist[0]=0;
+  for(var iter=0;iter<nodes.length;iter++){
+    var u=-1,best=1e18;
+    dist.forEach(function(d,i){if(!done[i]&&d<best){best=d;u=i;}});
+    if(u<0||u===3)break;done[u]=true;
+    adj[u].forEach(function(e){
+      if(dist[u]+e[1]<dist[e[0]]){dist[e[0]]=dist[u]+e[1];prev[e[0]]=u;}
+    });
+  }
+  if(dist[3]>=1e17)return[{x:S.pos.x,z:S.pos.z},{x:tx,z:tz}];
+  var path=[],cur=3;
+  while(cur>=0){path.unshift({x:nodes[cur].x,z:nodes[cur].z});cur=prev[cur];}
+  /* limpa pontos repetidos/colineares simples */
+  return path.filter(function(pt,i){
+    return i===0||Math.hypot(pt.x-path[i-1].x,pt.z-path[i-1].z)>1.2;
+  });
+}
+function routeDistance(path){
+  var d=0;for(var i=1;i<path.length;i++)
+    d+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z);
+  return d;
+}
+function renderPlayerBar(){
+  var bar=$("playerBar");if(!bar)return;
+  if(typeof MP==="undefined"||!MP.code||!S.started){
+    bar.style.display="none";$("routeGuide").style.display="none";return;
+  }
+  var members=(typeof mpMembers==="function")?mpMembers():[];
+  bar.style.display="flex";
+  var sig=members.map(function(m){return m.id+":"+m.name;}).join("|")+"#"+routeTargetId;
+  if(bar.dataset.sig===sig){
+    /* só atualiza distâncias, sem reconstruir botão sob o dedo */
+    Array.prototype.forEach.call(bar.children,function(b,i){
+      var m=members[i];if(!m||m.id===MP.id)return;
+      var r=MP.remotes[m.id];
+      var label=b.querySelector(".plabel");
+      if(label&&r)label.textContent=m.name+" · "+
+        Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z))+" m";
+    });
+    updateRouteGuide();return;
+  }
+  bar.dataset.sig=sig;bar.innerHTML="";
+  members.slice(0,MP_MAX_PLAYERS).forEach(function(m){
+    var b=document.createElement("button");
+    var isMe=m.id===MP.id;
+    var r=isMe?null:MP.remotes[m.id];
+    var dist=r?Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z)):null;
+    b.className="playerPill"+(isMe?" me":"")+(routeTargetId===m.id?" target":"");
+    b.innerHTML="<span class=\"pdot\" style=\"background:"+mpPlayerColor(m.id)+"\"></span>";
+    var pl=document.createElement("span");pl.className="plabel";
+    pl.textContent=m.name+(isMe?" (você)":dist!=null?" · "+dist+" m":"");
+    b.appendChild(pl);
+    b.setAttribute("aria-label",isMe?"Você na sala":
+      "Traçar rota até "+m.name+(dist!=null?", a "+dist+" metros":""));
+    if(!isMe)b.addEventListener("click",function(){toggleRouteTarget(m.id);});
+    bar.appendChild(b);
+  });
+  updateRouteGuide();
+}
+function ensureRouteMeshes(){
+  if(routeArrow||typeof THREE==="undefined"||typeof scene==="undefined")return;
+  routeArrow=new THREE.Group();
+  var cone=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.7,4),
+    new THREE.MeshBasicMaterial({color:0x2ec4b6,transparent:true,opacity:0.95}));
+  cone.rotation.x=Math.PI/2;cone.scale.y=1;routeArrow.add(cone);
+  var tail=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.12,0.9),
+    new THREE.MeshBasicMaterial({color:0xffb703,transparent:true,opacity:0.95}));
+  tail.position.z=-1.15;routeArrow.add(tail);
+  routeArrow.visible=false;scene.add(routeArrow);
+  routeRing=new THREE.Mesh(new THREE.RingGeometry(1.5,1.95,28),
+    new THREE.MeshBasicMaterial({color:0x2ec4b6,transparent:true,opacity:0.8,
+      side:THREE.DoubleSide,depthWrite:false}));
+  routeRing.rotation.x=-Math.PI/2;routeRing.visible=false;scene.add(routeRing);
+}
+function updateRouteGuide(){
+  var guide=$("routeGuide");if(!guide)return;
+  var r=routeTarget();
+  ensureRouteMeshes();
+  if(!r||!S.started){
+    guide.style.display="none";
+    if(routeArrow)routeArrow.visible=false;
+    if(routeRing)routeRing.visible=false;
+    return;
+  }
+  var dx=r.x-S.pos.x,dz=r.z-S.pos.z;
+  var dist=Math.hypot(dx,dz);
+  var path=computeRoute(r.x,r.z);
+  var rd=Math.round(routeDistance(path));
+  var rel=angleDiff(Math.atan2(dx,dz),S.heading);
+  var arrows=["↑","↗","→","↘","↓","↙","←","↖"];
+  var ai=((Math.round(rel/(Math.PI/4))%8)+8)%8;
+  guide.style.display="block";
+  guide.textContent=dist<7
+    ?"✓ Você chegou em "+r.name+" · "+Math.round(dist)+" m"
+    :arrows[ai]+" Rota até "+r.name+" · "+rd+" m pelas ruas ("+Math.round(dist)+" m direto)";
+  if(dist<7&&routeArrivedId!==r.id){
+    routeArrivedId=r.id;
+    toast("Você chegou em "+r.name+"!");
+  }
+  if(dist>=10)routeArrivedId=null;
+  if(routeArrow){
+    var t=performance.now()/1000;
+    routeArrow.visible=dist>=4;
+    routeArrow.position.set(S.pos.x+dx/(dist||1)*4.2,
+      3.1+Math.sin(t*3.2)*0.22,S.pos.z+dz/(dist||1)*4.2);
+    routeArrow.rotation.y=Math.atan2(dx,dz);
+  }
+  if(routeRing){
+    routeRing.visible=true;
+    routeRing.position.set(r.x,0.16,r.z);
+    var pulse=1+Math.sin(performance.now()/280)*0.14;
+    routeRing.scale.set(pulse,pulse,1);
+  }
+}
 var mapCtx=$("minimap").getContext("2d");
 function drawMinimap(){
   var cv=$("minimap"),W=cv.width,H=cv.height,g=mapCtx;
@@ -5329,6 +5702,34 @@ function drawMinimap(){
   g.fillStyle="#ffffff";g.beginPath();g.arc(-208,58,4,0,7);g.fill();
   g.fillStyle="#ffb703";g.beginPath();g.arc(-208,58,2,0,7);g.fill();
   g.restore();
+  /* rota até a pessoa escolhida: linha com setas pelas ruas */
+  var rTarget=(typeof routeTarget==="function")?routeTarget():null;
+  if(rTarget){
+    var rPath=computeRoute(rTarget.x,rTarget.z);
+    g.lineCap="round";g.lineJoin="round";
+    [7,4].forEach(function(lw,pass){
+      g.strokeStyle=pass===0?"rgba(255,255,255,.9)":"#2ec4b6";
+      g.lineWidth=lw;g.setLineDash(pass===0?[]:[11,8]);
+      g.beginPath();
+      rPath.forEach(function(pt,i){
+        var pp=proj(pt.x,pt.z);
+        if(i===0)g.moveTo(pp[0],pp[1]);else g.lineTo(pp[0],pp[1]);
+      });
+      g.stroke();
+    });
+    g.setLineDash([]);
+    for(var rp=1;rp<rPath.length;rp++){
+      var pa=proj(rPath[rp-1].x,rPath[rp-1].z),pb=proj(rPath[rp].x,rPath[rp].z);
+      var segLen=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
+      if(segLen<34)continue;
+      var mx=(pa[0]+pb[0])/2,my=(pa[1]+pb[1])/2;
+      var ang=Math.atan2(pb[1]-pa[1],pb[0]-pa[0]);
+      g.save();g.translate(mx,my);g.rotate(ang);
+      g.fillStyle="#07303a";g.beginPath();
+      g.moveTo(8,0);g.lineTo(-6,-6);g.lineTo(-3,0);g.lineTo(-6,6);
+      g.closePath();g.fill();g.restore();
+    }
+  }
   /* rótulos em pé, na posição girada — só os que estão no quadro */
   g.font="800 "+Math.round(H*0.082)+"px Arial";g.textAlign="center";g.textBaseline="middle";
   [["FAROL",-202,36],["PORTO · PRAIA",-82,50],["ORLA",102,-20],["ONDINA",226,-18]].forEach(function(lb){
@@ -5386,15 +5787,38 @@ function drawMinimap(){
     g.fillStyle="#ff8c42";g.strokeStyle="#17303c";g.lineWidth=1.4;
     g.beginPath();g.arc(fpt[0],fpt[1],4.4,0,7);g.fill();g.stroke();
   });
-  /* quem está na sala contigo: ponto rosa com a inicial do nome */
+  /* quem está na sala: setinha na cor da pessoa apontando p/ onde ela
+     está virada, nome e distância; fora do quadro, gruda na borda */
   if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
     var r=MP.remotes[id];
-    var rpt2=proj(r.x,r.z);
-    if(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8)return;
-    g.fillStyle="#ef476f";g.strokeStyle="#ffffff";g.lineWidth=2;
-    g.beginPath();g.arc(rpt2[0],rpt2[1],6.5,0,7);g.fill();g.stroke();
-    g.fillStyle="#ffffff";g.font="800 8.5px Arial";
-    g.fillText((r.name||"?").charAt(0).toUpperCase(),rpt2[0],rpt2[1]+0.5);
+    var raw=proj(r.x,r.z);
+    var px2=clamp(raw[0],17,W-17),py2=clamp(raw[1],15,H-15);
+    var offMap=raw[0]!==px2||raw[1]!==py2;
+    var rel=angleDiff(r.heading,h);
+    var vx=-Math.sin(rel),vy=-Math.cos(rel); /* direção dela na tela do mapa */
+    var col=mpPlayerColor(id);
+    var isTarget=routeTargetId===id;
+    if(isTarget){
+      g.strokeStyle="#ffffff";g.lineWidth=2.4;
+      g.beginPath();g.arc(px2,py2,12+Math.sin(performance.now()/240)*1.6,0,7);g.stroke();
+    }
+    g.save();g.translate(px2,py2);g.rotate(Math.atan2(vy,vx));
+    g.fillStyle=col;g.strokeStyle="#ffffff";g.lineWidth=2;g.lineJoin="round";
+    g.beginPath();g.moveTo(10,0);g.lineTo(-7,-6.5);g.lineTo(-3.5,0);
+    g.lineTo(-7,6.5);g.closePath();g.fill();g.stroke();g.restore();
+    var distM=Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z));
+    var label=String(r.name||"Jogador").slice(0,11)+" "+distM+"m";
+    g.font="800 "+(big?12:9.5)+"px Arial";g.textAlign="center";g.textBaseline="middle";
+    var tw=g.measureText(label).width;
+    var lx=clamp(px2,tw/2+4,W-tw/2-4);
+    var ly=py2+(py2<H/2?16:-16);
+    g.fillStyle="rgba(7,34,46,.78)";
+    g.beginPath();
+    if(g.roundRect)g.roundRect(lx-tw/2-4,ly-8,tw+8,16,8);
+    else g.rect(lx-tw/2-4,ly-8,tw+8,16);
+    g.fill();
+    g.fillStyle=offMap?"#ffd166":"#ffffff";
+    g.fillText(label,lx,ly+0.5);
   });
   /* bússola: o N gira e mostra p/ onde ficou o norte */
   var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
@@ -5414,6 +5838,16 @@ function drawMinimap(){
   g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.6;g.lineJoin="round";
   g.beginPath();g.moveTo(cx,cy-a*1.75);g.lineTo(cx+a,cy+a*1.15);
   g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
+  if(typeof MP!=="undefined"&&MP.code&&cfg.name){
+    g.font="800 9px Arial";g.textAlign="center";g.textBaseline="middle";
+    var myLabel=String(cfg.name).slice(0,11);
+    var mtw=g.measureText(myLabel).width;
+    g.fillStyle="rgba(7,34,46,.78)";
+    g.beginPath();
+    if(g.roundRect)g.roundRect(cx-mtw/2-4,cy+a*1.35,mtw+8,15,7);
+    else g.rect(cx-mtw/2-4,cy+a*1.35,mtw+8,15);
+    g.fill();g.fillStyle="#ffd166";g.fillText(myLabel,cx,cy+a*1.35+8);
+  }
 }
 $("minimap").addEventListener("click",function(){
   this.classList.toggle("big");
@@ -5470,6 +5904,7 @@ function updateHUD(){
     $("clockLabel").textContent="BARRA · "+clockLabel();
   }
   if((hudTick%4)===0)drawMinimap();   /* 15x/s: gira suave sem pesar no A32 */
+  if((hudTick%30)===0&&typeof renderPlayerBar==="function")renderPlayerBar();
   hudTick++;
   if(cfg.steer!=="touch"){
     $("tiltBar").style.display="block";
@@ -6081,7 +6516,7 @@ function mpOnJoined(){
     }
     toast(MP.created
       ?"Sala "+MP.code+" criada! Manda esse código pra Érica entrar pelo link. Toque no selo da sala p/ copiar."
-      :"Você entrou na sala "+MP.code+". Procura o nome sobre a cabeça e o ponto rosa no minimapa.");
+      :"Você entrou na sala "+MP.code+". No minimapa cada pessoa tem setinha colorida com nome; toca no nome no topo p/ traçar rota até ela.");
     if(S.paused)togglePause(false);
   }else{
     mpStatus("De volta à sala "+MP.code+".");
@@ -6292,6 +6727,7 @@ function mpRemoveRemote(id,announce,nameHint){
   if(r.nameEl&&r.nameEl.parentNode)r.nameEl.parentNode.removeChild(r.nameEl);
   if(r.bubbleEl&&r.bubbleEl.parentNode)r.bubbleEl.parentNode.removeChild(r.bubbleEl);
   delete MP.remotes[id];
+  if(routeTargetId===id){routeTargetId=null;routeArrivedId=null;}
   if(typeof voiceClosePeer==="function")voiceClosePeer(id);
   if(announce&&MP.code)toast(name+" saiu da sala.");
   mpUpdateChip();mpUpdateRoomInfo();
@@ -6889,6 +7325,7 @@ function mpNames(){
 }
 function mpUpdateChip(){
   var chip=$("mpChip");
+  if(typeof renderPlayerBar==="function")renderPlayerBar();
   if(!chip)return;
   if(!MP.code){chip.style.display="none";return;}
   chip.style.display="block";
@@ -6934,7 +7371,8 @@ function mpCopyCode(){
   }else toast("Código da sala: "+MP.code);
 }
 function mpLeaveRoom(reason){
-  if(!MP.code)return;
+  routeTargetId=null;routeArrivedId=null;
+  if(!MP.code){if(typeof renderPlayerBar==="function")renderPlayerBar();return;}
   if(S.mode==="passenger"&&S.passengerKind==="moto"){
     placeBeside(S.pos.x,S.pos.z,S.heading,1.25);
     S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
@@ -7388,7 +7826,7 @@ runBuildStep();
 window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
   toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
   stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
-  build:"2026-12-21-fisica-buzina-voz",MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  build:"2026-12-21-mapa-rota-transito",MP:typeof MP!=="undefined"?MP:null,mpMembers:typeof mpMembers==="function"?mpMembers:null,enterPassenger:enterPassenger,adaptive:function(){return adaptiveScale;},drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
   setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
   seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
   enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
@@ -7417,6 +7855,10 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   mpApplyActors:mpApplyActors,mpOnSceneEvent:mpOnSceneEvent,
   isSceneGuest:isSceneGuest,remoteGhosts:remoteGhosts,
   passengerSeatFree:passengerSeatFree,
+  computeRoute:computeRoute,routeDistance:routeDistance,
+  toggleRouteTarget:toggleRouteTarget,renderPlayerBar:renderPlayerBar,
+  mpPlayerColor:mpPlayerColor,checkPlayerRedLight:checkPlayerRedLight,
+  getRouteTargetId:function(){return routeTargetId;},
   setGender:setGender,
   camera:camera,renderer:renderer};
 </script>
