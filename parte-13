@@ -1,64 +1,4 @@
-one"){
-    p.legL.rotation.x=0.05;p.legR.rotation.x=-0.05;
-    p.shinL.rotation.x=0.05;p.shinR.rotation.x=0.05;
-    p.armL.rotation.x=-0.15;p.armR.rotation.x=-0.55;
-    p.foreL.rotation.x=-0.3;p.foreR.rotation.x=-0.95;
-    p.headG.rotation.x=0.38; /* olhando p/ o celular */
-  }else if(pose==="swim"){
-    /* braçada alternada puxando a água + pernada contínua; o ritmo
-       acompanha a velocidade (phase avança com o deslocamento) */
-    var st=phase*1.55;
-    p.armL.rotation.x=Math.sin(st)*1.55-1.15;
-    p.armR.rotation.x=Math.sin(st+Math.PI)*1.55-1.15;
-    p.armL.rotation.z=-0.28-Math.max(0,Math.cos(st))*0.35;
-    p.armR.rotation.z=0.28+Math.max(0,-Math.cos(st))*0.35;
-    p.foreL.rotation.x=-0.35-Math.max(0,-Math.sin(st))*0.75;
-    p.foreR.rotation.x=-0.35-Math.max(0,Math.sin(st))*0.75;
-    p.legL.rotation.x=Math.sin(t*5.2+p.phase)*0.42;
-    p.legR.rotation.x=-Math.sin(t*5.2+p.phase)*0.42;
-    p.shinL.rotation.x=0.25+Math.max(0,Math.sin(t*5.2+p.phase+0.7))*0.5;
-    p.shinR.rotation.x=0.25+Math.max(0,-Math.sin(t*5.2+p.phase+0.7))*0.5;
-    p.headG.rotation.x=-0.28; /* rosto fora d'água, olhando p/ frente */
-  }else if(pose==="float"){
-    /* boiando: braços remando devagar dos lados, pernada leve */
-    p.armL.rotation.x=-0.55+Math.sin(t*1.7+p.phase)*0.38;
-    p.armR.rotation.x=-0.55-Math.sin(t*1.7+p.phase)*0.38;
-    p.armL.rotation.z=-0.72;p.armR.rotation.z=0.72;
-    p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.55;
-    p.legL.rotation.x=Math.sin(t*2.4+p.phase)*0.22;
-    p.legR.rotation.x=-Math.sin(t*2.4+p.phase)*0.22;
-    p.shinL.rotation.x=0.3;p.shinR.rotation.x=0.3;
-    p.headG.rotation.x=-0.18;
-  }else if(pose==="sit"){
-    p.hips.position.y=0.5;
-    p.legL.rotation.x=-1.35;p.legR.rotation.x=-1.3;
-    p.shinL.rotation.x=1.25;p.shinR.rotation.x=1.2;
-    p.armL.rotation.x=-0.35+Math.sin(t*1.9+p.phase)*0.15;
-    p.armR.rotation.x=-0.6+Math.sin(t*2.7+p.phase)*0.3;
-    p.foreL.rotation.x=-0.5;p.foreR.rotation.x=-0.7+Math.sin(t*3.3+p.phase)*0.3;
-  }else if(pose==="lie"){
-    p.body.rotation.x=-Math.PI/2+0.18;p.body.position.y=0.24;p.body.position.z=0.8;
-    p.legL.rotation.x=0.04;p.legR.rotation.x=-0.04;
-    p.shinL.rotation.x=0.1;p.shinR.rotation.x=0.16;
-    p.armL.rotation.x=0.5;p.armR.rotation.x=-2.6+Math.sin(t*0.9+p.phase)*0.15;
-    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.5;
-  }else{ /* idle em pé, respirando */
-    p.legL.rotation.x=0.04;p.legR.rotation.x=-0.04;
-    p.shinL.rotation.x=0.04;p.shinR.rotation.x=0.04;
-    p.armL.rotation.x=Math.sin(t*1.3+p.phase)*0.08;
-    p.armR.rotation.x=-Math.sin(t*1.3+p.phase)*0.08;
-    p.foreL.rotation.x=-0.18;p.foreR.rotation.x=-0.18;
-    p.hips.position.y=0.92+Math.sin(t*1.8+p.phase)*0.01;
-  }
-}
-/* ---- personagem do jogador: homem ou mulher, duas roupas,
-   óculos escuros nos dois. O mesmo construtor monta o jogador do
-   outro lado da sala, com o personagem e a roupa que ele escolheu. ---- */
-var avatar=null;
-function makePlayerPerson(gender,outfit){
-  var person;
-  if(gender==="f"){
-    person=buildPerson({skin:0xb87a4a,top:0x2a9d8f,bottom:0xe63946,bottomType:"shorts",
+rson=buildPerson({skin:0xb87a4a,top:0x2a9d8f,bottom:0xe63946,bottomType:"shorts",
       gender:"f",bodyType:"regular",smile:true,
       hair:0x241610,hairStyle:"curlyLong",sunglasses:true,shoes:0xf4f6f8,scale:0.94});
   }else{
@@ -125,257 +65,54 @@ function setGender(v){
   if(typeof mpSendPos==="function")mpSendPos(true);
   if(typeof mpTrackPresence==="function")mpTrackPresence();
 }
-/* ---- moto street popular e patinete elétrico, desenhados de verdade ----
-   Referência: moto de rua brasileira atual (tanque esculpido, banco em
-   degrau p/ garupa, rodas de liga com disco, dois amortecedores,
-   escapamento baixo, farol com carenagem, retrovisores) e patinete
-   dobrável (plataforma longa, guidão com display, cabo, para-lamas,
-   disco e descanso) — sem copiar marca nenhuma. Nada quadradão:
-   tanque, banco, rabeta e plataforma são perfis curvos extrudados. */
-function tubeBetween(a,b,r,material,parent){
-  var va=new THREE.Vector3(a[0],a[1],a[2]),vb=new THREE.Vector3(b[0],b[1],b[2]);
-  var dir=vb.clone().sub(va),len=dir.length();
-  var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),material);
-  m.position.copy(va).add(vb).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
-  m.castShadow=true;(parent||scene).add(m);return m;
-}
-function fenderArc(radius,width,material,a0,a1){
-  var pts=[],i,a;
-  for(i=0;i<=8;i++){a=a0+(a1-a0)*i/8;
-    pts.push([Math.sin(a)*(radius+0.035),Math.cos(a)*(radius+0.035)]);}
-  for(i=8;i>=0;i--){a=a0+(a1-a0)*i/8;
-    pts.push([Math.sin(a)*radius,Math.cos(a)*radius]);}
-  return extrudeProfile(pts,width,material,0.012);
-}
-function motoWheel(r,tyreW,rimMat,dark,chrome){
-  var w=new THREE.Group();
-  var tyre=new THREE.Mesh(new THREE.TorusGeometry(r-tyreW/2,tyreW/2,10,24),
-    mat(0x14171a,0.95));
-  tyre.rotation.y=Math.PI/2;tyre.castShadow=true;w.add(tyre);
-  var rim=new THREE.Mesh(new THREE.TorusGeometry(r*0.58,0.026,8,22),rimMat);
-  rim.rotation.y=Math.PI/2;w.add(rim);
-  for(var i=0;i<3;i++){ /* 6 raios de liga */
-    var spoke=box(0.032,r*1.14,0.05,rimMat,0,0,0,w,false);
-    spoke.rotation.x=i*Math.PI/3;
-  }
-  var hubGeo=new THREE.CylinderGeometry(0.055,0.055,0.11,10);
-  hubGeo.rotateZ(Math.PI/2);
-  w.add(new THREE.Mesh(hubGeo,dark));
-  var discGeo=new THREE.CylinderGeometry(r*0.42,r*0.42,0.016,18);
-  discGeo.rotateZ(Math.PI/2);
-  var disc=new THREE.Mesh(discGeo,chrome);disc.position.x=0.052;w.add(disc);
-  var discIn=new THREE.Mesh(new THREE.CylinderGeometry(r*0.2,r*0.2,0.02,12)
-    .rotateZ(Math.PI/2),dark);
-  discIn.position.x=0.052;w.add(discIn);
-  return w;
-}
+/* ---- moto e patinete elétrico parados, prontos p/ pegar ---- */
 function buildMoto(color){
   var g=new THREE.Group();g.rotation.order="YXZ";
-  var paint=new THREE.MeshStandardMaterial({color:color,roughness:0.3,metalness:0.35});
-  var dark=mat(0x1c2126,0.75),black=mat(0x101318,0.9),
-      chrome=mat(0xc9ced4,0.3,0.75),alloy=mat(0x2b3138,0.45,0.6),
-      engineMat=mat(0x3a4149,0.5,0.55),seatMat=mat(0x17191d,0.92);
+  var paint=new THREE.MeshStandardMaterial({color:color,roughness:0.35,metalness:0.3});
+  var dark=mat(0x1c2126,0.8),chrome=mat(0xc9ced4,0.35,0.7);
+  var wheelGeo=new THREE.CylinderGeometry(0.33,0.33,0.13,18);wheelGeo.rotateZ(Math.PI/2);
+  var hubGeo=new THREE.CylinderGeometry(0.15,0.15,0.15,10);hubGeo.rotateZ(Math.PI/2);
   var wheels=[];
-  /* roda traseira */
-  var rear=motoWheel(0.335,0.15,alloy,dark,chrome);
-  rear.position.set(0,0.335,-0.72);g.add(rear);wheels.push(rear);
-  /* frente que esterça junto: roda, garfo, farol e guidão */
-  var steer=new THREE.Group();steer.position.set(0,0,0.52);g.add(steer);
-  var front=motoWheel(0.335,0.125,alloy,dark,chrome);
-  front.position.set(0,0.335,0.2);steer.add(front);wheels.push(front);
-  var fenderF=fenderArc(0.36,0.17,paint,-0.55,1.05);
-  fenderF.position.set(0,0.335,0.2);steer.add(fenderF);
-  [-1,1].forEach(function(s){
-    tubeBetween([s*0.07,0.34,0.2],[s*0.07,0.78,0.06],0.03,chrome,steer);
-    tubeBetween([s*0.07,0.72,0.08],[s*0.065,1.04,0.0],0.038,dark,steer);
-    /* seta dianteira */
-    tubeBetween([s*0.09,0.92,0.1],[s*0.19,0.92,0.12],0.014,dark,steer);
-    var sig=new THREE.Mesh(new THREE.SphereGeometry(0.035,9,7),
-      new THREE.MeshStandardMaterial({color:0xffb703,emissive:0xcc7a00,
-        emissiveIntensity:0.55}));
-    sig.scale.set(1,0.8,1.5);sig.position.set(s*0.21,0.92,0.13);steer.add(sig);
+  [0.72,-0.72].forEach(function(z){
+    var w=new THREE.Group();w.position.set(0,0.33,z);
+    var tyre=new THREE.Mesh(wheelGeo,mat(0x14171a,0.95));tyre.castShadow=true;w.add(tyre);
+    w.add(new THREE.Mesh(hubGeo,chrome));g.add(w);wheels.push(w);
   });
-  box(0.2,0.07,0.14,dark,0,1.03,0.0,steer);                 /* mesa do garfo */
-  /* carenagem do farol + lente */
-  var cowl=extrudeProfile([[0.3,0.82],[0.34,0.98],[0.2,1.1],[0.02,1.08],
-    [-0.02,0.9],[0.12,0.8]],0.24,paint,0.035);
-  steer.add(cowl);
-  var lens=new THREE.Mesh(new THREE.SphereGeometry(0.105,14,10),
-    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,
-      emissiveIntensity:0.95,roughness:0.2}));
-  lens.scale.set(1.05,0.92,0.55);lens.position.set(0,0.95,0.31);steer.add(lens);
-  /* guidão com manoplas, manetes, retrovisores e painel */
-  [-1,1].forEach(function(s){
-    tubeBetween([0,1.09,-0.02],[s*0.24,1.12,-0.07],0.021,dark,steer);
-    var gripGeo=new THREE.CylinderGeometry(0.03,0.03,0.15,9);
-    gripGeo.rotateZ(Math.PI/2);
-    var grip=new THREE.Mesh(gripGeo,black);
-    grip.position.set(s*0.31,1.12,-0.075);grip.castShadow=true;steer.add(grip);
-    var lever=box(0.16,0.014,0.03,chrome,s*0.27,1.08,0.02,steer,false);
-    lever.rotation.y=s*0.25;
-    tubeBetween([s*0.2,1.12,-0.06],[s*0.3,1.32,-0.1],0.012,dark,steer);
-    var mir=extrudeProfile([[0.09,0],[0.07,0.07],[-0.07,0.07],[-0.09,0],
-      [-0.07,-0.07],[0.07,-0.07]],0.03,dark,0.012);
-    mir.rotation.y=Math.PI/2;mir.position.set(s*0.32,1.36,-0.1);steer.add(mir);
-  });
-  var pod=box(0.19,0.05,0.13,dark,0,1.13,0.03,steer);
-  pod.rotation.x=-0.5;
-  var screen=box(0.15,0.015,0.09,new THREE.MeshStandardMaterial({
-    color:0x0e2a38,emissive:0x2ec4b6,emissiveIntensity:0.75}),
-    0,1.155,0.045,steer,false);
-  screen.rotation.x=-0.5;
-  /* tanque esculpido + tampa + faixa lateral */
-  var tank=extrudeProfile([[0.5,0.76],[0.46,0.9],[0.24,1.0],[-0.14,0.99],
-    [-0.34,0.88],[-0.32,0.74],[0.02,0.67],[0.38,0.68]],0.33,paint,0.055);
-  g.add(tank);
-  var capGeo=new THREE.CylinderGeometry(0.045,0.045,0.025,12);
-  var cap=new THREE.Mesh(capGeo,chrome);cap.position.set(0,1.005,0.12);g.add(cap);
-  [-1,1].forEach(function(s){
-    var stripe=box(0.012,0.07,0.52,mat(0xf4f6f8,0.4),s*0.185,0.84,0.1,g,false);
-    stripe.rotation.x=0.1;
-    /* tampa lateral sob o banco */
-    var side=extrudeProfile([[-0.02,0.8],[-0.5,0.84],[-0.76,0.74],
-      [-0.58,0.58],[-0.14,0.6]],0.028,dark,0.01);
-    side.position.x=s*0.145;g.add(side);
-  });
-  /* banco em degrau: piloto baixo, garupa um pouco mais alto */
-  var seat=extrudeProfile([[0.04,0.88],[-0.3,0.9],[-0.4,0.97],[-0.8,1.0],
-    [-0.88,0.93],[-0.55,0.84],[-0.05,0.81]],0.26,seatMat,0.04);
-  g.add(seat);
-  /* motor com aletas e tampas redondas */
-  var engine=extrudeProfile([[0.3,0.56],[0.32,0.34],[0.06,0.25],[-0.3,0.27],
-    [-0.37,0.5],[-0.1,0.62]],0.32,engineMat,0.04);
-  g.add(engine);
-  for(var fi=0;fi<3;fi++){
-    var fin=box(0.3,0.018,0.2,dark,0,0.58+fi*0.07,0.24-fi*0.03,g,false);
-    fin.rotation.x=0.35;
-  }
-  [-1,1].forEach(function(s){
-    var cover=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.035,16)
-      .rotateZ(Math.PI/2),s>0?chrome:alloy);
-    cover.position.set(s*0.175,0.42,-0.05);g.add(cover);
-    /* quadro, balança, amortecedor traseiro duplo */
-    tubeBetween([s*0.06,0.98,0.46],[s*0.09,0.55,0.1],0.028,dark,g);
-    tubeBetween([s*0.1,0.42,-0.28],[s*0.09,0.335,-0.72],0.032,alloy,g);
-    tubeBetween([s*0.14,0.38,-0.66],[s*0.14,0.84,-0.44],0.042,black,g);
-    tubeBetween([s*0.14,0.52,-0.6],[s*0.14,0.8,-0.46],0.024,chrome,g);
-    /* pedaleira do piloto e da garupa */
-    box(0.16,0.03,0.07,dark,s*0.24,0.34,-0.08,g,false);
-    box(0.14,0.03,0.06,dark,s*0.23,0.52,-0.52,g,false);
-  });
-  box(0.03,0.05,0.44,dark,-0.11,0.4,-0.5,g,false);          /* corrente */
-  /* escapamento baixo do lado direito, ponteira desenhada */
-  tubeBetween([0.1,0.52,0.3],[0.17,0.3,0.16],0.035,chrome,g);
-  tubeBetween([0.17,0.3,0.16],[0.19,0.34,-0.18],0.038,chrome,g);
-  var muffler=new THREE.Mesh(new THREE.CylinderGeometry(0.052,0.078,0.64,14),
-    mat(0x22262b,0.45,0.5));
-  muffler.rotation.x=Math.PI/2-0.07;muffler.position.set(0.2,0.4,-0.5);
-  muffler.castShadow=true;g.add(muffler);
-  var tip=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.03,12)
-    .rotateX(Math.PI/2),black);
-  tip.position.set(0.2,0.425,-0.825);g.add(tip);
-  var shield=box(0.02,0.09,0.4,chrome,0.265,0.42,-0.48,g,false);
-  shield.rotation.x=-0.07;
-  /* rabeta apontada, lanterna, placa e alça da garupa */
-  var tail=extrudeProfile([[-0.52,0.9],[-0.94,0.97],[-1.03,0.87],
-    [-0.82,0.75],[-0.55,0.77]],0.21,paint,0.03);
-  g.add(tail);
-  var tailLight=box(0.15,0.07,0.04,new THREE.MeshStandardMaterial({
-    color:0xb3122e,emissive:0x8f0f26,emissiveIntensity:0.8}),0,0.9,-1.0,g,false);
-  tailLight.rotation.x=0.25;
-  var plate=box(0.24,0.17,0.02,mat(0xf4f6f8,0.5),0,0.68,-0.98,g,false);
-  plate.rotation.x=0.3;
-  [-1,1].forEach(function(s){
-    tubeBetween([s*0.11,0.9,-0.78],[s*0.11,0.97,-0.95],0.018,alloy,g);
-  });
-  tubeBetween([-0.11,0.97,-0.95],[0.11,0.97,-0.95],0.018,alloy,g);
-  var fenderR=fenderArc(0.37,0.19,dark,-1.25,-0.35);
-  fenderR.position.set(0,0.335,-0.72);g.add(fenderR);
-  tubeBetween([-0.12,0.36,-0.12],[-0.3,0.02,-0.3],0.02,dark,g); /* descanso */
-  return {group:g,wheels:wheels,wheelR:0.335,steer:steer};
+  box(0.36,0.3,0.9,paint,0,0.72,0.08,g);                    /* tanque/carenagem */
+  box(0.34,0.13,0.78,dark,0,0.84,-0.48,g);                  /* banco */
+  box(0.4,0.34,0.55,dark,0,0.42,-0.05,g);                   /* motor */
+  var fork=box(0.09,0.85,0.09,chrome,0,0.72,0.66,g);fork.rotation.x=0.32;
+  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.64,8),dark);
+  bar.rotation.z=Math.PI/2;bar.position.set(0,1.08,0.56);g.add(bar);
+  var light=new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),
+    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,emissiveIntensity:0.8}));
+  light.position.set(0,0.92,0.78);g.add(light);
+  var exhaust=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.8,10),chrome);
+  exhaust.rotation.x=Math.PI/2;exhaust.position.set(0.24,0.34,-0.45);g.add(exhaust);
+  box(0.3,0.06,0.5,paint,0,0.68,-0.78,g);                   /* rabeta */
+  return {group:g,wheels:wheels,wheelR:0.33};
 }
 function buildScooter(color){
   var g=new THREE.Group();g.rotation.order="YXZ";
-  var paint=new THREE.MeshStandardMaterial({color:color,roughness:0.35,metalness:0.3});
-  var dark=mat(0x1c2126,0.75),black=mat(0x101318,0.92),
-      chrome=mat(0xc9ced4,0.3,0.7),red=mat(0xd7263d,0.55);
+  var paint=new THREE.MeshStandardMaterial({color:color,roughness:0.4,metalness:0.25});
+  var dark=mat(0x1c2126,0.8);
+  var wheelGeo=new THREE.CylinderGeometry(0.145,0.145,0.09,16);wheelGeo.rotateZ(Math.PI/2);
   var wheels=[];
-  function sWheel(rearWheel){
-    var w=new THREE.Group();
-    var tyre=new THREE.Mesh(new THREE.TorusGeometry(0.105,0.042,9,20),
-      mat(0x14171a,0.95));
-    tyre.rotation.y=Math.PI/2;tyre.castShadow=true;w.add(tyre);
-    var rim=new THREE.Mesh(new THREE.TorusGeometry(0.068,0.016,7,18),
-      rearWheel?dark:paint);
-    rim.rotation.y=Math.PI/2;w.add(rim);
-    for(var i=0;i<3;i++){
-      var spoke=box(0.024,0.13,0.03,dark,0,0,0,w,false);
-      spoke.rotation.x=i*Math.PI/3;
-    }
-    var hub=new THREE.Mesh(new THREE.CylinderGeometry(
-      rearWheel?0.055:0.035,rearWheel?0.055:0.035,0.07,12).rotateZ(Math.PI/2),
-      rearWheel?dark:chrome);
-    w.add(hub);
-    if(rearWheel){ /* disco de freio traseiro */
-      var disc=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.012,16)
-        .rotateZ(Math.PI/2),chrome);
-      disc.position.x=0.045;w.add(disc);
-    }
-    return w;
-  }
-  var rear=sWheel(true);rear.position.set(0,0.147,-0.5);g.add(rear);wheels.push(rear);
-  /* plataforma longa com ponta curva, lixa e faixa colorida */
-  var deck=extrudeProfile([[0.44,0.15],[0.48,0.21],[0.3,0.235],[-0.44,0.235],
-    [-0.55,0.19],[-0.5,0.13],[-0.2,0.105],[0.3,0.105]],0.23,dark,0.03);
-  g.add(deck);
-  box(0.19,0.016,0.84,black,0,0.242,-0.03,g,false);         /* lixa dos pés */
-  [-1,1].forEach(function(s){
-    box(0.014,0.045,0.78,paint,s*0.128,0.17,-0.03,g,false);
+  [0.5,-0.5].forEach(function(z){
+    var w=new THREE.Group();w.position.set(0,0.145,z);
+    var tyre=new THREE.Mesh(wheelGeo,mat(0x14171a,0.95));tyre.castShadow=true;w.add(tyre);
+    g.add(w);wheels.push(w);
   });
-  var fenderR=fenderArc(0.165,0.13,paint,-1.5,-0.15);
-  fenderR.position.set(0,0.147,-0.5);g.add(fenderR);
-  var tailLight=box(0.07,0.035,0.025,new THREE.MeshStandardMaterial({
-    color:0xb3122e,emissive:0x8f0f26,emissiveIntensity:0.85}),
-    0,0.24,-0.645,g,false);
-  tailLight.rotation.x=0.5;
-  tubeBetween([-0.08,0.16,-0.28],[-0.22,0.01,-0.4],0.014,dark,g); /* descanso */
-  /* frente que esterça: roda, garfo, coluna, guidão */
-  var steer=new THREE.Group();steer.position.set(0,0,0.44);g.add(steer);
-  var front=sWheel(false);front.position.set(0,0.147,0.06);steer.add(front);
-  wheels.push(front);
-  var fenderF=fenderArc(0.165,0.12,paint,-0.4,0.95);
-  fenderF.position.set(0,0.147,0.06);steer.add(fenderF);
-  [-1,1].forEach(function(s){
-    tubeBetween([s*0.055,0.15,0.06],[s*0.045,0.42,-0.01],0.02,dark,steer);
-  });
-  box(0.13,0.16,0.15,paint,0,0.3,0.0,steer);                /* dobradiça */
-  box(0.05,0.12,0.03,red,0.085,0.34,0.02,steer,false);      /* trava */
-  tubeBetween([0,0.34,-0.01],[0,1.14,-0.11],0.032,paint,steer); /* coluna */
-  tubeBetween([0.045,1.1,-0.1],[0.055,0.62,-0.045],0.011,red,steer); /* cabo */
-  tubeBetween([0.055,0.62,-0.045],[0.04,0.3,0.0],0.011,red,steer);
-  [-1,1].forEach(function(s){
-    tubeBetween([0,1.16,-0.11],[s*0.2,1.17,-0.13],0.018,dark,steer);
-    var gripGeo=new THREE.CylinderGeometry(0.027,0.027,0.14,9);
-    gripGeo.rotateZ(Math.PI/2);
-    var grip=new THREE.Mesh(gripGeo,black);
-    grip.position.set(s*0.26,1.17,-0.135);grip.castShadow=true;steer.add(grip);
-  });
-  var lever=box(0.15,0.012,0.028,chrome,-0.24,1.13,-0.06,steer,false);
-  lever.rotation.y=-0.3;
-  var bell=new THREE.Mesh(new THREE.SphereGeometry(0.032,10,7),chrome);
-  bell.scale.y=0.6;bell.position.set(0.13,1.2,-0.12);steer.add(bell);
-  var pod=box(0.13,0.035,0.1,dark,0,1.185,-0.09,steer);
-  pod.rotation.x=-0.55;
-  var display=box(0.1,0.012,0.07,new THREE.MeshStandardMaterial({
-    color:0x0e2a38,emissive:0x2ec4b6,emissiveIntensity:0.8}),
-    0,1.2,-0.085,steer,false);
-  display.rotation.x=-0.55;
-  var lamp=new THREE.Mesh(new THREE.SphereGeometry(0.045,11,8),
-    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,
-      emissiveIntensity:0.95}));
-  lamp.scale.set(1,0.85,0.6);lamp.position.set(0,1.02,-0.045);steer.add(lamp);
-  return {group:g,wheels:wheels,wheelR:0.147,steer:steer};
+  box(0.23,0.07,1.08,dark,0,0.17,0,g);                      /* plataforma */
+  box(0.25,0.1,0.4,paint,0,0.2,-0.32,g);                    /* bateria/motor */
+  var stem=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.04,1.05,8),paint);
+  stem.position.set(0,0.68,0.47);stem.rotation.x=0.16;stem.castShadow=true;g.add(stem);
+  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.52,8),dark);
+  bar.rotation.z=Math.PI/2;bar.position.set(0,1.18,0.39);g.add(bar);
+  var light=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),
+    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,emissiveIntensity:0.9}));
+  light.position.set(0,1.05,0.5);g.add(light);
+  return {group:g,wheels:wheels,wheelR:0.145};
 }
 var rideables=[];
 function buildRideables(){
@@ -383,52 +120,31 @@ function buildRideables(){
     {type:"moto",name:"moto",x:-88,z:20.5,heading:-Math.PI/2,color:0xd7263d},
     {type:"scooter",name:"patinete elétrico",x:-146,z:20.8,heading:-Math.PI/2,color:0x2a9d8f},
     {type:"scooter",name:"patinete elétrico",x:84,z:-10.6,heading:Math.PI/2,color:0xffb703},
-    {type:"moto",name:"moto",x:58,z:-38.5,heading:Math.PI/2,color:0x1d3557},
-    {type:"jet",name:"jet ski",x:-123.6,z:90,heading:0,color:0x2ec4b6},
-    {type:"jet",name:"jet ski",x:-112.4,z:90,heading:0,color:0xffb703},
-    {type:"lancha",name:"lancha",x:-125.5,z:74,heading:0,color:0x457b9d},
-    {type:"jet",name:"jet ski",x:-35.8,z:190,heading:Math.PI,color:0xef476f},
-    {type:"jet",name:"jet ski",x:366.2,z:64,heading:0,color:0x2a9d8f},
-    {type:"lancha",name:"lancha",x:-352.5,z:252,heading:Math.PI,color:0xe76f51}
+    {type:"moto",name:"moto",x:66.5,z:-38.5,heading:Math.PI/2,color:0x1d3557}
   ];
   defs.forEach(function(d){
-    var built=d.type==="moto"?buildMoto(d.color):d.type==="jet"?buildJet(d.color):
-      d.type==="lancha"?buildLancha(d.color):buildScooter(d.color);
+    var built=d.type==="moto"?buildMoto(d.color):buildScooter(d.color);
     built.group.position.set(d.x,0,d.z);
     built.group.rotation.y=d.heading;
     scene.add(built.group);
-    var marker=null;
-    if(d.type==="jet"||d.type==="lancha"){
-      /* jet/lancha nunca somem por qualidade ou distância: grupo
-         sempre visível e marcador flutuante p/ achar de longe */
-      built.group.visible=true;
-      built.group.traverse(function(o){o.frustumCulled=false;});
-      marker=new THREE.Group();
-      var ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.09,8,26),
-        new THREE.MeshBasicMaterial({color:0xffb703,transparent:true,opacity:0.92}));
-      ring.rotation.x=Math.PI/2;marker.add(ring);
-      var pin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,12),
-        new THREE.MeshBasicMaterial({color:d.type==="jet"?0x2ec4b6:0x457b9d}));
-      pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
-      marker.position.set(d.x,3.1,d.z);
-      scene.add(marker);
-    }
     rideables.push({type:d.type,name:d.name,group:built.group,wheels:built.wheels,
-      steer:built.steer||null,
-      wheelR:built.wheelR,wake:built.wake||null,spray:built.spray||null,
-      marker:marker,x:d.x,z:d.z,heading:d.heading});
+      wheelR:built.wheelR,x:d.x,z:d.z,heading:d.heading,
+      homeX:d.x,homeZ:d.z,homeH:d.heading});
   });
 }
 function dynamicCircles(){
   var out=[];
   if(S.mode!=="car")out.push({x:S.parkedCar.x,z:S.parkedCar.z,r:2.25});
   rideables.forEach(function(r){
-    if(S.ride!==r)out.push({x:r.x,z:r.z,
-      r:r.type==="moto"?1.0:r.type==="jet"?1.45:r.type==="lancha"?2.3:0.7});
+    if(S.ride!==r)out.push({x:r.x,z:r.z,r:r.type==="moto"?1.0:0.7});
   });
   if(typeof trafficCars!=="undefined")trafficCars.forEach(function(c){
     if(c.active)out.push({x:c.x,z:c.z,r:2.15});
   });
+  if((S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski"||S.mode==="scooter")&&typeof pierPosts!=="undefined")
+    pierPosts.forEach(function(pp){out.push(pp);});
+  if(typeof vessels!=="undefined")vessels.forEach(function(v){
+    if(S.ride!==v)out.push({x:v.x,z:v.z,r:v.type==="boat"?3.4:1.4});});
   /* viatura NÃO entra aqui: o contato com ela é resolvido nos dois
      sentidos em updatePolice — dá p/ empurrar a viatura e escapar */
   return out;
@@ -478,24 +194,31 @@ function lightState(cxIndex,t){
 }
 function buildTrafficLights(){
   var poleMat=mat(0x3c454e,0.6,0.4);
+  /* semáforos nos cruzamentos da orla e da rua do meio, postes nas
+     esquinas fora da pista, farol virado p/ quem vem naquela mão.
+     Verde segue, amarelo atenção, vermelho para. A fase é função do
+     relógio + semente do cruzamento; na sala, o convidado usa o
+     relógio do anfitrião (lightOffset) e vê a mesma fase. */
   CROSS.forEach(function(cx,ci){
-    /* [x,z,rotY,eixo]: farol virado p/ quem vem naquela mão */
-    var heads=[
-      [cx+9.6,11.2,-Math.PI/2,"horiz"],   /* quem vai p/ leste */
-      [cx-9.6,-7.2,Math.PI/2,"horiz"],    /* quem vai p/ oeste */
-      [cx-9.6,11.2,Math.PI,"vert"],       /* quem desce p/ orla */
-      [cx+9.6,-7.2,0,"vert"]              /* quem sobe da orla */
-    ];
-    heads.forEach(function(hd){
-      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,3.6,8),poleMat);
-      pole.position.set(hd[0],1.8,hd[1]);pole.castShadow=true;scene.add(pole);
-      var head=new THREE.Mesh(new THREE.PlaneGeometry(0.46,1.12),
-        new THREE.MeshBasicMaterial({map:lightTex("red"),side:THREE.DoubleSide}));
-      head.position.set(hd[0],3.55,hd[1]);head.rotation.y=hd[2];scene.add(head);
-      var back=box(0.5,1.18,0.16,mat(0x1c2126,0.8),hd[0],3.55,hd[1],scene,false);
-      back.rotation.y=hd[2];
-      trafficHeads.push({mesh:head,axis:hd[3],cxIndex:ci,last:""});
-      circleColliders.push({x:hd[0],z:hd[1],r:0.32});
+    [[2,10.8,ci],[MID_Z,8.8,ci+2]].forEach(function(it){
+      var zc=it[0],off=it[1],seed=it[2];
+      var heads=[
+        [cx+9.7,zc+off,-Math.PI/2,"horiz"],   /* quem vai p/ leste */
+        [cx-9.7,zc-off,Math.PI/2,"horiz"],    /* quem vai p/ oeste */
+        [cx-9.7,zc+off,Math.PI,"vert"],       /* quem desce p/ orla */
+        [cx+9.7,zc-off,0,"vert"]              /* quem sobe da orla */
+      ];
+      heads.forEach(function(hd){
+        var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,3.6,8),poleMat);
+        pole.position.set(hd[0],1.8,hd[1]);pole.castShadow=true;scene.add(pole);
+        var head=new THREE.Mesh(new THREE.PlaneGeometry(0.46,1.12),
+          new THREE.MeshBasicMaterial({map:lightTex("red"),side:THREE.DoubleSide}));
+        head.position.set(hd[0],3.55,hd[1]);head.rotation.y=hd[2];scene.add(head);
+        var back=box(0.5,1.18,0.16,mat(0x1c2126,0.8),hd[0],3.55,hd[1],scene,false);
+        back.rotation.y=hd[2];
+        trafficHeads.push({mesh:head,axis:hd[3],cxIndex:seed,last:""});
+        circleColliders.push({x:hd[0],z:hd[1],r:0.32});
+      });
     });
   });
 }
@@ -507,19 +230,28 @@ function updateTrafficLights(t){
 }
 /* ---- trânsito circulando, com mão certa e rotas pelos quarteirões ---- */
 var trafficCars=[];
-var TRAFFIC_QUALITY={low:3,med:7,high:9,ultra:12};
-/* mão direita brasileira em todas as rotas: leste pelo lado sul,
-   norte pelo lado leste, oeste pelo lado norte, sul pelo lado
-   oeste — sempre no centro da faixa, um atrás do outro na fila */
+var TRAFFIC_QUALITY={low:5,med:10,high:14,ultra:18};
+/* rotas em quarteirão fechado, sempre na mão direita: leste pelo
+   lado sul da via, oeste pelo lado norte, descendo p/ orla pelo lado
+   oeste da transversal e subindo pelo lado leste. Nada de voltar
+   pela mesma faixa na contramão p/ fechar o giro. */
 var TRAFFIC_ROUTES=[
-  [[-190,4.5],[142,4.5],[142,-49.75],[-107,-49.75],[-107,4.5]],
-  [[120,4.5],[202,4.5],[202,-89.4],[-32,-89.4],[-32,4.5]],
-  [[-60,4.5],[202,4.5],[202,-49.75],[53,-49.75],[53,4.5]],
-  [[-107,-46.25],[57,-46.25],[57,-0.5],[-107,-0.5]]
+  [[-108.5,5.5],[143.5,5.5],[143.5,-51.5],[-108.5,-51.5]],
+  [[51.5,-1.5],[-26.5,-1.5],[-26.5,-44.5],[51.5,-44.5]],
+  [[51.5,5.5],[203.5,5.5],[203.5,-51.5],[51.5,-51.5]],
+  [[-33.5,-1.5],[-101.5,-1.5],[-101.5,-44.5],[-33.5,-44.5]],
+  [[-108.5,-44.5],[203.5,-44.5],[203.5,-91],[-108.5,-91]],
+  [[136.5,-1.5],[58.5,-1.5],[58.5,-44.5],[136.5,-44.5]],
+  [[203.5,5.5],[483.5,5.5],[483.5,-51.5],[203.5,-51.5]],
+  [[573.5,-1.5],[303.5,-1.5],[303.5,-44.5],[573.5,-44.5]],
+  [[483.5,5.5],[743.5,5.5],[743.5,-51.5],[483.5,-51.5]],
+  [[663.5,-44.5],[393.5,-44.5],[393.5,-91],[663.5,-91]],
+  [[303.5,5.5],[663.5,5.5],[663.5,-51.5],[303.5,-51.5]],
+  [[743.5,-1.5],[573.5,-1.5],[573.5,-44.5],[743.5,-44.5]]
 ];
 var DRIVER_NAMES=["Marcos","Aline","Roberto","Camila","Diego","Fernanda","Igor","Patrícia","André","Juliana"];
 function buildTraffic(){
-  for(var i=0;i<12;i++){
+  for(var i=0;i<18;i++){
     var route=TRAFFIC_ROUTES[i%TRAFFIC_ROUTES.length];
     var seg=i%route.length;
     var a=route[seg],b=route[(seg+1)%route.length];
@@ -543,7 +275,7 @@ function trafficDesiredCount(){
   var max=TRAFFIC_QUALITY[cfg.quality]||7;
   var h=gameClock.minutes/60;
   var factor=(h>=16.5&&h<18.5)?1:(h>=12&&h<14)?0.75:0.88; /* pico no fim da tarde */
-  return Math.max(3,Math.round(max*factor));
+  return Math.max(4,Math.round(max*factor));
 }
 function setTrafficQuality(){
   var n=trafficDesiredCount();
@@ -551,19 +283,40 @@ function setTrafficQuality(){
     c.active=i<n||!!c.keepActive;c.group.visible=c.active;
   });
 }
-function honk(dist,long){
-  if(!AC||!cfg.sound)return;
+function honk(dist,long,mode){
+  if(!AC||!cfg.sound||S.paused)return;
+  mode=mode||S.mode;
   var t=AC.currentTime;
-  var vol=clamp(0.16-dist*0.004,0.015,0.16);
-  [370,440].forEach(function(fr){
+  var fall=clamp(1-(dist||0)/72,0.08,1);
+  var spec={
+    car:{freqs:[392,494],vol:0.14,dur:long?0.62:0.34,type:"square"},
+    suv:{freqs:[349,440],vol:0.15,dur:long?0.62:0.34,type:"square"},
+    moto:{freqs:[587],vol:0.11,dur:long?0.5:0.27,type:"square"},
+    scooter:{freqs:[880],vol:0.07,dur:0.2,type:"sine"},
+    boat:{freqs:[196,247],vol:0.17,dur:long?0.95:0.55,type:"triangle"},
+    jetski:{freqs:[659],vol:0.09,dur:0.24,type:"square"}
+  }[mode]||{freqs:[392,494],vol:0.14,dur:0.34,type:"square"};
+  spec.freqs.forEach(function(fr){
     var o=AC.createOscillator(),g=AC.createGain();
-    o.type="square";o.frequency.value=fr;
-    g.gain.setValueAtTime(0,t);
-    g.gain.linearRampToValueAtTime(vol,t+0.02);
-    g.gain.setValueAtTime(vol,t+(long?0.55:0.28));
-    g.gain.exponentialRampToValueAtTime(0.001,t+(long?0.7:0.42));
-    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.75);
+    o.type=spec.type;o.frequency.value=fr;
+    var vol=spec.vol*fall/spec.freqs.length;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+0.018);
+    g.gain.setValueAtTime(vol,t+spec.dur*0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+spec.dur);
+    o.connect(g);g.connect(audioMaster||AC.destination);
+    o.start(t);o.stop(t+spec.dur+0.03);
   });
+  if(mode==="boat"&&audioNoiseBuf){
+    var src=AC.createBufferSource();src.buffer=audioNoiseBuf;src.loop=true;
+    var flt=AC.createBiquadFilter();flt.type="bandpass";flt.frequency.value=430;flt.Q.value=1.4;
+    var ng=AC.createGain();
+    ng.gain.setValueAtTime(0.0001,t);
+    ng.gain.exponentialRampToValueAtTime(0.035*fall,t+0.05);
+    ng.gain.exponentialRampToValueAtTime(0.0001,t+spec.dur);
+    src.connect(flt);flt.connect(ng);ng.connect(audioMaster);
+    src.start(t);src.stop(t+spec.dur+0.03);
+  }
 }
 var fleeingPeople=[]; /* donos dos carros tomados: tentam recuperar */
 function ownerCarPose(){
@@ -740,7 +493,7 @@ function updateFleeingPeople(dt,t){
       if(f.callT>2.2&&!f.called){
         f.called=true;f.state="watch";f.timer=30;
         showBubble(f,"Alô, polícia! Tomaram meu carro aqui na Barra!",3.6);
-        wantedAdd(2);
+        reportInfraction("roubo","carro tomado (dono denunciou)",2,{severity:3,forceReport:true,delay:1.2,witnessName:f.name,skipCooldown:true});
       }
     }else{ /* watch */
       poseName="idle";f.timer-=dt;
@@ -770,8 +523,11 @@ function updateTraffic(dt,t){
       var k=1-Math.exp(-dt*7);
       car.x+=(car.tx-car.x)*k;car.z+=(car.tz-car.z)*k;
       car.heading+=angleDiff(car.th,car.heading)*Math.min(1,dt*8);
-      car.group.position.set(car.x,0,car.z);
+      car.group.position.set(car.x,car.crashY||0,car.z);
+      car.group.rotation.order="YXZ";
       car.group.rotation.y=car.heading;
+      car.group.rotation.x=car.crashPitch||0;
+      car.group.rotation.z=car.crashRoll||0;
       car.wheels.forEach(function(w){w.rotation.x+=(car.speed||0)/0.34*dt;});
       if(car.tailMat)car.tailMat.emissiveIntensity=car.braking?2.4:0.7;
     });
@@ -782,11 +538,18 @@ function updateTraffic(dt,t){
   trafficCars.forEach(function(car){
     if(!car.active)return;
     car.honkCooldown-=dt;car.hitCooldown-=dt;
+    if(updateVehicleCrash(car,dt)){
+      car.speed=0;car.braking=true;
+      car.wheels.forEach(function(w){w.rotation.x+=2.2*dt;});
+      if(car.tailMat)car.tailMat.emissiveIntensity=2.4;
+      return;
+    }
     var wp=car.route[car.wpIndex];
     var dxw=wp[0]-car.x,dzw=wp[1]-car.z;
     var distWp=Math.hypot(dxw,dzw);
     if(distWp<5.5)car.wpIndex=(car.wpIndex+1)%car.route.length;
     var desiredHeading=Math.atan2(dxw,dzw);
+    var avoidSteer=0; /* desvio p/ não travar atrás de parado/lento */
     var headDiff=angleDiff(desiredHeading,car.heading);
     var desired=car.cruise;
     if(Math.abs(headDiff)>0.45)desired=Math.min(desired,4.2); /* curva devagar */
@@ -809,7 +572,7 @@ function updateTraffic(dt,t){
         honk(distPlayer,true);
         showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
           "Você bateu no meu carro! Vou chamar a polícia!",3.4);
-        wantedAdd(1);
+        reportInfraction("batida","batida forte",1,{severity:2,witnessName:car.driverName,forceChance:0.9});
       }
       if(car.speed<0.4&&fwdP>0&&fwdP<11&&S.speedKmh<4)car.blockedT+=dt;
       else car.blockedT=0;
@@ -823,7 +586,26 @@ function updateTraffic(dt,t){
       }
     }
     trafficCars.forEach(function(other){
-      if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
+      if(other!==car&&other.active){
+        var relx2=other.x-car.x,relz2=other.z-car.z;
+        var fwd2=relx2*f.x+relz2*f.z,lat2=relx2*r.x+relz2*r.z;
+        obstacle(other.x,other.z,6.4);
+        /* ultrapassagem pela esquerda (CTB): se o da frente tá lento/
+           parado na tua faixa, desvia p/ esquerda e volta p/ rota */
+        if(fwd2>2&&fwd2<17&&Math.abs(lat2)<2.3&&(other.speed||0)<car.cruise*0.55)
+          avoidSteer=Math.max(avoidSteer,0.42*(1-fwd2/20));
+      }
+    });
+    /* carro estacionado na borda: passa ao lado, sem travar atrás */
+    parkedCars.forEach(function(pc){
+      var relx3=pc.x-car.x,relz3=pc.z-car.z;
+      var fwd3=relx3*f.x+relz3*f.z,lat3=relx3*r.x+relz3*r.z;
+      if(fwd3>0&&fwd3<18&&Math.abs(lat3)<2.7){
+        if(Math.abs(lat3)<1.55)
+          desired=Math.min(desired,clamp((fwd3-5.6)*0.8,2.2,car.cruise));
+        /* parado fica à direita do fluxo: desvia p/ esquerda */
+        avoidSteer=Math.max(avoidSteer,(lat3>=-0.4?0.46:-0.3)*(1-fwd3/22));
+      }
     });
     /* pedestre na faixa: para, sempre */
     for(var ni=0;ni<npcs.length;ni++){
@@ -831,26 +613,39 @@ function updateTraffic(dt,t){
       if(npc.state==="cross"&&npc.crossing)obstacle(npc.x,npc.z,5.8);
     }
     fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.6);});
-    /* semáforo da orla */
-    if(Math.abs(Math.sin(car.heading))>0.7&&car.z>-8&&car.z<12){
+    /* semáforos orla + rua do meio: verde segue, amarelo reduz e só
+       para se der tempo, vermelho para na linha. NPC respeita; o
+       jogador pode passar em qualquer sinal (polícia reage se vir). */
+    function lightSlow(d,state){
+      if(d<=1.2||d>=18||state==="green")return;
+      if(state==="yellow"){
+        if(d>9)desired=Math.min(desired,3.6); /* atenção: reduz */
+        return;                               /* perto demais: passa */
+      }
+      desired=Math.min(desired,clamp((d-2.2)*0.85,0,car.cruise));
+    }
+    if(Math.abs(Math.sin(car.heading))>0.7){
       var dir=Math.sign(Math.sin(car.heading));
-      CROSS.forEach(function(cx,ci){
-        var stopX=dir>0?cx-5.2:cx+5.2; /* linha de retenção */
-        var d=(stopX-car.x)*dir;
-        if(d>1.2&&d<17&&lightState(ci,t).horiz!=="green")
-          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
+      [[2,10,0],[MID_Z,7,2]].forEach(function(it){
+        if(Math.abs(car.z-it[0])>it[1]+2)return;
+        CROSS.forEach(function(cx,ci){
+          var stopX=dir>0?cx-it[1]-2.2:cx+it[1]+2.2;
+          lightSlow((stopX-car.x)*dir,lightState(ci+it[2],t).horiz);
+        });
       });
     }
-    if(Math.abs(Math.cos(car.heading))>0.7&&car.z>-30&&car.z<25){
+    if(Math.abs(Math.cos(car.heading))>0.7){
       var dirZ=Math.sign(Math.cos(car.heading));
       CROSS.forEach(function(cx,ci){
         if(Math.abs(car.x-cx)>8.5)return;
-        var stopZ=dirZ>0?-8.6:12.6; /* linha de retenção */
-        var d=(stopZ-car.z)*dirZ;
-        if(d>1.2&&d<15&&lightState(ci,t).vert!=="green")
-          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
+        [[2,10,0],[MID_Z,7,2]].forEach(function(it){
+          var stopZ=dirZ>0?it[0]-it[1]-2.2:it[0]+it[1]+2.2;
+          lightSlow((stopZ-car.z)*dirZ,lightState(ci+it[2],t).vert);
+        });
       });
     }
+    if(avoidSteer)desiredHeading+=avoidSteer;
+    headDiff=angleDiff(desiredHeading,car.heading);
     car.braking=desired<car.speed-0.6;
     car.speed+=clamp(desired-car.speed,-7.5*dt,3.1*dt);
     if(car.speed<0.02&&desired===0)car.speed=0;
@@ -866,6 +661,33 @@ function updateTraffic(dt,t){
   updateFleeingPeople(dt,t);
 }
 
+/* jogador pode passar em qualquer sinal; polícia só corre atrás se
+   viatura perto realmente viu, ou se testemunha denunciar com atraso. */
+var redLightCd=0,redLightPrev=null;
+function checkPlayerRedLight(t){
+  redLightCd-=0.016;
+  if(!S.playing||S.paused||(S.mode!=="car"&&S.mode!=="moto")){redLightPrev=null;return;}
+  var speed=Math.hypot(S.vel.x,S.vel.z);
+  var lt=t+((typeof isSceneGuest==="function"&&isSceneGuest())?(MP.lightOffset||0):0);
+  var horiz=Math.abs(Math.sin(S.heading))>0.7;
+  var vert=Math.abs(Math.cos(S.heading))>0.7;
+  var inside=null;
+  CROSS.forEach(function(cx,ci){
+    [[2,10,0],[MID_Z,7,2]].forEach(function(it){
+      if(Math.abs(S.pos.x-cx)<it[1]+1&&Math.abs(S.pos.z-it[0])<it[1]+1){
+        var st=lightState(ci+it[2],lt);
+        var mine=horiz?st.horiz:vert?st.vert:null;
+        if(mine)inside={key:ci+"_"+it[0],state:mine};
+      }
+    });
+  });
+  if(inside&&inside.state==="red"&&speed>4&&
+     (!redLightPrev||redLightPrev!==inside.key)&&redLightCd<=0){
+    redLightCd=18;
+    reportInfraction("vermelho","furar o sinal vermelho",1,{severity:1});
+  }
+  redLightPrev=inside?inside.key:null;
+}
 /* ---- polícia: perseguição com emoção e abordagem a pé ----
    A viatura corre atrás, tenta encostar/bater de leve e pode ser
    empurrada. Encostar ou parar um pouco NÃO captura: só é pego se
@@ -873,171 +695,241 @@ function updateTraffic(dt,t){
    descer, com o jogador parado/preso. Acelerou antes, a perseguição
    continua. Sem tiro, sem violência gráfica. */
 var policeCars=[];
-var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,phase:"",
-  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0};
-/* Viaturas da PMBA como nas fotos oficiais: patrulha comum cáqui fosco
-   com letras pretas; perseguição forte, a marrom chocolate da RONDESP
-   com letras brancas. Nas duas: teto/rodas/retrovisores pretos na
-   chocolate, POLÍCIA MILITAR nas portas e no capô, bandeira da Bahia
-   e 190 no para-lama dianteiro, prefixo e unidade na lateral traseira.
-   Brasão só simplificado (círculo com estrela), sem copiar o detalhado. */
-var PMBA_LIVERY={
-  patrulha:{body:0xb8a077,ink:"#20242a",roofBlack:false,
-    prefix:"1.1019",unit:"PATRULHA",label:"Polícia Militar"},
-  rondesp:{body:0x65422c,ink:"#ffffff",roofBlack:true,
-    prefix:"2.1019",unit:"RONDESP",label:"PMBA · RONDESP"}
-};
-var pmbaTexCache={};
-function drawBahiaFlag(g,cx,cy,w,h,hoistLeft){
-  var x=cx-w/2,y=cy-h/2,stripe=h/4;
-  for(var i=0;i<4;i++){g.fillStyle=i%2?"#c8102e":"#ffffff";
-    g.fillRect(x,y+i*stripe,w,stripe+1);}
-  var cw=w*0.46;
-  g.fillStyle="#0b3d91";
-  g.fillRect(hoistLeft?x:x+w-cw,y,cw,stripe*2);
-  var sx=hoistLeft?x+cw/2:x+w-cw/2,sy=y+stripe,r=h*0.17;
-  g.fillStyle="#ffffff";g.beginPath();
-  for(var k=0;k<10;k++){
-    var ang=-Math.PI/2+k*Math.PI/5,rad=k%2?r*0.45:r;
-    var px=sx+Math.cos(ang)*rad,py=sy+Math.sin(ang)*rad;
-    if(k===0)g.moveTo(px,py);else g.lineTo(px,py);
-  }
-  g.closePath();g.fill();
-  g.strokeStyle="rgba(0,0,0,.35)";g.lineWidth=2;g.strokeRect(x,y,w,h);
-}
-function pmbaSideTex(kind,frontLeft){
-  var key=kind+(frontLeft?"L":"R");
-  if(pmbaTexCache[key])return pmbaTexCache[key];
-  var L=PMBA_LIVERY[kind];
-  var tex=canvasTex(1024,176,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    var X=function(frac){return frontLeft?frac*w:(1-frac)*w;};
-    g.fillStyle=L.ink;g.strokeStyle=L.ink;
-    g.textAlign="center";g.textBaseline="middle";
-    /* bandeira da Bahia + 190 no para-lama dianteiro */
-    drawBahiaFlag(g,X(0.075),52,82,52,frontLeft);
-    g.fillStyle=L.ink; /* a bandeira muda a cor do pincel */
-    g.font="900 46px Arial";
-    g.fillText("190",X(0.075),128);
-    /* brasão simplificado: círculo com estrela, sem detalhe copiado */
-    g.lineWidth=5;g.beginPath();g.arc(X(0.205),54,27,0,Math.PI*2);g.stroke();
-    g.font="900 30px Arial";g.fillText("★",X(0.205),56);
-    g.font="800 19px Arial";g.fillText("PMBA",X(0.205),104);
-    /* nome nas portas */
-    g.font="900 82px Arial";
-    g.fillText("POLÍCIA MILITAR",X(0.5),92,560);
-    /* prefixo e unidade na lateral traseira */
-    g.font="900 40px Arial";
-    g.fillText(L.prefix,X(0.885),58);
-    g.font="900 34px Arial";
-    g.fillText(L.unit,X(0.885),112);
-  });
-  pmbaTexCache[key]=tex;
-  return tex;
-}
-function pmbaFlatTex(kind){
-  var key=kind+"F";
-  if(pmbaTexCache[key])return pmbaTexCache[key];
-  var L=PMBA_LIVERY[kind];
-  var tex=canvasTex(640,176,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    g.fillStyle=L.ink;g.textAlign="center";g.textBaseline="middle";
-    g.font="900 74px Arial";
-    g.fillText("POLÍCIA MILITAR",w/2,58,600);
-    g.font="900 52px Arial";
-    g.fillText("190",w/2,132);
-  });
-  pmbaTexCache[key]=tex;
-  return tex;
-}
-function buildPoliceCar(kind){
-  kind=PMBA_LIVERY[kind]?kind:"patrulha";
-  var L=PMBA_LIVERY[kind];
-  var spec=CARS[2]; /* SUV, como as Trailblazer/S10 das fotos */
-  var built=buildCar(spec,L.body,false,{police:true});
-  var g=built.group,W=spec.wid,H=spec.h,len=spec.len;
-  var black=mat(0x17191c,0.82);
-  if(L.roofBlack)built.roof.material=black;
-  built.mirrors.forEach(function(m){m.material=black;});
-  built.hubMat.color.setHex(0x17191c);built.hubMat.roughness=0.8;
-  built.hubMat.metalness=0.15;
+var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,sirenDist:999,phase:"",
+  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0,sinceInfraction:999,
+  noContactT:0,losing:false,reason:"",heat:0,reports:[],reportCd:{},
+  wrongWayT:0,wrongWayCd:0,patrolSpawnCd:0};
+function buildPoliceCar(){
+  var built=buildCar(CARS[1],0xf4f6f8,false);
+  var g=built.group;
+  var stripe=mat(0x1d4e89,0.4,0.2);
   [-1,1].forEach(function(s){
-    /* estribo lateral preto */
-    box(0.16,0.09,2.5,black,s*(W/2+0.03),0.3,-0.1,g,false);
-    /* grafismo da lateral: no lado +x a frente do carro fica à
-       esquerda da textura; no lado -x, à direita — bandeira e 190
-       sempre no para-lama dianteiro, prefixo sempre atrás */
-    var side=new THREE.Mesh(new THREE.PlaneGeometry(3.9,0.67),
-      new THREE.MeshBasicMaterial({map:pmbaSideTex(kind,s>0),
-        transparent:true,polygonOffset:true,polygonOffsetFactor:-2}));
-    side.position.set(s*(W/2+0.045),0.72,0);
-    side.rotation.y=s>0?Math.PI/2:-Math.PI/2;
-    g.add(side);
+    box(0.06,0.34,3.4,stripe,s*0.94,0.78,0,g,false);
+    var sign=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.42),
+      new THREE.MeshBasicMaterial({map:signTex("POLÍCIA","#1d4e89","#ffffff")}));
+    sign.position.set(s*0.98,0.8,0);sign.rotation.y=s>0?Math.PI/2:-Math.PI/2;g.add(sign);
   });
-  /* capô escrito, como nas fotos */
-  var hood=new THREE.Mesh(new THREE.PlaneGeometry(1.35,0.37),
-    new THREE.MeshBasicMaterial({map:pmbaFlatTex(kind),transparent:true,
-      polygonOffset:true,polygonOffsetFactor:-2}));
-  hood.position.set(0,1.06,len*0.42);
-  hood.rotation.x=-Math.PI/2+0.21;
-  g.add(hood);
-  /* traseira escrita */
-  var rear=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.41),
-    new THREE.MeshBasicMaterial({map:pmbaFlatTex(kind),transparent:true,
-      polygonOffset:true,polygonOffsetFactor:-2}));
-  rear.position.set(0,0.92,-len/2-0.075);
-  rear.rotation.y=Math.PI;
-  g.add(rear);
-  /* quebra-mato preto na frente */
-  [-0.52,0.52].forEach(function(bx){
-    box(0.09,0.62,0.09,black,bx,0.62,len/2+0.16,g,false);
-  });
-  box(1.25,0.09,0.09,black,0,0.9,len/2+0.16,g,false);
-  box(1.25,0.09,0.09,black,0,0.38,len/2+0.16,g,false);
-  /* giroflex vermelho e azul sobre base preta */
-  box(1.35,0.09,0.44,black,0,H+0.05,-0.15,g,false);
+  box(1.5,0.1,0.5,mat(0x1c2126,0.7),0,1.52,-0.1,g,false);
   var redMat=new THREE.MeshStandardMaterial({color:0xe63946,emissive:0xe63946,emissiveIntensity:2});
   var blueMat=new THREE.MeshStandardMaterial({color:0x2563eb,emissive:0x2563eb,emissiveIntensity:0.2});
-  box(0.58,0.16,0.38,redMat,-0.33,H+0.17,-0.15,g,false);
-  box(0.58,0.16,0.38,blueMat,0.33,H+0.17,-0.15,g,false);
+  box(0.62,0.16,0.42,redMat,-0.36,1.64,-0.1,g,false);
+  box(0.62,0.16,0.42,blueMat,0.36,1.64,-0.1,g,false);
   scene.add(g);
-  /* policial de farda cáqui, colete e boina preta na RONDESP */
   var female=Math.random()<0.4;
   var officer=buildPerson({skin:SKIN[Math.floor(Math.random()*SKIN.length)],
-    top:0xa98f63,bottom:0x9a7f56,bottomType:"pants",gender:female?"f":"m",
+    top:0x1d3557,bottom:0x16283f,bottomType:"pants",gender:female?"f":"m",
     hair:HAIR[Math.floor(Math.random()*HAIR.length)],
-    hairStyle:female?"bun":"short",
-    cap:kind==="rondesp"?0x1c1c1c:0x8a7350,badge:true,
+    hairStyle:female?"bun":"short",cap:0x1d3557,badge:true,
     bodyType:"strong",shoes:0x14171a,scale:0.97});
-  box(0.46,0.52,0.34,mat(kind==="rondesp"?0x2e2a24:0x6b5b40,0.92),
-    0,0.36,0.02,officer.hips,false); /* colete tático */
   officer.group.visible=false;
   scene.add(officer.group);
   var prop=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.1,0.24),mat(0x14171a,0.7));
   prop.position.set(0,-0.37,0.07);prop.visible=false;
   officer.foreR.add(prop);
   return {group:g,wheels:built.wheels,redMat:redMat,blueMat:blueMat,
-    kind:kind,label:L.label,
     officer:officer,prop:prop,x:0,z:0,heading:0,speed:0,stuckT:0,
     state:"chase",nudgeCd:2+Math.random()*3,nudgeT:0,nudgeSide:1,
     ox:0,oz:0,oh:0,ophase:0,officerPhase:"in",aimT:0,warned:false,
-    lane:Math.random()<0.5?-2.5:2.5};
+    lane:Math.random()<0.5?-2.5:2.5,patrolDir:1,patrolParked:false,
+    patrolSlot:-1,scanBase:0,reactT:0,targetStars:1,reason:"",
+    searchX:0,searchZ:0,searchT:0,pendingStars:1};
 }
-function spawnPoliceOne(offsetSide){
-  /* 1 estrela: patrulha cáqui. Perseguição forte (2+ estrelas):
-     a segunda viatura é a marrom chocolate da RONDESP; no Simples,
-     que só tem uma viatura, ela já vem chocolate. */
-  var kind=(policeCars.length>=1||(cfg.quality==="low"&&wanted.stars>=2))
-    ?"rondesp":"patrulha";
-  var p=buildPoliceCar(kind);
-  var back=54+Math.random()*14;
-  p.x=clamp(S.pos.x-Math.sin(S.heading)*back+offsetSide,-225,235);
-  p.z=clamp(S.pos.z-Math.cos(S.heading)*back,-90,10);
-  if(p.z>-8&&p.z<12)p.z=S.heading>0?5.5:-1.5;
-  p.heading=Math.atan2(S.pos.x-p.x,S.pos.z-p.z);
+/* ===== polícia realista: patrulha visível, só persegue quem viu =====
+   Viaturas patrulham vias/esquinas com luz apagada. Infração só vira
+   perseguição se policial perto, com distância/ângulo/linha de visão
+   (prédio bloqueia), realmente viu — ou se motorista/pedestre
+   testemunha denunciar com atraso e a viatura for ao local. Sem
+   testemunha: nenhuma estrela, sirene ou viatura mágica grudada. */
+var PATROL_SLOTS=[
+  {x:55,z:-13.5,heading:0,parked:true},      /* esquina Barra, olhando a transversal */
+  {x:300,z:5.5,heading:Math.PI/2,parked:false,dir:1},   /* Ondina, mão direita */
+  {x:620,z:-1.5,heading:-Math.PI/2,parked:false,dir:-1} /* Rio Vermelho, mão direita */
+];
+function spawnPatrol(slotIdx){
+  var slot=PATROL_SLOTS[slotIdx%PATROL_SLOTS.length];
+  var p=buildPoliceCar();
+  p.state="patrol";p.patrolSlot=slotIdx;p.patrolParked=!!slot.parked;
+  p.patrolDir=slot.dir||1;p.x=slot.x;p.z=slot.z;p.heading=slot.heading;
+  p.scanBase=slot.heading;p.speed=0;
+  p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
   p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
   policeCars.push(p);
   return p;
+}
+function ensurePatrols(){
+  if(!S.playing||S.paused)return;
+  var want=cfg.quality==="low"?2:3;
+  if(policeCars.length>=want)return;
+  for(var i=0;i<PATROL_SLOTS.length&&policeCars.length<want;i++){
+    var used=policeCars.some(function(p){return p.patrolSlot===i;});
+    if(!used)spawnPatrol(i);
+  }
+  while(policeCars.length<want)spawnPatrol(policeCars.length);
+}
+function segHitsBox(x1,z1,x2,z2,b){
+  /* segmento x caixa (prédio): slab test, encolhendo 0,6 m da borda */
+  var minX=b.minX+0.6,maxX=b.maxX-0.6,minZ=b.minZ+0.6,maxZ=b.maxZ-0.6;
+  if(minX>=maxX||minZ>=maxZ)return false;
+  var dx=x2-x1,dz=z2-z1,t0=0.04,t1=0.96;
+  if(Math.abs(dx)<1e-6){if(x1<minX||x1>maxX)return false;}
+  else{
+    var ta=(minX-x1)/dx,tb=(maxX-x1)/dx;
+    if(ta>tb){var tt=ta;ta=tb;tb=tt;}
+    t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return false;
+  }
+  if(Math.abs(dz)<1e-6){if(z1<minZ||z1>maxZ)return false;}
+  else{
+    var tc=(minZ-z1)/dz,td=(maxZ-z1)/dz;
+    if(tc>td){var tu=tc;tc=td;td=tu;}
+    t0=Math.max(t0,tc);t1=Math.min(t1,td);if(t0>t1)return false;
+  }
+  return true;
+}
+function hasLineOfSight(x1,z1,x2,z2){
+  for(var i=0;i<colliders.length;i++){
+    var b=colliders[i];
+    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&segHitsBox(x1,z1,x2,z2,b))return false;
+  }
+  return true;
+}
+function canSeeFrom(ox,oz,heading,x,z,maxDist,fov){
+  var dx=x-ox,dz=z-oz,dist=Math.hypot(dx,dz);
+  if(dist>maxDist)return false;
+  if(dist>13){
+    var ang=Math.abs(angleDiff(Math.atan2(dx,dz),heading));
+    if(ang>fov)return false; /* fora do campo de visão */
+  }
+  return hasLineOfSight(ox,oz,x,z);
+}
+function policeWitness(x,z){
+  var best=null,bd=1e9;
+  policeCars.forEach(function(p){
+    if(p.state!=="patrol"&&p.state!=="respond"&&p.state!=="dispatch"&&
+       p.state!=="search"&&p.state!=="chase"&&p.state!=="officer")return;
+    var ox=p.state==="officer"?p.ox:p.x,oz=p.state==="officer"?p.oz:p.z;
+    var oh=p.state==="officer"?p.oh:p.heading;
+    var d=Math.hypot(x-ox,z-oz);
+    if(d<bd&&canSeeFrom(ox,oz,oh,x,z,58,1.28)){bd=d;best=p;}
+  });
+  return best;
+}
+function civilianWitness(x,z){
+  var best=null,bd=1e9;
+  if(typeof trafficCars!=="undefined")trafficCars.forEach(function(c){
+    if(!c.active)return;
+    var d=Math.hypot(x-c.x,z-c.z);
+    if(d<bd&&d<44&&canSeeFrom(c.x,c.z,c.heading,x,z,44,1.95)){
+      bd=d;best={name:c.driverName||"Um motorista",kind:"motorista"};
+    }
+  });
+  if(typeof npcs!=="undefined")npcs.forEach(function(n){
+    if(n.state==="hit"||n.state==="ride"||n.state==="rideRemote"||
+       n.state==="toCar")return;
+    var d=Math.hypot(x-n.x,z-n.z);
+    if(d<bd&&d<36&&canSeeFrom(n.x,n.z,n.heading,x,z,36,1.95)){
+      bd=d;best={name:n.name,kind:"pedestre"};
+    }
+  });
+  return best;
+}
+function activatePolice(p,stars,reason,delay){
+  if(!p)return;
+  if(p.state==="chase"||p.state==="nudge"||p.state==="stop"||p.state==="officer"){
+    wanted.stars=clamp(Math.max(wanted.stars,stars),0,3);
+    wanted.reason=reason;wanted.sinceInfraction=0;updateWantedUI();return;
+  }
+  p.state="respond";p.reactT=delay==null?0.8+Math.random()*0.7:delay;
+  p.targetStars=stars;p.reason=reason;p.patrolParked=false;
+  wanted.reason=reason;wanted.sinceInfraction=0;
+  policeBubble(p,"Polícia! Eu vi — encosta o carro!",2.8);
+  updateWantedUI();
+}
+function dispatchToReport(rep){
+  /* viatura mais perto do local denunciado vai até lá; não nasce grudada */
+  var best=null,bd=1e9;
+  policeCars.forEach(function(p){
+    if(p.state!=="patrol")return;
+    var d=Math.hypot(rep.x-p.x,rep.z-p.z);
+    if(d<bd){bd=d;best=p;}
+  });
+  if(!best){ /* todas ocupadas: denúncia fica registrada, sem mágica */
+    toast("Denúncia registrada ("+rep.label+"), mas as viaturas estão ocupadas.");
+    return;
+  }
+  best.state="dispatch";best.searchX=rep.x;best.searchZ=rep.z;
+  best.pendingStars=rep.stars;best.reason="denúncia: "+rep.label;
+  best.patrolParked=false;best.searchT=0;
+  wanted.reason=best.reason;
+  toast("Denúncia de "+rep.witness+" ("+rep.label+"): viatura a caminho do local. Se te achar, persegue.");
+  updateWantedUI();
+}
+function reportInfraction(kind,label,stars,opts){
+  opts=opts||{};
+  var x=opts.x==null?S.pos.x:opts.x,z=opts.z==null?S.pos.z:opts.z;
+  var severity=opts.severity||1;
+  if(!opts.skipCooldown&&(wanted.reportCd[kind]||0)>0)return "cooldown";
+  wanted.reportCd[kind]=severity>=3?10:16;
+  wanted.heat=Math.min(6,wanted.heat+severity*0.7);
+  if(wanted.heat>=2.5){ /* reincidência: patrulha distante ruma p/ a área */
+    var nearPatrol=policeCars.some(function(pp){
+      return pp.state==="patrol"&&Math.hypot(x-pp.x,z-pp.z)<170;});
+    if(!nearPatrol)policeCars.forEach(function(pp){
+      if(pp.state==="patrol"&&pp.patrolParked){
+        pp.patrolParked=false;pp.patrolDir=x>pp.x?1:-1;
+      }
+    });
+  }
+  /* 1) policial perto realmente viu? */
+  var cop=policeWitness(x,z);
+  if(cop){
+    activatePolice(cop,stars,"polícia viu: "+label);
+    toast("A viatura da esquina viu "+label+" e vem atrás!");
+    if(stars>=2){ /* segunda viatura só se estiver perto do local */
+      var second=null,sd=1e9;
+      policeCars.forEach(function(p){
+        if(p===cop||p.state!=="patrol")return;
+        var d=Math.hypot(x-p.x,z-p.z);
+        if(d<sd&&d<110){sd=d;second=p;}
+      });
+      if(second)dispatchToReport({x:x,z:z,stars:stars,label:label,witness:"viatura"});
+    }
+    return "police-saw";
+  }
+  /* 2) testemunha civil pode ligar, com atraso */
+  var wit=opts.witnessName?{name:opts.witnessName,kind:"testemunha"}:civilianWitness(x,z);
+  if(wit){
+    var chance=opts.forceReport?1:(opts.forceChance!=null?opts.forceChance:
+      Math.min(0.92,0.34+severity*0.17+wanted.heat*0.035));
+    if(Math.random()<chance){
+      var delay=opts.delay!=null?opts.delay:
+        (severity>=3?4+Math.random()*5:7+Math.random()*8);
+      wanted.reports.push({t:delay,x:x,z:z,stars:stars,label:label,witness:wit.name});
+      toast(wit.name+" viu "+label+" e tá ligando pra polícia… Sem viatura perto, ainda não tem perseguição.");
+      updateWantedUI();
+      return "reported";
+    }
+    toast(wit.name+" viu "+label+", mas não denunciou."+
+      (wanted.stars>0?" A procura atual continua.":" Nenhuma viatura perto viu."));
+    return "witness-no-report";
+  }
+  /* 3) ninguém viu */
+  toast("Ninguém viu "+label+" — sem testemunha e sem viatura perto"+
+    (wanted.stars>0?", mas a procura atual continua.":", sem perseguição."));
+  return "no-witness";
+}
+function checkWrongWay(dt){
+  wanted.wrongWayCd-=dt;
+  if(!S.playing||S.paused||(S.mode!=="car"&&S.mode!=="moto")){wanted.wrongWayT=0;return;}
+  var speed=Math.hypot(S.vel.x,S.vel.z);
+  var east=Math.sin(S.heading)>0.72,west=Math.sin(S.heading)<-0.72;
+  /* avenida da orla: leste na faixa z≈5,5; oeste em z≈-1,5 (mão direita) */
+  var wrong=speed>9&&((east&&S.pos.z<-3.4)||(west&&S.pos.z>7.4))&&
+    S.pos.z>-9&&S.pos.z<13;
+  if(wrong)wanted.wrongWayT+=dt;else wanted.wrongWayT=0;
+  if(wanted.wrongWayT>2.4&&wanted.wrongWayCd<=0){
+    wanted.wrongWayCd=30;wanted.wrongWayT=0;
+    reportInfraction("contramao","contramão perigosa",1,{severity:2});
+  }
 }
 function clearPolice(){
   policeCars.forEach(function(p){
@@ -1045,60 +937,58 @@ function clearPolice(){
     if(p.officer)scene.remove(p.officer.group);
   });
   policeCars.length=0;
-  wanted.nearestDist=999;wanted.phase="";wanted.stopT=0;
+  wanted.nearestDist=999;wanted.sirenDist=999;wanted.phase="";wanted.stopT=0;
+  wanted.escapeT=0;wanted.noContactT=0;wanted.losing=false;
+  wanted.reports.length=0;wanted.reason="";
+  if(typeof stopSiren==="function")stopSiren(true);
 }
-/* No Simples só cabe uma viatura: quando a perseguição fica forte,
-   a patrulha cáqui que já está atrás vira a marrom chocolate da
-   RONDESP no lugar, sem perder posição, estado nem o policial. */
-function convertPoliceKind(p,kind){
-  if(!p||p.kind===kind)return false;
-  var fresh=buildPoliceCar(kind);
-  scene.remove(p.group);scene.remove(p.officer.group);
-  p.group=fresh.group;p.wheels=fresh.wheels;
-  p.redMat=fresh.redMat;p.blueMat=fresh.blueMat;
-  p.officer=fresh.officer;p.prop=fresh.prop;
-  p.kind=fresh.kind;p.label=fresh.label;
-  p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
-  p.officer.group.visible=p.state==="officer";
-  if(p.state==="officer"){
-    p.officer.group.position.set(p.ox,0,p.oz);
-    p.officer.group.rotation.y=p.oh;
-    p.prop.visible=p.officerPhase==="aim"||p.officerPhase==="approach";
-  }
-  return true;
+/* viatura desiste: sirene/flash desligam e ela volta p/ patrulha,
+   saindo pela avenida até sumir — nada de teleportar p/ perto de novo */
+function policeLeave(p){
+  if(!p||p.state==="leave")return;
+  p.state="leave";p.leaveT=0;p.stuckT=0;
+  p.officerPhase="in";p.aimT=0;
+  if(p.officer)p.officer.group.visible=false;
+  p.prop.visible=false;
+  p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+  var east=p.x<S.pos.x;
+  p.leaveX=east?790:-240;
+  p.leaveZ=east?5.5:-1.5; /* faixa da mão direita de cada sentido */
 }
-function ensureRondespStrong(){
-  if(cfg.quality!=="low"||wanted.stars<2||!policeCars.length)return false;
-  return convertPoliceKind(policeCars[0],"rondesp");
+function endWantedDespistou(){
+  wanted.stars=0;wanted.escapeT=0;wanted.noContactT=0;wanted.losing=false;
+  wanted.reports.length=0;wanted.reason="";wanted.heat*=0.4;
+  wanted.phase="";wanted.nearestDist=999;wanted.sirenDist=999;
+  policeCars.forEach(policeLeave);
+  S.currentStolen=false;updateWantedUI();
+  if(typeof stopSiren==="function")stopSiren(true);
+  toast("Você despistou a polícia! A sirene parou e a viatura voltou pra patrulha.");
 }
 function wantedAdd(n){
-  var before=wanted.stars;
-  wanted.stars=clamp(wanted.stars+n,0,3);
-  wanted.escapeT=0;
-  var maxPolice=cfg.quality==="low"?1:2;
-  var want=Math.min(maxPolice,wanted.stars>=2?2:1);
-  var rondespArrived=false;
-  while(policeCars.length<want){
-    var spawned=spawnPoliceOne(policeCars.length===0?0:(Math.random()<0.5?-14:14));
-    if(spawned.kind==="rondesp")rondespArrived=true;
-  }
-  if(ensureRondespStrong())rondespArrived=true;
-  if(rondespArrived&&before<2)
-    toast("A RONDESP chegou: a viatura marrom chocolate da PMBA vem atrás de você!");
-  else if(before===0&&wanted.stars>0)
-    toast("A Polícia Militar da Bahia foi acionada e vem atrás para recuperar o carro!");
-  updateWantedUI();
+  /* compatibilidade: nunca mais nasce viatura grudada atrás */
+  return reportInfraction("generico","a infração",n,{severity:n>=2?3:2});
 }
 function updateWantedUI(){
   var w=$("wanted");
-  if(wanted.stars<=0){w.style.display="none";return;}
+  if(wanted.stars<=0){
+    var pending=wanted.reports.length>0||policeCars.some(function(p){
+      return p.state==="dispatch"||p.state==="search"||p.state==="respond";});
+    if(!pending){w.style.display="none";return;}
+    w.innerHTML="⚠ <small>"+
+      (wanted.reports.length?"DENÚNCIA A CAMINHO — viatura ainda não te achou":
+       "VIATURA INDO AO LOCAL DA DENÚNCIA")+
+      (wanted.reason?" · "+wanted.reason:"")+"</small>";
+    w.style.display="block";return;
+  }
   var stars="";
   for(var i=0;i<3;i++)stars+=i<wanted.stars?"★":"☆";
   var label={chase:"POLÍCIA ATRÁS DE VOCÊ",nudge:"VIATURA TENTANDO ENCOSTAR",
     stop:"VIATURA PARANDO PERTO",officer:"POLICIAL DESCENDO DA VIATURA",
-    aim:"POLICIAL MANDANDO DESCER",return:"ELE VOLTOU PRA VIATURA — FOGE!"}
+    aim:"POLICIAL MANDANDO DESCER",return:"ELE VOLTOU PRA VIATURA — FOGE!",
+    losing:"PERDENDO TEU RASTRO — CONTINUA FUGINDO"}
     [wanted.phase]||"POLÍCIA ATRÁS DE VOCÊ";
-  w.innerHTML=stars+" <small>"+label+"</small>";
+  w.innerHTML=stars+" <small>"+label+
+    (wanted.reason?" · "+wanted.reason:"")+"</small>";
   w.style.display="block";
 }
 function setWantedPhase(ph){
@@ -1107,7 +997,9 @@ function setWantedPhase(ph){
 function policeCapture(){
   var spot={x:S.pos.x,z:S.pos.z,heading:S.heading};
   clearPolice();
-  wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
+  wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;wanted.sinceInfraction=999;
+  wanted.reports.length=0;wanted.reason="";wanted.heat*=0.3;
+  updateWantedUI();if(typeof stopSiren==="function")stopSiren(true);
   if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
   if(S.ride){S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;}
   S.mode="foot";S.ride=null;S.passengerHost=null;S.passengerOffer=false;
@@ -1122,31 +1014,157 @@ function policeCapture(){
   if(typeof mpSendPos==="function")mpSendPos(true);
 }
 function policeBubble(p,text,seconds){
-  showBubble({name:p.label||"Polícia Militar",x:p.ox||p.x,z:p.oz||p.z,scale:1},text,seconds||3);
+  showBubble({name:"Polícia",x:p.ox||p.x,z:p.oz||p.z,scale:1},text,seconds||3);
 }
 function updatePolice(dt,t){
-  if(wanted.stars<=0)return;
-  ensureRondespStrong(); /* estrela subiu fugindo da abordagem: troca também */
+  ensurePatrols();
   wanted.approachCd-=dt;wanted.pushToastT-=dt;
+  wanted.heat=Math.max(0,wanted.heat-dt*0.012);
+  for(var rk in wanted.reportCd)wanted.reportCd[rk]-=dt;
+  /* denúncias vencem com atraso: só então a viatura é acionada */
+  for(var ri=wanted.reports.length-1;ri>=0;ri--){
+    wanted.reports[ri].t-=dt;
+    if(wanted.reports[ri].t<=0){
+      var repDone=wanted.reports.splice(ri,1)[0];
+      dispatchToReport(repDone);
+    }
+  }
+  if(wanted.stars<=0&&policeCars.length===0)return;
+  if(wanted.stars>0)wanted.sinceInfraction+=dt;
   var playerSpeed=S.vel?Math.hypot(S.vel.x,S.vel.z):0;
-  var inVehicle=S.mode==="car"||S.mode==="moto"||S.mode==="scooter";
+  var inVehicle=S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski"||S.mode==="scooter";
   var pf={x:Math.sin(S.heading),z:Math.cos(S.heading)};
   var pr={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
-  var nearest=999,primary=null;
+  var nearest=999,primary=null,sirenNearest=999,officerNearest=999;
   policeCars.forEach(function(p){
+    if(p.state==="leave"||p.state==="patrol"||p.state==="dispatch"||
+       p.state==="search"||p.state==="respond")return;
     var d=Math.hypot(S.pos.x-p.x,S.pos.z-p.z);
     if(d<nearest){nearest=d;primary=p;}
+    if(p.state==="chase"||p.state==="nudge"||p.state==="stop")
+      sirenNearest=Math.min(sirenNearest,d);
+    if(p.state==="officer")
+      officerNearest=Math.min(officerNearest,Math.hypot(S.pos.x-p.ox,S.pos.z-p.oz));
   });
   wanted.nearestDist=nearest;
+  wanted.sirenDist=wanted.stars>0?sirenNearest:999;
   if(playerSpeed<2.6&&nearest<32)wanted.stopT+=dt;
   else wanted.stopT=Math.max(0,wanted.stopT-dt*1.8);
   var officerOut=policeCars.some(function(p){return p.state==="officer";});
   var phaseNow="chase";
   policeCars.forEach(function(p,pi){
+    if(p.state==="leave"){
+      p.leaveT=(p.leaveT||0)+dt;
+      p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+      var ldx=p.leaveX-p.x,ldz=p.leaveZ-p.z;
+      var lh=Math.atan2(ldx,ldz);
+      p.heading+=clamp(angleDiff(lh,p.heading),-1.1*dt,1.1*dt);
+      p.speed+=clamp(11-p.speed,-8*dt,5*dt);
+      p.x+=Math.sin(p.heading)*p.speed*dt;
+      p.z+=Math.cos(p.heading)*p.speed*dt;
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      if(p.leaveT>10||Math.hypot(S.pos.x-p.x,S.pos.z-p.z)>105){
+        /* volta a patrulhar a via, luz apagada — não some nem gruda */
+        p.state="patrol";p.patrolParked=false;
+        p.patrolDir=p.x<S.pos.x?1:-1;
+        p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+      }
+      return;
+    }
     p.nudgeCd-=dt;
     var dxP=S.pos.x-p.x,dzP=S.pos.z-p.z;
     var dist=Math.hypot(dxP,dzP);
     var flash=Math.sin(t*11+pi*2)>0;
+    if(p.state==="patrol"){
+      /* patrulha: luz apagada, sem sirene, mão direita da via */
+      p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+      if(p.patrolParked){
+        p.speed=0;
+        p.heading=p.scanBase+Math.sin(t*0.35+pi*2.1)*0.85; /* olhando a esquina */
+      }else{
+        if(p.x>745)p.patrolDir=-1;
+        if(p.x<-175)p.patrolDir=1;
+        var laneZ=p.patrolDir>0?5.5:-1.5;
+        var ptx=p.x+p.patrolDir*40,ptz=laneZ;
+        var ph=Math.atan2(ptx-p.x,ptz-p.z);
+        p.heading+=clamp(angleDiff(ph,p.heading),-0.9*dt,0.9*dt);
+        var pDesired=8.2;
+        trafficCars.forEach(function(c){
+          if(!c.active)return;
+          var rx=c.x-p.x,rz=c.z-p.z,d2=Math.hypot(rx,rz);
+          if(d2<13&&d2>0.1&&(rx*Math.sin(p.heading)+rz*Math.cos(p.heading))/d2>0.8)
+            pDesired=Math.min(pDesired,Math.max(0,(d2-6.5)*0.8));
+        });
+        p.speed+=clamp(pDesired-p.speed,-7*dt,3.4*dt);
+        p.x+=Math.sin(p.heading)*p.speed*dt;
+        p.z+=Math.cos(p.heading)*p.speed*dt;
+      }
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      return;
+    }
+    if(p.state==="respond"){
+      /* viu a infração: tempo de reação, luz acende, depois persegue */
+      p.redMat.emissiveIntensity=flash?2.6:0.15;
+      p.blueMat.emissiveIntensity=flash?0.15:2.6;
+      p.reactT-=dt;
+      p.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),p.heading),-1.6*dt,1.6*dt);
+      p.speed+=clamp(0-p.speed,-8*dt,3*dt);
+      p.x+=Math.sin(p.heading)*p.speed*dt;
+      p.z+=Math.cos(p.heading)*p.speed*dt;
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      if(p.reactT<=0){
+        p.state="chase";
+        wanted.stars=clamp(Math.max(wanted.stars,p.targetStars),0,3);
+        wanted.reason=p.reason;wanted.escapeT=0;wanted.losing=false;
+        policeBubble(p,"Encosta! Polícia!",2.4);
+        updateWantedUI();
+      }
+      return;
+    }
+    if(p.state==="dispatch"||p.state==="search"){
+      /* denúncia: vai ao local; só persegue se te localizar de verdade */
+      p.redMat.emissiveIntensity=flash?2.2:0.2;
+      p.blueMat.emissiveIntensity=flash?0.2:2.2;
+      if(canSeeFrom(p.x,p.z,p.heading,S.pos.x,S.pos.z,58,1.35)){
+        p.state="chase";
+        wanted.stars=clamp(Math.max(wanted.stars,p.pendingStars),0,3);
+        wanted.reason=p.reason;wanted.escapeT=0;wanted.losing=false;
+        policeBubble(p,"Achei! Encosta o carro!",2.6);
+        toast("A viatura da denúncia te localizou e vem atrás!");
+        updateWantedUI();
+        return;
+      }
+      var sdx=p.searchX-p.x,sdz=p.searchZ-p.z,sdist=Math.hypot(sdx,sdz);
+      if(p.state==="dispatch"){
+        var dh=Math.atan2(sdx,sdz);
+        p.heading+=clamp(angleDiff(dh,p.heading),-1.15*dt,1.15*dt);
+        var dDesired=sdist>30?15.5:clamp(sdist*0.7,2.5,11);
+        if(Math.abs(angleDiff(dh,p.heading))>1.0)dDesired=Math.min(dDesired,5);
+        p.speed+=clamp(dDesired-p.speed,-8*dt,5.5*dt);
+        if(sdist<16){p.state="search";p.searchT=16;
+          policeBubble(p,"Chegamos ao local da denúncia. Procurando…",2.8);}
+      }else{
+        p.searchT-=dt;
+        p.heading+=dt*0.55; /* varrendo a esquina com o olhar */
+        p.speed+=clamp(2.2-p.speed,-6*dt,3*dt);
+        if(p.searchT<=0){
+          p.state="patrol";p.patrolParked=false;
+          p.patrolDir=p.x<S.pos.x?1:-1;
+          p.redMat.emissiveIntensity=0.08;p.blueMat.emissiveIntensity=0.08;
+          if(wanted.stars<=0){wanted.reason="";updateWantedUI();}
+          toast("A viatura foi ao local da denúncia, não te achou e voltou pra patrulha.");
+        }
+      }
+      p.x+=Math.sin(p.heading)*p.speed*dt;
+      p.z+=Math.cos(p.heading)*p.speed*dt;
+      p.x=clamp(p.x,-238,788);p.z=clamp(p.z,-110,12);
+      p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+      p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
+      return;
+    }
     p.redMat.emissiveIntensity=flash?2.6:0.15;
     p.blueMat.emissiveIntensity=flash?0.15:2.6;
     /* ---------- policial a pé ---------- */
@@ -1316,12 +1334,12 @@ function updatePolice(dt,t){
     if(p.speed<0.02&&desired===0)p.speed=0;
     p.x+=Math.sin(p.heading)*p.speed*dt;
     p.z+=Math.cos(p.heading)*p.speed*dt;
-    p.x=clamp(p.x,-238,243);p.z=clamp(p.z,-110,42);
+    p.x=clamp(p.x,-238,788);p.z=clamp(p.z,-110,12); /* viatura não entra no mar */
     p.group.position.set(p.x,0,p.z);
     p.group.rotation.y=p.heading;
     p.wheels.forEach(function(w){w.rotation.x+=p.speed/0.34*dt;});
     /* contato viatura x jogador: empurra dos dois lados */
-    if(inVehicle&&dist<4.2&&dist>0.01){
+    if(inVehicle&&S.mode!=="boat"&&S.mode!=="jetski"&&dist<4.2&&dist>0.01){
       var nx=dxP/dist,nz=dzP/dist,overlap=4.2-dist;
       var closing=-((S.vel.x-Math.sin(p.heading)*p.speed)*nx+
                     (S.vel.z-Math.cos(p.heading)*p.speed)*nz);
@@ -1347,29 +1365,65 @@ function updatePolice(dt,t){
         toast("A viatura encostou no teu carro pra te parar — mas não te pegou. Acelera e empurra de volta!");
       }
     }
+    /* viatura travada longe desiste — antes ela era teleportada p/
+       52 m do jogador p/ sempre, e o despiste nunca acontecia */
     if(p.speed<1&&dist>22&&p.state==="chase"){p.stuckT+=dt;
-      if(p.stuckT>4){p.stuckT=0;
-        p.x=clamp(S.pos.x-Math.sin(S.heading)*52,-225,235);
-        p.z=clamp(S.pos.z-Math.cos(S.heading)*52,-90,10);
-        p.heading=Math.atan2(S.pos.x-p.x,S.pos.z-p.z);
-      }
+      if(p.stuckT>4.5)policeLeave(p);
     }else p.stuckT=0;
+    if(dist>145&&p.state==="chase")policeLeave(p);
   });
-  setWantedPhase(phaseNow);
-  /* despistou: longe por um tempo, estrela cai */
-  if(nearest>85&&!officerOut){
-    wanted.escapeT+=dt;
-    if(wanted.escapeT>7){
-      wanted.escapeT=0;wanted.stars--;
-      if(wanted.stars<=0){
-        clearPolice();S.currentStolen=false;updateWantedUI();
-        toast("Você despistou a polícia. O carro ficou contigo… por enquanto.");
-      }else{
-        toast("A polícia perdeu teu rastro um pouco. Falta despistar de vez.");
-        updateWantedUI();
-      }
+  /* limpa viaturas que já saíram de cena voltando p/ patrulha */
+  for(var ci=policeCars.length-1;ci>=0;ci--){
+    if(policeCars[ci].dead){
+      scene.remove(policeCars[ci].group);
+      if(policeCars[ci].officer)scene.remove(policeCars[ci].officer.group);
+      policeCars.splice(ci,1);
     }
-  }else wanted.escapeT=0;
+  }
+  if(wanted.stars<=0){wanted.sirenDist=999;return;}
+  /* ---- despiste de verdade ----
+     Antes só contava a >85 m, mas a viatura persegue mirando no
+     jogador (e travada era teleportada p/ perto): nunca despistava
+     e a sirene ficava ligada p/ sempre. Agora perde o rastro por
+     distância, por sair do carro e correr, por entrar no mar e
+     pelo tempo sem infração nova; contato perto zera o progresso. */
+  var activePolice=policeCars.filter(function(p){
+    return p.state==="chase"||p.state==="nudge"||p.state==="stop"||p.state==="officer";});
+  var officerClose=officerOut&&officerNearest<18;
+  var lostDist=S.mode==="foot"?34:(S.mode==="boat"||S.mode==="jetski")?30:48;
+  var lost=activePolice.length===0||nearest>lostDist;
+  var veryFar=activePolice.length===0||nearest>78;
+  var footLost=S.mode==="foot"&&nearest>24&&wanted.sinceInfraction>12;
+  var rate=0;
+  if(!officerClose){
+    if(veryFar)rate=1.35;
+    else if(lost)rate=S.mode==="foot"?0.85:0.62;
+    else if(footLost)rate=0.45;
+    /* perseguição longa sem infração nova esfria mesmo a meia distância */
+    if(wanted.sinceInfraction>75&&nearest>30)rate=Math.max(rate,0.5);
+  }
+  if(rate>0){wanted.escapeT+=dt*rate;wanted.noContactT+=dt;}
+  else{
+    wanted.escapeT=Math.max(0,wanted.escapeT-dt*1.6);
+    if(nearest<24||officerClose)wanted.noContactT=0;
+  }
+  wanted.losing=wanted.escapeT>1.2;
+  if(wanted.losing&&phaseNow==="chase")phaseNow="losing";
+  setWantedPhase(phaseNow);
+  var threshold=5+wanted.stars*2.5; /* 1★ 7,5s · 2★ 10s · 3★ 12,5s de rastro perdido */
+  if(wanted.escapeT>=threshold){
+    wanted.escapeT=0;wanted.stars--;
+    if(wanted.stars<=0){endWantedDespistou();return;}
+    /* uma viatura desiste a cada estrela que cai */
+    var farthest=null,fd=-1;
+    activePolice.forEach(function(p){
+      var d=Math.hypot(S.pos.x-p.x,S.pos.z-p.z);
+      if(d>fd){fd=d;farthest=p;}
+    });
+    if(farthest&&activePolice.length>1)policeLeave(farthest);
+    wanted.losing=false;setWantedPhase("chase");updateWantedUI();
+    toast("A polícia perdeu teu rastro um pouco. Falta despistar de vez.");
+  }
 }
 /* ---- pegar qualquer carro: parado ou em circulação ---- */
 function takeCar(v){
@@ -1411,7 +1465,9 @@ function takeCar(v){
   syncCarMesh(0);syncAvatar(0,performance.now()/1000);
   if(stolen){
     toast("Você tomou o carro de "+v.driverName+"! Se não correr logo, o dono tenta tomar de volta; fugindo, ele chama a polícia.");
+    reportInfraction("roubo","tomar o carro de "+v.driverName,2,{severity:3});
   }else{
+    reportInfraction("roubo","pegar carro parado de outra pessoa",1,{severity:2});
     toast("Pegou o "+CARS[v.specIdx].name+" que estava parado. Teu carro ficou onde você deixou, dá p/ voltar nele.");
   }
   lastActionLabel="";updateActionUI();
@@ -1420,12 +1476,13 @@ function takeCar(v){
 /* ---- NPCs: gente da Barra, com vínculo e rotina ---- */
 var npcs=[],npcActive=24,npcRadius=100;
 var npcPassenger=null,npcComing=null;
-var NPC_QUALITY={low:{count:14,radius:75},med:{count:24,radius:100},
-  high:{count:40,radius:135},ultra:{count:60,radius:170}};
+var NPC_QUALITY={low:{count:18,radius:78},med:{count:34,radius:105},
+  high:{count:54,radius:140},ultra:{count:76,radius:175}};
 function setNpcQuality(){
   var q=NPC_QUALITY[cfg.quality]||NPC_QUALITY.med;
-  npcActive=Math.min(q.count,npcs.length);npcRadius=q.radius;
-  if(typeof npcSimList!=="undefined")npcSimList=null; /* reseleciona perto */
+  npcActive=Math.min(q.count,npcs.length||q.count);npcRadius=q.radius;
+  /* seleção dinâmica por proximidade: Ondina/Rio Vermelho têm gente
+     própria sem aumentar o teto de simulação do aparelho */
 }
 function angleDiff(a,b){
   var d=a-b;
@@ -1446,7 +1503,6 @@ function addNPC(o){
     prio:o.prio,crossCx:o.crossCx,crossing:false,
     memory:{met:0,mood:0,last:{}},
     trust:0.25+((o.name.split("").reduce(function(a,c){return a+c.charCodeAt(0);},0)*37)%60)/100,
-    onGround:!!o.onGround,
     inviteCd:0,rideDest:null,rideT:0,rideTalkCd:0,wantsOut:false,rideHost:null,
     scale:o.look.scale||0.95,vehicle:o.vehicle||null,returnState:null,asideDir:1};
   if(o.vehicle){o.vehicle.position.set(o.x,0,o.z);scene.add(o.vehicle);}
@@ -1629,54 +1685,98 @@ function buildNPCs(){
     npc.wpIndex=side>0?1:0;
     npc.timer=1+Math.random()*4;
   });
-  /* moradores das aldeias e donos dos animais: vida simples, quem
-     cuida dos bichos é o povo da aldeia */
-  var aldeiaLinhas=[
-    "Bem-vindo à nossa aldeia! Aqui todo bicho tem dono, casa, ração e água.",
-    "A gente pesca cedo, cuida da rede, do terreiro e dos animais.",
-    "Se for nadar, vai pelo raso. E respeita a tartaruga, ela é da natureza."];
-  addNPC({name:"Dona Cida",role:"moradora da ilha",state:"idle",onGround:true,
-    x:ISLAND.x+6,z:ISLAND.z+11,heading:-0.6,friendly:true,
-    lines:["Pipoca e os gatinhos moram comigo na casinha. Pote sempre cheio, viu?",
-      "As galinhas são minhas também. Ovo fresquinho todo dia!",
-      "A aldeia cuida de todo bicho da ilha. Ninguém fica abandonado aqui."],
-    look:look(0xe76f51,0x7b2d8b,"skirt",{gender:"f",hairStyle:"bun",bodyType:"soft"})});
-  addNPC({name:"Seu Raimundo, pescador",role:"pescador",state:"walk",onGround:true,
-    x:ISLAND.x-10,z:ISLAND.z+17,speed:1.05,friendly:true,
-    waypoints:[[ISLAND.x-10,ISLAND.z+17],[ISLAND.x-4,ISLAND.z+2],
-      [ISLAND.x,ISLAND.z-22],[ISLAND.x-4,ISLAND.z+2]],
-    lines:["Saí pra pescar cedinho. A Branquinha, minha cabra, ficou no terreiro.",
-      "Fumaça, meu gato, dorme na minha rede. Folgado que só!",
-      "Segue as boias pra voltar: vermelho à direita vindo do mar."],
-    look:look(0x2a9d8f,0x8a6d4a,"shorts",{gender:"m",cap:0xffb703,beard:true,shoes:null})});
-  addNPC({name:"Lívia",role:"criança da aldeia",state:"play",onGround:true,
-    x:ISLAND.x-8,z:ISLAND.z+20,speed:1.6,
-    lines:["Eu ponho água pros gatinhos todo dia!","O Pipoca corre atrás de mim no terreiro!"],
-    look:look(0xffb703,0xe63946,"shorts",{gender:"f",scale:0.62,hairStyle:"curly",shoes:null})});
-  var socorro=addNPC({name:"Dona Socorro",role:"moradora da aldeia",state:"chat",
-    onGround:true,x:FAR_ISLAND.x-9,z:FAR_ISLAND.z+24,heading:0.8,friendly:true,
-    lines:["Mimi e a cabra são minhas. As galinhas são de toda a aldeia.",
-      "Aqui na Praia da Mata a gente vive simples e cuida um do outro.",
-      "Thor parece bravo, mas é um doce. É do Seu Juvenal, mora na casinha dele."],
-    look:look(0x2a9d8f,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long",bodyType:"soft"})});
-  var juvenal=addNPC({name:"Seu Juvenal, pescador",role:"pescador",state:"chat",
-    onGround:true,x:FAR_ISLAND.x-14.5,z:FAR_ISLAND.z+22,heading:-0.9,friendly:true,
-    lines:["Thor é meu cachorro. Dorme na casinha dele, do lado da minha casa.",
-      "Ração e água sempre nos potes. Bicho bem cuidado não dá trabalho.",
-      "A rede tá secando ali. Amanhã cedo a gente sai pra pescar."],
-    look:look(0xf4f6f8,0x33566b,"shorts",{gender:"m",cap:0x2a9d8f,beard:true,bodyType:"strong",shoes:null})});
-  linkChat(socorro,juvenal);
-  addNPC({name:"Marcos, pescador",role:"pescador",state:"walk",onGround:true,
-    x:FAR_ISLAND.x-4,z:FAR_ISLAND.z+8,speed:1.1,
-    waypoints:[[FAR_ISLAND.x-4,FAR_ISLAND.z+8],[FAR_ISLAND.x,FAR_ISLAND.z-30],
-      [FAR_ISLAND.x-4,FAR_ISLAND.z+8],[FAR_ISLAND.x-12,FAR_ISLAND.z+20]],
-    lines:aldeiaLinhas,
-    look:look(0x457b9d,0x22262b,"shorts",{gender:"m",cap:0xd7263d,shoes:null})});
-  addNPC({name:"Seu Nivaldo, pescador",role:"pescador",state:"idle",onGround:true,
-    x:EAST_BEACH.x-17,z:39.5,heading:0.4,friendly:true,
-    lines:["Maré e Ondina moram comigo na casinha. Pote de ração e água do lado da porta.",
-      "Rio Vermelho é bom de pesca e de acarajé. Fica mais um pouco!"],
-    look:look(0xffb703,0x14532d,"shorts",{gender:"m",cap:0x14532d,beard:true,shoes:null})});
+  /* Ondina e Rio Vermelho: mais banhistas, passeantes e travessias.
+     Entram por prioridade/qualidade e só simulam perto do jogador. */
+  var eastNames=["Lara","Caio","Nina","Ravi","Maya","Enzo","Iara","Davi","Luna","Theo",
+    "Alice","Gael","Malu","Heitor","Valentina","Miguel","Helena","Arthur","Sophia","Bernardo"];
+  [275,335,415,475,545,615,685,745].forEach(function(ex,ei){
+    addNPC({name:eastNames[ei*2],role:"banhista",state:"swim",x:ex,z:58-(ei%3)*2,
+      heading:Math.PI,lines:LINES.praia,
+      look:look(ei%2?[0xd7263d,0xffb703,0x2a9d8f,0x457b9d][ei%4]:null,
+        [0xd7263d,0xffb703,0x2a9d8f,0x457b9d][ei%4],"swim",
+        {hairStyle:ei%2?"long":"short",shoes:null})});
+    addNPC({name:eastNames[ei*2+1],role:"praia",state:ei%2?"sit":"lie",
+      x:ex+9,z:43+(ei%3)*2,heading:0,lines:LINES.praia,
+      look:look([0xe63946,0x7b2d8b,0xffb703,0x2a9d8f][ei%4],
+        [0xe63946,0x7b2d8b,0xffb703,0x2a9d8f][ei%4],"swim",
+        {hairStyle:ei%2?"long":"short",shoes:null})});
+  });
+  [[300,1],[390,-1],[480,1],[570,-1],[660,1],[740,-1]].forEach(function(c,i){
+    var cx=c[0],side=c[1];
+    var npc=addNPC({name:["Clara","Rafael","Marta","Lucas","Sofia","Pedro"][i]+" · "+
+      neighborhoodAt(cx),role:"rua",state:"cross",prio:1,crossCx:cx,
+      x:cx+side*2.2,z:side>0?14.5:-10.8,speed:1.35,lines:LINES.rua,
+      waypoints:[[cx+side*2.2,14.5],[cx+side*2.2,-10.8]],
+      look:look([0xe76f51,0x457b9d,0xf4f6f8,0x2a9d8f,0xffb703,0x7b2d8b][i],
+        i%2?0x33566b:0x22262b,i%3?"pants":"shorts",{hairStyle:i%2?"long":"short"})});
+    npc.wpIndex=side>0?1:0;npc.timer=1+Math.random()*4;
+  });
+  [[330,23.6,690],[520,18.8,250],[640,23.6,760]].forEach(function(wp,i){
+    addNPC({name:["Otávio","Beatriz","Samuel"][i]+" · "+neighborhoodAt(wp[0]),
+      role:"passeio",state:"walk",x:wp[0],z:wp[1],speed:1.25,
+      waypoints:[[wp[2],wp[1]],[250,wp[1]]],lines:LINES.passeio,
+      look:look([0xf4f6f8,0xe63946,0x2a9d8f][i],0x33566b,"shorts",
+        {hairStyle:i===1?"long":"short"})});
+  });
+
+  /* Ilha da Baía: moradores, barraqueiros, pescadores, banhistas e
+     gente na trilha. Mesma ordem em todos os aparelhos p/ cena da sala. */
+  var islandLines={
+    morador:["Moro aqui na Ilha da Baía. A travessia de lancha é o nosso ônibus.",
+      "Segue a trilha que tu chega no mirante sem se perder na mata.",
+      "Quando o mar tá calmo, dá pra ver o Farol da Barra daqui."],
+    barraca:["Peixe frito, água de coco e suco gelado! Chega mais.",
+      "Banheiro é ali do lado da barraca, pode usar.",
+      "Depois da trilha, volta aqui que o coco tá geladinho."],
+    pescador:["Saí cedo, o peixe hoje tá bom perto das boias.",
+      "Cuidado no raso da ilha, atraca pelo píer que é seguro.",
+      "Jet ski passa longe dos barquinhos, viu? A onda balança tudo."],
+    trilha:["A trilha dá a volta inteira: vila, mata, mirante e praia.",
+      "Lá do mirante Salvador parece um cartão-postal.",
+      "Leva água, a subida do mirante esquenta."],
+    praiaIlha:["A água da ilha é morninha e sem onda forte.",
+      "A gente veio de lancha e fica até o fim da tarde.",
+      "Banho bom é perto da areia, sem ir pro canal das boias."]
+  };
+  var ilhaMae=addNPC({name:"Dona Cida · Ilha",role:"moradora da ilha",state:"walk",
+    x:-80,z:392,speed:1.15,waypoints:ISLAND.trail,lines:islandLines.morador,friendly:true,
+    look:look(0x2a9d8f,0xf4f6f8,"skirt",{gender:"f",hairStyle:"bun",elderly:true})});
+  var ilhaFilho=addNPC({name:"Kaique · Ilha",role:"morador da ilha",state:"walk",
+    x:-80.5,z:393,speed:1.15,lines:islandLines.trilha,
+    look:look(0xffb703,0x33566b,"shorts",{scale:0.68,cap:0xe76f51})});
+  follow(ilhaMae,ilhaFilho,1.0,0.15);
+  addNPC({name:"Seu Tonho · Ilha",role:"barraqueiro",state:"idle",x:-116,z:397,heading:Math.PI,
+    lines:islandLines.barraca,friendly:true,
+    look:look(0xf4f6f8,0x8a6d4a,"shorts",{gender:"m",cap:0xe76f51,apron:0xf2ead8,bodyType:"soft",beard:true})});
+  addNPC({name:"Naiara · Ilha",role:"barraqueira",state:"idle",x:-100,z:404,heading:Math.PI,
+    lines:islandLines.barraca,friendly:true,
+    look:look(0xe63946,0xf4f6f8,"skirt",{gender:"f",hairStyle:"curlyLong"})});
+  addNPC({name:"Raimundo · Ilha",role:"pescador",state:"idle",x:-94,z:326,heading:Math.PI,
+    lines:islandLines.pescador,friendly:true,
+    look:look(0x457b9d,0x33566b,"shorts",{gender:"m",cap:0xffb703,bodyType:"strong",beard:true})});
+  addNPC({name:"Jaci · Ilha",role:"pescadora",state:"chat",x:-64,z:386,heading:-0.6,
+    lines:islandLines.pescador,look:look(0x2ec4b6,0x22262b,"shorts",{gender:"f",hairStyle:"long",cap:0xf4f6f8})});
+  addNPC({name:"Pedro · Ilha",role:"trilheiro",state:"walk",x:-122,z:452,speed:1.35,
+    waypoints:ISLAND.trail.slice().reverse(),lines:islandLines.trilha,
+    look:look(0xe76f51,0x33566b,"shorts",{cap:0x2a9d8f,sunglasses:true})});
+  addNPC({name:"Luma · Ilha",role:"trilheira",state:"walk",x:-34,z:398,speed:1.3,
+    waypoints:ISLAND.trail,lines:islandLines.trilha,friendly:true,
+    look:look(0x7b2d8b,0x22262b,"shorts",{gender:"f",hairStyle:"long"})});
+  var mir1=addNPC({name:"Caio · Ilha",role:"visitante",state:"chat",x:-101,z:466,heading:Math.PI,
+    lines:islandLines.trilha,look:look(0xf4f6f8,0x14532d,"shorts",{sunglasses:true})});
+  var mir2=addNPC({name:"Maya · Ilha",role:"visitante",state:"chat",x:-99.6,z:466.4,heading:Math.PI,
+    lines:islandLines.trilha,look:look(0xffb703,0xe63946,"skirt",{gender:"f",hairStyle:"curlyLong"})});
+  linkChat(mir1,mir2);
+  [[-140,392,0xd7263d],[-122,384,0xffb703],[-28,384,0x2a9d8f],[-12,410,0x457b9d]].forEach(function(b,i){
+    addNPC({name:["Iara","Davi","Luna","Gael"][i]+" · Ilha",role:"banhista da ilha",state:"swim",
+      x:b[0],z:b[1],heading:Math.PI,lines:islandLines.praiaIlha,
+      look:look(i%2?b[2]:null,b[2],"swim",{hairStyle:i%2?"long":"short",shoes:null})});
+  });
+  var ilhaAreia=addNPC({name:"Sueli · Ilha",role:"moradora da ilha",state:"sit",x:-48,z:388,heading:Math.PI,
+    lines:islandLines.praiaIlha,look:look(0x2a9d8f,0x2a9d8f,"swim",{gender:"f",hairStyle:"long",shoes:null})});
+  var ilhaAreia2=addNPC({name:"Fabio · Ilha",role:"morador da ilha",state:"chat",x:-46.6,z:388.4,heading:Math.PI,
+    lines:islandLines.morador,look:look(null,0x14532d,"swim",{gender:"m",sunglasses:true,shoes:null})});
+  linkChat(ilhaAreia,ilhaAreia2);
   /* prioridade de simulação: quem atravessa e o núcleo da Barra primeiro;
      o resto entra conforme a qualidade (Baixa menos gente, Alta mais) */
   npcs.forEach(function(n,i){if(n.prio==null)n.prio=i<26?1:2;});
@@ -1719,7 +1819,7 @@ function placeBubble(el,x,y,z){
 function updateBubble(){
   var b=$("bubble"),bm=$("bubbleMe");
   if(!bubbleNpc||performance.now()>bubbleUntil||S.paused)b.style.display="none";
-  else placeBubble(b,bubbleNpc.x,2.05*bubbleNpc.scale+0.3,bubbleNpc.z);
+  else placeBubble(b,bubbleNpc.x,groundYAt(bubbleNpc.x,bubbleNpc.z)+2.05*bubbleNpc.scale+0.3,bubbleNpc.z);
   if(performance.now()>bubbleMeUntil||S.paused||!S.started)bm.style.display="none";
   else if(cfg.camera==="driver"&&S.mode!=="car"){
     /* visão do personagem: balão discreto embaixo, no centro */
@@ -1727,7 +1827,7 @@ function updateBubble(){
     bm.style.left=(window.innerWidth/2)+"px";
     bm.style.top=(window.innerHeight-120)+"px";
   }
-  else placeBubble(bm,S.pos.x,S.seated?1.62:S.mode==="passenger"?1.95:2.18,S.pos.z);
+  else placeBubble(bm,S.pos.x,(S.mode==="foot"?groundYAt(S.pos.x,S.pos.z):0)+(S.seated?1.62:S.mode==="passenger"?1.95:2.18),S.pos.z);
 }
 function npcMoveToward(npc,tx,tz,speed,dt){
   var dx=tx-npc.x,dz=tz-npc.z,dist=Math.hypot(dx,dz);
@@ -1740,34 +1840,19 @@ function npcMoveToward(npc,tx,tz,speed,dt){
   npc.phase+=dt*speed*3.4;
   return dist;
 }
-var npcSimList=null,npcSelectT=0;
 function updateNPCs(dt,t){
   if(!npcs.length)return;
   if(typeof isSceneGuest==="function"&&isSceneGuest()){
     updateGuestNPCs(dt,t);return;
   }
   var ambientCandidates=[];
-  /* quem é simulado é quem está perto (quantidade pela qualidade):
-     morador da aldeia aparece no Médio quando você chega na ilha */
-  npcSelectT-=dt;
-  if(!npcSimList||npcSelectT<0){
-    npcSelectT=1.2;
-    var sorted=npcs.slice().sort(function(a,b){
-      var da=(a.x-S.pos.x)*(a.x-S.pos.x)+(a.z-S.pos.z)*(a.z-S.pos.z);
-      var db=(b.x-S.pos.x)*(b.x-S.pos.x)+(b.z-S.pos.z)*(b.z-S.pos.z);
-      return da-db;
-    });
-    npcSimList=sorted.slice(0,npcActive);
-    npcs.forEach(function(n){
-      if((n.state==="cross"||n===npcPassenger||n===npcComing)&&
-         npcSimList.indexOf(n)<0)npcSimList.push(n);
-      if(npcSimList.indexOf(n)<0){
-        n.p.group.visible=false;
-        if(n.vehicle)n.vehicle.visible=false;
-      }
-    });
-  }
-  var simList=npcSimList;
+  var simList=npcs.slice().sort(function(a,b){
+    return Math.hypot(S.pos.x-a.x,S.pos.z-a.z)-Math.hypot(S.pos.x-b.x,S.pos.z-b.z);
+  }).slice(0,npcActive);
+  npcs.forEach(function(n){if(simList.indexOf(n)<0&&n!==npcPassenger&&n!==npcComing){
+    n.p.group.visible=false;if(n.vehicle)n.vehicle.visible=false;}});
+  if(npcPassenger&&simList.indexOf(npcPassenger)<0)simList.push(npcPassenger);
+  if(npcComing&&simList.indexOf(npcComing)<0)simList.push(npcComing);
   for(var i=0;i<simList.length;i++){
     var npc=simList[i];
     var dxP=S.pos.x-npc.x,dzP=S.pos.z-npc.z;
@@ -1779,8 +1864,8 @@ function updateNPCs(dt,t){
     npc.timer-=dt;npc.greetCooldown-=dt;npc.inviteCd-=dt;
     var pose="idle",speedNow=0;
     /* reação: veículo rápido perto = sai da frente */
-    if(S.started&&(S.mode==="car"||S.mode==="moto")&&S.speedKmh>20&&distP<7.5&&
-       npc.state!=="swim"&&npc.state!=="sit"&&npc.state!=="lie"&&npc.state!=="aside"&&
+    if(S.started&&(S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski")&&S.speedKmh>20&&distP<7.5&&
+       npc.state!=="hit"&&npc.state!=="swim"&&npc.state!=="sit"&&npc.state!=="lie"&&npc.state!=="aside"&&
        npc.state!=="talk"&&npc.state!=="ride"&&npc.state!=="toCar"&&
        npc.state!=="rideRemote"){
       npc.returnState=npc.state;npc.state="aside";npc.timer=0.9;
@@ -1799,43 +1884,59 @@ function updateNPCs(dt,t){
       npc.asideDir=(Math.sin(S.heading)*dzP-Math.cos(S.heading)*dxP)>0?1:-1;
       if(npc.greetCooldown<0){showBubble(npc,"Opa! Quase me atropelou a pé!",2);npc.greetCooldown=9;}
     }
-    if(npc.state==="toCar"){
+    if(npc.state==="hit"){
+      pose=updateHitPedestrian(npc,dt);speedNow=0;
+    }else if(npc.state==="toCar"){
       /* aceitou a carona: vem até a porta do carona (lado direito) */
-      var carPose=S.mode==="car"?{x:S.pos.x,z:S.pos.z,heading:S.heading}
+      var carPose=(S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski")?{x:S.pos.x,z:S.pos.z,heading:S.heading}
         :S.mode==="foot"&&distP<26?{x:S.pos.x,z:S.pos.z,heading:S.heading}
         :{x:S.parkedCar.x,z:S.parkedCar.z,heading:S.parkedCar.heading};
       var doorRx=-Math.cos(carPose.heading),doorRz=Math.sin(carPose.heading);
-      var doorTx=carPose.x+doorRx*1.65,doorTz=carPose.z+doorRz*1.65;
-      var carSp=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
+      var doorDist=npc.rideKind==="moto"||npc.rideKind==="jetski"?1.0:
+        npc.rideKind==="boat"?2.4:1.65;
+      var doorTx=carPose.x+doorRx*doorDist,doorTz=carPose.z+doorRz*doorDist;
+      var carSp=(S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski")?Math.hypot(S.vel.x,S.vel.z):0;
       var dDoor=npcMoveToward(npc,doorTx,doorTz,2.7,dt);
       pose=dDoor>0.4?"run":"idle";speedNow=dDoor>0.4?2.7:0;
       npc.timer-=dt;
-      if(S.mode==="car"&&(carSp>7||Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z)>17)){
+      if((S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski")&&(carSp>7||Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z)>17)){
         npc.state=npc.returnState||npc.homeState;npcComing=null;npc.inviteCd=20;
         showBubble(npc,"Ei, espera! Assim não dá pra entrar!",2.8);
       }else if(npc.timer<0){
         npc.state=npc.returnState||npc.homeState;npcComing=null;
         showBubble(npc,"Deixa pra outra hora, tá?",2.4);
-      }else if(S.mode==="car"&&dDoor<1.2&&carSp<2.4){
+      }else if((S.mode==="car"||S.mode==="moto"||S.mode==="boat"||S.mode==="jetski")&&dDoor<1.2&&carSp<2.4){
         startNpcRide(npc);
         pose="sit";
       }
     }else if(npc.state==="ride"){
       /* no banco do carona: conversa, reage e pede p/ descer */
-      if(S.mode!=="car"){dropNpcPassenger(true);pose="idle";}
+      if(["car","moto","boat","jetski"].indexOf(S.mode)<0){dropNpcPassenger(true);pose="idle";}
       else{
+        npc.rideKind=S.mode;
         var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
-        npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
-        npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
+        if(S.mode==="moto"||S.mode==="jetski"){
+          var back=S.mode==="jetski"?1.05:0.82;
+          npc.x=S.pos.x-Math.sin(S.heading)*back;
+          npc.z=S.pos.z-Math.cos(S.heading)*back;
+          pose="idle";
+        }else if(S.mode==="boat"){
+          npc.x=S.pos.x+seatRx*0.52+Math.sin(S.heading)*0.15;
+          npc.z=S.pos.z+seatRz*0.52+Math.cos(S.heading)*0.15;
+          pose="sit";
+        }else{
+          npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
+          npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
+          pose="sit";
+        }
         npc.heading=S.heading;
-        pose="sit";
         npc.rideT+=dt;npc.rideTalkCd-=dt;
         var rideSpeed=Math.hypot(S.vel.x,S.vel.z);
         var destDist=npc.rideDest?Math.hypot(npc.rideDest.x-npc.x,npc.rideDest.z-npc.z):999;
         if(destDist<30&&!npc.wantsOut){
           npc.wantsOut=true;
           showBubble(npc,"É aqui perto que eu fico! Para num lugar seguro pra eu descer?",3.6);
-          toast(npc.name.split(",")[0]+" quer descer perto de "+npc.rideDest.name+". Para o carro que ela desce.");
+          toast(npc.name.split(",")[0]+" quer descer perto de "+npc.rideDest.name+". Para "+(S.mode==="moto"?"a moto":"o carro")+" que ela desce.");
         }
         if(rideSpeed>19&&npc.rideTalkCd<0){
           npc.rideTalkCd=9;
@@ -1865,14 +1966,23 @@ function updateNPCs(dt,t){
       /* carona no carro do outro jogador (cena sincronizada) */
       var hostR=(typeof MP!=="undefined"&&MP&&MP.remotes)?MP.remotes[npc.rideHost]:null;
       if(hostR){
-        var hx=hostR.mode==="car"?hostR.x:hostR.px;
-        var hz=hostR.mode==="car"?hostR.z:hostR.pz;
-        var hh=hostR.mode==="car"?hostR.heading:hostR.ph;
-        npc.x=hx+(-Math.cos(hh))*0.42-Math.sin(hh)*0.05;
-        npc.z=hz+(Math.sin(hh))*0.42-Math.cos(hh)*0.05;
+        var hx=(hostR.mode==="car"||hostR.mode==="moto")?hostR.x:hostR.px;
+        var hz=(hostR.mode==="car"||hostR.mode==="moto")?hostR.z:hostR.pz;
+        var hh=(hostR.mode==="car"||hostR.mode==="moto")?hostR.heading:hostR.ph;
+        npc.rideKind=hostR.mode;
+        if(hostR.mode==="moto"||hostR.mode==="jetski"){
+          var backR=hostR.mode==="jetski"?1.05:0.82;
+          npc.x=hx-Math.sin(hh)*backR;npc.z=hz-Math.cos(hh)*backR;
+        }else if(hostR.mode==="boat"){
+          npc.x=hx+(-Math.cos(hh))*0.52+Math.sin(hh)*0.15;
+          npc.z=hz+(Math.sin(hh))*0.52+Math.cos(hh)*0.15;
+        }else{
+          npc.x=hx+(-Math.cos(hh))*0.42-Math.sin(hh)*0.05;
+          npc.z=hz+(Math.sin(hh))*0.42-Math.cos(hh)*0.05;
+        }
         npc.heading=hh;
       }
-      pose="sit";
+      pose=(npc.rideKind==="moto"||npc.rideKind==="jetski")?"idle":"sit";
     }else if(npc.state==="talk"){
       /* conversando contigo: para, vira p/ você e gesticula */
       npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-3.2*dt,3.2*dt);
@@ -1951,151 +2061,4 @@ function updateNPCs(dt,t){
       if(distP<26)ambientCandidates.push(npc);
     }else if(npc.state==="phone"){
       pose="phone";
-    }else{
-      pose="idle";
-      if(npc.home&&(Math.abs(npc.x-npc.home.x)>0.4||Math.abs(npc.z-npc.home.z)>0.4)){
-        npcMoveToward(npc,npc.home.x,npc.home.z,1.1,dt);pose="walk";speedNow=1.1;
-      }
-    }
-    /* olha p/ você quando você chega perto */
-    var targetHeadYaw=0;
-    if(npc.state==="ride")targetHeadYaw=-0.55+Math.sin(t*0.7+npc.phase)*0.25;
-    else if(S.started&&distP<8&&npc.state!=="swim"&&npc.state!=="lie"){
-      targetHeadYaw=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-0.75,0.75);
-    }
-    npc.headYaw=lerp(npc.headYaw,targetHeadYaw,Math.min(1,dt*6));
-    /* não atravessa você a pé */
-    if(S.mode==="foot"&&distP<0.62&&distP>0.01&&
-       npc.state!=="ride"&&npc.state!=="rideRemote"){
-      S.pos.x+=dxP/distP*(0.62-distP);S.pos.z+=dzP/distP*(0.62-distP);
-    }
-    var bobY=(npc.state==="ride"||npc.state==="rideRemote")?0.12:
-      npc.state==="swim"?-0.88+Math.sin(t*1.7+npc.phase)*0.07:
-      npc.state==="play"?Math.abs(Math.sin(t*6+npc.phase))*0.09:
-      npc.state==="scooter"?0.18:0;
-    if(npc.p.detail)npc.p.detail.visible=
-      distP<(cfg.quality==="ultra"?85:cfg.quality==="high"?50:cfg.quality==="med"?32:20);
-    npc.p.group.position.set(npc.x,bobY+(npc.onGround?groundYAt(npc.x,npc.z):0),npc.z);
-    npc.p.group.rotation.y=npc.heading;
-    if(pose==="scooter"){
-      posePerson(npc.p,"idle",t,npc.phase,0);
-      npc.p.legL.rotation.x=-0.25;npc.p.legR.rotation.x=0.55;
-      npc.p.shinL.rotation.x=0.35;npc.p.shinR.rotation.x=0.5;
-      npc.p.armL.rotation.x=-0.7;npc.p.armR.rotation.x=-0.7;
-      npc.p.foreL.rotation.x=-0.35;npc.p.foreR.rotation.x=-0.35;
-      npc.p.body.rotation.x=0.1;
-    }else{
-      posePerson(npc.p,pose,t,pose==="swim"?npc.phase+t*2.3:npc.phase,speedNow);
-      if(pose==="swim")npc.p.body.rotation.x=0.45;
-    }
-    npc.p.headG.rotation.y=npc.headYaw;
-    if(npc.vehicle){
-      npc.vehicle.position.set(npc.x,0,npc.z);
-      npc.vehicle.rotation.y=npc.heading;
-    }
-  }
-  /* conversa ambiente: de vez em quando alguém perto fala */
-  ambientBubbleTimer-=dt;
-  if(ambientBubbleTimer<0){
-    ambientBubbleTimer=4.5+Math.random()*3;
-    if(S.started&&ambientCandidates.length&&performance.now()>bubbleUntil){
-      var pick=ambientCandidates[Math.floor(Math.random()*ambientCandidates.length)];
-      if(pick.ambient.length)
-        showBubble(pick,pick.ambient[Math.floor(Math.random()*pick.ambient.length)],2.9);
-    }
-  }
-}
-function nearestNPC(maxDist){
-  var best=null,bestD=maxDist;
-  for(var i=0;i<npcs.length;i++){
-    var npc=npcs[i];
-    if(npc.state==="ride"||npc.state==="rideRemote"||npc.state==="toCar")continue;
-    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
-    if(d<bestD){bestD=d;best=npc;}
-  }
-  return best?{npc:best,dist:bestD}:null;
-}
-
-/* ---- carona de pessoa da rua: chamar, ela decide ---- */
-function remotePassengerInMyCar(){
-  if(typeof MP==="undefined"||!MP||!MP.remotes)return null;
-  var found=null;
-  Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    if(r.mode==="passenger"&&r.seatHost===MP.id)found=r;
-  });
-  return found;
-}
-function passengerSeatFree(){
-  return !npcPassenger&&!npcComing&&!remotePassengerInMyCar();
-}
-function pickRideDestination(npc){
-  var places=[{name:"o Farol da Barra",x:-165,z:18},
-    {name:"o Porto da Barra",x:-82,z:16},
-    {name:"Ondina",x:205,z:2},
-    {name:"a rua do meio",x:40,z:-44},
-    {name:"o calçadão da orla",x:120,z:18}];
-  var far=places.filter(function(pl){
-    return Math.hypot(pl.x-npc.x,pl.z-npc.z)>55;
-  });
-  var pool=far.length?far:places;
-  return pool[Math.floor(Math.random()*pool.length)];
-}
-function npcInviteDecision(npc){
-  var rk=roleKey(npc);
-  if(wanted.stars>0)return{accept:false,line:"Com a polícia atrás? Nem pensar, sai daqui!"};
-  if(rk==="crianca")return{accept:false,line:"Não posso, tô com minha família!"};
-  if(rk==="vendedor")return{accept:false,line:"Tô trabalhando aqui, não posso sair da barraca."};
-  if(rk==="salva")return{accept:false,line:"Tô de plantão no mar, não posso sair do posto."};
-  if(npc.state==="swim")return{accept:false,line:"Tô no banho de mar, toda molhada! Outra hora."};
-  if(rk==="patinete")return{accept:false,line:"Valeu, mas meu patinete me leva rapidinho!"};
-  if(rk==="corredor")return{accept:false,line:"Tô no treino, vou correndo mesmo. Valeu!"};
-  var score=npc.trust*0.62+(npc.friendly?0.2:0)+
-    Math.min(0.16,npc.memory.met*0.05)+npc.memory.mood*0.045;
-  if(npc.partner||npc.leader)score-=0.42;
-  if(rk==="familia")score-=0.3;
-  if(npc.state==="lie"||npc.state==="sit")score-=0.34;
-  if(S.currentStolen)score-=0.38;
-  if(clockPeriod()==="entardecer")score-=0.13;
-  if(cfg.outfit==="praia")score+=0.05;
-  score+=(Math.random()-0.5)*0.22;
-  if(score>=0.52){
-    var dest=pickRideDestination(npc);
-    return{accept:true,dest:dest,
-      line:"Aceito sim! Me deixa perto de "+dest.name+"?"};
-  }
-  var refusals=npc.partner||npc.leader
-    ?["Tô acompanhada, não posso ir agora.","A gente tá junto aqui, fica pra outra hora."]
-    :S.currentStolen
-    ?["Esse carro aí… melhor não. Vou a pé mesmo.","Não sei não, prefiro ir andando."]
-    :["Obrigada, mas prefiro ir a pé mesmo.","Agora não, tô esperando uma pessoa.",
-      "Não te conheço, melhor não. Desculpa!","Tô quase chegando, vou andando mesmo."];
-  return{accept:false,line:refusals[Math.floor(Math.random()*refusals.length)]};
-}
-function inviteNpcToRide(npc,fromDialog){
-  if(!npc)return null;
-  if(npcPassenger||npcComing){
-    toast("O banco do carona já tá ocupado.");return null;
-  }
-  if(remotePassengerInMyCar()){
-    toast(remotePassengerInMyCar().name+" já tá no banco do carona.");return null;
-  }
-  if(npc.inviteCd>0){
-    showBubble(npc,"Já te falei que agora não, tá?",2.2);return null;
-  }
-  if(!fromDialog)showBubbleMe("Oi! Quer uma carona? Entra aí no banco do carona!",2.6);
-  var decision=npcInviteDecision(npc);
-  var who=npc;
-  setTimeout(function(){
-    showBubble(who,decision.line,3.8);
-    if(decision.accept){
-      if(who.state==="talk")closeDialog();
-      who.returnState=(who.state==="greet"||who.state==="aside")
-        ?who.homeState:who.state;
-      who.state="toCar";who.timer=16;who.rideDest=decision.dest;
-      who.wantsOut=false;npcComing=who;
-      toast(who.name.split(",")[0]+" aceitou a carona e vem pro carro. Espera parado pra ela entrar.");
-      if(typeof mpSceneEvent==="function")
-        mpSceneEvent({type:"npcRide",index:npcs.indexOf(who)});
-    }else{
-      who.inviteCd=25;who.memory.mood--;
+   

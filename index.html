@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="data:,">
 <title>Salvador Drive 3D — Barra, Ondina e Rio Vermelho</title>
-<meta name="sd3d-build" content="2026-12-21-sons-anteriores-sem-agudo">
+<meta name="sd3d-build" content="2026-12-21-lancha-sem-barbatana">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#79bcd9;
@@ -9357,6 +9357,14 @@ function buildIsland(){
   dirSign.position.set(PIER.x,3.7,PIER.z1+8);dirSign.rotation.y=Math.PI;
   dirSign.castShadow=true;scene.add(dirSign);
 }
+function hullShadow(len,wid){
+  var m=new THREE.Mesh(new THREE.CircleGeometry(1,24),
+    new THREE.MeshBasicMaterial({color:0x06283d,transparent:true,opacity:0.15,
+      depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.scale.set(len/2,wid/2,1);
+  m.position.y=-0.055;m.renderOrder=2;
+  return m;
+}
 function buildBoatMesh(){
   var g=new THREE.Group();g.rotation.order="YXZ";
   var white=new THREE.MeshStandardMaterial({color:0xf7fafc,roughness:0.28,metalness:0.08});
@@ -9409,6 +9417,7 @@ function buildBoatMesh(){
       new THREE.MeshStandardMaterial({color:p[2],emissive:p[2],emissiveIntensity:1.2}));
     lamp.position.set(p[0],1.08,p[1]);g.add(lamp);
   });
+  g.add(hullShadow(8.6,3.4));
   var flagPole=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,1.25,6),chrome);
   flagPole.position.set(-3.65,1.85,0);g.add(flagPole);
   var flag=new THREE.Mesh(new THREE.PlaneGeometry(0.72,0.42),
@@ -9439,6 +9448,7 @@ function buildJetskiMesh(){
     color:0x9fd8e8,emissive:0x2ec4b6,emissiveIntensity:0.55,roughness:0.2}),0.78,1.12,0,g,false);
   display.rotation.z=-0.35;
   box(0.7,0.1,0.82,dark,-1.48,0.38,0,g,false);               /* plataforma popa */
+  g.add(hullShadow(3.7,1.6));
   var jet=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,0.28,12),dark);
   jet.rotation.z=Math.PI/2;jet.position.set(-1.72,0.28,0);g.add(jet);
   return {group:g,bar:bar};
@@ -9579,8 +9589,8 @@ function spawnWake(x,z,heading,speed){
   slot.mesh.visible=true;
   slot.mesh.position.set(x-Math.sin(heading)*2.6,0.04,z-Math.cos(heading)*2.6);
   slot.mesh.rotation.z=-heading;
-  slot.mesh.scale.set(1.4+speed*0.1,2.6+speed*0.28,1);
-  slot.mesh.material.opacity=clamp(speed/24,0.18,0.62);
+  slot.mesh.scale.set(1.2+speed*0.08,2.2+speed*0.22,1);
+  slot.mesh.material.opacity=clamp(speed/26,0.14,0.45);
 }
 function stepVessel(dt){
   var v=S.ride,spec=v.type==="boat"?BOAT_SPEC:JETSKI_SPEC;
