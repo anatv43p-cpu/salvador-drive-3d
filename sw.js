@@ -1,4 +1,4 @@
-const BUILD = "2026-12-21-jet-garupa-banhistas-fundo";
+const BUILD = "2026-12-21-conversa-compacta";
 const CACHE = "salvador-drive-3d-" + BUILD;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {

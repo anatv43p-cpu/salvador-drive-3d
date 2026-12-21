@@ -1,4 +1,19 @@
-EAR_COVE.x,-2.1,CLEAR_COVE.z);scene.add(coveFloor);
+ND.x+Math.cos(ba)*54,ISLAND.z+Math.sin(ba)*54);
+  }
+  /* área de jet: 4 boias amarelas nos cantos, longe dos banhistas */
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(c){
+    buildBuoy("yellow",JET_AREA.x+c[0]*JET_AREA.w/2,JET_AREA.z+c[1]*JET_AREA.d/2);
+  });
+  var jetSign=new THREE.Mesh(new THREE.BoxGeometry(10,1.7,0.28),
+    new THREE.MeshStandardMaterial({map:signTex("ÁREA DE JET SKI","#ffb703","#17303c"),roughness:0.8}));
+  jetSign.position.set(JET_AREA.x,2.7,JET_AREA.z-JET_AREA.d/2-4);
+  jetSign.castShadow=true;scene.add(jetSign);
+  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x-4,1.2,JET_AREA.z-JET_AREA.d/2-4);
+  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x+4,1.2,JET_AREA.z-JET_AREA.d/2-4);
+  /* água cristalina com peixes: fundo de areia clara + corais */
+  var coveFloor=new THREE.Mesh(new THREE.CylinderGeometry(CLEAR_COVE.r,CLEAR_COVE.r+8,1,36),
+    new THREE.MeshStandardMaterial({map:sandTex,color:0xf2e6bc,roughness:1}));
+  coveFloor.position.set(CLEAR_COVE.x,-2.1,CLEAR_COVE.z);scene.add(coveFloor);
   var coralCols=[0xe76f51,0xef476f,0xffb703,0x9b5de5,0x2ec4b6];
   for(var co=0;co<16;co++){
     var ca=co*2.4,cr=9+(co%5)*7;
@@ -2148,26 +2163,4 @@ function mpOnPresenceDiff(diff){
     delete MP.presence[id];
     if(id!==MP.id)mpRemoveRemote(id,true,meta.name);
   });
-  mpUpdateChip();mpUpdateRoomInfo();
-}
-function mpPayload(){
-  var r2=function(v){return Math.round(v*100)/100;};
-  return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
-    m:S.mode,se:S.seated?1:0,
-    x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
-    vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
-    fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),dv:r2(S.dive),
-    car:cfg.car,col:cfg.color,
-    px:r2(S.parkedCar.x),pz:r2(S.parkedCar.z),ph:r2(S.parkedCar.heading),
-    seat:S.mode==="passenger"?S.passengerHost:null,
-    shared:S.sharedHost||null,
-    occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
-      (typeof npcComing!=="undefined"&&npcComing)||
-      (typeof remotePassengerInMyCar==="function"&&remotePassengerInMyCar()))?1:0,
-    ride:(S.mode==="foot"&&MP.lastRide)?MP.lastRide:null};
-}
-function mpSendPos(force){
-  if(!MP.joined)return;
-  var d=mpPayload();
-  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
-    d.seat,d.shared,d.
+  mpUpdateChip()

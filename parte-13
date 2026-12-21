@@ -1,4 +1,25 @@
-e==="bun"){
+0.025);
+    if(style==="buzz")hair.scale.set(0.96,0.62,0.96);
+    if(style==="curly"||style==="curlyLong")hair.scale.set(1.18,1.05,1.18);
+    detail.add(hair);
+    if(style==="curly"||style==="curlyLong"){
+      [[-0.13,0.2,0.02],[0.13,0.2,0.02],[-0.15,0.08,-0.06],[0.15,0.08,-0.06],
+       [0,0.27,-0.04]].forEach(function(p){
+        var curl=new THREE.Mesh(G.curl,hairMat);
+        curl.position.set(p[0],p[1],p[2]);detail.add(curl);
+      });
+    }
+    if(style==="long"||style==="curlyLong"){
+      var back=new THREE.Mesh(G.backHair,hairMat);
+      back.scale.set(style==="curlyLong"?1.18:1,1.05,1);
+      back.position.set(0,-0.14,-0.16);detail.add(back);
+      [-1,1].forEach(function(s){
+        var side=new THREE.Mesh(G.backHair,hairMat);
+        side.scale.set(0.34,0.82,0.7);
+        side.position.set(s*0.17,-0.08,-0.03);detail.add(side);
+      });
+    }
+    if(style==="bun"){
       var bun=new THREE.Mesh(G.bun,hairMat);
       bun.position.set(0,0.3,-0.1);detail.add(bun);
     }
@@ -2053,21 +2074,4 @@ function updateNPCs(dt,t){
         if(npc.wpIndex<0){npc.wpDir=1;npc.wpIndex=1;}
       }
     }else if(npc.state==="swim"){
-      /* banhista no fundo: nada em volta, boia, mergulha raso e
-         desvia de jet/lancha que chega perto (não bloqueia) */
-      if(npc.avoidX==null){npc.avoidX=0;npc.avoidZ=0;}
-      var vesselNear=(S.mode==="jet"||S.mode==="lancha")&&distP<11;
-      if(vesselNear){
-        var away=distP>0.1?1/distP:1;
-        npc.avoidX+=(npc.x-S.pos.x)*away*dt*2.6;
-        npc.avoidZ+=(npc.z-S.pos.z)*away*dt*2.6;
-        if(S.speedKmh>18&&distP<7&&npc.greetCooldown<0){
-          showBubble(npc,"Cuidado aí! Tô nadando aqui!",2.2);
-          npc.greetCooldown=9;
-        }
-      }
-      npc.avoidX*=Math.exp(-dt*0.55);npc.avoidZ*=Math.exp(-dt*0.55);
-      npc.x=npc.home.x+Math.sin(t*0.14+npc.phase)*3.4+npc.avoidX;
-      npc.z=npc.home.z+Math.sin(t*0.23+npc.phase*1.7)*1.8+npc.avoidZ;
-      npc.heading=Math.PI+Math.sin(t*0.3+npc.phase)*0.7;
-      pose=Math.sin(t*0.32+npc.phase)>0.15?"swim":"float";
+      /* banhista no 

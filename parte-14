@@ -1,4 +1,21 @@
-
+fundo: nada em volta, boia, mergulha raso e
+         desvia de jet/lancha que chega perto (não bloqueia) */
+      if(npc.avoidX==null){npc.avoidX=0;npc.avoidZ=0;}
+      var vesselNear=(S.mode==="jet"||S.mode==="lancha")&&distP<11;
+      if(vesselNear){
+        var away=distP>0.1?1/distP:1;
+        npc.avoidX+=(npc.x-S.pos.x)*away*dt*2.6;
+        npc.avoidZ+=(npc.z-S.pos.z)*away*dt*2.6;
+        if(S.speedKmh>18&&distP<7&&npc.greetCooldown<0){
+          showBubble(npc,"Cuidado aí! Tô nadando aqui!",2.2);
+          npc.greetCooldown=9;
+        }
+      }
+      npc.avoidX*=Math.exp(-dt*0.55);npc.avoidZ*=Math.exp(-dt*0.55);
+      npc.x=npc.home.x+Math.sin(t*0.14+npc.phase)*3.4+npc.avoidX;
+      npc.z=npc.home.z+Math.sin(t*0.23+npc.phase*1.7)*1.8+npc.avoidZ;
+      npc.heading=Math.PI+Math.sin(t*0.3+npc.phase)*0.7;
+      pose=Math.sin(t*0.32+npc.phase)>0.15?"swim":"float";
     }else if(npc.state==="play"){
       var a=t*0.85+npc.phase;
       npcMoveToward(npc,npc.home.x+Math.cos(a)*1.9,npc.home.z+Math.sin(a)*1.9,npc.speed,dt);
@@ -480,12 +497,14 @@ function dialogChoices(npc){
 function renderDialog(playerLine,reply){
   var npc=dialog.npc;if(!npc)return;
   $("dialogName").innerHTML=escHtml(npc.name)+" <small>· "+escHtml(npc.role)+"</small>";
-  $("dialogText").innerHTML=(playerLine?"<b>Você:</b> "+escHtml(playerLine)+"<br>":"")+escHtml(reply);
-  /* opções somem enquanto a pessoa fala e voltam sozinhas */
+  $("dialogText").innerHTML=(playerLine?"<span class=\"dlgYou\">Você: "+escHtml(playerLine)+"</span>":"")+
+    "<span>"+escHtml(reply)+"</span>";
+  $("dialogText").scrollTop=0;
+  /* a resposta fica na janelinha e no balão; opções não somem nem pulam */
   var dlg=$("dialog");dlg.classList.add("speaking");
   clearTimeout(dialog.speakTimer);
   dialog.speakTimer=setTimeout(function(){dlg.classList.remove("speaking");},2100);
-  var wrap=$("dialogChoices");wrap.innerHTML="";
+  var wrap=$("dialogChoices");wrap.innerHTML="";wrap.scrollLeft=0;
   dialogChoices(npc).forEach(function(ch){
     var b=document.createElement("button");
     b.className="dlgBtn";b.textContent=ch[1];
@@ -2067,19 +2086,4 @@ function buildSeaWorld(){
   for(var bi=0;bi<6;bi++){
     var ba=bi/6*Math.PI*2+0.5;
     buildBuoy(bi%2?"green":"red",
-      ISLAND.x+Math.cos(ba)*54,ISLAND.z+Math.sin(ba)*54);
-  }
-  /* área de jet: 4 boias amarelas nos cantos, longe dos banhistas */
-  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(c){
-    buildBuoy("yellow",JET_AREA.x+c[0]*JET_AREA.w/2,JET_AREA.z+c[1]*JET_AREA.d/2);
-  });
-  var jetSign=new THREE.Mesh(new THREE.BoxGeometry(10,1.7,0.28),
-    new THREE.MeshStandardMaterial({map:signTex("ÁREA DE JET SKI","#ffb703","#17303c"),roughness:0.8}));
-  jetSign.position.set(JET_AREA.x,2.7,JET_AREA.z-JET_AREA.d/2-4);
-  jetSign.castShadow=true;scene.add(jetSign);
-  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x-4,1.2,JET_AREA.z-JET_AREA.d/2-4);
-  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x+4,1.2,JET_AREA.z-JET_AREA.d/2-4);
-  /* água cristalina com peixes: fundo de areia clara + corais */
-  var coveFloor=new THREE.Mesh(new THREE.CylinderGeometry(CLEAR_COVE.r,CLEAR_COVE.r+8,1,36),
-    new THREE.MeshStandardMaterial({map:sandTex,color:0xf2e6bc,roughness:1}));
-  coveFloor.position.set(CL
+      ISLA

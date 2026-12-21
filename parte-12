@@ -1,4 +1,4 @@
-ZGVyZXI6V3UsQ1NTMkRPYmplY3Q6SHUsSW1wcm92ZWROb2lzZTpYdSxTaW1wbGV4Tm9pc2U6cXUsQnVmZmVyR2VvbWV0cnlVdGlsczpscCxTa2VsZXRvblV0aWxzOnVwfSk7fSkoKTsKLyohIEJ1bmRsZWQgbGljZW5zZSBpbmZvcm1hdGlvbjoKCnRocmVlL2J1aWxkL3RocmVlLmNvcmUuanM6CnRocmVlL2J1aWxkL3RocmVlLm1vZHVsZS5qczoKICAoKioKICAgKiBAbGljZW5zZQogICAqIENvcHlyaWdodCAyMDEwLTIwMjYgVGhyZWUuanMgQXV0aG9ycwogICAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBNSVQKICAgKikKKi8K"></script>
+aXMuX2RvdDQoc1tqXSxHZSxjdCx0ZSxyZSkpO2xldCBQZT0uNi1vZSpvZS1hZSphZS11ZSp1ZS1WZSpWZTtQZTwwP2Q9MDooUGUqPVBlLGQ9UGUqUGUqdGhpcy5fZG90NChzW25lXSxvZSxhZSx1ZSxWZSkpO2xldCB6ZT0uNi1CZSpCZS1IZSpIZS1aZSpaZS1OKk47emU8MD9mPTA6KHplKj16ZSxmPXplKnplKnRoaXMuX2RvdDQoc1tfZV0sQmUsSGUsWmUsTikpO2xldCBLZT0uNi1sdCpsdC1ldCpldC1QKlAtUypTO3JldHVybiBLZTwwP3A9MDooS2UqPUtlLHA9S2UqS2UqdGhpcy5fZG90NChzW1VlXSxsdCxldCxQLFMpKSwyNyooaCt1K2QrZitwKX1fZG90KGUsdCxuKXtyZXR1cm4gZVswXSp0K2VbMV0qbn1fZG90MyhlLHQsbixpKXtyZXR1cm4gZVswXSp0K2VbMV0qbitlWzJdKml9X2RvdDQoZSx0LG4saSxzKXtyZXR1cm4gZVswXSp0K2VbMV0qbitlWzJdKmkrZVszXSpzfX07Z2xvYmFsVGhpcy5USFJFRT1PYmplY3QuYXNzaWduKHt9LG5wLHtPcmJpdENvbnRyb2xzOk9vLE1hcENvbnRyb2xzOlB1LEdMVEZMb2FkZXI6TnUsUm9vbUVudmlyb25tZW50Ok91LEVmZmVjdENvbXBvc2VyOnp1LFJlbmRlclBhc3M6a3UsU2hhZGVyUGFzczpHbyxVbnJlYWxCbG9vbVBhc3M6SG8sT3V0cHV0UGFzczpWdSxSb3VuZGVkQm94R2VvbWV0cnk6R3UsU2t5OnBjLENTUzJEUmVuZGVyZXI6V3UsQ1NTMkRPYmplY3Q6SHUsSW1wcm92ZWROb2lzZTpYdSxTaW1wbGV4Tm9pc2U6cXUsQnVmZmVyR2VvbWV0cnlVdGlsczpscCxTa2VsZXRvblV0aWxzOnVwfSk7fSkoKTsKLyohIEJ1bmRsZWQgbGljZW5zZSBpbmZvcm1hdGlvbjoKCnRocmVlL2J1aWxkL3RocmVlLmNvcmUuanM6CnRocmVlL2J1aWxkL3RocmVlLm1vZHVsZS5qczoKICAoKioKICAgKiBAbGljZW5zZQogICAqIENvcHlyaWdodCAyMDEwLTIwMjYgVGhyZWUuanMgQXV0aG9ycwogICAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBNSVQKICAgKikKKi8K"></script>
 <script>
 "use strict";
 window.addEventListener("error",function(e){
@@ -1959,25 +1959,4 @@ function buildPerson(o){
   var style=o.hairStyle||"short";
   if(style!=="bald"){
     var hair=new THREE.Mesh(G.hair,hairMat);
-    hair.position.set(0,0.175,-0.025);
-    if(style==="buzz")hair.scale.set(0.96,0.62,0.96);
-    if(style==="curly"||style==="curlyLong")hair.scale.set(1.18,1.05,1.18);
-    detail.add(hair);
-    if(style==="curly"||style==="curlyLong"){
-      [[-0.13,0.2,0.02],[0.13,0.2,0.02],[-0.15,0.08,-0.06],[0.15,0.08,-0.06],
-       [0,0.27,-0.04]].forEach(function(p){
-        var curl=new THREE.Mesh(G.curl,hairMat);
-        curl.position.set(p[0],p[1],p[2]);detail.add(curl);
-      });
-    }
-    if(style==="long"||style==="curlyLong"){
-      var back=new THREE.Mesh(G.backHair,hairMat);
-      back.scale.set(style==="curlyLong"?1.18:1,1.05,1);
-      back.position.set(0,-0.14,-0.16);detail.add(back);
-      [-1,1].forEach(function(s){
-        var side=new THREE.Mesh(G.backHair,hairMat);
-        side.scale.set(0.34,0.82,0.7);
-        side.position.set(s*0.17,-0.08,-0.03);detail.add(side);
-      });
-    }
-    if(styl
+    hair.position.set(0,0.175,-

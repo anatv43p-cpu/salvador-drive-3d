@@ -1,4 +1,26 @@
-occ]);
+;mpUpdateRoomInfo();
+}
+function mpPayload(){
+  var r2=function(v){return Math.round(v*100)/100;};
+  return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
+    m:S.mode,se:S.seated?1:0,
+    x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
+    vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
+    fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),dv:r2(S.dive),
+    car:cfg.car,col:cfg.color,
+    px:r2(S.parkedCar.x),pz:r2(S.parkedCar.z),ph:r2(S.parkedCar.heading),
+    seat:S.mode==="passenger"?S.passengerHost:null,
+    shared:S.sharedHost||null,
+    occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
+      (typeof npcComing!=="undefined"&&npcComing)||
+      (typeof remotePassengerInMyCar==="function"&&remotePassengerInMyCar()))?1:0,
+    ride:(S.mode==="foot"&&MP.lastRide)?MP.lastRide:null};
+}
+function mpSendPos(force){
+  if(!MP.joined)return;
+  var d=mpPayload();
+  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
+    d.seat,d.shared,d.occ]);
   var now=performance.now();
   if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
   MP.lastSig=sig;MP.lastSentAt=now;
