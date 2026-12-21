@@ -1,3 +1,72 @@
+
+    }else if(npc.state==="play"){
+      var a=t*0.85+npc.phase;
+      npcMoveToward(npc,npc.home.x+Math.cos(a)*1.9,npc.home.z+Math.sin(a)*1.9,npc.speed,dt);
+      pose="run";speedNow=npc.speed;
+    }else if(npc.state==="chat"||npc.state==="sit"||npc.state==="lie"){
+      pose=npc.state;
+      if(npc.partner&&npc.state==="chat")
+        npc.heading+=clamp(angleDiff(Math.atan2(npc.partner.x-npc.x,npc.partner.z-npc.z),npc.heading),-2*dt,2*dt);
+      if(distP<26)ambientCandidates.push(npc);
+    }else if(npc.state==="phone"){
+      pose="phone";
+    }else{
+      pose="idle";
+      if(npc.home&&(Math.abs(npc.x-npc.home.x)>0.4||Math.abs(npc.z-npc.home.z)>0.4)){
+        npcMoveToward(npc,npc.home.x,npc.home.z,1.1,dt);pose="walk";speedNow=1.1;
+      }
+    }
+    /* olha p/ você quando você chega perto */
+    var targetHeadYaw=0;
+    if(npc.state==="ride")targetHeadYaw=-0.55+Math.sin(t*0.7+npc.phase)*0.25;
+    else if(S.started&&distP<8&&npc.state!=="swim"&&npc.state!=="lie"){
+      targetHeadYaw=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-0.75,0.75);
+    }
+    npc.headYaw=lerp(npc.headYaw,targetHeadYaw,Math.min(1,dt*6));
+    /* não atravessa você a pé */
+    if(S.mode==="foot"&&distP<0.62&&distP>0.01&&
+       npc.state!=="ride"&&npc.state!=="rideRemote"){
+      S.pos.x+=dxP/distP*(0.62-distP);S.pos.z+=dzP/distP*(0.62-distP);
+    }
+    var bobY=(npc.state==="ride"||npc.state==="rideRemote")
+        ?rideSeatPose(npc.rideMode||"car").y:
+      npc.state==="toCar"&&waterDepthAt(npc.x,npc.z)>0.55
+        ?-0.88+Math.sin(t*1.7+npc.phase)*0.07:
+      npc.state==="swim"?-0.88+Math.sin(t*1.7+npc.phase)*0.07
+        -(Math.sin(t*0.32+npc.phase)>0.75?0.35:0):
+      npc.state==="play"?Math.abs(Math.sin(t*6+npc.phase))*0.09:
+      npc.state==="scooter"?0.18:0;
+    if(npc.p.detail)npc.p.detail.visible=
+      distP<(cfg.quality==="ultra"?85:cfg.quality==="high"?50:cfg.quality==="med"?32:20);
+    npc.p.group.position.set(npc.x,bobY+(npc.onGround?groundYAt(npc.x,npc.z):0),npc.z);
+    npc.p.group.rotation.y=npc.heading;
+    if(pose==="scooter"){
+      posePerson(npc.p,"idle",t,npc.phase,0);
+      npc.p.legL.rotation.x=-0.25;npc.p.legR.rotation.x=0.55;
+      npc.p.shinL.rotation.x=0.35;npc.p.shinR.rotation.x=0.5;
+      npc.p.armL.rotation.x=-0.7;npc.p.armR.rotation.x=-0.7;
+      npc.p.foreL.rotation.x=-0.35;npc.p.foreR.rotation.x=-0.35;
+      npc.p.body.rotation.x=0.1;
+    }else{
+      posePerson(npc.p,pose,t,pose==="swim"?npc.phase+t*2.3:npc.phase,speedNow);
+      if(pose==="swim")npc.p.body.rotation.x=0.45;
+      if((npc.state==="ride"||npc.state==="rideRemote")&&
+         (npc.rideMode==="moto"||npc.rideMode==="jet"))
+        applyGarupaPose(npc.p,npc.rideMode);
+    }
+    npc.p.headG.rotation.y=npc.headYaw;
+    if(npc.vehicle){
+      npc.vehicle.position.set(npc.x,0,npc.z);
+      npc.vehicle.rotation.y=npc.heading;
+    }
+  }
+  /* conversa ambiente: de vez em quando alguém perto fala */
+  ambientBubbleTimer-=dt;
+  if(ambientBubbleTimer<0){
+    ambientBubbleTimer=4.5+Math.random()*3;
+    if(S.started&&ambientCandidates.length&&performance.now()>bubbleUntil){
+      var pick=ambientCandidates[Math.floor(Math.random()*ambientCandidates.length)];
+      if(pick.ambient.length)
         showBubble(pick,pick.ambient[Math.floor(Math.random()*pick.ambient.length)],2.9);
     }
   }
@@ -14,6 +83,54 @@ function nearestNPC(maxDist){
 }
 
 /* ---- carona de pessoa da rua: chamar, ela decide ---- */
+function rideSeatPose(mode){
+  if(mode==="moto")return{side:0,back:0.85,y:0.42,boardSide:1.25,boardBack:0.85,
+    label:"garupa da moto",vehicle:"moto"};
+  if(mode==="jet")return{side:0,back:1.35,y:0.55,boardSide:1.55,boardBack:1.35,
+    label:"garupa do jet ski",vehicle:"jet ski"};
+  if(mode==="lancha")return{side:-0.48,back:0.62,y:0.68,boardSide:1.85,boardBack:0.62,
+    label:"banco da lancha",vehicle:"lancha"};
+  return{side:0.42,back:0.05,y:0.12,boardSide:1.65,boardBack:0.05,
+    label:"banco do carona",vehicle:"carro"};
+}
+function placeNpcOnRide(npc,x,z,heading){
+  var seat=rideSeatPose(npc.rideMode||"car");
+  npc.x=x+(-Math.cos(heading))*seat.side-Math.sin(heading)*seat.back;
+  npc.z=z+(Math.sin(heading))*seat.side-Math.cos(heading)*seat.back;
+  npc.heading=heading;
+}
+function applyGarupaPose(person,mode){
+  person.hips.position.y=mode==="jet"?0.62:0.58;
+  person.legL.rotation.x=-1.1;person.legR.rotation.x=-1.1;
+  person.shinL.rotation.x=1.15;person.shinR.rotation.x=1.15;
+  person.armL.rotation.x=-0.85;person.armR.rotation.x=-0.85;
+  person.foreL.rotation.x=-0.55;person.foreR.rotation.x=-0.55;
+  person.body.rotation.x=0.2;
+}
+function callCandidate(){
+  var mode=S.mode;
+  if(mode!=="car"&&mode!=="moto"&&mode!=="jet"&&mode!=="lancha")return null;
+  var radius=mode==="jet"||mode==="lancha"?27:mode==="moto"?13:11;
+  var best=null,bestScore=1e9,bestD=0;
+  for(var i=0;i<npcs.length;i++){
+    var npc=npcs[i];
+    if(npc.state==="cross"||npc.state==="scooter"||npc.state==="ride"||
+       npc.state==="toCar"||npc.state==="talk"||npc.state==="rideRemote"||
+       npc.state==="aside")continue;
+    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+    if(d>radius)continue;
+    var score=d;
+    if(mode==="jet"||mode==="lancha"){
+      /* na beira da praia, banhista/areia primeiro */
+      if(npc.role==="banhista"||npc.role==="praia")score-=7;
+      if(npc.state==="swim"||npc.state==="sit"||npc.state==="lie")score-=4;
+      if(npc.role==="vendedor"||npc.role==="salva-vidas"||
+         npc.role==="criança")score+=30;
+    }
+    if(score<bestScore){bestScore=score;best=npc;bestD=d;}
+  }
+  return best?{npc:best,dist:bestD}:null;
+}
 function remotePassengerInMyCar(){
   if(typeof MP==="undefined"||!MP||!MP.remotes)return null;
   var found=null;
@@ -27,6 +144,17 @@ function passengerSeatFree(){
   return !npcPassenger&&!npcComing&&!remotePassengerInMyCar();
 }
 function pickRideDestination(npc){
+  if(S.mode==="jet"||S.mode==="lancha"){
+    var seaPlaces=[{name:"a praia do Porto da Barra",x:-82,z:66},
+      {name:"a beira do Farol",x:-165,z:62},
+      {name:"a praia de Ondina",x:205,z:66},
+      {name:"o píer da Ilha da Baía",x:ISLAND.x,z:ISLAND.z-46},
+      {name:"a praia do Rio Vermelho",x:372,z:72}];
+    var seaFar=seaPlaces.filter(function(pl){
+      return Math.hypot(pl.x-npc.x,pl.z-npc.z)>55;});
+    var seaPool=seaFar.length?seaFar:seaPlaces;
+    return seaPool[Math.floor(Math.random()*seaPool.length)];
+  }
   var places=[{name:"o Farol da Barra",x:-165,z:18},
     {name:"o Porto da Barra",x:-82,z:16},
     {name:"Ondina",x:205,z:2},
@@ -44,14 +172,18 @@ function npcInviteDecision(npc){
   if(rk==="crianca")return{accept:false,line:"Não posso, tô com minha família!"};
   if(rk==="vendedor")return{accept:false,line:"Tô trabalhando aqui, não posso sair da barraca."};
   if(rk==="salva")return{accept:false,line:"Tô de plantão no mar, não posso sair do posto."};
-  if(npc.state==="swim")return{accept:false,line:"Tô no banho de mar, toda molhada! Outra hora."};
+  if(npc.state==="swim"&&S.mode!=="jet"&&S.mode!=="lancha")
+    return{accept:false,line:"Tô no banho de mar, toda molhada! Outra hora."};
   if(rk==="patinete")return{accept:false,line:"Valeu, mas meu patinete me leva rapidinho!"};
   if(rk==="corredor")return{accept:false,line:"Tô no treino, vou correndo mesmo. Valeu!"};
   var score=npc.trust*0.62+(npc.friendly?0.2:0)+
     Math.min(0.16,npc.memory.met*0.05)+npc.memory.mood*0.045;
   if(npc.partner||npc.leader)score-=0.42;
   if(rk==="familia")score-=0.3;
-  if(npc.state==="lie"||npc.state==="sit")score-=0.34;
+  if(npc.state==="lie"||npc.state==="sit")
+    score-=(S.mode==="jet"||S.mode==="lancha")?0.1:0.34;
+  if((S.mode==="jet"||S.mode==="lancha")&&
+     (npc.role==="banhista"||npc.role==="praia"||npc.state==="swim"))score+=0.3;
   if(S.currentStolen)score-=0.38;
   if(clockPeriod()==="entardecer")score-=0.13;
   if(cfg.outfit==="praia")score+=0.05;
@@ -59,7 +191,10 @@ function npcInviteDecision(npc){
   if(score>=0.52){
     var dest=pickRideDestination(npc);
     return{accept:true,dest:dest,
-      line:"Aceito sim! Me deixa perto de "+dest.name+"?"};
+      line:S.mode==="jet"?"Aceito! Quero uma volta de jet! Me deixa perto de "+dest.name+"?":
+        S.mode==="lancha"?"Aceito! Passeio de lancha é comigo. Me deixa perto de "+dest.name+"?":
+        S.mode==="moto"?"Aceito! Adoro garupa. Me deixa perto de "+dest.name+"?":
+        "Aceito sim! Me deixa perto de "+dest.name+"?"};
   }
   var refusals=npc.partner||npc.leader
     ?["Tô acompanhada, não posso ir agora.","A gente tá junto aqui, fica pra outra hora."]
@@ -72,15 +207,20 @@ function npcInviteDecision(npc){
 function inviteNpcToRide(npc,fromDialog){
   if(!npc)return null;
   if(npcPassenger||npcComing){
-    toast("O banco do carona já tá ocupado.");return null;
+    toast("O lugar de carona/garupa já tá ocupado.");return null;
   }
   if(remotePassengerInMyCar()){
-    toast(remotePassengerInMyCar().name+" já tá no banco do carona.");return null;
+    toast(remotePassengerInMyCar().name+" já tá de carona/garupa contigo.");return null;
   }
   if(npc.inviteCd>0){
     showBubble(npc,"Já te falei que agora não, tá?",2.2);return null;
   }
-  if(!fromDialog)showBubbleMe("Oi! Quer uma carona? Entra aí no banco do carona!",2.6);
+  var inviteMode=S.mode,seat0=rideSeatPose(inviteMode);
+  if(!fromDialog)showBubbleMe(inviteMode==="jet"
+    ?"Oi! Quer dar uma volta de jet ski comigo? Sobe na garupa!"
+    :inviteMode==="lancha"?"Oi! Quer um passeio de lancha? Sobe a bordo!"
+    :inviteMode==="moto"?"Oi! Quer uma carona de moto? Sobe na garupa!"
+    :"Oi! Quer uma carona? Entra aí no banco do carona!",2.6);
   var decision=npcInviteDecision(npc);
   var who=npc;
   setTimeout(function(){
@@ -89,9 +229,11 @@ function inviteNpcToRide(npc,fromDialog){
       if(who.state==="talk")closeDialog();
       who.returnState=(who.state==="greet"||who.state==="aside")
         ?who.homeState:who.state;
-      who.state="toCar";who.timer=16;who.rideDest=decision.dest;
+      who.state="toCar";who.timer=24;who.rideDest=decision.dest;
+      who.rideMode=inviteMode;
       who.wantsOut=false;npcComing=who;
-      toast(who.name.split(",")[0]+" aceitou a carona e vem pro carro. Espera parado pra ela entrar.");
+      toast(who.name.split(",")[0]+" aceitou e vem pro "+seat0.label+
+        ". Espera parado/devagar pra ela subir.");
       if(typeof mpSceneEvent==="function")
         mpSceneEvent({type:"npcRide",index:npcs.indexOf(who)});
     }else{
@@ -103,13 +245,15 @@ function inviteNpcToRide(npc,fromDialog){
 }
 function startNpcRide(npc){
   npc.state="ride";npc.rideT=0;npc.rideTalkCd=7;npc.wantsOut=false;
-  npc.x=S.pos.x+(-Math.cos(S.heading))*0.42-Math.sin(S.heading)*0.05;
-  npc.z=S.pos.z+(Math.sin(S.heading))*0.42-Math.cos(S.heading)*0.05;
-  npc.heading=S.heading;
+  if(!npc.rideMode)npc.rideMode=S.mode;
+  placeNpcOnRide(npc,S.pos.x,S.pos.z,S.heading);
   npcPassenger=npc;npcComing=null;
   if(!npc.rideDest)npc.rideDest=pickRideDestination(npc);
-  showBubble(npc,"Entrei! Pode ir, vou de carona contigo.",3);
-  toast(npc.name.split(",")[0]+" entrou no banco do carona. Ela conversa, reage e pede pra descer perto de "+npc.rideDest.name+".");
+  showBubble(npc,npc.rideMode==="jet"?"Subi! Pode acelerar, segura firme eu aqui!":
+    npc.rideMode==="lancha"?"Embarquei! Que passeio lindo vai ser.":
+    npc.rideMode==="moto"?"Subi na garupa! Pode ir.":"Entrei! Pode ir, vou de carona contigo.",3);
+  toast(npc.name.split(",")[0]+" subiu na "+rideSeatPose(npc.rideMode).label+
+    ". Ela conversa, reage e pede pra descer perto de "+npc.rideDest.name+".");
   if(typeof mpSendPos==="function")mpSendPos(true);
   lastActionLabel="";updateActionUI();
 }
@@ -117,17 +261,18 @@ function dropNpcPassenger(forced){
   var npc=npcPassenger;
   if(!npc)return;
   npcPassenger=null;
-  var pose=S.mode==="car"?{x:S.pos.x,z:S.pos.z,heading:S.heading}
-    :{x:S.parkedCar.x,z:S.parkedCar.z,heading:S.parkedCar.heading};
+  var pose={x:S.pos.x,z:S.pos.z,heading:S.heading};
   var rx=-Math.cos(pose.heading),rz=Math.sin(pose.heading);
   npc.x=pose.x+rx*2.1;npc.z=pose.z+rz*2.1;
   npc.heading=pose.heading;
   npc.home={x:npc.x,z:npc.z};
-  npc.state=npc.waypoints?"walk":"idle";
+  npc.state=(typeof waterDepthAt==="function"&&waterDepthAt(npc.x,npc.z)>0.8)
+    ?"swim":npc.waypoints?"walk":"idle";
+  npc.rideMode=null;
   npc.greetCooldown=25;npc.inviteCd=30;
   if(!forced)npc.memory.mood+=2;
   showBubble(npc,forced?"Ué, já vai descer? Tá bom, obrigada pela carona!"
-    :"Valeu pela carona! Se cuida aí no trânsito.",3.4);
+    :"Valeu pela carona! Se cuida aí.",3.4);
   if(typeof mpSceneEvent==="function")
     mpSceneEvent({type:"npcDrop",index:npcs.indexOf(npc),
       x:Math.round(npc.x*10)/10,z:Math.round(npc.z*10)/10});
@@ -544,6 +689,7 @@ function exitToFoot(){
     placeBeside(S.pos.x,S.pos.z,S.heading,2.1);
     toast("A pé na Barra. ANDAR anda, CORRER corre sozinho, ◀ ▶ vira. Chega perto das pessoas p/ FALAR e dos bancos p/ SENTAR.");
   }else if(S.ride){
+    if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
     var wasSea=S.ride.type==="jet"||S.ride.type==="lancha";
     S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;
     placeBeside(S.pos.x,S.pos.z,S.heading,wasSea?1.9:1.15);
@@ -720,42 +866,53 @@ function syncPassenger(){
     }
   }
 }
-/* botão CHAMAR: carona de pessoa da rua, deixar descer, assumir */
+/* botão CHAMAR: carona/garupa em carro, moto, jet e lancha.
+   Na beira da praia o alcance é maior (areia fica longe do jet) e
+   banhista nadando/sentada conta como candidata. */
 function callAction(){
   if(!S.started||S.paused)return null;
   if(S.mode==="passenger"&&S.passengerOffer)
     return{type:"assume",label:"ASSUMIR",sub:"o volante"};
-  if(S.mode!=="car")return null;
+  if(S.mode!=="car"&&S.mode!=="moto"&&S.mode!=="jet"&&S.mode!=="lancha")
+    return null;
   if(npcComing)
-    return{type:"waiting",label:"AGUARDA",sub:npcComing.name.split(",")[0]+" entrar"};
+    return{type:"waiting",label:"AGUARDA",
+      sub:npcComing.name.split(",")[0]+" subir"};
   if(npcPassenger){
     if(S.speedKmh<=12)
-      return{type:"dropNpc",label:"DEIXAR",sub:npcPassenger.name.split(",")[0]+" descer"};
+      return{type:"dropNpc",label:"DEIXAR",
+        sub:npcPassenger.name.split(",")[0]+" descer"};
     if(npcPassenger.wantsOut)
       return{type:"stopForNpc",label:"PARAR",sub:"pra ela descer"};
-    return null;
+    return{type:"riding",label:"GARUPA",
+      sub:npcPassenger.name.split(",")[0]+" contigo"};
   }
-  if(S.speedKmh>20||remotePassengerInMyCar())return null;
-  var best=null,bestD=7.5;
-  for(var i=0;i<npcs.length;i++){
-    var npc=npcs[i];
-    if(npc.state==="swim"||npc.state==="cross"||npc.state==="scooter"||
-       npc.state==="ride"||npc.state==="toCar"||npc.state==="talk"||
-       npc.state==="rideRemote")continue;
-    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
-    if(d<bestD){bestD=d;best=npc;}
-  }
-  if(best)return{type:"invite",npc:best,label:"CHAMAR",
-    sub:best.name.split(",")[0]+" p/ carona"};
-  return null;
+  if(remotePassengerInMyCar())
+    return{type:"riding",label:"GARUPA",
+      sub:remotePassengerInMyCar().name+" contigo"};
+  var cand=callCandidate();
+  if(S.speedKmh>20)
+    return{type:"slow",label:"CHAMAR",sub:"diminui p/ chamar"};
+  if(cand)return{type:"invite",npc:cand.npc,label:"CHAMAR",
+    sub:cand.npc.name.split(",")[0]+
+      (S.mode==="jet"?" p/ volta de jet":S.mode==="lancha"?" p/ passeio":
+       S.mode==="moto"?" p/ garupa":" p/ carona")};
+  return{type:"near",label:"CHAMAR",
+    sub:(S.mode==="jet"||S.mode==="lancha")
+      ?"chega na beira da praia":"chega perto de alguém"};
 }
 var lastCallLabel="";
 function updateCallUI(){
   var btn=$("btnCall");if(!btn)return;
   var action=S.playing?callAction():null;
+  var horn=$("btnHorn");
+  if(horn)horn.classList.toggle("hidden",
+    !(S.playing&&(S.mode==="car"||S.mode==="moto"||
+      S.mode==="jet"||S.mode==="lancha")));
   if(!action){btn.classList.add("hidden");lastCallLabel="";return;}
   btn.classList.remove("hidden");
-  btn.classList.add("ready");
+  btn.classList.toggle("ready",action.type==="invite"||
+    action.type==="dropNpc"||action.type==="assume");
   var label=action.label+"|"+action.sub;
   if(label!==lastCallLabel){
     lastCallLabel=label;
@@ -772,10 +929,51 @@ function doCallAction(){
   else if(action.type==="invite")inviteNpcToRide(action.npc,false);
   else if(action.type==="dropNpc")dropNpcPassenger(false);
   else if(action.type==="waiting")
-    toast("Espera parado: "+npcComing.name.split(",")[0]+" tá vindo pro banco do carona.");
+    toast("Espera parado/devagar: "+npcComing.name.split(",")[0]+
+      " tá vindo subir na "+rideSeatPose(npcComing.rideMode||S.mode).label+".");
   else if(action.type==="stopForNpc")
     toast("Para num lugar seguro que "+npcPassenger.name.split(",")[0]+" desce.");
+  else if(action.type==="slow")
+    toast("Diminui bem devagar ou para perto da pessoa pra chamar pra carona/garupa.");
+  else if(action.type==="near")
+    toast((S.mode==="jet"||S.mode==="lancha")
+      ?"Chega devagar na beira da praia, perto de um banhista, e toca CHAMAR ou BUZINAR."
+      :"Chega devagar perto de uma pessoa e toca CHAMAR ou BUZINAR.");
   lastCallLabel="";updateCallUI();
+}
+/* buzina: som curto do veículo, pessoa perto olha e, devagar com
+   lugar livre, buzinar já convida pra carona/garupa */
+function honk(){
+  if(!S.playing||S.paused)return;
+  if(S.mode!=="car"&&S.mode!=="moto"&&S.mode!=="jet"&&S.mode!=="lancha")return;
+  initAudio();
+  if(AC&&cfg.sound){
+    var t=AC.currentTime;
+    var base=S.mode==="jet"?620:S.mode==="lancha"?220:
+      S.mode==="moto"?520:392;
+    [base,base*1.26].forEach(function(freq){
+      var o=AC.createOscillator(),g=AC.createGain();
+      o.type="triangle";o.frequency.value=freq;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.09,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.42);
+      o.connect(g);g.connect(AC.destination);
+      o.start(t);o.stop(t+0.45);
+    });
+  }
+  if(typeof mpBroadcast==="function"&&MP&&MP.joined)
+    mpBroadcast("horn",{i:MP.id,mode:S.mode});
+  var cand=callCandidate();
+  if(cand){
+    cand.npc.heading=Math.atan2(S.pos.x-cand.npc.x,S.pos.z-cand.npc.z);
+    if(S.speedKmh<=20&&passengerSeatFree()){
+      inviteNpcToRide(cand.npc,false);
+      return;
+    }
+    showBubble(cand.npc,S.speedKmh>20?"Oi! Diminui aí que eu quero ir!":"Oi! Tô aqui!",2.2);
+  }else if(S.mode==="jet"||S.mode==="lancha"){
+    toast("Buzinou no mar. Chega na beira da praia pra chamar alguém pra volta.");
+  }
 }
 
 function currentAction(){
@@ -1884,188 +2082,4 @@ function buildSeaWorld(){
   /* água cristalina com peixes: fundo de areia clara + corais */
   var coveFloor=new THREE.Mesh(new THREE.CylinderGeometry(CLEAR_COVE.r,CLEAR_COVE.r+8,1,36),
     new THREE.MeshStandardMaterial({map:sandTex,color:0xf2e6bc,roughness:1}));
-  coveFloor.position.set(CLEAR_COVE.x,-2.1,CLEAR_COVE.z);scene.add(coveFloor);
-  var coralCols=[0xe76f51,0xef476f,0xffb703,0x9b5de5,0x2ec4b6];
-  for(var co=0;co<16;co++){
-    var ca=co*2.4,cr=9+(co%5)*7;
-    var coral=new THREE.Mesh(new THREE.ConeGeometry(0.9+(co%3)*0.5,1.6+(co%4)*0.5,7),
-      mat(coralCols[co%5],0.85));
-    coral.position.set(CLEAR_COVE.x+Math.cos(ca)*cr,-1.35,
-      CLEAR_COVE.z+Math.sin(ca)*cr*0.8);
-    scene.add(coral);
-  }
-  buildEastCoast();
-  buildFarIsland();
-  buildVegetation(); /* árvores e coqueiros registrados, instanciados */
-}
-function buildEastCoast(){
-  /* costa leste: Ondina -> Rio Vermelho, prédios, mata e praia p/ encostar */
-  var g=new THREE.Group();scene.add(g);seaFarGroups.push({g:g,x:400,z:0});
-  flatShape([[255,-170],[590,-170],[590,26],[520,44],[440,56],[360,60],
-    [300,58],[262,52]],new THREE.MeshStandardMaterial({map:groundTex,roughness:1}),-0.02);
-  var sand=new THREE.MeshStandardMaterial({map:sandTex,roughness:1});
-  flatShape([[590,30],[520,48],[440,60],[360,64],[300,62],[262,56],
-    [262,44],[320,46],[420,44],[520,34],[590,18]],sand,0.05);
-  var seed=91;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
-  for(var i=0;i<16;i++){ /* prédios grandes da orla leste */
-    var bx=285+i*19+rnd()*6,bh=20+rnd()*30;
-    var bld=new THREE.Mesh(new THREE.BoxGeometry(14+rnd()*7,bh,14),
-      new THREE.MeshStandardMaterial({map:FACADES[i%FACADES.length],roughness:0.92}));
-    bld.position.set(bx,bh/2,-24-rnd()*22);bld.castShadow=true;g.add(bld);
-    addBoxCollider(bx,bld.position.z,16,15);
-  }
-  for(var hi=0;hi<7;hi++){ /* morros arredondados de mata atrás da praia */
-    var hill=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),
-      new THREE.MeshStandardMaterial({map:groundTex,color:0x6fae5e,roughness:1}));
-    var hw=52+rnd()*34,hh=24+rnd()*16;
-    hill.scale.set(hw,hh,hw*0.55);
-    hill.position.set(300+hi*46,-hh*0.32,-108-rnd()*32);
-    g.add(hill);
-    for(var ht=0;ht<4;ht++){
-      var hx=hill.position.x+(rnd()-0.5)*hw*1.1;
-      var hz=hill.position.z+(rnd()-0.5)*hw*0.5;
-      var hy=hh*0.62-Math.abs(hx-hill.position.x)*0.16;
-      addTreeSpot(hx,hz,1.15+rnd()*0.5,Math.max(2,hy));
-    }
-  }
-  for(var pi=0;pi<14;pi++)
-    simplePalm(292+pi*20+rnd()*7,34+rnd()*9,5.4+rnd()*2,g);
-  for(var et=0;et<9;et++) /* sombra de árvore grande na praia leste */
-    addTreeSpot(306+et*31+rnd()*8,30+rnd()*7,0.95+rnd()*0.4,0);
-  pierDeck(EAST_BEACH.x,46,70,null);
-  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
-    new THREE.MeshStandardMaterial({map:signTex("RIO VERMELHO","#0b3b4f","#ffd166"),roughness:0.8}));
-  sign.position.set(EAST_BEACH.x,3.2,44);sign.castShadow=true;g.add(sign);
-  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x-4.4,1.6,44,g);
-  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x+4.4,1.6,44,g);
-  /* um par de boias na entrada da praia: voltando p/ terra, vermelho à direita */
-  buildBuoy("green",EAST_BEACH.x-17,92);
-  buildBuoy("red",EAST_BEACH.x+17,92);
-}
-function buildFarIsland(){
-  /* praia da mata do outro lado da baía: ilha natural, aldeia de
-     pescadores cuidando dos animais, mata fechada e píerzinho */
-  var g=new THREE.Group();scene.add(g);
-  seaFarGroups.push({g:g,x:FAR_ISLAND.x,z:FAR_ISLAND.z});
-  g.add(islandMesh(FAR_ISLAND,19));
-  shoreRocks(FAR_ISLAND,29,10);
-  /* aldeia: casinhas, fogueira, rede, varal, canoa — o cachorro
-     tipo pitbull mora aqui, com dono, casinha e potes */
-  buildFisherVillage(FAR_ISLAND.x-13,FAR_ISLAND.z+21,0.2,g);
-  buildBowls(FAR_ISLAND.x-17,FAR_ISLAND.z+27,g);
-  buildBowls(FAR_ISLAND.x-8,FAR_ISLAND.z+27.5,g);
-  /* casinha do cachorro, do lado da casa do dono */
-  var dogHouse=new THREE.Group();
-  dogHouse.position.set(FAR_ISLAND.x-19.5,
-    groundYAt(FAR_ISLAND.x-19.5,FAR_ISLAND.z+24),FAR_ISLAND.z+24);
-  dogHouse.rotation.y=0.5;g.add(dogHouse);
-  box(1.7,1.15,1.5,mat(0xc96f24,0.95),0,0.58,0,dogHouse);
-  var droof=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.85,4),
-    mat(0x8a5a30,0.95));
-  droof.position.y=1.55;droof.rotation.y=Math.PI/4;
-  droof.castShadow=true;dogHouse.add(droof);
-  box(0.85,0.85,0.12,mat(0x3a2a1a,1),0,0.5,0.78,dogHouse);
-  circleColliders.push({x:FAR_ISLAND.x-19.5,z:FAR_ISLAND.z+24,r:1.1});
-  buildTrail([[FAR_ISLAND.x,FAR_ISLAND.z-43],[FAR_ISLAND.x-1,FAR_ISLAND.z-24],
-    [FAR_ISLAND.x-5,FAR_ISLAND.z-4],[FAR_ISLAND.x-10,FAR_ISLAND.z+13],
-    [FAR_ISLAND.x-13,FAR_ISLAND.z+23]]);
-  var rnd=seededRnd(47);
-  for(var i=0;i<36;i++){ /* mata fechada de árvores de verdade */
-    var a=rnd()*6.28,rr=13+rnd()*30;
-    var tx=FAR_ISLAND.x+Math.cos(a)*rr,tz=FAR_ISLAND.z+Math.sin(a)*rr*0.86;
-    if(tx>FAR_ISLAND.x-26&&tx<FAR_ISLAND.x+1&&tz>FAR_ISLAND.z+9)continue;
-    if(Math.abs(tx-FAR_ISLAND.x)<6&&tz<FAR_ISLAND.z+4)continue;
-    addTreeSpot(tx,tz,1.05+rnd()*0.65);
-  }
-  for(var pi=0;pi<12;pi++){
-    var pa=pi/12*6.28+0.3;
-    if(Math.abs(Math.sin(pa)+1)<0.32&&Math.abs(Math.cos(pa))<0.38)continue;
-    addPalmSpot(FAR_ISLAND.x+Math.cos(pa)*47,
-      FAR_ISLAND.z+Math.sin(pa)*40.5,6+rnd()*1.8);
-  }
-  pierDeck(FAR_ISLAND.x,FAR_ISLAND.z-68,FAR_ISLAND.z-45,null);
-  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
-    new THREE.MeshStandardMaterial({map:signTex("PRAIA DA MATA","#14532d","#ffffff"),roughness:0.8}));
-  sign.position.set(FAR_ISLAND.x,3,FAR_ISLAND.z-41);sign.castShadow=true;g.add(sign);
-  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x-4.4,1.5,FAR_ISLAND.z-41,g);
-  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x+4.4,1.5,FAR_ISLAND.z-41,g);
-  buildBuoy("green",FAR_ISLAND.x-17,FAR_ISLAND.z-86);
-  buildBuoy("red",FAR_ISLAND.x+17,FAR_ISLAND.z-86);
-}
-
-/* ---- animais: cachorro, gato, cabra, galinha, tartaruga, golfinho, baleia ---- */
-var animals=[],dolphins=[],whales=[],fishMesh=null,fishData=[];
-var animalMatCache={};
-function animalMat(c){
-  if(!animalMatCache[c])animalMatCache[c]=mat(c,0.92);
-  return animalMatCache[c];
-}
-function blobShadow(r,parent){
-  var m=new THREE.Mesh(new THREE.CircleGeometry(r,16),blobShadowMat);
-  m.rotation.x=-Math.PI/2;m.position.y=0.03;parent.add(m);return m;
-}
-function quadruped(o){
-  /* corpo, cabeça, focinho, orelhas, 4 pernas articuladas e rabo */
-  var g=new THREE.Group();g.rotation.order="YXZ";
-  var bodyM=animalMat(o.color),darkM=animalMat(o.dark||0x2b2118);
-  var body=new THREE.Mesh(new THREE.SphereGeometry(0.5,14,11),bodyM);
-  body.scale.set(o.wid,o.hgt,o.len);body.position.y=o.legY+0.32;
-  body.castShadow=true;g.add(body);
-  if(o.patch){ /* mancha no lombo */
-    var patch=new THREE.Mesh(new THREE.SphereGeometry(0.5,12,9),animalMat(o.patch));
-    patch.scale.set(o.wid*0.92,o.hgt*0.8,o.len*0.55);
-    patch.position.set(0,o.legY+0.44,-0.08);g.add(patch);
-  }
-  var headG=new THREE.Group();
-  headG.position.set(0,o.legY+0.52,o.len*0.48);g.add(headG);
-  var head=new THREE.Mesh(new THREE.SphereGeometry(o.headR,14,11),bodyM);
-  head.castShadow=true;headG.add(head);
-  var snout=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.55,10,8),
-    animalMat(o.snout||o.color));
-  snout.scale.set(0.85,0.7,1.25);
-  snout.position.set(0,-o.headR*0.25,o.headR*0.95);headG.add(snout);
-  var nose=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.2,8,7),darkM);
-  nose.position.set(0,-o.headR*0.12,o.headR*1.55);headG.add(nose);
-  [-1,1].forEach(function(side){
-    var eye=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.14,8,7),darkM);
-    eye.position.set(side*o.headR*0.52,o.headR*0.28,o.headR*0.82);headG.add(eye);
-    var ear;
-    if(o.ear==="point"){
-      ear=new THREE.Mesh(new THREE.ConeGeometry(o.headR*0.34,o.headR*0.85,7),bodyM);
-      ear.position.set(side*o.headR*0.55,o.headR*0.95,-o.headR*0.1);
-      ear.rotation.z=-side*0.25;
-    }else{ /* orelha caída de cachorro */
-      ear=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.42,9,7),
-        animalMat(o.earColor||o.dark||o.color));
-      ear.scale.set(0.45,1.15,0.8);
-      ear.position.set(side*o.headR*0.85,o.headR*0.25,-o.headR*0.1);
-      ear.rotation.z=side*0.35;
-    }
-    ear.castShadow=true;headG.add(ear);
-  });
-  if(o.horns) [-1,1].forEach(function(side){
-    var horn=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.045,7,12,Math.PI*1.25),
-      animalMat(0xd8cfb8));
-    horn.position.set(side*o.headR*0.6,o.headR*0.75,-o.headR*0.25);
-    horn.rotation.set(0.4,side*0.5,side*1.9);headG.add(horn);
-  });
-  if(o.beard){
-    var beard=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.34,7),animalMat(0xe8e2d2));
-    beard.position.set(0,-o.headR*0.95,o.headR*0.7);beard.rotation.x=Math.PI;
-    headG.add(beard);
-  }
-  var legs=[];
-  [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(function(lp){
-    var hip=new THREE.Group();
-    hip.position.set(lp[0]*o.wid*0.34,o.legY+0.18,lp[1]*o.len*0.34);
-    var leg=new THREE.Mesh(new THREE.CylinderGeometry(o.legR,o.legR*0.8,o.legY+0.2,8),bodyM);
-    leg.position.y=-(o.legY+0.2)/2;leg.castShadow=true;hip.add(leg);
-    var paw=new THREE.Mesh(new THREE.SphereGeometry(o.legR*1.25,8,7),
-      animalMat(o.paw||o.color));
-    paw.scale.set(1,0.6,1.4);paw.position.set(0,-(o.legY+0.18),0.04);hip.add(paw);
-    g.add(hip);legs.push(hip);
-  });
-  var tailG=new THREE.Group();
-  tailG.position.set(0,o.legY+0.5,-o.len*0.5);g.add(tailG);
-  var tail=new THREE.Mesh(new THREE.CylinderGeometry(o.tailR,o.tailR*0.6,o.tailLen,7),bodyM);
-  tail.position.y=o.tailLen/2;tail.castShad
+  coveFloor.position.set(CL

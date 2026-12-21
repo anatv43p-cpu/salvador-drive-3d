@@ -1,4 +1,4 @@
-ocmVlLm1vZHVsZS5qczoKICAoKioKICAgKiBAbGljZW5zZQogICAqIENvcHlyaWdodCAyMDEwLTIwMjYgVGhyZWUuanMgQXV0aG9ycwogICAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBNSVQKICAgKikKKi8K"></script>
+ZGVyZXI6V3UsQ1NTMkRPYmplY3Q6SHUsSW1wcm92ZWROb2lzZTpYdSxTaW1wbGV4Tm9pc2U6cXUsQnVmZmVyR2VvbWV0cnlVdGlsczpscCxTa2VsZXRvblV0aWxzOnVwfSk7fSkoKTsKLyohIEJ1bmRsZWQgbGljZW5zZSBpbmZvcm1hdGlvbjoKCnRocmVlL2J1aWxkL3RocmVlLmNvcmUuanM6CnRocmVlL2J1aWxkL3RocmVlLm1vZHVsZS5qczoKICAoKioKICAgKiBAbGljZW5zZQogICAqIENvcHlyaWdodCAyMDEwLTIwMjYgVGhyZWUuanMgQXV0aG9ycwogICAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBNSVQKICAgKikKKi8K"></script>
 <script>
 "use strict";
 window.addEventListener("error",function(e){
@@ -1980,11 +1980,4 @@ function buildPerson(o){
         side.position.set(s*0.17,-0.08,-0.03);detail.add(side);
       });
     }
-    if(style==="bun"){
-      var bun=new THREE.Mesh(G.bun,hairMat);
-      bun.position.set(0,0.3,-0.1);detail.add(bun);
-    }
-  }
-  if(o.cap){
-    var cap=new THREE.Mesh(G.cap,personMat(o.cap));cap.position.y=0.23;headG.add(cap);
-    var brim=new THR
+    if(styl
