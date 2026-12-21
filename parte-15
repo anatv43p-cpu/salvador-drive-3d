@@ -1,4 +1,58 @@
-.1,0.06,0.14);headG.add(eye);
+ow=true;tailG.add(tail);
+  var tailTip=new THREE.Mesh(new THREE.SphereGeometry(o.tailR*1.5,8,7),
+    animalMat(o.tailTip||o.color));
+  tailTip.position.y=o.tailLen;tailG.add(tailTip);
+  tailG.rotation.x=o.tailUp?-0.5:1.15; /* gato: rabo p/ cima; cachorro: p/ trás */
+  blobShadow(o.len*0.62,g);
+  return {group:g,headG:headG,legs:legs,tailG:tailG,body:body};
+}
+function buildChicken(color){
+  var g=new THREE.Group();g.rotation.order="YXZ";
+  var body=new THREE.Mesh(new THREE.SphereGeometry(0.3,13,10),animalMat(color));
+  body.scale.set(0.9,0.95,1.2);body.position.y=0.42;body.castShadow=true;g.add(body);
+  var headG=new THREE.Group();headG.position.set(0,0.72,0.3);g.add(headG);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,9),animalMat(color));
+  head.castShadow=true;headG.add(head);
+  var beak=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.2,7),animalMat(0xffb703));
+  beak.rotation.x=Math.PI/2;beak.position.set(0,-0.02,0.22);headG.add(beak);
+  for(var i=0;i<3;i++){
+    var comb=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,7),animalMat(0xd7263d));
+    comb.position.set(0,0.17,-0.06+i*0.08);headG.add(comb);
+  }
+  [-1,1].forEach(function(side){
+    var eye=new THREE.Mesh(new THREE.SphereGeometry(0.03,7,6),animalMat(0x1c2126));
+    eye.position.set(side*0.11,0.05,0.11);headG.add(eye);
+    var wing=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),animalMat(color));
+    wing.scale.set(0.35,0.8,1.15);wing.position.set(side*0.27,0.45,-0.02);
+    g.add(wing);
+  });
+  for(var ti=0;ti<3;ti++){
+    var tailF=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.42,6),animalMat(color));
+    tailF.position.set((ti-1)*0.1,0.68,-0.34);tailF.rotation.x=-0.8;
+    tailF.rotation.z=(ti-1)*0.35;g.add(tailF);
+  }
+  var legs=[];
+  [-1,1].forEach(function(side){
+    var hip=new THREE.Group();hip.position.set(side*0.11,0.3,0.02);
+    var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.3,6),
+      animalMat(0xffb703));
+    leg.position.y=-0.15;hip.add(leg);g.add(hip);legs.push(hip);
+  });
+  blobShadow(0.34,g);
+  return {group:g,headG:headG,legs:legs,tailG:null,body:body};
+}
+function buildTurtle(){
+  var g=new THREE.Group();g.rotation.order="YXZ";
+  var shell=new THREE.Mesh(new THREE.SphereGeometry(0.55,16,12),animalMat(0x4a7d4e));
+  shell.scale.set(1,0.42,1.25);shell.position.y=0.24;shell.castShadow=true;g.add(shell);
+  var shellTop=new THREE.Mesh(new THREE.SphereGeometry(0.42,14,10),animalMat(0x6b9e57));
+  shellTop.scale.set(1,0.4,1.25);shellTop.position.y=0.34;g.add(shellTop);
+  var headG=new THREE.Group();headG.position.set(0,0.26,0.72);g.add(headG);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,9),animalMat(0x7fae6b));
+  head.scale.set(0.85,0.8,1.2);head.castShadow=true;headG.add(head);
+  [-1,1].forEach(function(side){
+    var eye=new THREE.Mesh(new THREE.SphereGeometry(0.035,7,6),animalMat(0x1c2126));
+    eye.position.set(side*0.1,0.06,0.14);headG.add(eye);
   });
   var legs=[];
   [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(function(lp){
@@ -229,6 +283,76 @@ function buildDolphinsAndWhales(){
   var w2=buildWhale(true); /* baleia no fundo, perto das ilhas */
   whales.push({built:w2,deep:true,x:0,z:0,heading:0,soundCd:14});
 }
+var uwWorld=null,uwTurtle=null,uwRay=null,uwBubbles=null;
+function buildUnderwaterWorld(){
+  /* corais, algas, rochas, raios de luz, bolhas, tartaruga e arraia:
+     perto da enseada cristalina, do píer e da ilha; leve, só aparece perto */
+  uwWorld=new THREE.Group();scene.add(uwWorld);
+  var cols=[0xe76f51,0xef476f,0xffb703,0x9b5de5,0x2ec4b6,0xf78c6b];
+  var spots=[[CLEAR_COVE.x,CLEAR_COVE.z],[-30,190],[122,170],[-70,250],[30,300]];
+  var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  spots.forEach(function(sp,si){
+    for(var i=0;i<14;i++){
+      var a=rnd()*6.28,r=4+rnd()*30;
+      var x=sp[0]+Math.cos(a)*r,z=sp[1]+Math.sin(a)*r*0.8;
+      var kind=i%3;
+      var m;
+      if(kind===0){m=new THREE.Mesh(new THREE.ConeGeometry(0.7+rnd()*0.9,1.4+rnd()*1.8,7),
+        mat(cols[(i+si)%cols.length],0.85));m.position.set(x,-2.6,z);}
+      else if(kind===1){m=new THREE.Mesh(new THREE.SphereGeometry(0.6+rnd()*0.8,9,7),
+        mat(cols[(i+si+2)%cols.length],0.9));m.scale.y=0.62;m.position.set(x,-3.1,z);}
+      else{m=new THREE.Mesh(new THREE.PlaneGeometry(0.5,2.2+rnd()*1.6),
+        new THREE.MeshStandardMaterial({color:0x1d9e57,roughness:0.9,side:THREE.DoubleSide,
+          transparent:true,opacity:0.85}));
+        m.position.set(x,-2.4,z);m.rotation.y=rnd()*3;}
+      uwWorld.add(m);
+    }
+    for(var rk=0;rk<5;rk++){
+      var rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.8+rnd()*1.3,0),
+        mat(0x6b7a80,1));
+      rock.position.set(sp[0]+(rnd()-0.5)*56,-3.3,sp[1]+(rnd()-0.5)*44);
+      rock.rotation.set(rnd()*3,rnd()*3,0);uwWorld.add(rock);
+    }
+    /* raios de luz descendo da superfície */
+    for(var ry=0;ry<4;ry++){
+      var ray=new THREE.Mesh(new THREE.PlaneGeometry(2.2,7),
+        new THREE.MeshBasicMaterial({color:0xcff4ff,transparent:true,opacity:0.10,
+          depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+      ray.position.set(sp[0]+(rnd()-0.5)*44,-0.6,sp[1]+(rnd()-0.5)*36);
+      ray.rotation.set(0.22,rnd()*3,0.3);ray.renderOrder=3;uwWorld.add(ray);
+    }
+  });
+  /* tartaruga marinha nadando em círculo */
+  uwTurtle=new THREE.Group();
+  var shell=new THREE.Mesh(new THREE.SphereGeometry(0.85,14,10),mat(0x2a7d4f,0.8));
+  shell.scale.set(1,0.42,1.25);uwTurtle.add(shell);
+  var belly=new THREE.Mesh(new THREE.SphereGeometry(0.72,12,8),mat(0xe8d9bd,0.9));
+  belly.scale.set(1,0.3,1.2);belly.position.y=-0.16;uwTurtle.add(belly);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.26,10,8),mat(0x3a9d63,0.85));
+  head.position.set(0,0.02,1.15);uwTurtle.add(head);
+  [[-0.85,0.55],[0.85,0.55],[-0.8,-0.7],[0.8,-0.7]].forEach(function(p){
+    var flip=new THREE.Mesh(new THREE.SphereGeometry(0.42,9,7),mat(0x3a9d63,0.85));
+    flip.scale.set(1.25,0.16,0.55);flip.position.set(p[0],-0.05,p[1]);
+    flip.rotation.y=p[0]>0?-0.5:0.5;uwTurtle.add(flip);
+  });
+  uwWorld.add(uwTurtle);
+  /* arraia planando */
+  uwRay=new THREE.Group();
+  var rayBody=new THREE.Mesh(new THREE.ConeGeometry(1.5,2.6,4),mat(0x4a6b7c,0.85));
+  rayBody.scale.set(1.35,0.16,1);rayBody.rotation.x=Math.PI/2;uwRay.add(rayBody);
+  var tail=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.01,2.2,6),mat(0x4a6b7c,0.85));
+  tail.rotation.x=Math.PI/2.3;tail.position.set(0,0,-2.1);uwRay.add(tail);
+  uwWorld.add(uwRay);
+  /* bolhas subindo */
+  var bGeo=new THREE.BufferGeometry(),bPos=new Float32Array(90*3);
+  for(var b=0;b<90;b++){bPos[b*3]=(rnd()-0.5)*90;bPos[b*3+1]=-3.6+rnd()*3.4;
+    bPos[b*3+2]=(rnd()-0.5)*70;}
+  bGeo.setAttribute("position",new THREE.BufferAttribute(bPos,3));
+  uwBubbles=new THREE.Points(bGeo,new THREE.PointsMaterial({color:0xe8fbff,
+    size:0.14,transparent:true,opacity:0.75,depthWrite:false}));
+  uwWorld.add(uwBubbles);
+  uwWorld.visible=false;
+}
 function buildFish(){
   /* cardume colorido na água cristalina: instanciado, leve */
   var geo=new THREE.ConeGeometry(0.16,0.72,7);
@@ -245,6 +369,7 @@ function buildFish(){
     fishMesh.setColorAt(i,new THREE.Color(cols[i%cols.length]));
   }
   scene.add(fishMesh);
+  buildUnderwaterWorld();
 }
 /* ---- sons dos animais, sintetizados como o resto do jogo ---- */
 function animalGain(dist,maxD){
@@ -628,7 +753,7 @@ function updateSeaLife(dt,t,guest){
   /* peixes coloridos rodando na água cristalina */
   if(fishMesh){
     var distC=Math.hypot(S.pos.x-CLEAR_COVE.x,S.pos.z-CLEAR_COVE.z);
-    var diverNear=S.mode==="foot"&&S.waterDepth>1.38&&distC>=330;
+    var diverNear=S.mode==="foot"&&S.waterDepth>1.38&&S.dive>0.2;
     fishMesh.visible=distC<330||diverNear;
     if(fishMesh.visible){
       var m=new THREE.Matrix4(),q=new THREE.Quaternion(),
@@ -642,13 +767,35 @@ function updateSeaLife(dt,t,guest){
           var rr=2.6+(i%5)*0.85;
           fx=S.pos.x+Math.cos(f.a*1.7+i)*rr;
           fz=S.pos.z+Math.sin(f.a*1.7+i)*rr;
-          fy=-1.05+Math.sin(t*2.1+f.ph)*0.3;
+          fy=-0.9-S.dive*2.6+Math.sin(t*2.1+f.ph)*0.35;
         }
         e.set(0,-f.a,Math.sin(t*6+f.ph)*0.18);
         q.setFromEuler(e);v.set(fx,fy,fz);
         m.compose(v,q,one);fishMesh.setMatrixAt(i,m);
       });
       fishMesh.instanceMatrix.needsUpdate=true;
+    }
+  }
+  /* mundo subaquático só perto/no mergulho: FPS protegido */
+  if(uwWorld){
+    var uwNear=S.mode==="foot"&&S.waterDepth>0.8;
+    uwWorld.visible=uwNear;
+    if(uwNear){
+      var ta=t*0.07;
+      uwTurtle.position.set(CLEAR_COVE.x+Math.cos(ta)*24,-1.9+Math.sin(t*0.7)*0.35,
+        CLEAR_COVE.z+Math.sin(ta)*19);
+      uwTurtle.rotation.y=-ta;
+      var ra=t*0.05+2;
+      uwRay.position.set(-30+Math.cos(ra)*34,-2.7+Math.sin(t*0.5)*0.3,215+Math.sin(ra)*26);
+      uwRay.rotation.y=-ra;uwRay.rotation.z=Math.sin(t*1.6)*0.14;
+      var bp=uwBubbles.geometry.attributes.position;
+      uwBubbles.position.set(S.pos.x,0,S.pos.z);
+      for(var bb=0;bb<bp.count;bb++){
+        var by=bp.getY(bb)+dt*(0.55+(bb%5)*0.09);
+        if(by>-0.15)by=-3.7;
+        bp.setY(bb,by);
+      }
+      bp.needsUpdate=true;
     }
   }
 }
@@ -822,7 +969,7 @@ function chaseDistHeight(){
      (ou o carro) caber no corredor central livre entre os botões */
   var p=window.innerWidth<window.innerHeight;
   return S.mode==="foot"?(S.waterDepth>1.38
-      ?{d:p?6.4:5.9,h:2.15-S.dive*0.95}:{d:p?7.4:6.8,h:p?3.4:3.1}):
+      ?{d:p?6.4:5.9,h:2.15-S.dive*2.7}:{d:p?7.4:6.8,h:p?3.4:3.1}):
     S.mode==="scooter"?{d:p?8.6:8,h:p?3.6:3.4}:
     S.mode==="passenger"?{d:p?12:10.5,h:p?5.0:4.4}:
     S.mode==="jet"?{d:p?10.5:9.5,h:p?4.2:3.9}:
@@ -869,7 +1016,7 @@ function updateCamera(dt,t){
   }
   if(cfg.camera==="driver"&&S.mode!=="car"){
     /* visão do personagem a pé / na moto / no patinete */
-    var eyeH=S.mode==="foot"?(S.waterDepth>1.38?0.62-S.dive*1.15:1.62)
+    var eyeH=S.mode==="foot"?(S.waterDepth>1.38?0.62-S.dive*3.3:1.62)
       :S.mode==="moto"?1.5:
       S.mode==="jet"?1.45:S.mode==="lancha"?1.85:1.66;
     var eyeP=new THREE.Vector3(S.pos.x+f.x*0.12,eyeH,S.pos.z+f.z*0.12);
@@ -912,7 +1059,7 @@ function updateCamera(dt,t){
   var height=chBase.h+clamp(S.speedKmh/160,0,1)*0.9;
   var desired=new THREE.Vector3(S.pos.x-cf.x*dist,height,S.pos.z-cf.z*dist);
   camPos.lerp(desired,1-Math.exp(-dt*9));
-  camPos.y=Math.max(camPos.y,S.mode==="foot"&&S.dive>0.35?0.3:1.7);
+  camPos.y=Math.max(camPos.y,S.mode==="foot"&&S.dive>0.35?-2.6:1.7);
   camera.position.copy(camPos);
   if(S.shake>0.01){
     camera.position.y+=(Math.random()-0.5)*S.shake;
@@ -921,7 +1068,7 @@ function updateCamera(dt,t){
   /* olhar só um pouco à frente: personagem/carro sobe p/ o centro da tela,
      sem esconder a rua à frente nem cair atrás dos botões de baixo */
   camLook.set(S.pos.x+f.x*(S.mode==="foot"?2.8:6),
-    S.mode==="foot"?(S.waterDepth>1.38?0.05-S.dive*0.85:1.15):1.35,
+    S.mode==="foot"?(S.waterDepth>1.38?0.05-S.dive*3.1:1.15):1.35,
     S.pos.z+f.z*(S.mode==="foot"?2.8:6));
   camera.lookAt(camLook);
   var targetFov=(window.innerWidth<window.innerHeight?70:60)+clamp(S.speedKmh/160,0,1)*7;
@@ -2054,186 +2201,4 @@ function mpPoseRemote(r,t){
       var hostR=MP.remotes[r.seatHost];
       bx=hostR.x;bz=hostR.z;bh=hostR.heading;vmode=hostR.mode;
     }
-    var brx=-Math.cos(bh),brz=Math.sin(bh);
-    var bfx=Math.sin(bh),bfz=Math.cos(bh);
-    p.group.rotation.y=bh;p.group.rotation.z=0;
-    if(vmode==="moto"||vmode==="jet"){
-      var back2=vmode==="jet"?1.35:0.85;
-      p.group.position.set(bx-bfx*back2,vmode==="jet"?0.55:0.42,bz-bfz*back2);
-      posePerson(p,"idle",t,0,0);
-      p.hips.position.y=vmode==="jet"?0.62:0.58;
-      p.legL.rotation.x=-1.1;p.legR.rotation.x=-1.1;
-      p.shinL.rotation.x=1.15;p.shinR.rotation.x=1.15;
-      p.armL.rotation.x=-0.85;p.armR.rotation.x=-0.85;
-      p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.55;
-      p.body.rotation.x=0.2;
-    }else if(vmode==="lancha"){
-      p.group.position.set(bx-brx*0.48-bfx*0.62,0.68,bz-brz*0.48-bfz*0.62);
-      posePerson(p,"sit",t,0,0);
-      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
-      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
-    }else{
-      p.group.position.set(bx+brx*0.42-bfx*0.05,0.12,bz+brz*0.42-bfz*0.05);
-      posePerson(p,"sit",t,0,0);
-      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
-      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
-      p.headG.rotation.y=-0.45+Math.sin(t*0.7)*0.2;
-    }
-    return;
-  }
-  if(r.mode==="moto"){
-    p.group.position.set(r.x-f.x*0.22,0.3,r.z-f.z*0.22);
-    p.group.rotation.y=r.heading;
-    p.group.rotation.z=-r.st*clamp(speed/26,0,1)*0.4;
-    posePerson(p,"idle",t,0,0);
-    p.hips.position.y=0.56;
-    p.legL.rotation.x=-1.18;p.legR.rotation.x=-1.18;
-    p.shinL.rotation.x=1.25;p.shinR.rotation.x=1.25;
-    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
-    p.armL.rotation.x=-0.92;p.armR.rotation.x=-0.92;
-    p.body.rotation.x=0.22;
-  }else if(r.mode==="scooter"){
-    p.group.position.set(r.x-f.x*0.08,0.2,r.z-f.z*0.08);
-    p.group.rotation.y=r.heading;
-    p.group.rotation.z=-r.st*clamp(speed/8,0,1)*0.18;
-    posePerson(p,"idle",t,0,0);
-    p.legL.rotation.x=-0.22;
-    p.legR.rotation.x=speed>0.6?0.5:0.18;
-    p.shinL.rotation.x=0.3;p.shinR.rotation.x=0.35;
-    p.foreL.rotation.x=-0.3;p.foreR.rotation.x=-0.3;
-    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
-    p.body.rotation.x=0.1;
-  }else if(r.mode==="jet"||r.mode==="lancha"){
-    var seaOff=r.mode==="jet"?0.55:0.35;
-    p.group.position.set(r.x-f.x*seaOff,r.mode==="jet"?0.42:0.62,r.z-f.z*seaOff);
-    p.group.rotation.y=r.heading;
-    p.group.rotation.z=-r.st*clamp(speed/20,0,1)*(r.mode==="jet"?0.32:0.1);
-    posePerson(p,"idle",t,0,0);
-    p.hips.position.y=r.mode==="jet"?0.58:0.66;
-    p.legL.rotation.x=-1.0;p.legR.rotation.x=-1.0;
-    p.shinL.rotation.x=1.1;p.shinR.rotation.x=1.1;
-    p.armL.rotation.x=-0.95;p.armR.rotation.x=-0.95;
-    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
-    p.body.rotation.x=0.15;
-  }else if(r.seated){
-    p.group.position.set(r.x,0,r.z);
-    p.group.rotation.y=r.heading;p.group.rotation.z=0;
-    posePerson(p,"sit",t,0,0);
-  }else{
-    /* outro jogador entrando no mar igual: abaixa, boia, nada, mergulha */
-    var rDepth=(typeof waterDepthAt==="function")?waterDepthAt(r.x,r.z):0;
-    p.group.position.set(r.x,avatarWaterY(r.x,r.z,t,r.dv||0),r.z);
-    p.group.rotation.y=r.heading;p.group.rotation.z=0;
-    var moving=Math.abs(r.fs)>0.25;
-    if(p.shadow)p.shadow.visible=rDepth<0.35;
-    if(rDepth>1.38){
-      posePerson(p,moving?"swim":"float",t,r.wp,Math.abs(r.fs));
-      p.body.rotation.x=(moving?0.52:0.34)+(r.dv||0)*0.42;
-    }else if(rDepth>0.35){
-      posePerson(p,moving?"walk":"idle",t,r.wp,Math.abs(r.fs));
-      p.body.rotation.x=0.1+rDepth*0.06;
-      p.armL.rotation.z=-0.45-rDepth*0.3;
-      p.armR.rotation.z=0.45+rDepth*0.3;
-    }else{
-      posePerson(p,moving?(Math.abs(r.fs)>3.2?"run":"walk"):"idle",
-        t,r.wp,Math.abs(r.fs));
-      if(r.fs<-0.25){p.legL.rotation.x*=-1;p.legR.rotation.x*=-1;}
-    }
-  }
-}
-function mpUpdate(dt,t){
-  /* lembra onde a moto/patinete ficou ao descer, p/ o outro ver */
-  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha"){
-    MP.lastRide={type:S.mode,x:Math.round(S.pos.x*100)/100,
-      z:Math.round(S.pos.z*100)/100,h:Math.round(S.heading*100)/100};
-  }
-  if(MP.joined&&S.started){
-    MP.sendT-=dt;
-    if(MP.sendT<=0){
-      mpSendPos(false);
-      var moving=S.speedKmh>1.5||Math.abs(S.footSpeed)>0.3;
-      MP.sendT=moving?0.1:0.45;
-    }
-  }
-  var now=performance.now();
-  if(MP.joined&&S.started&&Object.keys(MP.remotes).length){
-    if(MP.created){
-      MP.sceneT-=dt;
-      if(MP.sceneT<=0){MP.sceneT=0.2;mpBroadcast("scene",mpBuildScene());}
-    }else{
-      MP.actorT-=dt;
-      if(MP.actorT<=0){MP.actorT=0.2;mpSendActors();}
-    }
-  }
-  Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    if(now-r.lastSeen>16000&&!MP.presence[id]){
-      mpRemoveRemote(id,true);
-      return;
-    }
-    /* interpolação com um tiquinho de previsão: sem teleportar */
-    var predict=Math.min((now-r.lastSeen)/1000,0.25);
-    var gx=r.tx+r.vx*predict,gz=r.tz+r.vz*predict;
-    var k=1-Math.exp(-dt*(r.mode==="car"?7:10));
-    r.x+=(gx-r.x)*k;
-    r.z+=(gz-r.z)*k;
-    r.heading+=angleDiff(r.th,r.heading)*Math.min(1,dt*9);
-    if(r.mode==="foot"&&!r.seated)r.wp+=dt*Math.abs(r.fs)*3.3;
-    mpPoseRemote(r,t);
-    var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
-    var labelY=r.mode==="car"?2.35:r.mode==="passenger"?2.05:(r.seated?1.8:
-      (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22));
-    if(!S.started||S.paused||dist>175){
-      r.nameEl.style.display="none";
-      r.bubbleEl.style.display="none";
-    }else{
-      mpPlace(r.nameEl,r.x,labelY,r.z,52);
-      if(now<r.bubbleUntil)mpPlace(r.bubbleEl,r.x,labelY+0.62,r.z,80);
-      else r.bubbleEl.style.display="none";
-    }
-  });
-  if(typeof syncPassenger==="function")syncPassenger();
-  mpUpdateGhosts(dt,t);
-}
-
-/* ---- cena sincronizada: quem cria a sala é a fonte ----
-   Pessoas da rua e trânsito perto dos jogadores, polícia e dono do
-   carro tomado viajam resumidos 5x/s e são interpolados do outro
-   lado. Quem entra com o código vê a mesma Barra; detalhe só perto.
-   Polícia/dono de quem entra também viajam de volta (atores), p/
-   quem criou ver a perseguição do outro. Leve p/ o Galaxy A32. */
-var NPC_STATE_CODES=["idle","walk","run","chat","sit","lie","swim","phone",
-  "play","cross","scooter","talk","greet","aside","toCar","ride","rideRemote"];
-function npcStateCode(st){
-  var i=NPC_STATE_CODES.indexOf(st);return i<0?0:i;
-}
-function isSceneGuest(){
-  return typeof MP!=="undefined"&&!!MP&&MP.joined&&!MP.created&&
-    MP.lastSceneAt>0&&performance.now()-MP.lastSceneAt<4500;
-}
-function mpSceneEvent(ev){
-  if(!MP.joined)return;
-  ev.i=MP.id;ev.n=cfg.name||"Jogador";
-  mpBroadcast("sceneEvent",ev);
-}
-function mpActorsPayload(){
-  var r1=function(v){return Math.round(v*10)/10;};
-  return {
-    police:policeCars.map(function(p){
-      return [r1(p.x),r1(p.z),Math.round(p.heading*100)/100,r1(p.speed),
-        p.state==="officer"?1:0,r1(p.ox),r1(p.oz),
-        Math.round(p.oh*100)/100,p.officerPhase==="aim"?1:0,
-        p.kind==="rondesp"?1:0]; /* 1 = marrom chocolate RONDESP, 0 = cáqui */
-    }),
-    owners:fleeingPeople.map(function(f){
-      return [r1(f.x),r1(f.z),Math.round(f.heading*100)/100,f.state,f.name];
-    }),
-    wanted:wanted.stars};
-}
-function mpParkedList(onlyMine){
-  return parkedCars.filter(function(c){
-    if(onlyMine)return c.id&&c.id.indexOf(MP.id+":")===0;
-    return c.id&&(c.id.indexOf("world:")===0||c.id.indexOf(MP.id+":")===0);
-  }).map(function(c){
-    return [c.id,Math.round(c.x*10)/10,Math.round(c.z*10)/10,
-      Math.round(c.heading*100)/100
+    var brx=-Math.cos(bh)

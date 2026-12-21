@@ -1,4 +1,8 @@
-lay="block";
+ocmVlLm1vZHVsZS5qczoKICAoKioKICAgKiBAbGljZW5zZQogICAqIENvcHlyaWdodCAyMDEwLTIwMjYgVGhyZWUuanMgQXV0aG9ycwogICAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBNSVQKICAgKikKKi8K"></script>
+<script>
+"use strict";
+window.addEventListener("error",function(e){
+  var b=document.getElementById("errBox");b.style.display="block";
   b.textContent="Algo falhou ao carregar o 3D: "+(e.message||"erro desconhecido")+". Recarregue a página para tentar de novo.";
 });
 var $=function(id){return document.getElementById(id)};
@@ -31,7 +35,7 @@ var S={playing:false,paused:false,pos:null,heading:-Math.PI/2,vel:null,steer:0,s
   throttle:0,brakeVal:0,reverseVal:0,wasReverse:false,gearBeforeReverse:1,hand:false,gear:1,autoGear:1,rpm:0.15,speedKmh:0,drift:0,shake:0,
   tiltRaw:null,tiltNeutral:null,tiltVal:0,tiltAngle:null,tiltStamp:0,started:false,
   mode:"car",ride:null,footSpeed:0,walkPhase:0,seated:null,
-  waterDepth:0,dive:0,diveTarget:0,swimHinted:false,
+  waterDepth:0,dive:0,diveTarget:0,breath:1,breathWarned:false,swimHinted:false,
   carIsOwn:true,currentStolen:false,ownEntry:null,
   passengerHost:null,passengerName:"",passengerOffer:false,
   passengerCarSpec:0,passengerCarColor:0,sharedHost:null,sharedName:"",
@@ -1983,12 +1987,4 @@ function buildPerson(o){
   }
   if(o.cap){
     var cap=new THREE.Mesh(G.cap,personMat(o.cap));cap.position.y=0.23;headG.add(cap);
-    var brim=new THREE.Mesh(G.brim,personMat(o.cap));
-    brim.position.set(0,0.19,0.2);headG.add(brim);
-  }
-  if(o.sunglasses){
-    var glasses=new THREE.Mesh(G.glasses,personMat(0x10151c));
-    glasses.position.set(0,0.12,0.15);headG.add(glasses);
-  }
-  g.scale.setScalar(o.scale||0.95);
-  return {group:g,body:body,hips:hips,headG:headG,arm
+    var brim=new THR

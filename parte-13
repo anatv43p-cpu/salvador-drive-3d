@@ -1,4 +1,12 @@
-L:armL,armR:armR,
+EE.Mesh(G.brim,personMat(o.cap));
+    brim.position.set(0,0.19,0.2);headG.add(brim);
+  }
+  if(o.sunglasses){
+    var glasses=new THREE.Mesh(G.glasses,personMat(0x10151c));
+    glasses.position.set(0,0.12,0.15);headG.add(glasses);
+  }
+  g.scale.setScalar(o.scale||0.95);
+  return {group:g,body:body,hips:hips,headG:headG,armL:armL,armR:armR,
     foreL:armObjL.elbow,foreR:armObjR.elbow,
     shinL:legL.knee,shinR:legR.knee,detail:detail,
     legL:legL.pivot,legR:legR.pivot,legMeshL:legL.mesh,legMeshR:legR.mesh,
@@ -2070,13 +2078,3 @@ function updateNPCs(dt,t){
     if(S.started&&ambientCandidates.length&&performance.now()>bubbleUntil){
       var pick=ambientCandidates[Math.floor(Math.random()*ambientCandidates.length)];
       if(pick.ambient.length)
-        showBubble(pick,pick.ambient[Math.floor(Math.random()*pick.ambient.length)],2.9);
-    }
-  }
-}
-function nearestNPC(maxDist){
-  var best=null,bestD=maxDist;
-  for(var i=0;i<npcs.length;i++){
-    var npc=npcs[i];
-    if(npc.state==="ride"||npc.state==="rideRemote"||npc.state==="toCar")continue;
-    var d=Math.hypot(S

@@ -1,4 +1,13 @@
-.pos.x-npc.x,S.pos.z-npc.z);
+        showBubble(pick,pick.ambient[Math.floor(Math.random()*pick.ambient.length)],2.9);
+    }
+  }
+}
+function nearestNPC(maxDist){
+  var best=null,bestD=maxDist;
+  for(var i=0;i<npcs.length;i++){
+    var npc=npcs[i];
+    if(npc.state==="ride"||npc.state==="rideRemote"||npc.state==="toCar")continue;
+    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
     if(d<bestD){bestD=d;best=npc;}
   }
   return best?{npc:best,dist:bestD}:null;
@@ -420,7 +429,16 @@ function stepFoot(dt){
   S.waterDepth=depth;
   var swimming=depth>1.38;               /* não dá mais pé: boia e nada */
   if(!swimming)S.diveTarget=0;
-  S.dive=lerp(S.dive,S.diveTarget,Math.min(1,dt*2.1));
+  S.dive=lerp(S.dive,S.diveTarget,Math.min(1,dt*1.6));
+  /* fôlego: gasta mergulhado (mais rápido no fundo), recupera boiando;
+     acabando, sobe sozinho — sem morte nem frustração */
+  if(swimming&&S.dive>0.25){
+    S.breath=Math.max(0,S.breath-dt*(0.016+S.dive*0.014));
+    if(S.breath<0.3&&!S.breathWarned){S.breathWarned=true;
+      toast("Fôlego acabando! Toque SUBIR p/ boiar e respirar.");}
+    if(S.breath<=0){S.diveTarget=0;swimUiState="";updateSwimUI();
+      toast("Sem fôlego: você subiu pra respirar. Mergulha de novo quando quiser.");}
+  }else{S.breath=Math.min(1,S.breath+dt*0.25);if(S.breath>0.6)S.breathWarned=false;}
   if(Math.abs(S.dive-S.diveTarget)<0.02)S.dive=S.diveTarget;
   if(swimming&&!S.swimHinted){
     S.swimHinted=true;
@@ -487,7 +505,8 @@ function updateSwimUI(){
     $("btnHand").innerHTML="BRAÇADA<small>forte</small>";
     diveBtn.classList.remove("hidden");
     diveBtn.classList.toggle("up",state==="dive");
-    diveBtn.innerHTML=state==="dive"?"SUBIR<small>boiar</small>"
+    diveBtn.innerHTML=S.diveTarget>=0.75?"SUBIR<small>boiar</small>"
+      :S.diveTarget>0.25?"MAIS FUNDO<small>descer</small>"
       :"MERGULHAR<small>ver peixes</small>";
   }
 }
@@ -496,9 +515,10 @@ function toggleDive(){
     toast("Entra no fundo primeiro: anda mar adentro até não dar mais pé, aí dá p/ mergulhar.");
     return;
   }
-  S.diveTarget=S.diveTarget?0:1;
+  S.diveTarget=S.diveTarget<0.25?0.5:S.diveTarget<0.75?1:0;
   swimUiState="";updateSwimUI();
-  toast(S.diveTarget?"Mergulhando… olha os peixes. Toque SUBIR p/ boiar."
+  toast(S.diveTarget===0.5?"Mergulhando… corais e peixes. Toque MAIS FUNDO p/ descer mais."
+    :S.diveTarget===1?"Mais fundo! Tartaruga, arraia e cardumes. Cuida do fôlego."
     :"Subindo p/ boiar na superfície.");
   if(typeof mpSendPos==="function")mpSendPos(true);
 }
@@ -893,7 +913,7 @@ function syncRideables(dt){
     if(r.spray){
       var spOn=S.ride===r&&cfg.quality!=="low";
       var spV=spOn?clamp((Math.abs(vf)-4)/17,0,1)*0.75:0;
-      r.spray.forEach(function(sm){sm.material.opacity=spV;});
+      r.spray.forEach(function(sm){sm.material.opacity=spV;sm.visible=spV>0.01;});
     }
     if(S.ride===r){
       var bob=sea?Math.sin(now*2.1)*0.05+clamp(Math.abs(vf)/22,0,1)*0.1:0;
@@ -907,7 +927,8 @@ function syncRideables(dt){
       r.wheels.forEach(function(w){w.rotation.x+=vf/r.wheelR*dt;});
       if(r.steer)r.steer.rotation.y=-S.steer*0.38;
       if(r.wake){
-        r.wake.material.opacity=clamp((Math.abs(vf)-2.5)/16,0,1)*0.5;
+        r.wake.material.opacity=clamp((Math.abs(vf)-2.5)/16,0,1)*0.42;
+        r.wake.visible=r.wake.material.opacity>0.01;
         r.wake.scale.set(1+Math.abs(vf)*0.03,1+Math.abs(vf)*0.05,1);
       }
     }else{
@@ -918,7 +939,7 @@ function syncRideables(dt){
         sea?Math.sin(now*1.3+r.z)*0.03:0; /* moto no descanso; jet/lancha boiando */
       r.group.rotation.x=sea?Math.cos(now*1.45+r.x)*0.025:0;
       if(r.steer)r.steer.rotation.y=r.type==="moto"?0.32:0.18;
-      if(r.wake)r.wake.material.opacity=0;
+      if(r.wake){r.wake.material.opacity=0;r.wake.visible=false;}
     }
   });
 }
@@ -928,6 +949,9 @@ function syncAvatar(dt,t){
   if(S.mode!=="foot"){
     if(swimRipple)swimRipple.visible=false;
     if(underwaterShown!==0){underwaterShown=0;$("underwater").style.opacity=0;}
+    var di0=$("diveInfo");if(di0)di0.classList.add("hidden");
+    if(scene.fog&&S.dive<0.02){scene.fog.color.setHex(0xcfe9ef);
+      scene.fog.near=180;scene.fog.far=520;scene.background.setHex(0x8ec9e6);}
   }
   var show=S.mode!=="car"&&cfg.camera!=="driver"; /* carona aparece no banco */
   avatar.group.visible=show;
@@ -1072,6 +1096,21 @@ function syncAvatar(dt,t){
     }else if(swimRipple)swimRipple.visible=false;
     var uw=Math.round(S.dive*0.85*50)/50;
     if(uw!==underwaterShown){underwaterShown=uw;$("underwater").style.opacity=uw;}
+    /* mundo subaquático: névoa azul cristalina e HUD de profundidade */
+    if(scene.fog){
+      var dk=S.dive;
+      scene.fog.color.setRGB(0.81-0.62*dk,0.91-0.42*dk,0.94-0.28*dk);
+      scene.fog.near=180-168*dk;scene.fog.far=520-430*dk;
+      scene.background.setRGB(0.56-0.42*dk,0.79-0.38*dk,0.90-0.24*dk);
+    }
+    var di=$("diveInfo");
+    if(swimming&&S.dive>0.08){
+      di.classList.remove("hidden");
+      var metros=(S.dive*4.3).toFixed(1).replace(".",",");
+      var bars=Math.round(S.breath*10);
+      di.textContent="🤿 "+metros+" m · fôlego "+"●".repeat(bars)+"○".repeat(10-bars);
+      di.style.color=S.breath<0.3?"#ffd166":"#dff6ff";
+    }else di.classList.add("hidden");
   }
   if(S.mode!=="passenger")
     avatar.headG.rotation.y=clamp(S.steer,-1,1)*0.35;
@@ -1212,7 +1251,7 @@ function avatarWaterY(x,z,t,dive){
     return lerp(gy,sunk,smooth01(0.05,0.45,depth));
   }
   /* boiando/nadando na superfície; mergulho desce o corpo todo */
-  return -0.96+Math.sin(t*1.9+x*0.2)*0.05-(dive||0)*1.05;
+  return -0.96+Math.sin(t*1.9+x*0.2)*0.05-(dive||0)*3.3; /* até ~4,3 m */
 }
 function groundYAt(x,z){
   if(Math.abs(x-PIER.x)<2.7&&z>PIER.z0-2&&z<PIER.z1+1)return 1.05;
@@ -1255,27 +1294,35 @@ var foamTex=canvasTex(256,256,function(g,w,h){
 function wakeMesh(wid,len){
   var m=new THREE.Mesh(new THREE.PlaneGeometry(wid,len),
     new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:0,
+      alphaTest:0.02,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.position.set(0,0.04,-len/2-0.4);
+  m.renderOrder=3;m.visible=false;
+  return m;
+}
+function hullShadow(wid,len){
+  var m=new THREE.Mesh(new THREE.CircleGeometry(1,24),
+    new THREE.MeshBasicMaterial({color:0x06283d,transparent:true,opacity:0.16,
       depthWrite:false}));
-  m.rotation.x=-Math.PI/2;m.position.set(0,0.05,-len/2-0.4);
-  m.renderOrder=3;
+  m.rotation.x=-Math.PI/2;m.scale.set(wid/2,len/2,1);
+  m.position.set(0,0.025,0);m.renderOrder=2;
   return m;
 }
 function sprayMeshes(parent,wid,back){
   var sprays=[];
   [-1,1].forEach(function(s){
-    var m=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.15),
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(2.1,0.75),
       new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:0,
-        depthWrite:false,side:THREE.DoubleSide}));
-    m.position.set(s*wid,0.42,back);
-    m.rotation.set(-0.5,s*0.85,s*0.35);
-    m.renderOrder=4;
+        alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide}));
+    m.position.set(s*wid,0.26,back);
+    m.rotation.set(-1.08,s*0.5,s*0.14);
+    m.renderOrder=4;m.visible=false;
     parent.add(m);sprays.push(m);
   });
-  var rooster=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.9),
+  var rooster=new THREE.Mesh(new THREE.PlaneGeometry(0.65,2.1),
     new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:0,
-      depthWrite:false,side:THREE.DoubleSide}));
-  rooster.position.set(0,0.85,back-1.15);
-  rooster.rotation.x=-0.95;rooster.renderOrder=4;
+      alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide}));
+  rooster.position.set(0,0.5,back-0.8);
+  rooster.rotation.x=-1.18;rooster.renderOrder=4;rooster.visible=false;
   parent.add(rooster);sprays.push(rooster);
   return sprays;
 }
@@ -1340,6 +1387,7 @@ function buildJet(color){
   dash.rotation.x=-0.5;
   /* plataforma traseira de embarque */
   box(0.95,0.09,0.62,dark,0,0.62,-1.72,g,false);
+  g.add(hullShadow(1.7,3.9));
   var wake=wakeMesh(2.5,7.5);g.add(wake);
   var spray=sprayMeshes(g,0.72,-1.55);
   return {group:g,wheels:[],wheelR:1,wake:wake,spray:spray};
@@ -1422,12 +1470,20 @@ function buildLancha(color){
     var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.55,7),dark);
     pole.position.set(p[0],2.15,p[1]);g.add(pole);
   });
-  var bimini=new THREE.Mesh(
-    new THREE.CylinderGeometry(2.6,2.6,2.5,16,1,true,-0.36,0.72),
+  /* toldo curvo sobre o cockpit entre os postes; o cilindro segmentado
+     antigo caía como lâmina vertical escura ao lado do casco */
+  var bimGeo=new THREE.PlaneGeometry(1.95,2.55,10,1);
+  var bimPos=bimGeo.attributes.position;
+  for(var bi=0;bi<bimPos.count;bi++){
+    var bx=bimPos.getX(bi);
+    bimPos.setZ(bi,0.2*(1-Math.pow(bx/0.975,2)));
+  }
+  bimGeo.computeVertexNormals();
+  var bimini=new THREE.Mesh(bimGeo,
     new THREE.MeshStandardMaterial({color:color,roughness:0.9,
       side:THREE.DoubleSide}));
-  bimini.rotation.z=Math.PI/2;bimini.rotation.y=Math.PI/2;
-  bimini.position.set(0,0.62,-0.58);
+  bimini.rotation.x=-Math.PI/2;
+  bimini.position.set(0,2.94,-0.58);
   bimini.castShadow=true;g.add(bimini);
   /* motor de popa desenhado: capô, rabeta, leme e hélice */
   var motor=new THREE.Group();motor.position.set(0,0,-2.86);g.add(motor);
@@ -1443,6 +1499,7 @@ function buildLancha(color){
     var blade=box(0.05,0.42,0.16,mat(0xb9bcbe,0.35,0.7),0,0.42,-0.3,motor,false);
     blade.rotation.z=bl*2.1;
   }
+  g.add(hullShadow(2.7,6.2));
   var wake=wakeMesh(3.6,10.5);g.add(wake);
   var spray=sprayMeshes(g,1.12,-2.45);
   return {group:g,wheels:[],wheelR:1,wake:wake,spray:spray};
@@ -2011,58 +2068,4 @@ function quadruped(o){
   var tailG=new THREE.Group();
   tailG.position.set(0,o.legY+0.5,-o.len*0.5);g.add(tailG);
   var tail=new THREE.Mesh(new THREE.CylinderGeometry(o.tailR,o.tailR*0.6,o.tailLen,7),bodyM);
-  tail.position.y=o.tailLen/2;tail.castShadow=true;tailG.add(tail);
-  var tailTip=new THREE.Mesh(new THREE.SphereGeometry(o.tailR*1.5,8,7),
-    animalMat(o.tailTip||o.color));
-  tailTip.position.y=o.tailLen;tailG.add(tailTip);
-  tailG.rotation.x=o.tailUp?-0.5:1.15; /* gato: rabo p/ cima; cachorro: p/ trás */
-  blobShadow(o.len*0.62,g);
-  return {group:g,headG:headG,legs:legs,tailG:tailG,body:body};
-}
-function buildChicken(color){
-  var g=new THREE.Group();g.rotation.order="YXZ";
-  var body=new THREE.Mesh(new THREE.SphereGeometry(0.3,13,10),animalMat(color));
-  body.scale.set(0.9,0.95,1.2);body.position.y=0.42;body.castShadow=true;g.add(body);
-  var headG=new THREE.Group();headG.position.set(0,0.72,0.3);g.add(headG);
-  var head=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,9),animalMat(color));
-  head.castShadow=true;headG.add(head);
-  var beak=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.2,7),animalMat(0xffb703));
-  beak.rotation.x=Math.PI/2;beak.position.set(0,-0.02,0.22);headG.add(beak);
-  for(var i=0;i<3;i++){
-    var comb=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,7),animalMat(0xd7263d));
-    comb.position.set(0,0.17,-0.06+i*0.08);headG.add(comb);
-  }
-  [-1,1].forEach(function(side){
-    var eye=new THREE.Mesh(new THREE.SphereGeometry(0.03,7,6),animalMat(0x1c2126));
-    eye.position.set(side*0.11,0.05,0.11);headG.add(eye);
-    var wing=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),animalMat(color));
-    wing.scale.set(0.35,0.8,1.15);wing.position.set(side*0.27,0.45,-0.02);
-    g.add(wing);
-  });
-  for(var ti=0;ti<3;ti++){
-    var tailF=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.42,6),animalMat(color));
-    tailF.position.set((ti-1)*0.1,0.68,-0.34);tailF.rotation.x=-0.8;
-    tailF.rotation.z=(ti-1)*0.35;g.add(tailF);
-  }
-  var legs=[];
-  [-1,1].forEach(function(side){
-    var hip=new THREE.Group();hip.position.set(side*0.11,0.3,0.02);
-    var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.3,6),
-      animalMat(0xffb703));
-    leg.position.y=-0.15;hip.add(leg);g.add(hip);legs.push(hip);
-  });
-  blobShadow(0.34,g);
-  return {group:g,headG:headG,legs:legs,tailG:null,body:body};
-}
-function buildTurtle(){
-  var g=new THREE.Group();g.rotation.order="YXZ";
-  var shell=new THREE.Mesh(new THREE.SphereGeometry(0.55,16,12),animalMat(0x4a7d4e));
-  shell.scale.set(1,0.42,1.25);shell.position.y=0.24;shell.castShadow=true;g.add(shell);
-  var shellTop=new THREE.Mesh(new THREE.SphereGeometry(0.42,14,10),animalMat(0x6b9e57));
-  shellTop.scale.set(1,0.4,1.25);shellTop.position.y=0.34;g.add(shellTop);
-  var headG=new THREE.Group();headG.position.set(0,0.26,0.72);g.add(headG);
-  var head=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,9),animalMat(0x7fae6b));
-  head.scale.set(0.85,0.8,1.2);head.castShadow=true;headG.add(head);
-  [-1,1].forEach(function(side){
-    var eye=new THREE.Mesh(new THREE.SphereGeometry(0.035,7,6),animalMat(0x1c2126));
-    eye.position.set(side*0
+  tail.position.y=o.tailLen/2;tail.castShad
