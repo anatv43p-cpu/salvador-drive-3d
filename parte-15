@@ -1,4 +1,355 @@
-.set(0,0.17,-0.06+i*0.08);headG.add(comb);
+   mat(0x5d4630,1));
+    log.rotation.z=Math.PI/2;log.rotation.y=li*0.8;
+    log.position.set(fx,fy+0.16,fz);g.add(log);
+  }
+  var flame=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,9),
+    new THREE.MeshBasicMaterial({color:0xff9a3c,transparent:true,
+      opacity:0.85,depthWrite:false}));
+  flame.position.set(fx,fy+0.75,fz);g.add(flame);
+  var ember=new THREE.Mesh(new THREE.SphereGeometry(0.3,9,7),
+    new THREE.MeshStandardMaterial({color:0xff6b35,emissive:0xff5a1f,
+      emissiveIntensity:1.6}));
+  ember.scale.y=0.45;ember.position.set(fx,fy+0.2,fz);g.add(ember);
+  campfires.push({flame:flame,ember:ember,x:fx,z:fz,phase:Math.random()*6});
+  circleColliders.push({x:fx,z:fz,r:1.15});
+  /* canoa de pesca virada na areia + barris e caixotes */
+  var canoe=new THREE.Group();
+  canoe.position.set(cx+8.5,groundYAt(cx+8.5,cz+5.5)+0.32,cz+5.5);
+  canoe.rotation.y=0.7;g.add(canoe);
+  var hull=box(4.4,0.62,1.25,mat(0x2a7f8c,0.8),0,0,0,canoe);
+  var bow=new THREE.Mesh(new THREE.ConeGeometry(0.62,1.5,4),mat(0x2a7f8c,0.8));
+  bow.rotation.z=-Math.PI/2;bow.rotation.y=Math.PI/4;
+  bow.position.set(2.9,0,0);bow.castShadow=true;canoe.add(bow);
+  box(4.0,0.14,1.0,mat(0xf2ead8,0.9),0,0.36,0,canoe);
+  circleColliders.push({x:cx+8.5,z:cz+5.5,r:1.7});
+  [[-9,3.5],[9.5,-5],[-1,-9.5]].forEach(function(bp){
+    var barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.95,11),
+      mat(0x457b9d,0.8));
+    barrel.position.set(cx+bp[0],groundYAt(cx+bp[0],cz+bp[1])+0.48,cz+bp[1]);
+    barrel.castShadow=true;g.add(barrel);
+    circleColliders.push({x:cx+bp[0],z:cz+bp[1],r:0.55});
+  });
+  return g;
+}
+function pierDeck(cx,z0,z1,label){
+  var g=new THREE.Group();scene.add(g);
+  var len=Math.abs(z1-z0),cz=(z0+z1)/2;
+  /* píer sólido p/ jet/lancha: fileira de círculos ao longo do deck,
+     encosta do lado e desce — atravessar na transversal, nunca */
+  for(var sz=Math.min(z0,z1)+1.5;sz<Math.max(z0,z1);sz+=4.2)
+    seaSolids.push({x:cx,z:sz,r:2.35,label:"píer"});
+  var deck=box(5,0.32,len,mat(0xa9825a,0.95),cx,0.92,cz,g);
+  deck.receiveShadow=true;
+  for(var z=z0+2;z<z1;z+=7){
+    [-2.2,2.2].forEach(function(off){
+      var post=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,2.2,7),mat(0x6e5636,1));
+      post.position.set(cx+off,0,z);g.add(post);
+    });
+  }
+  [-2.45,2.45].forEach(function(off){
+    box(0.12,0.12,len,mat(0x8a6d4a,0.9),cx+off,1.85,cz,g);
+    for(var z2=z0+3;z2<z1;z2+=9)box(0.12,0.85,0.12,mat(0x8a6d4a,0.9),cx+off,1.45,z2,g);
+  });
+  if(label){
+    var sign=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.5,0.28),
+      new THREE.MeshStandardMaterial({map:signTex(label,"#0e6f8e","#ffffff"),roughness:0.8}));
+    sign.position.set(cx,3.1,z0+3);sign.castShadow=true;g.add(sign);
+    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx-3,1.9,z0+3,g);
+    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx+3,1.9,z0+3,g);
+  }
+  return g;
+}
+var seaFarGroups=[];
+function buildSeaWorld(){
+  /* píer do Porto: sai da praia, jet e lancha esperando na ponta */
+  pierDeck(PIER.x,PIER.z0,PIER.z1,"PÍER · JET E LANCHA");
+  var pierSign=new THREE.Mesh(new THREE.BoxGeometry(11,2.1,0.3),
+    new THREE.MeshStandardMaterial({map:signTex("JET SKI · LANCHA →","#ffb703","#17303c"),
+      roughness:0.8}));
+  pierSign.position.set(PIER.x,3.6,PIER.z0+2);
+  pierSign.castShadow=true;scene.add(pierSign);
+  box(0.24,3.2,0.24,mat(0x555c63,0.6,0.4),PIER.x-4.4,1.9,PIER.z0+2);
+  box(0.24,3.2,0.24,mat(0x555c63,0.6,0.4),PIER.x+4.4,1.9,PIER.z0+2);
+  /* ilha da baía: forma natural, aldeia de pescadores e mata */
+  var isl=new THREE.Group();scene.add(isl);
+  isl.add(islandMesh(ISLAND,7));
+  shoreRocks(ISLAND,13,8);
+  pierDeck(ISLAND.x,ISLAND.z-50,ISLAND.z-31,null);
+  var islSign=new THREE.Mesh(new THREE.BoxGeometry(8.6,1.6,0.28),
+    new THREE.MeshStandardMaterial({map:signTex("ILHA DA BAÍA","#14532d","#ffffff"),roughness:0.8}));
+  islSign.position.set(ISLAND.x,2.6,ISLAND.z-27);islSign.castShadow=true;isl.add(islSign);
+  box(0.22,2,0.22,mat(0x555c63,0.6,0.4),ISLAND.x-3.4,1.3,ISLAND.z-27,isl);
+  box(0.22,2,0.22,mat(0x555c63,0.6,0.4),ISLAND.x+3.4,1.3,ISLAND.z-27,isl);
+  /* casinha da Dona Cida, onde moram Pipoca e os gatinhos */
+  fisherHouse(ISLAND.x+9,ISLAND.z+6,-0.5,0xf7ead2,0xa34a32,isl);
+  buildBowls(ISLAND.x+5.2,ISLAND.z+10.5,isl);
+  buildBowls(ISLAND.x+12.8,ISLAND.z+10.8,isl);
+  /* aldeia de pescadores da ilha, com fogueira, rede e varal */
+  buildFisherVillage(ISLAND.x-10,ISLAND.z+14,0.15,isl);
+  buildBowls(ISLAND.x-13,ISLAND.z+19.5,isl);
+  buildTrail([[ISLAND.x,ISLAND.z-29],[ISLAND.x-1,ISLAND.z-16],
+    [ISLAND.x-5,ISLAND.z-2],[ISLAND.x-9,ISLAND.z+10],
+    [ISLAND.x-10,ISLAND.z+16]]);
+  buildTrail([[ISLAND.x-5,ISLAND.z-2],[ISLAND.x+2,ISLAND.z+3],
+    [ISLAND.x+6,ISLAND.z+9]]);
+  /* mata da ilha: árvores grandes + coqueiros na beira da areia */
+  var islRnd=seededRnd(71);
+  for(var ti=0;ti<19;ti++){
+    var ta=islRnd()*6.28,trr=11+islRnd()*17;
+    var tx=ISLAND.x+Math.cos(ta)*trr,tz=ISLAND.z+Math.sin(ta)*trr*0.86;
+    if(tx>ISLAND.x-22&&tx<ISLAND.x+1&&tz>ISLAND.z+4)continue; /* aldeia */
+    if(Math.hypot(tx-(ISLAND.x+9),tz-(ISLAND.z+6))<8)continue; /* casa */
+    if(Math.abs(tx-ISLAND.x)<5&&tz<ISLAND.z+2)continue;        /* trilha */
+    addTreeSpot(tx,tz,0.95+islRnd()*0.55);
+  }
+  for(var pi2=0;pi2<11;pi2++){
+    var pa2=pi2/11*6.28+0.35;
+    if(Math.abs(Math.sin(pa2)+1)<0.35&&Math.abs(Math.cos(pa2))<0.4)continue;
+    addPalmSpot(ISLAND.x+Math.cos(pa2)*30.5,
+      ISLAND.z+Math.sin(pa2)*26.5,5.8+islRnd()*1.8);
+  }
+  /* bancos de areia visíveis ao lado do caminho + pedras */
+  [[-116,160,14,10],[-34,126,16,11]].forEach(function(sb){
+    var bank=new THREE.Mesh(new THREE.CylinderGeometry(1,1.25,0.9,22),
+      new THREE.MeshStandardMaterial({map:sandTex,color:0xe8d9ae,roughness:1}));
+    bank.scale.set(sb[2],1,sb[3]);bank.position.set(sb[0],-0.55,sb[1]);
+    scene.add(bank);
+  });
+  [[-106,152],[-124,166],[-26,119]].forEach(function(rk){
+    var rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.7,0),mat(0x6e6a60,1));
+    rock.position.set(rk[0],0.25,rk[1]);rock.castShadow=true;scene.add(rock);
+    circleColliders.push({x:rk[0],z:rk[1],r:1.9});
+  });
+  /* caminho das boias píer -> ilha: 4 pares, mar limpo */
+  for(var ci=0;ci<CHANNEL.length-1;ci++){
+    var A=CHANNEL[ci],B=CHANNEL[ci+1];
+    var mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;
+    var dl=Math.hypot(B[0]-A[0],B[1]-A[1]);
+    channelPair(mx,mz,(B[0]-A[0])/dl,(B[1]-A[1])/dl);
+  }
+  /* volta na ilha: 6 boias em volta, cores alternando p/ guiar o giro */
+  for(var bi=0;bi<6;bi++){
+    var ba=bi/6*Math.PI*2+0.5;
+    buildBuoy(bi%2?"green":"red",
+      ISLAND.x+Math.cos(ba)*54,ISLAND.z+Math.sin(ba)*54);
+  }
+  /* área de jet: 4 boias amarelas nos cantos, longe dos banhistas */
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(c){
+    buildBuoy("yellow",JET_AREA.x+c[0]*JET_AREA.w/2,JET_AREA.z+c[1]*JET_AREA.d/2);
+  });
+  var jetSign=new THREE.Mesh(new THREE.BoxGeometry(10,1.7,0.28),
+    new THREE.MeshStandardMaterial({map:signTex("ÁREA DE JET SKI","#ffb703","#17303c"),roughness:0.8}));
+  jetSign.position.set(JET_AREA.x,2.7,JET_AREA.z-JET_AREA.d/2-4);
+  jetSign.castShadow=true;scene.add(jetSign);
+  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x-4,1.2,JET_AREA.z-JET_AREA.d/2-4);
+  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x+4,1.2,JET_AREA.z-JET_AREA.d/2-4);
+  /* água cristalina com peixes: fundo de areia clara + corais */
+  var coveFloor=new THREE.Mesh(new THREE.CylinderGeometry(CLEAR_COVE.r,CLEAR_COVE.r+8,1,36),
+    new THREE.MeshStandardMaterial({map:sandTex,color:0xf2e6bc,roughness:1}));
+  coveFloor.position.set(CLEAR_COVE.x,-2.1,CLEAR_COVE.z);scene.add(coveFloor);
+  var coralCols=[0xe76f51,0xef476f,0xffb703,0x9b5de5,0x2ec4b6];
+  for(var co=0;co<16;co++){
+    var ca=co*2.4,cr=9+(co%5)*7;
+    var coral=new THREE.Mesh(new THREE.ConeGeometry(0.9+(co%3)*0.5,1.6+(co%4)*0.5,7),
+      mat(coralCols[co%5],0.85));
+    coral.position.set(CLEAR_COVE.x+Math.cos(ca)*cr,-1.35,
+      CLEAR_COVE.z+Math.sin(ca)*cr*0.8);
+    scene.add(coral);
+  }
+  buildEastCoast();
+  buildFarIsland();
+  buildVegetation(); /* árvores e coqueiros registrados, instanciados */
+}
+function buildEastCoast(){
+  /* costa leste: Ondina -> Rio Vermelho, prédios, mata e praia p/ encostar */
+  var g=new THREE.Group();scene.add(g);seaFarGroups.push({g:g,x:400,z:0});
+  flatShape([[255,-170],[590,-170],[590,26],[520,44],[440,56],[360,60],
+    [300,58],[262,52]],new THREE.MeshStandardMaterial({map:groundTex,roughness:1}),-0.02);
+  var sand=new THREE.MeshStandardMaterial({map:sandTex,roughness:1});
+  flatShape([[590,30],[520,48],[440,60],[360,64],[300,62],[262,56],
+    [262,44],[320,46],[420,44],[520,34],[590,18]],sand,0.05);
+  var seed=91;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  for(var i=0;i<16;i++){ /* prédios grandes da orla leste */
+    var bx=285+i*19+rnd()*6,bh=20+rnd()*30;
+    var bld=new THREE.Mesh(new THREE.BoxGeometry(14+rnd()*7,bh,14),
+      new THREE.MeshStandardMaterial({map:FACADES[i%FACADES.length],roughness:0.92}));
+    bld.position.set(bx,bh/2,-24-rnd()*22);bld.castShadow=true;g.add(bld);
+    addBoxCollider(bx,bld.position.z,16,15);
+  }
+  for(var hi=0;hi<7;hi++){ /* morros arredondados de mata atrás da praia */
+    var hill=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),
+      new THREE.MeshStandardMaterial({map:groundTex,color:0x6fae5e,roughness:1}));
+    var hw=52+rnd()*34,hh=24+rnd()*16;
+    hill.scale.set(hw,hh,hw*0.55);
+    hill.position.set(300+hi*46,-hh*0.32,-108-rnd()*32);
+    g.add(hill);
+    for(var ht=0;ht<4;ht++){
+      var hx=hill.position.x+(rnd()-0.5)*hw*1.1;
+      var hz=hill.position.z+(rnd()-0.5)*hw*0.5;
+      var hy=hh*0.62-Math.abs(hx-hill.position.x)*0.16;
+      addTreeSpot(hx,hz,1.15+rnd()*0.5,Math.max(2,hy));
+    }
+  }
+  for(var pi=0;pi<14;pi++)
+    simplePalm(292+pi*20+rnd()*7,34+rnd()*9,5.4+rnd()*2,g);
+  for(var et=0;et<9;et++) /* sombra de árvore grande na praia leste */
+    addTreeSpot(306+et*31+rnd()*8,30+rnd()*7,0.95+rnd()*0.4,0);
+  pierDeck(EAST_BEACH.x,46,70,null);
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
+    new THREE.MeshStandardMaterial({map:signTex("RIO VERMELHO","#0b3b4f","#ffd166"),roughness:0.8}));
+  sign.position.set(EAST_BEACH.x,3.2,44);sign.castShadow=true;g.add(sign);
+  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x-4.4,1.6,44,g);
+  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x+4.4,1.6,44,g);
+  /* um par de boias na entrada da praia: voltando p/ terra, vermelho à direita */
+  buildBuoy("green",EAST_BEACH.x-17,92);
+  buildBuoy("red",EAST_BEACH.x+17,92);
+}
+function buildFarIsland(){
+  /* praia da mata do outro lado da baía: ilha natural, aldeia de
+     pescadores cuidando dos animais, mata fechada e píerzinho */
+  var g=new THREE.Group();scene.add(g);
+  seaFarGroups.push({g:g,x:FAR_ISLAND.x,z:FAR_ISLAND.z});
+  g.add(islandMesh(FAR_ISLAND,19));
+  shoreRocks(FAR_ISLAND,29,10);
+  /* aldeia: casinhas, fogueira, rede, varal, canoa — o cachorro
+     tipo pitbull mora aqui, com dono, casinha e potes */
+  buildFisherVillage(FAR_ISLAND.x-13,FAR_ISLAND.z+21,0.2,g);
+  buildBowls(FAR_ISLAND.x-17,FAR_ISLAND.z+27,g);
+  buildBowls(FAR_ISLAND.x-8,FAR_ISLAND.z+27.5,g);
+  /* casinha do cachorro, do lado da casa do dono */
+  var dogHouse=new THREE.Group();
+  dogHouse.position.set(FAR_ISLAND.x-19.5,
+    groundYAt(FAR_ISLAND.x-19.5,FAR_ISLAND.z+24),FAR_ISLAND.z+24);
+  dogHouse.rotation.y=0.5;g.add(dogHouse);
+  box(1.7,1.15,1.5,mat(0xc96f24,0.95),0,0.58,0,dogHouse);
+  var droof=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.85,4),
+    mat(0x8a5a30,0.95));
+  droof.position.y=1.55;droof.rotation.y=Math.PI/4;
+  droof.castShadow=true;dogHouse.add(droof);
+  box(0.85,0.85,0.12,mat(0x3a2a1a,1),0,0.5,0.78,dogHouse);
+  circleColliders.push({x:FAR_ISLAND.x-19.5,z:FAR_ISLAND.z+24,r:1.1});
+  buildTrail([[FAR_ISLAND.x,FAR_ISLAND.z-43],[FAR_ISLAND.x-1,FAR_ISLAND.z-24],
+    [FAR_ISLAND.x-5,FAR_ISLAND.z-4],[FAR_ISLAND.x-10,FAR_ISLAND.z+13],
+    [FAR_ISLAND.x-13,FAR_ISLAND.z+23]]);
+  var rnd=seededRnd(47);
+  for(var i=0;i<36;i++){ /* mata fechada de árvores de verdade */
+    var a=rnd()*6.28,rr=13+rnd()*30;
+    var tx=FAR_ISLAND.x+Math.cos(a)*rr,tz=FAR_ISLAND.z+Math.sin(a)*rr*0.86;
+    if(tx>FAR_ISLAND.x-26&&tx<FAR_ISLAND.x+1&&tz>FAR_ISLAND.z+9)continue;
+    if(Math.abs(tx-FAR_ISLAND.x)<6&&tz<FAR_ISLAND.z+4)continue;
+    addTreeSpot(tx,tz,1.05+rnd()*0.65);
+  }
+  for(var pi=0;pi<12;pi++){
+    var pa=pi/12*6.28+0.3;
+    if(Math.abs(Math.sin(pa)+1)<0.32&&Math.abs(Math.cos(pa))<0.38)continue;
+    addPalmSpot(FAR_ISLAND.x+Math.cos(pa)*47,
+      FAR_ISLAND.z+Math.sin(pa)*40.5,6+rnd()*1.8);
+  }
+  pierDeck(FAR_ISLAND.x,FAR_ISLAND.z-68,FAR_ISLAND.z-45,null);
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
+    new THREE.MeshStandardMaterial({map:signTex("PRAIA DA MATA","#14532d","#ffffff"),roughness:0.8}));
+  sign.position.set(FAR_ISLAND.x,3,FAR_ISLAND.z-41);sign.castShadow=true;g.add(sign);
+  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x-4.4,1.5,FAR_ISLAND.z-41,g);
+  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x+4.4,1.5,FAR_ISLAND.z-41,g);
+  buildBuoy("green",FAR_ISLAND.x-17,FAR_ISLAND.z-86);
+  buildBuoy("red",FAR_ISLAND.x+17,FAR_ISLAND.z-86);
+}
+
+/* ---- animais: cachorro, gato, cabra, galinha, tartaruga, golfinho, baleia ---- */
+var animals=[],dolphins=[],whales=[],fishMesh=null,fishData=[];
+var animalMatCache={};
+function animalMat(c){
+  if(!animalMatCache[c])animalMatCache[c]=mat(c,0.92);
+  return animalMatCache[c];
+}
+function blobShadow(r,parent){
+  var m=new THREE.Mesh(new THREE.CircleGeometry(r,16),blobShadowMat);
+  m.rotation.x=-Math.PI/2;m.position.y=0.03;parent.add(m);return m;
+}
+function quadruped(o){
+  /* corpo, cabeça, focinho, orelhas, 4 pernas articuladas e rabo */
+  var g=new THREE.Group();g.rotation.order="YXZ";
+  var bodyM=animalMat(o.color),darkM=animalMat(o.dark||0x2b2118);
+  var body=new THREE.Mesh(new THREE.SphereGeometry(0.5,14,11),bodyM);
+  body.scale.set(o.wid,o.hgt,o.len);body.position.y=o.legY+0.32;
+  body.castShadow=true;g.add(body);
+  if(o.patch){ /* mancha no lombo */
+    var patch=new THREE.Mesh(new THREE.SphereGeometry(0.5,12,9),animalMat(o.patch));
+    patch.scale.set(o.wid*0.92,o.hgt*0.8,o.len*0.55);
+    patch.position.set(0,o.legY+0.44,-0.08);g.add(patch);
+  }
+  var headG=new THREE.Group();
+  headG.position.set(0,o.legY+0.52,o.len*0.48);g.add(headG);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(o.headR,14,11),bodyM);
+  head.castShadow=true;headG.add(head);
+  var snout=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.55,10,8),
+    animalMat(o.snout||o.color));
+  snout.scale.set(0.85,0.7,1.25);
+  snout.position.set(0,-o.headR*0.25,o.headR*0.95);headG.add(snout);
+  var nose=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.2,8,7),darkM);
+  nose.position.set(0,-o.headR*0.12,o.headR*1.55);headG.add(nose);
+  [-1,1].forEach(function(side){
+    var eye=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.14,8,7),darkM);
+    eye.position.set(side*o.headR*0.52,o.headR*0.28,o.headR*0.82);headG.add(eye);
+    var ear;
+    if(o.ear==="point"){
+      ear=new THREE.Mesh(new THREE.ConeGeometry(o.headR*0.34,o.headR*0.85,7),bodyM);
+      ear.position.set(side*o.headR*0.55,o.headR*0.95,-o.headR*0.1);
+      ear.rotation.z=-side*0.25;
+    }else{ /* orelha caída de cachorro */
+      ear=new THREE.Mesh(new THREE.SphereGeometry(o.headR*0.42,9,7),
+        animalMat(o.earColor||o.dark||o.color));
+      ear.scale.set(0.45,1.15,0.8);
+      ear.position.set(side*o.headR*0.85,o.headR*0.25,-o.headR*0.1);
+      ear.rotation.z=side*0.35;
+    }
+    ear.castShadow=true;headG.add(ear);
+  });
+  if(o.horns) [-1,1].forEach(function(side){
+    var horn=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.045,7,12,Math.PI*1.25),
+      animalMat(0xd8cfb8));
+    horn.position.set(side*o.headR*0.6,o.headR*0.75,-o.headR*0.25);
+    horn.rotation.set(0.4,side*0.5,side*1.9);headG.add(horn);
+  });
+  if(o.beard){
+    var beard=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.34,7),animalMat(0xe8e2d2));
+    beard.position.set(0,-o.headR*0.95,o.headR*0.7);beard.rotation.x=Math.PI;
+    headG.add(beard);
+  }
+  var legs=[];
+  [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(function(lp){
+    var hip=new THREE.Group();
+    hip.position.set(lp[0]*o.wid*0.34,o.legY+0.18,lp[1]*o.len*0.34);
+    var leg=new THREE.Mesh(new THREE.CylinderGeometry(o.legR,o.legR*0.8,o.legY+0.2,8),bodyM);
+    leg.position.y=-(o.legY+0.2)/2;leg.castShadow=true;hip.add(leg);
+    var paw=new THREE.Mesh(new THREE.SphereGeometry(o.legR*1.25,8,7),
+      animalMat(o.paw||o.color));
+    paw.scale.set(1,0.6,1.4);paw.position.set(0,-(o.legY+0.18),0.04);hip.add(paw);
+    g.add(hip);legs.push(hip);
+  });
+  var tailG=new THREE.Group();
+  tailG.position.set(0,o.legY+0.5,-o.len*0.5);g.add(tailG);
+  var tail=new THREE.Mesh(new THREE.CylinderGeometry(o.tailR,o.tailR*0.6,o.tailLen,7),bodyM);
+  tail.position.y=o.tailLen/2;tail.castShadow=true;tailG.add(tail);
+  var tailTip=new THREE.Mesh(new THREE.SphereGeometry(o.tailR*1.5,8,7),
+    animalMat(o.tailTip||o.color));
+  tailTip.position.y=o.tailLen;tailG.add(tailTip);
+  tailG.rotation.x=o.tailUp?-0.5:1.15; /* gato: rabo p/ cima; cachorro: p/ trás */
+  blobShadow(o.len*0.62,g);
+  return {group:g,headG:headG,legs:legs,tailG:tailG,body:body};
+}
+function buildChicken(color){
+  var g=new THREE.Group();g.rotation.order="YXZ";
+  var body=new THREE.Mesh(new THREE.SphereGeometry(0.3,13,10),animalMat(color));
+  body.scale.set(0.9,0.95,1.2);body.position.y=0.42;body.castShadow=true;g.add(body);
+  var headG=new THREE.Group();headG.position.set(0,0.72,0.3);g.add(headG);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,9),animalMat(color));
+  head.castShadow=true;headG.add(head);
+  var beak=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.2,7),animalMat(0xffb703));
+  beak.rotation.x=Math.PI/2;beak.position.set(0,-0.02,0.22);headG.add(beak);
+  for(var i=0;i<3;i++){
+    var comb=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,7),animalMat(0xd7263d));
+    comb.position.set(0,0.17,-0.06+i*0.08);headG.add(comb);
   }
   [-1,1].forEach(function(side){
     var eye=new THREE.Mesh(new THREE.SphereGeometry(0.03,7,6),animalMat(0x1c2126));
@@ -689,1534 +1040,1040 @@ function updateSeaLife(dt,t,guest){
 }
 
 
-function buildPeopleAndRideables(){
-  buildRideables();
-  buildAnimals();
-  buildNPCs();
-  spawnAvatar();
+/* ============ lugares vivos: Barra, Ondina e Rio Vermelho ============
+   Mercadinho, padaria, barzinho de orla, feirinha, academia de rua,
+   praça do dominó, baiana do acarajé, vendedor de coco, pontos de
+   ônibus com ônibus circulando na mão direita e motoboy de entrega.
+   Lugares abertos: entra a pé, senta nas mesas e bancos, conversa
+   com quem trabalha e frequenta em balão e pede comida/bebida com
+   dinheiro fictício da sessão (sem sistema pesado). Detalhe só
+   perto do jogador e conforme a qualidade — leve p/ o Galaxy A32.
+   Na sala, quem cria é a fonte: ônibus, motoboy e gente dos lugares
+   viajam na cena sincronizada e quem entra vê a mesma orla viva. */
+var livingPlaces=[],livingBus=null,livingMoto=null;
+var placeQueues=[],busWaiters={},busPassengers=[];
+var wallet=60,placeSeen={},livingLodT=0;
+var BUS_STOPS=[
+  {name:"Barra",dir:1,x:48,z:8.2,shelterX:48,shelterZ:16.4,waitX:46.8,waitZ:15.6},
+  {name:"Ondina",dir:1,x:296,z:8.2,shelterX:296,shelterZ:16.4,waitX:294.8,waitZ:15.6},
+  {name:"Rio Vermelho",dir:1,x:414,z:8.2,shelterX:414,shelterZ:16.4,waitX:412.8,waitZ:15.6},
+  {name:"Rio Vermelho",dir:-1,x:420,z:-0.5,shelterX:420,shelterZ:-11.8,waitX:421.2,waitZ:-10.9},
+  {name:"Ondina",dir:-1,x:302,z:-0.5,shelterX:302,shelterZ:-11.8,waitX:303.2,waitZ:-10.9},
+  {name:"Barra",dir:-1,x:92,z:-0.5,shelterX:88,shelterZ:-11.8,waitX:86.6,waitZ:-10.9}
+];
+var PLACE_NAMES=[
+  {name:"Mercadinho do Porto · Barra",x:-2,z:22,r:17},
+  {name:"Academia de rua · Barra",x:72,z:21,r:16},
+  {name:"Praça do Farol · dominó",x:-149,z:21,r:16},
+  {name:"Barzinho da Ondina",x:278,z:22,r:17},
+  {name:"Padaria da Ondina",x:314,z:22,r:16},
+  {name:"Feirinha do Rio Vermelho",x:398,z:23,r:19},
+  {name:"Bar do Rio Vermelho",x:434,z:22,r:17},
+  {name:"Praça do dominó · Rio Vermelho",x:456,z:21,r:14}
+];
+function placeGroup(name,x,z){
+  var g=new THREE.Group();scene.add(g);
+  var detail=new THREE.Group();g.add(detail);
+  var pl={name:name,x:x,z:z,g:g,detail:detail,seen:false};
+  livingPlaces.push(pl);return pl;
 }
-
-
-/* ---- rotinas por horário e lugar ---- */
-var societyTimer=0;
-function updateSociety(dt,t){
-  gameClock.minutes+=dt*0.5;               /* 1 minuto do jogo a cada 2 s */
-  if(gameClock.minutes>18.6*60)gameClock.minutes=9.5*60; /* vira p/ manhã seguinte */
-  societyTimer-=dt;
-  if(societyTimer<0){
-    societyTimer=4;
-    setTrafficQuality();                   /* trânsito muda com o horário */
-    var period=clockPeriod();
-    /* luz do dia acompanha o relógio: fim de tarde dourado na baía */
-    if(period==="fimdetarde"){sun.color.setHex(0xffd9a8);sun.intensity=2.35;}
-    else if(period==="entardecer"){sun.color.setHex(0xffb37a);sun.intensity=2.0;}
-    else{sun.color.setHex(0xfff2d8);sun.intensity=2.6;}
-    npcs.forEach(function(npc){
-      if(npc.state==="talk"||npc.state==="cross"||npc.state==="ride"||
-         npc.state==="toCar"||npc.state==="rideRemote")return;
-      var distP=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
-      if(npc.role==="corredor"){
-        /* corre de manhã, caminha no resto do dia */
-        if(period==="manha"){npc.state="run";npc.speed=3.4;}
-        else if(npc.state==="run"){npc.state="walk";npc.speed=1.6;}
-      }
-      if(npc.role==="banhista"&&period==="entardecer"&&distP>40&&npc.state==="swim"){
-        npc.state="sit";                   /* saiu do mar p/ ver o pôr do sol */
-        npc.z=46;npc.home.z=46;
-      }
-      if(npc.role==="banhista"&&period==="manha"&&distP>40&&npc.state==="sit"){
-        npc.state="swim";npc.z=60;npc.home.z=60;
-      }
+function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
+  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
+    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=true;
+  (parent||scene).add(s);return s;
+}
+var stripeTexCache={};
+function stripeMat(c1,c2){
+  var key=c1+"_"+c2;
+  if(!stripeTexCache[key]){
+    var tex=canvasTex(256,128,function(g,w,h){
+      for(var i=0;i<8;i++){g.fillStyle=i%2?c1:c2;g.fillRect(i*w/8,0,w/8,h);}
+    },3,1);
+    stripeTexCache[key]=new THREE.MeshStandardMaterial({map:tex,roughness:0.9});
+  }
+  return stripeTexCache[key];
+}
+function instBoxes(parent,list){
+  if(!list.length)return null;
+  var m=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({roughness:0.88}),list.length);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  list.forEach(function(it,i){
+    e.set(it.rx||0,it.ry||0,it.rz||0);q.setFromEuler(e);
+    mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
+      new THREE.Vector3(it.sx,it.sy,it.sz));
+    m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
+  });
+  m.castShadow=true;parent.add(m);return m;
+}
+function instSpheres(parent,list){
+  if(!list.length)return null;
+  var m=new THREE.InstancedMesh(new THREE.SphereGeometry(0.5,10,8),
+    new THREE.MeshStandardMaterial({roughness:0.85}),list.length);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
+  list.forEach(function(it,i){
+    mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
+      new THREE.Vector3(it.sx,it.sy,it.sz));
+    m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
+  });
+  m.castShadow=true;parent.add(m);return m;
+}
+function chairAt(parent,x,z,heading,color,seatSub){
+  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=heading;parent.add(g);
+  box(0.48,0.07,0.46,mat(color,0.85),0,0.46,0,g);
+  box(0.48,0.52,0.07,mat(color,0.85),0,0.78,-0.24,g);
+  [[-0.19,-0.18],[0.19,-0.18],[-0.19,0.18],[0.19,0.18]].forEach(function(lp){
+    box(0.06,0.46,0.06,mat(0x3c454d,0.5,0.5),lp[0],0.23,lp[1],g);
+  });
+  if(seatSub)seatSpots.push({x:x,z:z,heading:heading,hipsY:0.52,
+    recline:0.06,sub:seatSub});
+  return g;
+}
+function tableSet(parent,x,z,umbColor,seatSub,chairColor){
+  var top=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,0.07,14),
+    mat(0xf4f6f8,0.7));
+  top.position.set(x,0.74,z);top.castShadow=true;parent.add(top);
+  var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,0.72,8),
+    mat(0x3c454d,0.5,0.5));
+  leg.position.set(x,0.37,z);parent.add(leg);
+  circleColliders.push({x:x,z:z,r:0.66});
+  if(umbColor){
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.5,7),
+      mat(0x8a6d4a,0.9));
+    pole.position.set(x,1.55,z);parent.add(pole);
+    var umb=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.58,10),
+      mat(umbColor,0.88));
+    umb.position.set(x,2.72,z);umb.castShadow=true;parent.add(umb);
+  }
+  chairAt(parent,x,z-1.02,0,chairColor||0x2a9d8f,seatSub);
+  chairAt(parent,x,z+1.02,Math.PI,chairColor||0x2a9d8f,seatSub);
+  chairAt(parent,x-1.02,z,Math.PI/2,chairColor||0x2a9d8f,seatSub);
+  chairAt(parent,x+1.02,z,-Math.PI/2,chairColor||0x2a9d8f,seatSub);
+}
+/* loja aberta p/ o calçadão: frente norte aberta, entra a pé,
+   balcão, prateleiras no fundo e letreiro — identidade por cor */
+function shopShell(pl,cx,cz,w,d,wall,sign,bg,fg,awning){
+  var g=pl.g;
+  var floor=box(w,0.14,d,mat(0xd8cfb8,0.95),cx,0.07,cz,g,false);
+  floor.receiveShadow=true;
+  box(w,3.4,0.35,mat(wall,0.92),cx,1.7,cz+d/2,g);                 /* fundo */
+  box(0.35,3.4,d,mat(wall,0.92),cx-w/2,1.7,cz,g);                 /* laterais */
+  box(0.35,3.4,d,mat(wall,0.92),cx+w/2,1.7,cz,g);
+  addBoxCollider(cx,cz+d/2,w,0.7);
+  addBoxCollider(cx-w/2,cz,0.7,d);
+  addBoxCollider(cx+w/2,cz,0.7,d);
+  /* pilares da frente + viga do letreiro, entrada livre no meio */
+  [-w/2+0.3,-w/6,w/6,w/2-0.3].forEach(function(off){
+    box(0.32,3.3,0.32,mat(wall,0.9),cx+off,1.65,cz-d/2,g);
+    circleColliders.push({x:cx+off,z:cz-d/2,r:0.34});
+  });
+  box(w,0.85,0.4,mat(wall,0.92),cx,3.55,cz-d/2,g);
+  signBoard(sign,bg,fg,Math.min(w-1.5,11),cx,3.55,cz-d/2-0.28,g,Math.PI);
+  var roof=box(w+1.2,0.18,d+1.6,mat(0xa34a32,0.95),cx,4.18,cz,g);
+  roof.rotation.x=0.07;
+  var awn=box(w-0.6,0.1,2.4,stripeMat(awning[0],awning[1]),cx,2.95,cz-d/2-1.05,g);
+  awn.rotation.x=-0.34;
+}
+function shelfUnit(parent,x,z,rotY,colors,seed){
+  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;parent.add(g);
+  box(3.6,2.1,0.5,mat(0xe8e2d2,0.9),0,1.05,0.18,g);
+  var items=[],rnd=seededRnd(seed);
+  for(var row=0;row<4;row++)for(var i=0;i<11;i++){
+    if(rnd()<0.14)continue;
+    items.push({x:-1.55+i*0.31,y:0.42+row*0.48,z:-0.12,
+      sx:0.22,sy:0.34+rnd()*0.12,sz:0.24,
+      c:colors[Math.floor(rnd()*colors.length)]});
+  }
+  instBoxes(g,items);
+  return g;
+}
+function counterUnit(pl,x,z,w,color){
+  box(w,1.08,0.85,mat(color,0.85),x,0.54,z,pl.g);
+  box(w+0.25,0.09,1.05,mat(0xf2ead8,0.7),x,1.12,z,pl.g);
+  addBoxCollider(x,z,w,1.0);
+}
+function buildMercadinho(){
+  var cx=-2,cz=22.5,pl=placeGroup("Mercadinho do Porto",cx,cz);
+  shopShell(pl,cx,cz,15,7.5,0xf2e3b3,"MERCADINHO DO PORTO","#14532d","#ffffff",
+    ["#1d9e57","#f4f6f8"]);
+  shelfUnit(pl.detail,cx-4.6,cz+2.9,0,[0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8],11);
+  shelfUnit(pl.detail,cx-0.6,cz+2.9,0,[0xffb703,0xe76f51,0x2ec4b6,0xf4f6f8,0x7b2d8b],23);
+  shelfUnit(pl.detail,cx-6.9,cz+0.4,Math.PI/2,[0x457b9d,0xe63946,0xffb703,0x2a9d8f],37);
+  /* geladeira de bebidas com vidro */
+  box(2.2,2.3,0.9,mat(0xdfe8ec,0.5,0.3),cx+5.9,1.15,cz+2.8,pl.g);
+  var glass=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.9,0.08),
+    new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.15,
+      metalness:0.2,transparent:true,opacity:0.45}));
+  glass.position.set(cx+5.9,1.25,cz+2.32);pl.g.add(glass);
+  var drinks=[];
+  for(var i=0;i<18;i++)drinks.push({x:cx+5.15+(i%6)*0.3,y:0.65+Math.floor(i/6)*0.55,
+    z:cz+2.45,sx:0.2,sy:0.42,sz:0.2,
+    c:[0xe63946,0xffb703,0x2a9d8f,0x457b9d][i%4]});
+  instBoxes(pl.detail,drinks);
+  counterUnit(pl,cx+2.6,cz+0.9,5.2,0x14532d);
+  /* caixas de fruta na entrada */
+  var fruits=[];
+  [[cx-5.6,cz-3.1],[cx-4.2,cz-3.1]].forEach(function(cr,ci){
+    box(1.25,0.55,0.95,mat(0x8a6d4a,0.95),cr[0],0.28,cr[1],pl.g);
+    circleColliders.push({x:cr[0],z:cr[1],r:0.72});
+    for(var f=0;f<8;f++)fruits.push({x:cr[0]-0.42+(f%4)*0.28,y:0.66,
+      z:cr[1]-0.2+Math.floor(f/4)*0.4,sx:0.26,sy:0.26,sz:0.26,
+      c:ci?[0xffb703,0xe76f51][f%2]:[0xe63946,0x2a9d8f][f%2]});
+  });
+  instSpheres(pl.detail,fruits);
+  tableSet(pl.g,cx+6.2,cz-4.6,0x1d9e57,"na mesa do mercadinho",0x14532d);
+}
+function buildPadaria(){
+  var cx=314,cz=22.5,pl=placeGroup("Padaria da Ondina",cx,cz);
+  shopShell(pl,cx,cz,14,7.5,0xf6d9b8,"PADARIA DA ONDINA","#9a4a1f","#ffe8c9",
+    ["#e76f51","#fff3e0"]);
+  /* vitrine de pães e salgados */
+  counterUnit(pl,cx+2.4,cz+0.9,5.4,0x9a4a1f);
+  var vitrine=new THREE.Mesh(new THREE.BoxGeometry(4.6,0.72,0.8),
+    new THREE.MeshStandardMaterial({color:0xcfe9ef,roughness:0.12,
+      transparent:true,opacity:0.38}));
+  vitrine.position.set(cx+2.4,1.52,cz+0.9);pl.g.add(vitrine);
+  var breads=[];
+  for(var i=0;i<26;i++)breads.push({x:cx+0.45+(i%9)*0.48,
+    y:1.32+Math.floor(i/9)*0.3,z:cz+0.9,sx:0.42,sy:0.24,sz:0.3,
+    c:[0xe8a34c,0xd98a35,0xf2c078,0xc96f24][i%4]});
+  instSpheres(pl.detail,breads);
+  /* forno no fundo, com boca acesa de onde sai o pão */
+  box(3.4,2.5,1.1,mat(0x8b8f94,0.6,0.4),cx-4.4,1.25,cz+2.9,pl.g);
+  var ovenMouth=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.95,0.1),
+    new THREE.MeshStandardMaterial({color:0x2a1a0c,emissive:0xff7b24,
+      emissiveIntensity:1.15}));
+  ovenMouth.position.set(cx-4.4,1.15,cz+2.32);pl.detail.add(ovenMouth);
+  shelfUnit(pl.detail,cx+0.4,cz+3.0,0,[0xf2c078,0xe8a34c,0xfff3e0,0xd98a35],41);
+  /* mesinhas do café da manhã na frente */
+  tableSet(pl.g,cx-4.8,cz-5.2,0xe76f51,"na mesa da padaria",0x9a4a1f);
+  tableSet(pl.g,cx+5.4,cz-5.2,null,"na mesa da padaria",0x9a4a1f);
+  signBoard("PÃO QUENTINHO","#ffb703","#5b2a10",4.6,cx-4.4,2.9,cz-3.95,pl.g,Math.PI);
+}
+function buildBarzinho(cx,cz,name,sign,bg,accent,seatSub){
+  var pl=placeGroup(name,cx,cz);
+  var deck=box(17,0.16,9,mat(0xb08954,0.95),cx,0.08,cz,pl.g,false);
+  deck.receiveShadow=true;
+  /* balcão do bar no fundo + prateleira de garrafas */
+  counterUnit(pl,cx-3.4,cz+3.1,7.5,accent);
+  box(7.5,2.6,0.35,mat(0x5b3a22,0.95),cx-3.4,1.3,cz+4.35,pl.g);
+  addBoxCollider(cx-3.4,cz+4.35,7.5,0.6);
+  var bottles=[];
+  for(var i=0;i<30;i++)bottles.push({x:cx-6.7+(i%15)*0.46,
+    y:1.75+Math.floor(i/15)*0.72,z:cz+4.05,sx:0.17,sy:0.52,sz:0.17,
+    c:[0x1d9e57,0xffb703,0xe63946,0x457b9d,0xf4f6f8][i%5]});
+  instBoxes(pl.detail,bottles);
+  /* pergolado com sombra sobre as mesas */
+  [[-8,-4.2],[8,-4.2],[-8,4.2],[8,4.2]].forEach(function(p){
+    box(0.3,3.4,0.3,mat(0x6e4f2e,0.95),cx+p[0],1.7,cz+p[1],pl.g);
+    circleColliders.push({x:cx+p[0],z:cz+p[1],r:0.36});
+  });
+  for(var s=0;s<9;s++)
+    box(17.4,0.09,0.42,mat(0x8a6d4a,0.95),cx,3.48,cz-4.2+s*1.05,pl.g);
+  signBoard(sign,bg,"#ffffff",9.5,cx,3.35,cz-4.55,pl.g,Math.PI);
+  tableSet(pl.g,cx-4.6,cz-1.6,accent,seatSub,accent);
+  tableSet(pl.g,cx+0.6,cz-1.9,null,seatSub,accent);
+  tableSet(pl.g,cx+5.6,cz-1.4,accent,seatSub,accent);
+  tableSet(pl.g,cx+3.4,cz+2.2,null,seatSub,accent);
+  /* banquinhos do balcão */
+  [-5.6,-3.4,-1.2].forEach(function(off){
+    var stool=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.1,12),
+      mat(accent,0.85));
+    stool.position.set(cx+off,0.72,cz+1.9);stool.castShadow=true;pl.g.add(stool);
+    var sleg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.7,8),
+      mat(0x3c454d,0.5,0.5));
+    sleg.position.set(cx+off,0.36,cz+1.9);pl.g.add(sleg);
+    seatSpots.push({x:cx+off,z:cz+1.9,heading:0,hipsY:0.78,recline:0.02,
+      sub:"no balcão do barzinho"});
+  });
+  return pl;
+}
+function buildFeirinha(){
+  var cx=398,cz=23,pl=placeGroup("Feirinha do Rio Vermelho",cx,cz);
+  var floor=box(25,0.12,8.5,mat(0xd8cfb8,0.95),cx,0.06,cz,pl.g,false);
+  floor.receiveShadow=true;
+  signBoard("FEIRINHA DO RIO VERMELHO","#7a3b12","#ffd166",11,cx,4.0,cz-4.6,pl.g,Math.PI);
+  [-11,11].forEach(function(off){
+    box(0.28,4.15,0.28,mat(0x6e4f2e,0.95),cx+off,2.07,cz-4.6,pl.g);
+    circleColliders.push({x:cx+off,z:cz-4.6,r:0.34});
+  });
+  var stalls=[
+    {off:-8.4,sign:"FRUTAS",awning:["#e63946","#ffffff"],
+     colors:[0xe63946,0xffb703,0x2a9d8f,0xe76f51]},
+    {off:-2.8,sign:"TEMPERO",awning:["#ffb703","#7a3b12"],
+     colors:[0xd7263d,0xe76f51,0xffb703,0x9a4a1f]},
+    {off:2.8,sign:"FLORES",awning:["#ef476f","#ffffff"],
+     colors:[0xef476f,0xffb703,0x9b5de5,0xf4f6f8]},
+    {off:8.4,sign:"COCO · MILHO",awning:["#1d9e57","#ffffff"],
+     colors:[0x2a9d8f,0x6e7d2e,0xffb703,0xf2c078]}
+  ];
+  stalls.forEach(function(st,si){
+    var sx=cx+st.off;
+    box(4.9,1.02,1.7,mat(0x8a6d4a,0.95),sx,0.51,cz+1.2,pl.g);
+    addBoxCollider(sx,cz+1.2,4.9,1.9);
+    [[-2.3,0.2],[2.3,0.2],[-2.3,2.6],[2.3,2.6]].forEach(function(p){
+      box(0.16,2.7,0.16,mat(0x6e4f2e,0.95),sx+p[0],1.35,cz+p[1],pl.g);
     });
-  }
-  updateTraffic(dt,t);
-  if(S.playing)updatePolice(dt,t);
-  if(dialog.open&&dialog.npc){
-    var dd=Math.hypot(S.pos.x-dialog.npc.x,S.pos.z-dialog.npc.z);
-    if(dd>8||S.mode!=="foot")closeDialog();
-  }
+    var awn=box(5.5,0.09,3.4,stripeMat(st.awning[0],st.awning[1]),
+      sx,2.82,cz+1.25,pl.g);
+    awn.rotation.x=-0.3;
+    signBoard(st.sign,"#f4f6f8","#5b2a10",3.4,sx,2.28,cz-0.28,pl.g,Math.PI);
+    var goods=[],rnd=seededRnd(60+si*7);
+    for(var i=0;i<34;i++)goods.push({x:sx-2.05+(i%9)*0.5,
+      y:1.26+Math.floor(i/9)*0.17,z:cz+0.75+((i*7)%3)*0.42,
+      sx:0.4,sy:0.34,sz:0.4,
+      c:st.colors[Math.floor(rnd()*st.colors.length)]});
+    instSpheres(pl.detail,goods);
+    /* caixas empilhadas do lado da banca */
+    box(1.1,0.5,0.85,mat(0xb08954,0.95),sx+3.0,0.25,cz+2.3,pl.g);
+    box(1.1,0.5,0.85,mat(0x8a6d4a,0.95),sx+3.0,0.76,cz+2.3,pl.g);
+  });
+}
+function buildAcademia(){
+  var cx=72,cz=21.5,pl=placeGroup("Academia de rua da Barra",cx,cz);
+  var floor=box(17,0.13,9.5,mat(0x33555e,0.98),cx,0.065,cz,pl.g,false);
+  floor.receiveShadow=true;
+  signBoard("ACADEMIA DE RUA","#17303c","#ffb703",7.5,cx,3.75,cz-4.9,pl.g,Math.PI);
+  [-6,6].forEach(function(off){
+    box(0.24,3.9,0.24,mat(0x3c454d,0.55,0.5),cx+off,1.95,cz-4.9,pl.g);
+    circleColliders.push({x:cx+off,z:cz-4.9,r:0.32});
+  });
+  var steel=mat(0x9aa5ad,0.4,0.7),dark=mat(0x22262b,0.7,0.3);
+  /* barra fixa */
+  [-1.5,1.5].forEach(function(off){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,2.7,9),steel);
+    post.position.set(cx-5+off,1.35,cz);post.castShadow=true;pl.g.add(post);
+    circleColliders.push({x:cx-5+off,z:cz,r:0.3});
+  });
+  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,3.3,9),steel);
+  bar.rotation.z=Math.PI/2;bar.position.set(cx-5,2.68,cz);pl.g.add(bar);
+  /* banco de supino com barra e anilhas */
+  box(0.55,0.16,2.1,mat(0xd7263d,0.85),cx+2,0.62,cz+1,pl.g);
+  box(0.45,0.55,0.4,dark,cx+2,0.28,cz+0.25,pl.g);
+  box(0.45,0.55,0.4,dark,cx+2,0.28,cz+1.75,pl.g);
+  addBoxCollider(cx+2,cz+1,1.1,2.3);
+  [-0.85,0.85].forEach(function(off){
+    box(0.12,1.25,0.12,steel,cx+2+off,0.62,cz+0.35,pl.g);
+  });
+  var benchBar=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.3,9),steel);
+  benchBar.rotation.z=Math.PI/2;benchBar.position.set(cx+2,1.28,cz+0.35);pl.g.add(benchBar);
+  [-1.02,1.02].forEach(function(off){
+    var plate=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.13,18),dark);
+    plate.rotation.z=Math.PI/2;plate.position.set(cx+2+off,1.28,cz+0.35);
+    plate.castShadow=true;pl.g.add(plate);
+  });
+  /* paralelas */
+  [-0.42,0.42].forEach(function(off){
+    var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,2.6,9),steel);
+    rail.rotation.x=Math.PI/2;rail.position.set(cx+5.6+off,1.18,cz-1.6);pl.g.add(rail);
+    [-1.15,1.15].forEach(function(zo){
+      var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.18,8),steel);
+      leg.position.set(cx+5.6+off,0.59,cz-1.6+zo);pl.g.add(leg);
+    });
+  });
+  circleColliders.push({x:cx+5.6,z:cz-1.6,r:0.85});
+  /* tapetes de alongamento + halteres */
+  [[cx-2.6,cz+2.8,0x2a9d8f],[cx+5.8,cz+2.9,0xe76f51]].forEach(function(m){
+    box(1.9,0.06,0.85,mat(m[2],0.95),m[0],0.16,m[1],pl.detail,false);
+  });
+  var dumbbells=[];
+  for(var i=0;i<8;i++)dumbbells.push({x:cx-0.6+i*0.42,y:0.24,z:cz-3.4,
+    sx:0.3,sy:0.26,sz:0.26,c:i%2?0x22262b:0xd7263d});
+  instBoxes(pl.detail,dumbbells);
+  /* banco p/ sentar e descansar entre as séries */
+  box(2.6,0.14,0.7,mat(0x8a6d4a,0.95),cx-6.4,0.55,cz+3.4,pl.g);
+  box(2.6,0.5,0.12,mat(0x8a6d4a,0.95),cx-6.4,0.9,cz+3.75,pl.g);
+  circleColliders.push({x:cx-6.4,z:cz+3.4,r:0.9});
+  seatSpots.push({x:cx-7.05,z:cz+3.32,heading:Math.PI,hipsY:0.6,recline:0.08,
+    sub:"no banco da academia"});
+  seatSpots.push({x:cx-5.75,z:cz+3.32,heading:Math.PI,hipsY:0.6,recline:0.08,
+    sub:"no banco da academia"});
+}
+function buildDomino(cx,cz,name,umbColor){
+  var pl=placeGroup(name,cx,cz);
+  var top=box(1.7,0.09,1.7,mat(0xf2ead8,0.85),cx,0.76,cz,pl.g);
+  top.castShadow=true;
+  box(0.16,0.72,0.16,mat(0x3c454d,0.5,0.5),cx,0.36,cz,pl.g);
+  circleColliders.push({x:cx,z:cz,r:0.95});
+  /* pedras de dominó sobre a mesa */
+  var tiles=[],rnd=seededRnd(Math.round(cx));
+  for(var i=0;i<16;i++)tiles.push({x:cx-0.55+rnd()*1.1,y:0.83,
+    z:cz-0.55+rnd()*1.1,sx:0.2,sy:0.035,sz:0.1,ry:rnd()*3,
+    c:i%5?0xffffff:0x22262b});
+  instBoxes(pl.detail,tiles);
+  var umb=new THREE.Mesh(new THREE.ConeGeometry(2.3,0.66,10),mat(umbColor,0.9));
+  umb.position.set(cx,2.85,cz);umb.castShadow=true;pl.g.add(umb);
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2,7),
+    mat(0x8a6d4a,0.9));
+  pole.position.set(cx,1.85,cz);pl.g.add(pole);
+  chairAt(pl.g,cx,cz-1.25,0,0x457b9d,"na mesa de dominó");
+  chairAt(pl.g,cx,cz+1.25,Math.PI,0x457b9d,"na mesa de dominó");
+  chairAt(pl.g,cx-1.25,cz,Math.PI/2,0x457b9d,"na mesa de dominó");
+  chairAt(pl.g,cx+1.25,cz,-Math.PI/2,0x457b9d,"na mesa de dominó");
+  return pl;
+}
+function buildBaianaStand(x,z,name){
+  var pl=placeGroup(name,x,z);
+  box(2.6,0.95,1.3,mat(0xffffff,0.92),x,0.48,z,pl.g);
+  box(2.85,0.1,1.55,mat(0xf2ead8,0.9),x,1.0,z,pl.g);
+  addBoxCollider(x,z,2.7,1.45);
+  /* tacho do acarajé com bolinhos dourados no azeite */
+  var pan=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.5,0.3,16),
+    mat(0x2c2c30,0.45,0.6));
+  pan.position.set(x-0.55,1.2,z);pan.castShadow=true;pl.g.add(pan);
+  var balls=[];
+  for(var i=0;i<9;i++)balls.push({x:x-0.55+Math.cos(i*2.4)*0.34,y:1.38,
+    z:z+Math.sin(i*2.4)*0.34,sx:0.24,sy:0.2,sz:0.24,c:0xd97c26});
+  instSpheres(pl.detail,balls);
+  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.34,0.55,14),
+    mat(0xb9bcbe,0.35,0.7));
+  pot.position.set(x+0.72,1.32,z+0.1);pot.castShadow=true;pl.g.add(pot);
+  var umb=new THREE.Mesh(new THREE.ConeGeometry(2.05,0.6,10),mat(0xffffff,0.9));
+  umb.position.set(x,2.8,z+0.5);umb.castShadow=true;pl.g.add(umb);
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.4,7),
+    mat(0x8a6d4a,0.9));
+  pole.position.set(x,1.7,z+0.5);pl.g.add(pole);
+  signBoard("ACARAJÉ DA BAIANA","#ffffff","#9a4a1f",3.4,x,0.58,z-0.82,pl.g,Math.PI);
+  chairAt(pl.g,x-2.1,z-0.9,Math.PI/2,0xe76f51,"do lado da baiana");
+  chairAt(pl.g,x+2.1,z-0.9,-Math.PI/2,0xe76f51,"do lado da baiana");
+  return pl;
+}
+function buildBusShelter(stop){
+  var x=stop.shelterX,z=stop.shelterZ;
+  var pl=placeGroup("Ponto de ônibus · "+stop.name,x,z);
+  var face=stop.dir>0?1:-1; /* abertura virada p/ a avenida */
+  box(7.6,0.16,2.3,mat(0x33555e,0.8),x,2.68,z,pl.g);
+  [-3.5,3.5].forEach(function(off){
+    box(0.18,2.68,0.18,mat(0x555c63,0.6,0.4),x+off,1.34,z-face*0.9,pl.g);
+    circleColliders.push({x:x+off,z:z-face*0.9,r:0.3});
+  });
+  box(6.9,0.12,0.7,mat(0x8a6d4a,0.95),x,0.62,z-face*0.55,pl.g);
+  [-2.1,0,2.1].forEach(function(off){
+    seatSpots.push({x:x+off,z:z-face*0.55,heading:face>0?Math.PI:0,
+      hipsY:0.66,recline:0.05,sub:"no banco do ônibus"});
+  });
+  signBoard("ÔNIBUS · "+stop.name.toUpperCase(),"#ffb703","#17303c",4.4,
+    x,2.42,z-face*1.05,pl.g,face>0?Math.PI:0);
+  signBoard(stop.dir>0?"→ ONDINA · RIO VERMELHO":"← BARRA · FAROL",
+    "#14532d","#ffffff",5.6,x,1.42,z-face*0.95,pl.detail,face>0?0:Math.PI);
+  return pl;
+}
+function buildLivingPlaces(){
+  buildMercadinho();
+  buildAcademia();
+  buildDomino(-149,20.5,"Praça do Farol · dominó",0x2a9d8f);
+  buildBaianaStand(-131,21.5,"Baiana do Porto da Barra");
+  buildBarzinho(278,22,"Barzinho da Ondina","BARZINHO DA ONDINA","#0e6f8e",
+    0x0e6f8e,"na mesa do barzinho da Ondina");
+  buildPadaria();
+  buildBaianaStand(366,20.5,"Baiana do Rio Vermelho");
+  buildFeirinha();
+  buildBarzinho(434,22,"Bar do Rio Vermelho","BAR DO RIO VERMELHO","#5b2a86",
+    0x5b2a86,"na mesa do bar do Rio Vermelho");
+  buildDomino(456,20.5,"Praça do dominó · Rio Vermelho",0xe76f51);
+  BUS_STOPS.forEach(function(stop,i){
+    if(i===5)return; /* ponto da Barra sentido oeste já existe */
+    buildBusShelter(stop);
+  });
+  buildLivingBus();
+  buildLivingMoto();
 }
 
-/* ============ som: cada veículo tem sua voz + ambiente da Barra ============
-   Hatch agudo e esperto, sedã grave e macio, SUV pesado, moto gritando
-   alto, patinete elétrico com assobio de motor elétrico. Ambiente:
-   mar lambendo a areia perto da praia, rua/trânsito perto da avenida,
-   sirene da polícia quando ela está atrás. Tudo sintetizado, sem arquivo. */
-var AC=null,engOsc=null,engOsc2=null,engGain=null,engGain2=null,engFilter=null,skidGain=null;
-var seaGain=null,streetGain=null,sirenOsc=null,sirenGain=null,lastEngProfile="";
-var ENG_PROFILES={
-  hatch:{type:"sawtooth",type2:"square",base:58,range:235,sub:0.42,filter:520,vol:1},
-  sedan:{type:"triangle",type2:"sawtooth",base:46,range:185,sub:0.6,filter:420,vol:0.95},
-  suv:{type:"square",type2:"sawtooth",base:40,range:165,sub:0.75,filter:360,vol:1.1},
-  moto:{type:"sawtooth",type2:"square",base:82,range:330,sub:0.3,filter:900,vol:0.9},
-  scooter:{type:"sine",type2:"triangle",base:300,range:520,sub:0.12,filter:2400,vol:0.5},
-  jet:{type:"sawtooth",type2:"square",base:96,range:390,sub:0.22,filter:1150,vol:0.85},
-  lancha:{type:"triangle",type2:"sawtooth",base:52,range:215,sub:0.55,filter:620,vol:0.95}
-};
-function initAudio(){
-  if(AC||!cfg.sound)return;
-  try{
-    AC=new (window.AudioContext||window.webkitAudioContext)();
-    engFilter=AC.createBiquadFilter();engFilter.type="lowpass";engFilter.frequency.value=520;
-    engGain=AC.createGain();engGain.gain.value=0;
-    engOsc=AC.createOscillator();engOsc.type="sawtooth";engOsc.frequency.value=62;
-    engOsc2=AC.createOscillator();engOsc2.type="square";engOsc2.frequency.value=31;
-    engGain2=AC.createGain();engGain2.gain.value=0.5;
-    engOsc.connect(engFilter);engOsc2.connect(engGain2);engGain2.connect(engFilter);
-    engFilter.connect(engGain);engGain.connect(AC.destination);
-    engOsc.start();engOsc2.start();
-    var len=AC.sampleRate*1.6,buf=AC.createBuffer(1,len,AC.sampleRate);
-    var d=buf.getChannelData(0),last=0;
-    for(var i=0;i<len;i++){var w=Math.random()*2-1;last=(last+0.03*w)/1.03;d[i]=last*3.2;}
-    function noiseLoop(filterType,freq,q){
-      var src=AC.createBufferSource();src.buffer=buf;src.loop=true;
-      var flt=AC.createBiquadFilter();flt.type=filterType;flt.frequency.value=freq;flt.Q.value=q;
-      var g=AC.createGain();g.gain.value=0;
-      src.connect(flt);flt.connect(g);g.connect(AC.destination);src.start();
-      return g;
-    }
-    skidGain=noiseLoop("bandpass",950,1.1);
-    seaGain=noiseLoop("lowpass",520,0.4);       /* mar calmo lambendo a areia */
-    streetGain=noiseLoop("bandpass",340,0.5);   /* rua e trânsito ao fundo */
-    sirenOsc=AC.createOscillator();sirenOsc.type="triangle";sirenOsc.frequency.value=760;
-    sirenGain=AC.createGain();sirenGain.gain.value=0;
-    sirenOsc.connect(sirenGain);sirenGain.connect(AC.destination);
-    sirenOsc.start();
-  }catch(e){AC=null;}
-}
-function updateAudio(){
-  if(!AC)return;
-  if(AC.state==="suspended")AC.resume();
-  var t=AC.currentTime;
-  var profileName=S.mode==="car"?CARS[cfg.car].id:
-    S.mode==="passenger"?CARS[S.passengerCarSpec||0].id:S.mode;
-  var prof=ENG_PROFILES[profileName]||ENG_PROFILES.hatch;
-  if(profileName!==lastEngProfile){
-    lastEngProfile=profileName;
-    engOsc.type=prof.type;engOsc2.type=prof.type2;
-    engGain2.gain.setTargetAtTime(prof.sub,t,0.05);
-  }
-  var rpmEff=S.mode==="scooter"?clamp(S.speedKmh/27,0,1):S.rpm;
-  var f=prof.base+rpmEff*prof.range+(S.throttle?prof.range*0.06:0);
-  engOsc.frequency.setTargetAtTime(f,t,0.05);
-  engOsc2.frequency.setTargetAtTime(f*0.5+2,t,0.05);
-  engFilter.frequency.setTargetAtTime(prof.filter+rpmEff*1500+(S.throttle?500:0),t,0.08);
-  var engVol=cfg.sound&&S.playing&&!S.paused&&S.mode!=="foot"
-    ?(0.032+S.throttle*0.048+rpmEff*0.02)*prof.vol:0;
-  if(S.mode==="scooter"&&S.speedKmh<1&&!S.throttle)engVol*=0.25; /* elétrico quase mudo parado */
-  engGain.gain.setTargetAtTime(engVol,t,0.09);
-  var wakeVol=(S.mode==="jet"||S.mode==="lancha")&&cfg.sound?
-    clamp(S.speedKmh/85,0,1)*0.09:0;
-  skidGain.gain.setTargetAtTime(cfg.sound?Math.max(S.drift*0.11,wakeVol):0,t,0.06);
-  /* ambiente: mar perto da praia, rua perto da avenida */
-  var now=performance.now()/1000;
-  var beachNear=clamp((S.pos.z-4)/42,0,1);
-  var seaVol=cfg.sound&&S.started&&!S.paused
-    ?beachNear*(0.028+0.02*Math.max(0,Math.sin(now*0.85))):0;
-  seaGain.gain.setTargetAtTime(seaVol,t,0.25);
-  var roadNear=clamp(1-Math.abs(S.pos.z-2)/46,0,1);
-  var trafficNear=0;
-  trafficCars.forEach(function(c){
-    if(c.active&&c.speed>2){
-      var dd=Math.hypot(S.pos.x-c.x,S.pos.z-c.z);
-      if(dd<42)trafficNear=Math.max(trafficNear,1-dd/42);
-    }
+/* ---- ônibus da orla: mão direita, para nos pontos, porta abre ---- */
+function busSideTex(){
+  return canvasTex(1024,256,function(g,w,h){
+    g.fillStyle="#f4f6f8";g.fillRect(0,0,w,h);
+    g.fillStyle="#0e6f8e";g.fillRect(0,h*0.62,w,h*0.38);
+    g.fillStyle="#ffb703";g.fillRect(0,h*0.56,w,h*0.07);
+    g.fillStyle="#17303c";g.font="800 44px Arial";g.textAlign="center";
+    g.fillText("ÔNIBUS DA ORLA",w/2,h*0.82);
+    g.font="700 30px Arial";g.fillStyle="#ffffff";
+    g.fillText("BARRA · ONDINA · RIO VERMELHO",w/2,h*0.95);
   });
-  streetGain.gain.setTargetAtTime(
-    cfg.sound&&S.started&&!S.paused?(roadNear*0.012+trafficNear*0.03):0,t,0.3);
-  /* Sirene só na perseguição de verdade: estrela ativa E viatura
-     no mundo, volume pela distância real dela, zerando quando ela
-     some de vista (despiste) — sem perseguição, silêncio total,
-     nada de sirene fantasma tocando direto. */
-  var sirenDist=999;
-  if(wanted.stars>0)policeCars.forEach(function(p){
-    sirenDist=Math.min(sirenDist,Math.hypot(S.pos.x-p.x,S.pos.z-p.z));
+}
+function buildLivingBus(){
+  var g=new THREE.Group();scene.add(g);
+  var white=mat(0xf4f6f8,0.55,0.08),blue=mat(0x0e6f8e,0.6,0.05);
+  var body=box(2.55,1.55,11,white,0,1.28,0,g);          /* parte baixa */
+  box(2.55,0.5,11,blue,0,0.72,0,g);                     /* faixa azul */
+  box(2.45,0.34,10.7,white,0,3.02,0,g);                 /* teto */
+  /* faixa de janelas translúcida: dá p/ ver bancos e passageiros */
+  var glassMat=new THREE.MeshStandardMaterial({color:0x1a3442,roughness:0.12,
+    metalness:0.35,transparent:true,opacity:0.52});
+  [-1,1].forEach(function(s){
+    var win=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.95,10.2),glassMat);
+    win.position.set(s*1.26,2.42,-0.2);g.add(win);
+    var side=new THREE.Mesh(new THREE.PlaneGeometry(10.6,1.5),
+      new THREE.MeshStandardMaterial({map:busSideTex(),roughness:0.6}));
+    side.position.set(s*1.29,1.28,0);side.rotation.y=s>0?Math.PI/2:-Math.PI/2;
+    g.add(side);
+    for(var p=0;p<7;p++)
+      box(0.09,1.0,0.14,white,s*1.27,2.42,-4.6+p*1.55,g,false);
   });
-  if(wanted.stars>0&&policeCars.length&&cfg.sound&&S.started&&!S.paused){
-    sirenOsc.frequency.setTargetAtTime(Math.sin(now*7)>0?940:700,t,0.03);
-    sirenGain.gain.setTargetAtTime(
-      clamp(0.075*(1-sirenDist/90),0,0.075),t,0.12);
-  }else sirenGain.gain.setTargetAtTime(0,t,0.12);
+  /* frente: para-brisa, letreiro de destino, faróis */
+  var shield=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.05,0.08),glassMat);
+  shield.position.set(0,2.42,5.52);g.add(shield);
+  var dest=new THREE.Mesh(new THREE.BoxGeometry(2.15,0.42,0.1),
+    new THREE.MeshStandardMaterial({
+      map:signTex("ONDINA · RIO VERMELHO","#17303c","#ffd166"),roughness:0.6}));
+  dest.position.set(0,3.08,5.56);g.add(dest);
+  box(2.4,0.42,0.16,mat(0x22262b,0.7),0,0.42,5.52,g);
+  [-0.82,0.82].forEach(function(off){
+    var hl=new THREE.Mesh(new THREE.CylinderGeometry(0.21,0.21,0.1,14),
+      new THREE.MeshStandardMaterial({color:0xfff3cf,emissive:0xffdf94,
+        emissiveIntensity:0.9}));
+    hl.rotation.x=Math.PI/2;hl.position.set(off,1.02,5.56);g.add(hl);
+  });
+  box(0.72,0.24,0.06,mat(0xf4f6f8,0.5),0,0.78,5.6,g,false);
+  /* traseira com lanternas de freio */
+  var rearWin=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.9,0.08),glassMat);
+  rearWin.position.set(0,2.42,-5.52);g.add(rearWin);
+  var tailMat=new THREE.MeshStandardMaterial({color:0x7a1020,
+    emissive:0xd7263d,emissiveIntensity:0.7});
+  [-0.95,0.95].forEach(function(off){
+    box(0.34,0.62,0.08,tailMat,off,1.25,-5.56,g,false);
+  });
+  /* porta do lado direito (local -x), desliza p/ abrir */
+  var door=new THREE.Group();door.position.set(-1.3,0,3.55);g.add(door);
+  var doorPanel=box(0.07,2.25,1.25,mat(0xdfe8ec,0.5,0.15),0,1.55,0,door);
+  var doorGlass=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.95,1.05),glassMat);
+  doorGlass.position.set(-0.03,2.15,0);door.add(doorGlass);
+  box(0.5,0.14,1.15,mat(0x555c63,0.7),-0.32,0.32,3.55,g);   /* degrau */
+  /* interior: bancos, balaústres e motorista */
+  var seats=[];
+  for(var r=0;r<6;r++)[-0.68,0.68].forEach(function(off){
+    seats.push({x:off,y:0.95,z:2.2-r*1.35,sx:0.95,sy:0.85,sz:0.55,c:0x2456a6});
+  });
+  instBoxes(g,seats);
+  [-0.1,0.1].forEach(function(off){
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,2.1,7),
+      mat(0xffb703,0.5,0.4));
+    pole.position.set(off,1.75,3.4);g.add(pole);
+  });
+  var driver=buildPerson({skin:0x7d4e2d,top:0x457b9d,bottom:0x22262b,
+    bottomType:"pants",gender:"m",hair:0x1c1410,hairStyle:"short",
+    cap:0x17303c,shoes:0x22262b,scale:0.95});
+  driver.group.position.set(0.68,0.52,4.55);g.add(driver.group);
+  var wheel=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.045,8,20),
+    mat(0x22262b,0.7));
+  wheel.position.set(0.68,1.55,5.05);wheel.rotation.x=-0.5;g.add(wheel);
+  var wheels=[];
+  [[-1.18,3.7],[1.18,3.7],[-1.18,-3.7],[1.18,-3.7]].forEach(function(p){
+    var wg=new THREE.Group();wg.position.set(p[0],0.52,p[1]);g.add(wg);
+    var tyre=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,0.34,18),
+      mat(0x17191d,0.95));
+    tyre.rotation.z=Math.PI/2;tyre.castShadow=true;wg.add(tyre);
+    var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.37,12),
+      mat(0xb9bcbe,0.4,0.6));
+    hub.rotation.z=Math.PI/2;wg.add(hub);
+    wheels.push(wg);
+  });
+  livingBus={g:g,door:door,tailMat:tailMat,wheels:wheels,driver:driver,
+    x:-120,z:8.2,heading:Math.PI/2,speed:0,mode:"east",arc:0,
+    stopIdx:0,dwell:0,doorOpen:0,served:false,tx:-120,tz:8.2,th:Math.PI/2,
+    name:"Motorista do ônibus"};
+  g.position.set(livingBus.x,0,livingBus.z);
+  g.rotation.y=livingBus.heading;
 }
-function thud(impact){
-  if(!AC||!cfg.sound)return;
-  var t=AC.currentTime;
-  var o=AC.createOscillator(),g=AC.createGain();
-  o.type="sine";o.frequency.setValueAtTime(96,t);
-  o.frequency.exponentialRampToValueAtTime(38,t+0.18);
-  g.gain.setValueAtTime(clamp(impact*0.03,0.05,0.3),t);
-  g.gain.exponentialRampToValueAtTime(0.001,t+0.22);
-  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.25);
+function busDoorPos(){
+  var b=livingBus;
+  var rx=-Math.cos(b.heading),rz=Math.sin(b.heading); /* direita do ônibus */
+  var fx=Math.sin(b.heading),fz=Math.cos(b.heading);
+  return {x:b.x+rx*1.75+fx*3.55,z:b.z+rz*1.75+fz*3.55};
 }
-/* ============ câmera ============ */
-var camPos=new THREE.Vector3(-112,5.2,-5),camLook=new THREE.Vector3();
-var camHeading=S.heading; /* rumo que a câmera externa persegue, atrás do carro */
-var orbitA=0.6;
-/* Olhar livre: deslizar o dedo (ou arrastar o mouse) na área livre da
-   tela gira a câmera ao redor do personagem/veículo e sobe/desce o
-   ângulo, em qualquer modo — a pé, carro, moto, patinete, jet, lancha,
-   nadando e sentado. yaw é o desvio em relação ao rumo (sinal do jogo:
-   diminuir o rumo olha p/ direita, igual à direção), pitch positivo
-   olha p/ cima, com limite p/ nunca virar de cabeça p/ baixo nem
-   entrar no chão. Ao soltar, a vista fica uns segundos onde ele
-   deixou e, andando/dirigindo, volta suave p/ trás; parado ou
-   sentado, fica olhando p/ onde deixou. Dois toques na tela (ou o
-   botão CÂMERA com a vista desviada) recentralizam. Botão nunca vira
-   arrasto: o gesto só nasce no canvas e cada dedo tem seu pointerId,
-   então um dedo acelera/freia/anda e o outro olha, ao mesmo tempo. */
-var freeLook={yaw:0,pitch:0,dragId:null,lastX:0,lastY:0,pendX:0,pendY:0,
-  moved:0,downAt:0,downX:0,downY:0,holdUntil:0,
-  lastTapAt:0,lastTapX:0,lastTapY:0,recenter:false};
-var LOOK_SENS={suave:0.62,normal:1,rapida:1.45};
-var LOOK_PITCH_MIN=-0.6,LOOK_PITCH_MAX=0.7;
-function wrapAngle(a){
-  while(a>Math.PI)a-=Math.PI*2;
-  while(a<-Math.PI)a+=Math.PI*2;
-  return a;
+function busSeatPos(slot){
+  var b=livingBus;
+  var rx=-Math.cos(b.heading),rz=Math.sin(b.heading);
+  var fx=Math.sin(b.heading),fz=Math.cos(b.heading);
+  var local=slot===0?{r:-0.68,f:1.2}:{r:0.68,f:0.1};
+  return {x:b.x+rx*local.r+fx*local.f,z:b.z+rz*local.r+fz*local.f};
 }
-function freeLookOffset(){
-  return Math.hypot(wrapAngle(freeLook.yaw),freeLook.pitch);
-}
-function recenterFreeLook(smooth){
-  if(smooth&&freeLookOffset()>0.01){freeLook.recenter=true;freeLook.holdUntil=0;}
-  else{freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;}
-}
-function updateFreeLookReturn(dt){
-  if(!S.started||S.paused||freeLook.dragId!=null)return;
-  if(freeLookOffset()<0.0005){
-    freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;return;
+function busServeStop(stopIdx){
+  var stop=BUS_STOPS[stopIdx],door=busDoorPos();
+  /* desce um passageiro, sobe quem estava esperando */
+  if(busPassengers.length){
+    var out=busPassengers.shift();
+    out.state="alight";out.busStop=stopIdx;
+    out.x=door.x;out.z=door.z;
+    out.busTarget={x:stop.waitX,z:stop.waitZ};
+    showBubble(out,"Obrigado! Fico aqui em "+stop.name+".",2.8);
   }
-  var rate;
-  if(freeLook.recenter)rate=6.5;
-  else{
-    if(performance.now()<freeLook.holdUntil)return;
-    var moving=!S.seated&&(S.mode==="foot"
-      ?Math.abs(S.footSpeed)>0.55:S.speedKmh>7);
-    if(!moving)return; /* parado/sentado: fica olhando p/ onde deixou */
-    rate=(S.mode==="foot"?0.85:0.55)+clamp(S.speedKmh/80,0,1)*0.8;
+  var waiter=busWaiters[stopIdx];
+  if(waiter&&waiter.state==="waitBus"){
+    delete busWaiters[stopIdx];
+    waiter.state="board";waiter.busStop=stopIdx;
+    waiter.busTarget=door;
+    showBubble(waiter,"É esse! Vou pra "+(stop.dir>0?"Ondina e Rio Vermelho":"Barra")+".",2.8);
   }
-  /* volta suave, com teto de velocidade angular: sem tranco nem
-     rodopio quando a vista estava virada p/ trás */
-  var k=1-Math.exp(-dt*rate);
-  var maxStep=dt*(freeLook.recenter?2.8:1.5);
-  freeLook.yaw=wrapAngle(freeLook.yaw)
-    -clamp(wrapAngle(freeLook.yaw)*k,-maxStep,maxStep);
-  freeLook.pitch-=clamp(freeLook.pitch*k,-maxStep*0.7,maxStep*0.7);
-  if(freeLookOffset()<0.004){
-    freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;
-  }
+  if(Math.hypot(S.pos.x-livingBus.x,S.pos.z-livingBus.z)<42)
+    showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+      "Ponto de "+stop.name+"! Descendo e subindo, com calma.",3.2);
 }
-function chaseDistHeight(){
-  /* em pé a tela é estreita: câmera um pouco mais longe/alta p/ o boneco
-     (ou o carro) caber no corredor central livre entre os botões */
-  var p=window.innerWidth<window.innerHeight;
-  return S.mode==="foot"?(S.waterDepth>1.38
-      ?{d:p?6.4:5.9,h:2.15-S.dive*0.95}:{d:p?7.4:6.8,h:p?3.4:3.1}):
-    S.mode==="scooter"?{d:p?8.6:8,h:p?3.6:3.4}:
-    S.mode==="passenger"?{d:p?12:10.5,h:p?5.0:4.4}:
-    S.mode==="jet"?{d:p?10.5:9.5,h:p?4.2:3.9}:
-    S.mode==="lancha"?{d:p?13:11.5,h:p?5.2:4.7}:
-    S.mode==="moto"?{d:p?9.8:9,h:p?4.0:3.8}:{d:p?12:10.5,h:p?5.0:4.4};
-}
-var chaseDes={eff:0,dist:0,pos:new THREE.Vector3(),lookY:0};
-function chaseDesired(extraDist,extraHeight){
-  var ch=chaseDistHeight();
-  var dist=ch.d+(extraDist||0);
-  var height=ch.h+(extraHeight||0);
-  var eff=camHeading+freeLook.yaw;
-  var sp=Math.sin(freeLook.pitch);
-  var dH=dist*Math.cos(freeLook.pitch*0.65);
-  var hgt=height-clamp(sp*dist*0.55,-3.4,3.4);
-  var minY=(S.mode==="foot"&&S.dive>0.35)?0.25:0.7; /* nunca entra no chão */
-  chaseDes.eff=eff;chaseDes.dist=dist;
-  chaseDes.pos.set(S.pos.x-Math.sin(eff)*dH,Math.max(hgt,minY),
-    S.pos.z-Math.cos(eff)*dH);
-  chaseDes.lookY=(S.mode==="foot"
-      ?(S.waterDepth>1.38?0.05-S.dive*0.85:1.15):1.35)
-    +clamp(sp*dist*0.4,-2.6,2.6);
-  return chaseDes;
-}
-function snapChaseCamera(){
-  camHeading=S.heading;
-  camPos.copy(chaseDesired(0,0).pos);
-}
-function updateCamera(dt,t){
-  var spec=CARS[cfg.car];
-  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  updateFreeLookReturn(dt);
-  if(!S.started){ /* tela inicial: carro em primeiro plano, farol ao fundo */
-    orbitA+=dt*0.16;
-    var sway=Math.sin(orbitA)*1.6;
-    var sf={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-    var sr={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
-    var portrait=window.innerWidth<window.innerHeight;
-    if(portrait){
-      /* em pé: câmera na linha farol→carro, os dois no quadro estreito */
-      camPos.lerp(new THREE.Vector3(
-        S.pos.x+17.5+sway*0.6,8.4,S.pos.z-13.3+sway),Math.min(1,dt*2.2));
-      camera.position.copy(camPos);
-      camera.lookAt(S.pos.x-9,-0.4,S.pos.z+7);
-    }else{
-      camPos.lerp(new THREE.Vector3(
-        S.pos.x-sf.x*13.5-sr.x*(4+sway),5.2,
-        S.pos.z-sf.z*13.5-sr.z*(4+sway)),Math.min(1,dt*2.2));
-      camera.position.copy(camPos);
-      camera.lookAt(S.pos.x+sf.x*11,2.4,S.pos.z+sf.z*11);
-    }
+function updateLivingBus(dt,t){
+  var b=livingBus;if(!b)return;
+  posePerson(b.driver,"idle",t,0,0);
+  b.driver.hips.position.y=0.52;
+  b.driver.legL.rotation.x=-1.25;b.driver.legR.rotation.x=-1.25;
+  b.driver.shinL.rotation.x=1.2;b.driver.shinR.rotation.x=1.2;
+  b.driver.armL.rotation.x=-0.95;b.driver.armR.rotation.x=-0.95;
+  b.driver.foreL.rotation.x=-0.35;b.driver.foreR.rotation.x=-0.35;
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    var k=1-Math.exp(-dt*6);
+    b.x+=(b.tx-b.x)*k;b.z+=(b.tz-b.z)*k;
+    b.heading+=angleDiff(b.th,b.heading)*Math.min(1,dt*7);
+    b.g.position.set(b.x,0,b.z);b.g.rotation.y=b.heading;
+    b.door.position.z=3.55-b.doorOpen*1.05;
+    b.wheels.forEach(function(w){w.rotation.x+=b.speed/0.52*dt;});
     return;
   }
-  if(cfg.camera==="driver"&&S.mode==="passenger"){
-    /* visão do banco do carona */
-    var prx2=-Math.cos(S.heading),prz2=Math.sin(S.heading);
-    var eyeP2=new THREE.Vector3(S.pos.x+prx2*0.42-f.x*0.05,
-      spec.h*0.92,S.pos.z+prz2*0.42-f.z*0.05);
-    camera.position.copy(eyeP2);
-    var effP=S.heading+freeLook.yaw;
-    camera.lookAt(eyeP2.x+Math.sin(effP)*22,
-      spec.h*0.72+Math.tan(freeLook.pitch)*22,
-      eyeP2.z+Math.cos(effP)*22);
-    return;
-  }
-  if(cfg.camera==="driver"&&S.mode!=="car"){
-    /* visão do personagem a pé / na moto / no patinete */
-    var eyeH=S.mode==="foot"?(S.waterDepth>1.38?0.62-S.dive*1.15:1.62)
-      :S.mode==="moto"?1.5:
-      S.mode==="jet"?1.45:S.mode==="lancha"?1.85:1.66;
-    var eyeP=new THREE.Vector3(S.pos.x+f.x*0.12,eyeH,S.pos.z+f.z*0.12);
-    camera.position.copy(eyeP);
-    var effD=S.heading+freeLook.yaw;
-    camera.lookAt(eyeP.x+Math.sin(effD)*22-Math.cos(effD)*S.steer*2.2,
-      eyeH-(S.mode==="foot"?(S.waterDepth>1.38?0.05:0.25):1.1)
-        +Math.tan(freeLook.pitch)*22,
-      eyeP.z+Math.cos(effD)*22+Math.sin(effD)*S.steer*2.2);
-    return;
-  }
-  if(cfg.camera==="driver"){
-    var eye=new THREE.Vector3(
-      S.pos.x-f.x*0.38+Math.cos(S.heading)*0.42,
-      spec.h*0.92,
-      S.pos.z-f.z*0.38-Math.sin(S.heading)*0.42);
-    /* assento esquerdo: direita local é -x, logo esquerda desloca +cos/-sin */
-    camera.position.copy(eye);
-    /* olhar desloca p/ direita do carro (r=(-cos,sin)) quando steer é + */
-    var effC=S.heading+freeLook.yaw;
-    var look=new THREE.Vector3(
-      eye.x+Math.sin(effC)*22-Math.cos(effC)*S.steer*2.2,
-      spec.h*0.72+Math.tan(freeLook.pitch)*22,
-      eye.z+Math.cos(effC)*22+Math.sin(effC)*S.steer*2.2);
-    camera.lookAt(look);
-    if(S.shake>0.01){
-      camera.position.y+=(Math.random()-0.5)*S.shake*0.35;
-      camera.position.x+=(Math.random()-0.5)*S.shake*0.35;
+  var desired=9.5,stop=BUS_STOPS[b.stopIdx];
+  if(b.dwell>0){
+    desired=0;b.dwell-=dt;
+    b.doorOpen=clamp(b.doorOpen+dt*1.6,0,1);
+    if(!b.served&&b.doorOpen>0.75){b.served=true;busServeStop(b.stopIdx);}
+    if(b.dwell<=0){
+      b.stopIdx=(b.stopIdx+1)%BUS_STOPS.length;b.served=false;
     }
-    return;
-  }
-  /* Câmera persegue o RUMO do carro com atraso pequeno e limitado
-     (~8° em curva forte). Antes a posição perseguia em linha reta com
-     atraso de dezenas de graus: na curva a câmera ficava de lado e a
-     direção parecia trocada na tela. Direita da tela = direita do carro. */
-  var dh=S.heading-camHeading;
-  while(dh>Math.PI)dh-=Math.PI*2;
-  while(dh<-Math.PI)dh+=Math.PI*2;
-  camHeading+=dh*(1-Math.exp(-dt*6.5));
-  var speedBoost=clamp(S.speedKmh/160,0,1);
-  var des=chaseDesired(speedBoost*(S.mode==="car"?3.4:1.6),speedBoost*0.9);
-  /* arrastando, a câmera acompanha o dedo sem atraso; soltando, volta
-     ao amortecimento normal de perseguição */
-  camPos.lerp(des.pos,1-Math.exp(-dt*(freeLook.dragId!=null?22:9)));
-  camPos.y=Math.max(camPos.y,(S.mode==="foot"&&S.dive>0.35)?0.25:0.7);
-  camera.position.copy(camPos);
-  if(S.shake>0.01){
-    camera.position.y+=(Math.random()-0.5)*S.shake;
-    camera.position.x+=(Math.random()-0.5)*S.shake;
-  }
-  /* olhar só um pouco à frente: personagem/carro sobe p/ o centro da tela,
-     sem esconder a rua à frente nem cair atrás dos botões de baixo */
-  camLook.set(S.pos.x+Math.sin(des.eff)*(S.mode==="foot"?2.8:6),
-    des.lookY,
-    S.pos.z+Math.cos(des.eff)*(S.mode==="foot"?2.8:6));
-  camera.lookAt(camLook);
-  var targetFov=(window.innerWidth<window.innerHeight?70:60)+clamp(S.speedKmh/160,0,1)*7;
-  if(Math.abs(camera.fov-targetFov)>0.05){camera.fov=lerp(camera.fov,targetFov,0.06);camera.updateProjectionMatrix();}
-}
-
-/* ============ olhar livre: gesto de deslizar na área livre ============
-   Só nasce no canvas: deslizar começando em cima de botão continua
-   sendo botão (o botão captura o próprio dedo), e deslizar na área
-   livre gira a câmera — um dedo no acelerador e outro olhando p/ o
-   lado funciona ao mesmo tempo. Dois toques recentralizam. */
-(function(){
-  function lookScale(){
-    var base=3.6/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
-    return base*(LOOK_SENS[cfg.lookSens]||1);
-  }
-  canvas.addEventListener("pointerdown",function(e){
-    if(!S.started||S.paused||freeLook.dragId!=null)return;
-    if(e.pointerType==="mouse"&&e.button!==0)return;
-    freeLook.dragId=e.pointerId;
-    freeLook.lastX=freeLook.downX=e.clientX;
-    freeLook.lastY=freeLook.downY=e.clientY;
-    freeLook.pendX=0;freeLook.pendY=0;freeLook.moved=0;
-    freeLook.downAt=e.timeStamp; /* hora do toque, nao do processamento */
-    freeLook.recenter=false;
-    try{canvas.setPointerCapture(e.pointerId);}catch(err){}
-  });
-  canvas.addEventListener("pointermove",function(e){
-    if(e.pointerId!==freeLook.dragId)return;
-    var dx=e.clientX-freeLook.lastX,dy=e.clientY-freeLook.lastY;
-    freeLook.lastX=e.clientX;freeLook.lastY=e.clientY;
-    freeLook.moved+=Math.abs(dx)+Math.abs(dy);
-    freeLook.pendX+=dx;freeLook.pendY+=dy;
-    if(freeLook.moved<5)return; /* tremidinha de toque não gira a vista */
-    var k=lookScale();
-    /* deslizar p/ direita olha p/ direita (diminuir o rumo, sinal do
-       jogo), p/ esquerda olha p/ esquerda; deslizar p/ cima olha
-       p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch */
-    freeLook.yaw=wrapAngle(freeLook.yaw-freeLook.pendX*k);
-    freeLook.pitch=clamp(freeLook.pitch-freeLook.pendY*k*0.85,
-      LOOK_PITCH_MIN,LOOK_PITCH_MAX);
-    freeLook.pendX=0;freeLook.pendY=0;
-    freeLook.holdUntil=performance.now()+3200;
-    e.preventDefault();
-  });
-  canvas.addEventListener("pointerup",function(e){
-    if(e.pointerId!==freeLook.dragId)return;
-    freeLook.dragId=null;
-    freeLook.holdUntil=performance.now()+3200;
-    var now=e.timeStamp;
-    var isTap=now-freeLook.downAt<500&&freeLook.moved<18;
-    if(isTap){
-      /* janela larga de propósito: no Galaxy A32 com o jogo rodando,
-         dois toques rápidos nem sempre chegam em 300ms */
-      if(now-freeLook.lastTapAt<650&&
-         Math.hypot(e.clientX-freeLook.lastTapX,
-                    e.clientY-freeLook.lastTapY)<90){
-        freeLook.lastTapAt=0;
-        recenterFreeLook(true); /* dois toques: atrás de novo, suave */
-      }else{
-        freeLook.lastTapAt=now;
-        freeLook.lastTapX=e.clientX;freeLook.lastTapY=e.clientY;
-      }
-    }
-  });
-  canvas.addEventListener("pointercancel",function(e){
-    if(e.pointerId===freeLook.dragId){
-      freeLook.dragId=null;
-      freeLook.holdUntil=performance.now()+3200;
-    }
-  });
-  canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
-})();
-
-/* ============ minimapa: gira com o carro, direção p/ cima ============
-   Nada de norte fixo: o mapa é móvel, centrado no carro, e roda junto
-   com ele — a frente do carro aponta sempre p/ cima da tela do mapa,
-   igual GPS em modo direção. A seta fica fixa apontando p/ cima e quem
-   gira é a cidade em volta. O "N" da bússola mostra p/ onde ficou o
-   norte de verdade. Toque amplia (vê mais rua em volta, mesmo giro). */
-var mapCtx=$("minimap").getContext("2d");
-function drawMinimap(){
-  var cv=$("minimap"),W=cv.width,H=cv.height,g=mapCtx;
-  var big=cv.classList.contains("big");
-  var s=W/(big?430:195);              /* pixels por metro do mundo */
-  var cx=W/2,cy=H*0.58;               /* carro um pouco abaixo do centro: mais mapa à frente */
-  var h=S.heading;
-  function proj(x,z){                 /* mundo -> tela do mapa, p/ rótulos em pé */
-    var dx=x-S.pos.x,dz=z-S.pos.z;
-    var right=dx*(-Math.cos(h))+dz*Math.sin(h);
-    var fwd=dx*Math.sin(h)+dz*Math.cos(h);
-    return [cx+right*s,cy-fwd*s];
-  }
-  g.setTransform(1,0,0,1,0,0);
-  g.fillStyle="#0e6f8e";g.fillRect(0,0,W,H);                    /* mar */
-  g.save();
-  /* desenha o mundo já girado: frente do carro = cima do mapa */
-  g.translate(cx,cy);g.rotate(h+Math.PI);g.scale(s,s);g.translate(-S.pos.x,-S.pos.z);
-  g.fillStyle="#0e6f8e";g.fillRect(-430,-330,860,780);
-  g.fillStyle="#cfe0c8";                                        /* terra */
-  g.beginPath();
-  var coast=[[-430,-330],[430,-330],[430,52],[255,56],[150,60],[40,66],[-60,70],
-    [-135,66],[-168,58],[-188,62],[-212,86],[-248,66],[-255,25],[-430,8]];
-  coast.forEach(function(pt,i){if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);});
-  g.closePath();g.fill();
-  g.strokeStyle="#ecd9a8";g.lineWidth=15;g.lineCap="round";     /* faixa de areia */
-  g.beginPath();g.moveTo(-172,44);g.quadraticCurveTo(-60,55,120,49);
-  g.lineTo(330,42);g.stroke();
-  g.strokeStyle="#ffffff";g.lineWidth=2.6;                      /* espuma */
-  g.beginPath();g.moveTo(-168,57);g.quadraticCurveTo(-60,67,120,61);
-  g.lineTo(330,54);g.stroke();
-  g.strokeStyle="#4a5058";                                      /* ruas */
-  g.lineWidth=13;g.beginPath();g.moveTo(-232,2);g.lineTo(240,2);g.stroke();
-  g.lineWidth=10;g.beginPath();g.moveTo(-182,-87);g.lineTo(238,-87);g.stroke();
-  g.beginPath();g.moveTo(-168,MID_Z);g.lineTo(238,MID_Z);g.stroke();
-  CROSS.forEach(function(cxr){g.beginPath();g.moveTo(cxr,9);g.lineTo(cxr,-92);g.stroke();});
-  g.beginPath();g.arc(222,2,12,0,7);g.stroke();                 /* rotatória do retorno */
-  g.fillStyle="#4a5058";g.fillRect(-114,12,64,17);              /* estacionamento do Porto */
-  g.fillStyle="#9aa5ad";                                        /* quarteirões */
-  colliders.forEach(function(b){
-    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9)
-      g.fillRect(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
-  });
-  g.fillStyle="#1c2126";g.beginPath();g.arc(-208,58,6.5,0,7);g.fill();  /* farol */
-  g.fillStyle="#ffffff";g.beginPath();g.arc(-208,58,4,0,7);g.fill();
-  g.fillStyle="#ffb703";g.beginPath();g.arc(-208,58,2,0,7);g.fill();
-  /* mar expandido no mapa: costa leste, ilhas, píer, caminho das boias */
-  g.fillStyle="#cfe0c8";
-  g.beginPath();g.moveTo(255,-170);g.lineTo(590,-170);g.lineTo(590,26);
-  g.lineTo(520,44);g.lineTo(440,56);g.lineTo(360,60);g.lineTo(300,58);
-  g.lineTo(262,52);g.closePath();g.fill();
-  g.strokeStyle="#ecd9a8";g.lineWidth=13;
-  g.beginPath();g.moveTo(262,52);g.quadraticCurveTo(400,62,590,30);g.stroke();
-  if(typeof ISLAND!=="undefined"){
-    [[ISLAND.x,ISLAND.z,ISLAND.sandR],[FAR_ISLAND.x,FAR_ISLAND.z,FAR_ISLAND.sandR]]
-    .concat(BACKDROP_ISLANDS.map(function(b){return [b.x,b.z,b.sandR];}))
-    .forEach(function(isl){
-      g.fillStyle="#ecd9a8";g.beginPath();g.arc(isl[0],isl[1],isl[2],0,7);g.fill();
-      g.fillStyle="#8fc97e";g.beginPath();g.arc(isl[0],isl[1],isl[2]*0.78,0,7);g.fill();
-    });
-    g.fillStyle="rgba(120,230,220,.5)";
-    g.beginPath();g.arc(CLEAR_COVE.x,CLEAR_COVE.z,CLEAR_COVE.r,0,7);g.fill();
-    g.strokeStyle="#a9825a";g.lineWidth=5;g.lineCap="round";
-    g.beginPath();g.moveTo(PIER.x,PIER.z0);g.lineTo(PIER.x,PIER.z1);g.stroke();
-    g.beginPath();g.moveTo(ISLAND.x,ISLAND.z-50);g.lineTo(ISLAND.x,ISLAND.z-31);g.stroke();
-    g.beginPath();g.moveTo(FAR_ISLAND.x,FAR_ISLAND.z-68);
-    g.lineTo(FAR_ISLAND.x,FAR_ISLAND.z-45);g.stroke();
-    g.beginPath();g.moveTo(EAST_BEACH.x,46);g.lineTo(EAST_BEACH.x,70);g.stroke();
-    g.strokeStyle="rgba(255,255,255,.75)";g.lineWidth=2.2;
-    g.setLineDash([7,6]);
-    g.beginPath();
-    CHANNEL.forEach(function(pt,i){
-      if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);
-    });
-    g.stroke();
-    g.beginPath();g.arc(ISLAND.x,ISLAND.z,54,0,7);g.stroke();
-    g.strokeStyle="rgba(255,183,3,.8)";
-    g.strokeRect(JET_AREA.x-JET_AREA.w/2,JET_AREA.z-JET_AREA.d/2,
-      JET_AREA.w,JET_AREA.d);
-    g.setLineDash([]);
-    buoys.forEach(function(b){
-      g.fillStyle=b.kind==="red"?"#e63946":b.kind==="green"?"#1d9e57":"#ffb703";
-      g.strokeStyle="#ffffff";g.lineWidth=1.4;
-      g.beginPath();g.arc(b.x,b.z,3.4,0,7);g.fill();g.stroke();
-    });
-  }
-  g.restore();
-  /* rótulos em pé, na posição girada — só os que estão no quadro */
-  g.font="800 "+Math.round(H*0.082)+"px Arial";g.textAlign="center";g.textBaseline="middle";
-  [["FAROL",-202,36],["PORTO · PRAIA",-82,50],["ORLA",102,-20],["ONDINA",226,-18],
-   ["ILHA",-30,232],["RIO VERMELHO",372,30],["PRAIA DA MATA",-345,315],
-   ["ÁREA DE JET",58,132]].forEach(function(lb){
-    var pt=proj(lb[1],lb[2]);
-    if(pt[0]<-30||pt[0]>W+30||pt[1]<-14||pt[1]>H+14)return;
-    g.strokeStyle="rgba(255,255,255,.8)";g.lineWidth=3.5;g.strokeText(lb[0],pt[0],pt[1]);
-    g.fillStyle="#0b3b4f";g.fillText(lb[0],pt[0],pt[1]);
-  });
-  /* gente por perto, teu carro estacionado e veículos p/ pegar */
-  g.fillStyle="rgba(255,255,255,.85)";
-  for(var ni=0;ni<npcActive;ni++){
-    var npt=proj(npcs[ni].x,npcs[ni].z);
-    if(npt[0]>2&&npt[0]<W-2&&npt[1]>2&&npt[1]<H-2){
-      g.beginPath();g.arc(npt[0],npt[1],2.1,0,7);g.fill();
-    }
-  }
-  if(S.mode!=="car"){
-    var cpt=proj(S.parkedCar.x,S.parkedCar.z);
-    g.fillStyle="#ffffff";g.strokeStyle="#17303c";g.lineWidth=1.6;
-    g.beginPath();g.arc(cpt[0],cpt[1],4.6,0,7);g.fill();g.stroke();
-    g.fillStyle="#17303c";g.font="800 8px Arial";g.fillText("C",cpt[0],cpt[1]+0.5);
-  }
-  rideables.forEach(function(r){
-    if(S.ride===r)return;
-    var rpt=proj(r.x,r.z);
-    if(rpt[0]<-6||rpt[0]>W+6||rpt[1]<-6||rpt[1]>H+6)return;
-    g.strokeStyle="#17303c";g.lineWidth=1.4;
-    if(r.type==="jet"||r.type==="lancha"){
-      /* ícone de embarcação: casco com bico, amarelo p/ achar fácil */
-      g.fillStyle="#ffb703";
-      g.beginPath();
-      g.moveTo(rpt[0],rpt[1]-7);g.lineTo(rpt[0]+5.5,rpt[1]+4);
-      g.lineTo(rpt[0]-5.5,rpt[1]+4);g.closePath();g.fill();g.stroke();
-      g.fillStyle="#17303c";
-      g.font="900 8px Arial";g.textAlign="center";g.textBaseline="middle";
-      g.fillText(r.type==="jet"?"J":"L",rpt[0],rpt[1]+1);
-      if(big){
-        g.fillStyle="#ffffff";g.font="800 10px Arial";
-        g.fillText(r.type==="jet"?"JET SKI":"LANCHA",rpt[0],rpt[1]+14);
-      }
-    }else{
-      g.fillStyle=r.type==="moto"?"#ef476f":"#2ec4b6";
-      g.beginPath();g.arc(rpt[0],rpt[1],4.2,0,7);g.fill();g.stroke();
-    }
-  });
-  /* trânsito circulando e viatura piscando no mapa */
-  trafficCars.forEach(function(c){
-    if(!c.active)return;
-    var pt=proj(c.x,c.z);
-    if(pt[0]<2||pt[0]>W-2||pt[1]<2||pt[1]>H-2)return;
-    g.fillStyle="#f4f6f8";g.strokeStyle="#4a5058";g.lineWidth=1.2;
-    g.beginPath();g.arc(pt[0],pt[1],3.1,0,7);g.fill();g.stroke();
-  });
-  policeCars.forEach(function(p){
-    var pt=proj(p.x,p.z);
-    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
-    g.strokeStyle="#ffffff";g.lineWidth=1.8;
-    g.beginPath();g.arc(pt[0],pt[1],5,0,7);g.fill();g.stroke();
-  });
-  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(g){
-    if(!g.car.group.visible)return;
-    var gpt=proj(g.x,g.z);
-    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
-    g.strokeStyle="#ffffff";g.lineWidth=1.8;
-    g.beginPath();g.arc(gpt[0],gpt[1],5,0,7);g.fill();g.stroke();
-  });
-  fleeingPeople.forEach(function(f){
-    var fpt=proj(f.x,f.z);
-    if(fpt[0]<2||fpt[0]>W-2||fpt[1]<2||fpt[1]>H-2)return;
-    g.fillStyle="#ff8c42";g.strokeStyle="#17303c";g.lineWidth=1.4;
-    g.beginPath();g.arc(fpt[0],fpt[1],4.4,0,7);g.fill();g.stroke();
-  });
-  /* quem está na sala contigo: ponto rosa com a inicial do nome */
-  if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    var rpt2=proj(r.x,r.z);
-    if(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8)return;
-    g.fillStyle="#ef476f";g.strokeStyle="#ffffff";g.lineWidth=2;
-    g.beginPath();g.arc(rpt2[0],rpt2[1],6.5,0,7);g.fill();g.stroke();
-    g.fillStyle="#ffffff";g.font="800 8.5px Arial";
-    g.fillText((r.name||"?").charAt(0).toUpperCase(),rpt2[0],rpt2[1]+0.5);
-  });
-  /* bússola: o N gira e mostra p/ onde ficou o norte */
-  var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
-  var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
-  g.fillStyle="rgba(7,34,46,.68)";g.beginPath();g.arc(bx,by,br,0,7);g.fill();
-  g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1.6;g.stroke();
-  g.strokeStyle="#ffb703";g.lineWidth=2.4;g.lineCap="round";
-  g.beginPath();g.moveTo(bx-ndx*br*0.5,by-ndy*br*0.5);
-  g.lineTo(bx+ndx*br*0.42,by+ndy*br*0.42);g.stroke();
-  g.fillStyle="#ffffff";g.font="800 "+Math.round(br*0.78)+"px Arial";
-  g.fillText("N",bx+ndx*br*0.66,by+ndy*br*0.66);
-  /* seta do carro: fixa, apontando p/ cima = direção que está indo */
-  var a=H*0.075;
-  g.fillStyle="rgba(255,255,255,.20)";                            /* cone à frente */
-  g.beginPath();g.moveTo(cx,cy-a*0.4);g.lineTo(cx-a*1.5,cy-a*3.4);
-  g.lineTo(cx+a*1.5,cy-a*3.4);g.closePath();g.fill();
-  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.6;g.lineJoin="round";
-  g.beginPath();g.moveTo(cx,cy-a*1.75);g.lineTo(cx+a,cy+a*1.15);
-  g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
-}
-$("minimap").addEventListener("click",function(){
-  this.classList.toggle("big");
-  if(this.classList.contains("big")){this.width=480;this.height=360;}
-  else{this.width=264;this.height=192;}
-  drawMinimap();
-});
-
-/* ============ HUD / avisos ============ */
-var toastTimer=null;
-function toast(msg,actionLabel,actionFn){
-  var t=$("toast");t.innerHTML="";
-  t.appendChild(document.createTextNode(msg));
-  if(actionLabel){
-    var b=document.createElement("button");b.textContent=actionLabel;
-    b.addEventListener("click",function(){hideToast();if(actionFn)actionFn();});
-    t.appendChild(b);
-  }
-  t.style.display="block";
-  clearTimeout(toastTimer);
-  toastTimer=setTimeout(hideToast,actionLabel?9000:3400);
-}
-function hideToast(){$("toast").style.display="none";}
-function placeName(){
-  var x=S.pos.x,z=S.pos.z;
-  if(typeof ISLAND!=="undefined"){
-    if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
-    if(Math.hypot(x-FAR_ISLAND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
-    if(x>300&&z<95)return "Rio Vermelho";
-    if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
-      return "Água cristalina · peixes";
-    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
-      return "Área de jet ski";
-    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
-    if(z>82)return "Mar da Baía";
-  }
-  if(x<-158)return "Farol da Barra";
-  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
-  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
-  if(z>12)return "Calçadão da Barra";
-  if(z<-16){
-    var near=CROSS.some(function(c){return Math.abs(x-c)<10;});
-    if(near)return "Rua transversal da Barra";
-    if(Math.abs(z-MID_Z)<9)return "Rua do meio da Barra";
-    if(z<-78)return "Rua de trás da Barra";
-    return "Quarteirões da Barra";
-  }
-  if(x>195)return "Fim da etapa 1 · retorno";
-  return "Orla da Barra";
-}
-var hudTick=0;
-function updateHUD(){
-  $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
-  var gearTxt;
-  if(S.mode==="passenger")gearTxt="CARONA";
-  else if(S.mode==="foot")gearTxt="PÉ";
-  else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
-  else if(cfg.gearbox==="auto"){
-    gearTxt=S.gear<0?"R":(S.gear===0?"N":"D"+S.autoGear);
-  }else gearTxt=S.gear<0?"R":(S.gear===0?"N":String(S.gear));
-  $("gear").textContent=gearTxt;
-  $("rpmFill").style.width=Math.round(S.rpm*100)+"%";
-  if((hudTick%12)===0){
-    $("placeName").textContent=placeName();
-    $("clockLabel").textContent="BARRA · "+clockLabel();
-  }
-  if((hudTick%2)===0)drawMinimap();   /* gira suave junto com o carro */
-  hudTick++;
-  if(cfg.steer!=="touch"){
-    $("tiltBar").style.display="block";
-    /* ponto = direção real das rodas: direita da barra é direita do carro */
-    $("tiltDot").style.left=(50+clamp(S.steer,-1,1)*46)+"%";
-  }else $("tiltBar").style.display="none";
-}
-
-/* ============ controles: toque, teclado, inclinação ============ */
-function bindHold(id,key){
-  var el=$(id),held={};
-  function refresh(){
-    var any=Object.keys(held).length>0;
-    input[key]=any;el.classList.toggle("active",any);
-  }
-  function on(e){
-    e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
-    /* captura: segurar firme com o polegar, mesmo escorregando um pouco
-       da borda do botão, sem soltar nem trocar de lado no meio da curva */
-    try{el.setPointerCapture(e.pointerId);}catch(err){}
-  }
-  function off(e){
-    if(e)e.preventDefault();
-    delete held[e.pointerId];refresh();
-  }
-  el.addEventListener("pointerdown",on);
-  el.addEventListener("pointerup",off);
-  el.addEventListener("pointercancel",off);
-  el.addEventListener("lostpointercapture",off);
-  el.addEventListener("contextmenu",function(e){e.preventDefault();});
-  el._clearHeld=function(){held={};refresh();};
-}
-/* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
-   acelerando ou virando sozinho ao voltar */
-function clearAllInput(){
-  ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand"].forEach(function(id){
-    var el=$(id);if(el&&el._clearHeld)el._clearHeld();
-  });
-  input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
-  freeLook.dragId=null;
-}
-window.addEventListener("blur",clearAllInput);
-document.addEventListener("visibilitychange",function(){if(document.hidden)clearAllInput();});
-bindHold("btnLeft","left");bindHold("btnRight","right");
-bindHold("btnGas","gas");bindHold("btnBrake","brake");
-bindHold("btnReverse","reverse");bindHold("btnHand","hand");
-$("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
-$("btnAction").addEventListener("click",function(){doAction();});
-$("btnDive").addEventListener("click",function(){initAudio();toggleDive();});
-$("btnCall").addEventListener("click",function(){doCallAction();});
-$("btnGearUp").addEventListener("click",function(){shiftGear(1);});
-$("btnGearDown").addEventListener("click",function(){shiftGear(-1);});
-function shiftGear(d){
-  if(cfg.gearbox!=="manual"||S.mode!=="car")return;
-  S.gear=clamp(S.gear+d,-1,5);
-  toast(S.gear<0?"Ré engatada":S.gear===0?"Neutro":"Marcha "+S.gear);
-}
-var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
-  ArrowUp:"gas",KeyW:"gas",ArrowDown:"brake",KeyS:"brake",KeyX:"reverse",Space:"hand"};
-window.addEventListener("keydown",function(e){
-  if(KEYMAP[e.code]){input[KEYMAP[e.code]]=true;e.preventDefault();initAudio();}
-  if(e.code==="KeyC"&&!e.repeat)toggleCamera();
-  if(e.code==="KeyF"&&!e.repeat)doAction();
-  if(e.code==="KeyV"&&!e.repeat)toggleDive();
-  if(e.code==="KeyR"&&S.playing)resetToRoad();
-  if(e.code==="KeyE")shiftGear(1);
-  if(e.code==="KeyQ")shiftGear(-1);
-  if(e.code==="Escape"&&S.started)togglePause();
-});
-window.addEventListener("keyup",function(e){
-  if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
-});
-function applyCameraVisibility(){
-  var driver=cfg.camera==="driver";
-  if(player){
-    if(player.interior)player.interior.visible=driver&&S.mode==="car";
-    if(player.cabinParts)player.cabinParts.forEach(function(m){
-      m.visible=!(driver&&S.mode==="car");});
-  }
-  if(typeof avatar!=="undefined"&&avatar)
-    avatar.group.visible=S.mode!=="car"&&!driver;
-}
-function setCameraMode(v){
-  cfg.camera=v==="driver"?"driver":"chase";
-  if(cfg.camera==="chase")snapChaseCamera(); /* volta atrás, sem giro maluco */
-  applyCameraVisibility();
-  /* responde na hora, em qualquer qualidade, sem esperar o próximo quadro */
-  if(S.started&&typeof updateCamera==="function")
-    updateCamera(0.016,performance.now()/1000);
-  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
-}
-function toggleCamera(){
-  setCameraMode(cfg.camera==="chase"?"driver":"chase");
-  refreshOptions();
-  toast(cfg.camera==="driver"
-    ?(S.mode==="car"?"Câmera do motorista":"Visão do personagem")
-    :"Câmera externa");
-}
-$("btnCamera").addEventListener("click",function(){
-  if(freeLookOffset()>0.3){
-    recenterFreeLook(true);
-    toast("Câmera recentralizada atrás de ti. Toca de novo p/ trocar a câmera.");
-  }else toggleCamera();
-});
-$("btnSound").addEventListener("click",function(){
-  cfg.sound=!cfg.sound;
-  this.classList.toggle("on",!cfg.sound);
-  if(cfg.sound)initAudio();
-  toast(cfg.sound?"Som ligado":"Som desligado");
-  if(typeof refreshOptions==="function")refreshOptions();
-});
-/* Inclinação como volante: mede a ROLAGEM da tela em pé ou deitado dos
-   dois lados, com o sinal corrigido pelo teste no A32 (ver abaixo).
-   Não usa gamma cru: com o celular em pé o gamma satura em ±90° a
-   qualquer tombinho, e a direção ia p/ fim de curso de um lado p/ outro
-   — o "carro doido". Aqui a gravidade é projetada nos eixos da tela:
-   vetor "p/ baixo" no aparelho = (cosβ·sinγ, -sinβ, -cosβ·cosγ). */
-var tiltAttached=false;
-function onTilt(e){
-  if(e.beta==null||e.gamma==null)return;
-  var angle=((screen.orientation&&screen.orientation.angle)||window.orientation||0);
-  angle=((angle%360)+360)%360;
-  var b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
-  var down={x:Math.cos(b)*Math.sin(g),y:-Math.sin(b),z:-Math.cos(b)*Math.cos(g)};
-  /* eixos da tela escritos nos eixos do aparelho, por orientação */
-  var right,downScreen;
-  if(angle===90){right={x:0,y:-1};downScreen={x:-1,y:0};}        /* deitado, topo p/ esquerda */
-  else if(angle===270){right={x:0,y:1};downScreen={x:1,y:0};}    /* deitado, topo p/ direita */
-  else if(angle===180){right={x:-1,y:0};downScreen={x:0,y:1};}   /* de cabeça p/ baixo */
-  else{right={x:1,y:0};downScreen={x:0,y:-1};}                   /* em pé */
-  var dotR=down.x*right.x+down.y*right.y;
-  var dotD=down.x*downScreen.x+down.y*downScreen.y;
-  if(Math.hypot(dotR,dotD)<0.25)return; /* celular quase deitado na mesa: sem leitura confiável */
-  /* Rolagem da tela a partir da gravidade projetada. O sinal final quem
-     define é o modo invertido na física (target = -tiltVal), que foi o
-     que o Jefferson testou e confirmou no Galaxy A32 dele: inclinar à
-     direita vira à direita, à esquerda vira à esquerda. Não mexer neste
-     sinal sem teste no aparelho. Toque e teclado não mudam. */
-  var roll=-Math.atan2(dotR,dotD)*180/Math.PI;
-  var now=performance.now();
-  var dt=S.tiltStamp?clamp((now-S.tiltStamp)/1000,0.001,0.1):0.016;
-  S.tiltStamp=now;
-  if(S.tiltAngle!==angle){ /* girou a tela: a posição atual vira o reto, sem salto */
-    S.tiltAngle=angle;S.tiltNeutral=roll;S.tiltVal=0;
-  }
-  S.tiltRaw=roll;
-  if(S.tiltNeutral==null)S.tiltNeutral=roll;
-  var d=roll-S.tiltNeutral;
-  while(d>180)d-=360;
-  while(d<-180)d+=360;
-  var sens=SENS[cfg.sensitivity];
-  if(Math.abs(d)<sens.dead)d=0;        /* zona morta pequena */
-  var target=clamp(d/sens.tiltFull,-1,1); /* inclinação p/ fim de curso, ajustável */
-  S.tiltVal+=(target-S.tiltVal)*(1-Math.exp(-dt*9));
-}
-function enableTilt(){
-  function attach(){
-    if(!tiltAttached){window.addEventListener("deviceorientation",onTilt);tiltAttached=true;}
-    S.tiltNeutral=null;S.tiltAngle=null;S.tiltVal=0;S.tiltStamp=0;
-    toast("Inclinação invertida ativa: inclinar à direita vira à direita. Calibre na pausa se precisar.");
-  }
-  if(typeof DeviceOrientationEvent!=="undefined"&&
-     typeof DeviceOrientationEvent.requestPermission==="function"){
-    DeviceOrientationEvent.requestPermission().then(function(r){
-      if(r==="granted")attach();
-      else toast("Permissão de inclinação negada — direção por toque continua ativa.");
-    }).catch(function(){toast("Inclinação indisponível neste navegador — use o toque.");});
-  }else if(typeof DeviceOrientationEvent!=="undefined"){
-    attach();
-  }else toast("Este aparelho não expôs o sensor — direção por toque continua ativa.");
-}
-function calibrateTilt(){
-  if(S.tiltRaw!=null){S.tiltNeutral=S.tiltRaw;S.tiltVal=0;toast("Posição reta calibrada.");}
-  else toast("Sensor ainda sem leitura — mexa o celular e tente de novo.");
-}
-$("btnCalibrate").addEventListener("click",calibrateTilt);
-$("btnCalibrate0").addEventListener("click",calibrateTilt);
-/* ============ opções (carro, cor, câmbio, qualidade) ============ */
-function buildOptionGroups(){
-  [["carOpts"],["carOpts2"]].forEach(function(pair){
-    var wrap=$(pair[0]);wrap.innerHTML="";
-    CARS.forEach(function(c,i){
-      var b=document.createElement("button");
-      b.className="opt"+(cfg.car===i?" sel":"");b.textContent=c.name;
-      b.addEventListener("click",function(){
-        cfg.car=i;spawnPlayer();refreshOptions();applyCameraVisibility();
-        toast(c.name+" na pista.");
-      });
-      wrap.appendChild(b);
-    });
-  });
-  ["colorOpts","colorOpts2"].forEach(function(id){
-    var wrap=$(id);wrap.innerHTML="";
-    COLORS.forEach(function(hex,i){
-      var b=document.createElement("button");
-      b.className="swatch"+(cfg.color===i?" sel":"");
-      b.style.background="#"+hex.toString(16).padStart(6,"0");
-      b.setAttribute("aria-label","Cor "+(i+1));
-      b.addEventListener("click",function(){
-        cfg.color=i;
-        if(player)player.paint.color.setHex(hex);
-        refreshOptions();
-      });
-      wrap.appendChild(b);
-    });
-  });
-}
-function wireOptGroup(id,fn){
-  var wrap=$(id);
-  Array.prototype.forEach.call(wrap.querySelectorAll(".opt"),function(b){
-    b.addEventListener("click",function(){fn(b.getAttribute("data-v"));refreshOptions();});
-  });
-}
-function setGearbox(v){
-  cfg.gearbox=v;
-  S.gear=v==="manual"?1:1;
-  $("gearBtns").classList.toggle("show",v==="manual"&&S.mode==="car");
-  toast(v==="manual"?"Câmbio manual: botões + e − trocam a marcha (ré abaixo do neutro).":"Câmbio automático.");
-}
-function setSensitivity(v){
-  cfg.sensitivity=v;
-  toast("Sensibilidade da direção: "+SENS[v].label+".");
-}
-function setLookSens(v){
-  cfg.lookSens=v;
-  toast("Olhar livre ao deslizar na tela: "+
-    (v==="suave"?"suave":v==="rapida"?"rápido":"normal")+".");
-}
-var steerChosen=false; /* direção escolhida nas configurações vence o botão de começar */
-function setSteerMode(v){
-  if(v==="tilt")v="tiltInv"; /* modo normal não existe mais: só o invertido */
-  cfg.steer=v;steerChosen=true;
-  if(v!=="touch")enableTilt();
-  else toast("Direção por toque ◀ ▶.");
-}
-function setSoundOpt(v){
-  cfg.sound=v==="on";
-  $("btnSound").classList.toggle("on",!cfg.sound);
-  if(cfg.sound)initAudio();
-  toast(cfg.sound?"Som ligado":"Som desligado");
-}
-function setCameraOpt(v){
-  setCameraMode(v);
-  toast(v==="driver"?(S.mode==="car"?"Câmera do motorista":"Visão do personagem"):"Câmera externa");
-}
-function setQuality(v){
-  cfg.quality=v;applyQuality();
-  toast("Qualidade "+QUALITY[v].label+": "+
-    (v==="low"?"leve p/ aparelho simples, mais FPS":
-     v==="med"?"equilíbrio do Galaxy A32":
-     v==="high"?"mais resolução, sombra, gente e carros":
-     "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
-}
-function refreshOptions(){
-  buildOptionGroups();
-  ["outfitOpts","outfitOpts2"].forEach(function(id){
-    Array.prototype.forEach.call($(id).querySelectorAll(".opt"),function(b){
-      if(b.getAttribute("data-v")==="praia")
-        b.textContent=cfg.gender==="f"?"Praia · maiô":"Praia · short, sem camisa";
-      else
-        b.textContent=cfg.gender==="f"?"Rua · blusa e calça":"Rua · camisa e calça";
-    });
-  });
-  [["gearOpts",cfg.gearbox],["gearOpts2",cfg.gearbox],
-   ["steerOpts",cfg.steer],["steerOpts0",cfg.steer],
-   ["sensOpts",cfg.sensitivity],["sensOpts0",cfg.sensitivity],
-   ["lookOpts",cfg.lookSens],["lookOpts0",cfg.lookSens],
-   ["qualityOpts",cfg.quality],["qualityOpts0",cfg.quality],
-   ["cameraOpts",cfg.camera],["cameraOpts0",cfg.camera],
-   ["soundOpts",cfg.sound?"on":"off"],["soundOpts0",cfg.sound?"on":"off"],
-   ["outfitOpts",cfg.outfit],["outfitOpts2",cfg.outfit],
-   ["genderOpts",cfg.gender],["genderOpts2",cfg.gender]].forEach(function(pair){
-    Array.prototype.forEach.call($(pair[0]).querySelectorAll(".opt"),function(b){
-      b.classList.toggle("sel",b.getAttribute("data-v")===pair[1]);
-    });
-  });
-}
-wireOptGroup("gearOpts",setGearbox);
-wireOptGroup("gearOpts2",setGearbox);
-wireOptGroup("steerOpts",setSteerMode);
-wireOptGroup("steerOpts0",setSteerMode);
-wireOptGroup("sensOpts",setSensitivity);
-wireOptGroup("sensOpts0",setSensitivity);
-wireOptGroup("lookOpts",setLookSens);
-wireOptGroup("lookOpts0",setLookSens);
-wireOptGroup("qualityOpts",setQuality);
-wireOptGroup("qualityOpts0",setQuality);
-wireOptGroup("cameraOpts",setCameraOpt);
-wireOptGroup("cameraOpts0",setCameraOpt);
-wireOptGroup("soundOpts",setSoundOpt);
-wireOptGroup("soundOpts0",setSoundOpt);
-wireOptGroup("outfitOpts",setOutfit);
-wireOptGroup("outfitOpts2",setOutfit);
-wireOptGroup("genderOpts",setGender);
-wireOptGroup("genderOpts2",setGender);
-$("btnInfo").addEventListener("click",function(){$("infoBox").classList.toggle("hidden");});
-
-function togglePause(force){
-  if(!S.started)return;
-  S.paused=(force!=null)?force:!S.paused;
-  $("pauseOverlay").classList.toggle("hidden",!S.paused);
-  if(S.paused)refreshOptions();
-}
-$("btnPause").addEventListener("click",function(){togglePause();});
-$("btnResume").addEventListener("click",function(){togglePause(false);});
-
-function startGame(steerMode){
-  initAudio();
-  if(steerMode==="tilt")steerMode="tiltInv";
-  if(steerChosen)steerMode=cfg.steer; /* configuração da 1ª tela manda */
-  cfg.steer=steerMode;
-  if(steerMode!=="touch")enableTilt();
-  S.started=true;S.playing=true;S.paused=false;document.body.classList.add("started");
-  $("startOverlay").classList.add("hidden");
-  /* câmera já nasce atrás do carro, olhando o farol — ou na visão do
-     motorista, se foi a escolhida nas configurações da 1ª tela */
-  recenterFreeLook(false);
-  snapChaseCamera();
-  applyCameraVisibility();
-  updateModeUI();
-  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. Desliza o dedo na tela p/ olhar p/ os lados, p/ cima e p/ baixo; dois toques recentralizam.");
-  refreshOptions();
-}
-$("btnStartTouch").addEventListener("click",function(){startGame("touch");});
-$("btnStartTilt").addEventListener("click",function(){startGame("tiltInv");});
-
-/* ============ laço principal: passo fixo, FPS, sugestão de qualidade ============ */
-var lastT=performance.now(),acc=0,fpsEMA=60,fpsTick=0,lowFpsTime=0,qualityHintShown=false;
-var STEP=1/60;
-function frame(now){
-  requestAnimationFrame(frame);
-  try{
-    var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
-    if(dt>0)fpsEMA=lerp(fpsEMA,1/Math.max(dt,0.001),0.05);
-    var t=now/1000;
-    if(S.playing&&!S.paused){
-      acc+=dt;
-      var n=0;
-      while(acc>=STEP&&n<4){stepPhysics(STEP);acc-=STEP;n++;}
-      if(n===4)acc=0;
-      syncCarMesh(dt);
-    }
-    if(!S.paused){updateNPCs(dt,t);updateSociety(dt,t);}
-    syncRideables(dt);
-    syncAvatar(dt,t);
-    if(!S.paused)updateAnimals(dt,t);
-    S.shake*=Math.exp(-dt*7);
-    /* vida do cenário */
-    if(seaUniforms)seaUniforms.uTime.value=t;
-    if(foamMesh){
-      var lap=Math.sin(t*0.85)*1.15;   /* a água sobe e desce na areia, sem pressa */
-      foamMesh.position.z=lap;
-      foamMesh.material.opacity=0.34+Math.max(0,Math.sin(t*0.85+0.7))*0.3;
-    }
-    if(foamMesh2){
-      foamMesh2.position.z=Math.sin(t*0.85-1.1)*1.3;
-      foamMesh2.material.opacity=0.16+Math.max(0,Math.sin(t*0.85-0.4))*0.22;
-    }
-    boats.forEach(function(b){
-      b.g.position.y=0.1+Math.sin(t*1.1+b.phase)*0.14;
-      b.g.rotation.z=Math.sin(t*0.9+b.phase)*0.05;
-    });
-    clouds.forEach(function(c,i){c.position.x+=dt*(1.1+i*0.06);if(c.position.x>520)c.position.x=-520;});
-    if(flagMesh){
-      var pos=flagMesh.geometry.attributes.position;
-      for(var i=0;i<pos.count;i++){
-        var px=pos.getX(i);
-        pos.setZ(i,Math.sin(t*5+px*1.6)*0.14*(px+1.8)/3.6);
-      }
-      pos.needsUpdate=true;
-    }
-    /* sombra acompanha o carro sem tremer */
-    sun.position.set(Math.round((S.pos.x-90)/4)*4,130,Math.round((S.pos.z+70)/4)*4);
-    sun.target.position.set(S.pos.x,0,S.pos.z);
-    updateCamera(dt,t);
-    updateHUD();
-    updateActionUI();
-    updateBubble();
-    mpUpdate(dt,t);
-    updateAudio();
-    if((fpsTick++%20)===0)$("fps").textContent=Math.round(clamp(fpsEMA,0,240))+" FPS";
-    /* se o FPS cair de verdade, oferece reduzir — sem mexer sozinho */
-    if(S.playing&&!S.paused&&cfg.quality!=="low"&&!qualityHintShown){
-      if(fpsEMA<24){lowFpsTime+=dt;
-        if(lowFpsTime>6){qualityHintShown=true;
-          var lower={ultra:"high",high:"med",med:"low"}[cfg.quality];
-          toast("FPS baixo neste nível neste aparelho.",
-            "Baixar p/ "+QUALITY[lower].label,
-            function(){setQuality(lower);refreshOptions();});
-        }
-      }else lowFpsTime=0;
-    }
-    renderer.render(scene,camera);
-  }catch(err){
-    var b=$("errBox");b.style.display="block";
-    b.textContent="Erro durante o jogo: "+err.message;
-  }
-}
-
-/* ============ multiplayer: sala privada pelo Supabase Realtime ============
-   Um cria a sala (código tipo BARRA-1234) e manda o código; o outro
-   abre o mesmo link, escreve o nome, escolhe personagem/roupa e entra
-   com o código. Posição, direção, estado (a pé/carro/moto/patinete/
-   sentado), veículo e conversa em balãozinho viajam pelo canal em
-   tempo real do Supabase (broadcast + presença) — sem cadastro, sem
-   senha, nada guardado: fechou a página, saiu da sala. Sem sala, o
-   jogo roda sozinho exatamente como antes.
-   Envio leve p/ o Galaxy A32: posição 10x/s andando/dirigindo,
-   ~2x/s parado, e o outro jogador é interpolado entre os pacotes. */
-var MP_URL="wss://jfupfbhtfjjrygnifzoe.supabase.co/realtime/v1/websocket";
-var MP_KEY="sb_publishable_7Vit8rALW6YUXlT9r6VegA_1hG2ya15";
-var MP={ws:null,room:null,code:null,joined:false,connecting:false,created:false,
-  id:"p"+Math.random().toString(36).slice(2,9)+Date.now().toString(36),
-  ref:0,remotes:{},presence:{},sendT:0,lastSig:"",lastSentAt:0,lastRide:null,
-  heartbeat:null,reconnectTimer:null,retries:0,manualClose:false,
-  spawnChecked:false,everJoined:false,sceneT:0,actorT:0,lastSceneAt:0,
-  lightOffset:0,lastActorSig:""};
-function mpEscape(s){
-  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
-    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
-function mpStatus(msg){
-  var a=$("mpStatus"),b=$("mpStatus2");
-  if(a)a.textContent=msg||"";
-  if(b)b.textContent=msg||"";
-}
-function mpNormalizeCode(raw){
-  var s=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if(/^\d{4}$/.test(s))return "BARRA-"+s;
-  if(/^BARRA\d{4}$/.test(s))return "BARRA-"+s.slice(5);
-  return null;
-}
-function mpReadName(){
-  var a=$("mpName"),b=$("mpName2");
-  var name=((a&&a.value)||(b&&b.value)||cfg.name||"").trim().slice(0,16);
-  cfg.name=name;
-  if(a&&a.value!==name)a.value=name;
-  if(b&&b.value!==name)b.value=name;
-  return name;
-}
-function mpRequireName(){
-  var name=mpReadName();
-  if(!name){
-    mpStatus("Escreve teu nome primeiro — é ele que aparece sobre a tua cabeça.");
-    toast("Escreve teu nome pra entrar na sala.");
-    var input=S.started?$("mpName2"):$("mpName");
-    if(input)input.focus();
-    return null;
-  }
-  return name;
-}
-function mpCreateRoom(){
-  if(!mpRequireName())return;
-  if(MP.joined&&MP.code){toast("Você já está na sala "+MP.code+".");return;}
-  var code="BARRA-"+(1000+Math.floor(Math.random()*9000));
-  mpConnect(code,true,false);
-}
-function mpJoinRoom(){
-  if(!mpRequireName())return;
-  var raw=(($("mpCode")&&$("mpCode").value)||($("mpCode2")&&$("mpCode2").value)||"");
-  var code=mpNormalizeCode(raw);
-  if(!code){
-    mpStatus("Código inválido. É tipo BARRA-1234 — confere o código que te mandaram.");
-    toast("Código inválido. É tipo BARRA-1234.");
-    return;
-  }
-  if(MP.joined&&MP.code===code){toast("Você já está na sala "+code+".");return;}
-  mpConnect(code,false,false);
-}
-function mpConnect(code,created,isReconnect){
-  mpReadName();
-  if(MP.ws){MP.manualClose=true;try{MP.ws.close();}catch(e){}MP.ws=null;}
-  clearTimeout(MP.reconnectTimer);
-  MP.code=code;MP.room="realtime:sd3d-"+code.toLowerCase();
-  MP.created=!!created;MP.manualClose=false;MP.joined=false;MP.connecting=true;
-  if(!isReconnect){MP.retries=0;MP.spawnChecked=false;MP.everJoined=false;}
-  var ci=$("mpCode"),ci2=$("mpCode2");
-  if(ci)ci.value=code;
-  if(ci2)ci2.value=code;
-  mpStatus(isReconnect?"Reconectando na sala "+code+"…":"Conectando na sala "+code+"…");
-  if(!isReconnect){
-    clearTimeout(MP.startTimer);
-    MP.startTimer=setTimeout(function(){
-      if(MP.code&&!MP.joined&&!S.started){
-        startGame(steerChosen?cfg.steer:"touch");
-        toast("A sala ainda está conectando — já pode passear, ela entra sozinha quando a internet responder.");
-      }
-    },9000);
-  }
-  mpUpdateChip();mpUpdateRoomInfo();
-  var ws;
-  try{ws=new WebSocket(MP_URL+"?apikey="+MP_KEY+"&vsn=1.0.0");}
-  catch(e){mpConnectionLost();return;}
-  MP.ws=ws;
-  ws.onopen=function(){
-    if(MP.ws!==ws)return;
-    mpRaw(MP.room,"phx_join",{config:{broadcast:{self:false,ack:false},
-      presence:{key:MP.id},postgres_changes:[],private:false},
-      access_token:MP_KEY});
-  };
-  ws.onmessage=function(ev){
-    if(MP.ws!==ws)return;
-    var m;
-    try{m=JSON.parse(ev.data);}catch(e){return;}
-    mpOnMessage(m);
-  };
-  ws.onerror=function(){try{ws.close();}catch(e){}};
-  ws.onclose=function(){
-    if(MP.ws!==ws)return;
-    MP.ws=null;MP.joined=false;MP.connecting=false;
-    clearInterval(MP.heartbeat);MP.heartbeat=null;
-    if(!MP.manualClose&&MP.code)mpConnectionLost();
-  };
-}
-function mpConnectionLost(){
-  MP.retries++;
-  var delay=Math.min(15000,1000*Math.pow(2,Math.min(MP.retries,4)));
-  mpStatus("Conexão da sala caiu. Tentando de novo em "+Math.round(delay/1000)+" s — o jogo continua.");
-  mpUpdateChip();
-  clearTimeout(MP.reconnectTimer);
-  MP.reconnectTimer=setTimeout(function(){
-    if(MP.code&&!MP.manualClose)mpConnect(MP.code,MP.created,true);
-  },delay);
-}
-function mpRaw(topic,event,payload){
-  if(!MP.ws||MP.ws.readyState!==1)return false;
-  MP.ref++;
-  try{
-    MP.ws.send(JSON.stringify({topic:topic,event:event,payload:payload,
-      ref:String(MP.ref),join_ref:"1"}));
-    return true;
-  }catch(e){return false;}
-}
-function mpBroadcast(event,payload){
-  if(!MP.joined)return false;
-  return mpRaw(MP.room,"broadcast",{type:"broadcast",event:event,payload:payload});
-}
-function mpTrackPresence(){
-  if(!MP.joined)return;
-  mpRaw(MP.room,"presence",{type:"presence",event:"track",
-    payload:{name:cfg.name||"Jogador",gender:cfg.gender,outfit:cfg.outfit}});
-}
-function mpOnMessage(m){
-  if(m.event==="phx_reply"&&m.topic===MP.room){
-    if(m.payload&&m.payload.status==="ok"&&!MP.joined)mpOnJoined();
-    return;
-  }
-  if(m.event==="presence_state"){mpOnPresenceState(m.payload||{});return;}
-  if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
-  if(m.event==="broadcast"&&m.payload){
-    var d=m.payload.payload||{};
-    if(d.i===MP.id)return;
-    if(m.payload.event==="pos")mpApplyPos(d);
-    else if(m.payload.event==="scene")mpApplyScene(d);
-    else if(m.payload.event==="actors"){
-      mpApplyActors(d.i,d.police,d.owners);
-      if(d.parked)mpReconcileParked(d.i,d.parked,false);
-    }
-    else if(m.payload.event==="sceneEvent")mpOnSceneEvent(d);
-    else if(m.payload.event==="bubble")
-      showBubble({name:d.name,x:d.x,z:d.z,scale:d.scale||0.95},
-        d.text,d.seconds||3,true);
-    else if(m.payload.event==="chat")mpOnChat(d);
-    else if(m.payload.event==="hello")mpSendPos(true);
-    else if(m.payload.event==="bye")mpRemoveRemote(d.i,true);
-    return;
-  }
-  if(m.event==="system"&&m.payload&&m.payload.status==="error"){
-    mpStatus("O canal da sala avisou: "+(m.payload.message||"erro")+".");
-  }
-}
-function mpOnJoined(){
-  MP.joined=true;MP.connecting=false;MP.retries=0;
-  clearTimeout(MP.startTimer);
-  clearInterval(MP.heartbeat);
-  MP.heartbeat=setInterval(function(){
-    mpRaw("phoenix","heartbeat",{});
-  },25000);
-  mpTrackPresence();
-  mpBroadcast("hello",{i:MP.id,n:cfg.name});
-  mpSendPos(true);
-  var first=!MP.everJoined;
-  MP.everJoined=true;
-  mpUpdateChip();mpUpdateRoomInfo();
-  $("btnChat").classList.remove("hidden");
-  if(first){
-    mpStatus(MP.created
-      ?"Sala "+MP.code+" criada! Manda o código pra outra pessoa entrar pelo link do jogo."
-      :"Você entrou na sala "+MP.code+".");
-    if(!S.started){
-      startGame(steerChosen?cfg.steer:"touch");
-    }
-    toast(MP.created
-      ?"Sala "+MP.code+" criada! Manda esse código pra Érica entrar pelo link. Toque no selo da sala p/ copiar."
-      :"Você entrou na sala "+MP.code+". Procura o nome sobre a cabeça e o ponto rosa no minimapa.");
-    if(S.paused)togglePause(false);
   }else{
-    mpStatus("De volta à sala "+MP.code+".");
-    toast("Reconectou na sala "+MP.code+".");
-  }
-}
-function mpPresenceMeta(entry){
-  if(entry&&entry.metas&&entry.metas[0])return entry.metas[0];
-  return {};
-}
-function mpOnPresenceState(state){
-  MP.presence={};
-  Object.keys(state).forEach(function(id){
-    MP.presence[id]=mpPresenceMeta(state[id]);
-  });
-  /* entrou numa sala que já tinha gente e ainda está no ponto de
-     partida: nasce do lado, não dentro do carro da outra pessoa */
-  if(!MP.spawnChecked){
-    MP.spawnChecked=true;
-    var others=Object.keys(MP.presence).filter(function(id){return id!==MP.id;});
-    if(others.length&&S.mode==="car"&&S.speedKmh<1&&
-       Math.abs(S.pos.x+126)<3&&Math.abs(S.pos.z+2.5)<3){
-      S.pos.x+=8;S.parkedCar.x+=8;
-      syncCarMesh(0);
-      if(cfg.camera==="chase")snapChaseCamera();
-    }
-  }
-  mpUpdateChip();mpUpdateRoomInfo();
-}
-function mpOnPresenceDiff(diff){
-  var joins=diff.joins||{},leaves=diff.leaves||{};
-  Object.keys(joins).forEach(function(id){
-    var meta=mpPresenceMeta(joins[id]);
-    var isNew=!MP.presence[id];
-    MP.presence[id]=meta;
-    if(id!==MP.id&&isNew&&MP.everJoined){
-      toast((meta.name||"Alguém")+" entrou na sala "+MP.code+"!");
-      mpSendPos(true);
-    }
-  });
-  Object.keys(leaves).forEach(function(id){
-    var meta=MP.presence[id]||mpPresenceMeta(leaves[id]);
-    delete MP.presence[id];
-    if(id!==MP.id)mpRemoveRemote(id,true,meta.name);
-  });
-  mpUpdateChip();mpUpdateRoomInfo();
-}
-function mpPayload(){
-  var r2=function(v){return Math.round(v*100)/100;};
-  return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
-    m:S.mode,se:S.seated?1:0,
-    x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
-    vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
-    fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),dv:r2(S.dive),
-    car:cfg.car,col:cfg.color,
-    px:r2(S.parkedCar.x),pz:r2(S.parkedCar.z),ph:r2(S.parkedCar.heading),
-    seat:S.mode==="passenger"?S.passengerHost:null,
-    shared:S.sharedHost||null,
-    occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
-      (typeof npcComing!=="undefined"&&npcComing)||
-      (typeof remotePassengerInMyCar==="function"&&remotePassengerInMyCar()))?1:0,
-    ride:(S.mode==="foot"&&MP.lastRide)?MP.lastRide:null};
-}
-function mpSendPos(force){
-  if(!MP.joined)return;
-  var d=mpPayload();
-  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
-    d.seat,d.shared,d.occ]);
-  var now=performance.now();
-  if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
-  MP.lastSig=sig;MP.lastSentAt=now;
-  mpBroadcast("pos",d);
-}
-function mpEnsureRemote(d){
-  var r=MP.remotes[d.i];
-  if(r)return r;
-  if(Object.keys(MP.remotes).length>=6)return null;
-  r={id:d.i,name:d.n||"Jogador",gender:d.g||"m",outfit:d.o||"praia",
-    mode:d.m||"foot",seated:!!d.se,
-    x:d.x||0,z:d.z||0,heading:d.h||0,tx:d.x||0,tz:d.z||0,th:d.h||0,
-    vx:0,vz:0,fs:0,wp:0,st:0,dv:0,car:d.car||0,col:d.col||0,
-    px:d.px||0,pz:d.pz||0,ph:d.ph||0,ride:d.ride||null,
-    seatHost:d.seat||null,sharedHost:d.shared||null,occ:!!d.occ,
-    person:null,carBuilt:null,motoBuilt:null,scooterBuilt:null,
-    jetBuilt:null,lanchaBuilt:null,
-    lastSeen:performance.now(),bubbleUntil:0};
-  var labels=$("mpLabels");
-  r.nameEl=document.createElement("div");
-  r.nameEl.className="mpName";r.nameEl.textContent=r.name;
-  labels.appendChild(r.nameEl);
-  r.bubbleEl=document.createElement("div");
-  r.bubbleEl.className="mpBubble";
-  labels.appendChild(r.bubbleEl);
-  mpRebuildRemotePerson(r);
-  mpRebuildRemoteCar(r);
-  r.motoBuilt=buildMoto(0xd7263d);scene.add(r.motoBuilt.group);
-  r.scooterBuilt=buildScooter(0x2a9d8f);scene.add(r.scooterBuilt.group);
-  r.jetBuilt=buildJet(0x2ec4b6);scene.add(r.jetBuilt.group);
-  r.lanchaBuilt=buildLancha(0x457b9d);scene.add(r.lanchaBuilt.group);
-  MP.remotes[d.i]=r;
-  mpUpdateChip();mpUpdateRoomInfo();
-  return r;
-}
-function mpRebuildRemotePerson(r){
-  if(r.person)scene.remove(r.person.group);
-  r.person=makePlayerPerson(r.gender,r.outfit);
-  r.person.group.visible=true;
-  if(r.person.detail)r.person.detail.visible=true;
-  scene.add(r.person.group);
-}
-function mpRebuildRemoteCar(r){
-  if(r.carBuilt)scene.remove(r.carBuilt.group);
-  var spec=CARS[clamp(r.car|0,0,CARS.length-1)];
-  var color=COLORS[clamp(r.col|0,0,COLORS.length-1)];
-  r.carBuilt=buildCar(spec,color,false);
-  scene.add(r.carBuilt.group);
-}
-function mpApplyPos(d){
-  if(!d||!d.i||d.i===MP.id)return;
-  var r=mpEnsureRemote(d);
-  if(!r)return;
-  var appearanceChanged=(r.gender!==(d.g||"m")||r.outfit!==(d.o||"praia"));
-  var carChanged=(r.car!==(d.car||0)||r.col!==(d.col||0));
-  r.name=d.n||r.name;r.gender=d.g||"m";r.outfit=d.o||"praia";
-  r.mode=d.m||"foot";r.seated=!!d.se;
-  r.tx=d.x||0;r.tz=d.z||0;r.th=d.h||0;
-  r.vx=d.vx||0;r.vz=d.vz||0;r.fs=d.fs||0;r.wp=d.wp||0;r.st=d.st||0;
-  r.dv=d.dv||0;
-  r.car=d.car||0;r.col=d.col||0;
-  var wasPassengerMine=r.mode==="passenger"&&r.seatHost===MP.id;
-  var wasDrivingMine=r.mode==="car"&&r.sharedHost===MP.id;
-  r.px=d.px||0;r.pz=d.pz||0;r.ph=d.ph||0;r.ride=d.ride||null;
-  r.seatHost=d.seat||null;r.sharedHost=d.shared||null;r.occ=!!d.occ;
-  r.lastSeen=performance.now();
-  if(!wasPassengerMine&&r.mode==="passenger"&&r.seatHost===MP.id)
-    toast(r.name+" entrou no teu banco do carona! Quem entrou primeiro dirige: você.");
-  if(!wasDrivingMine&&r.mode==="car"&&r.sharedHost===MP.id)
-    toast(r.name+" entrou primeiro e tá dirigindo teu carro. Chega perto pra ir de carona.");
-  /* devolveu meu carro parado: ele reaparece onde foi deixado */
-  if(r.mode!=="car"&&r.sharedHost===MP.id&&S.mode!=="car"&&S.mode!=="passenger"){
-    if(Math.abs(S.parkedCar.x-r.px)>0.2||Math.abs(S.parkedCar.z-r.pz)>0.2){
-      S.parkedCar={x:r.px,z:r.pz,heading:r.ph};
-      syncCarMesh(0);
-    }
-  }
-  if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
-  if(appearanceChanged)mpRebuildRemotePerson(r);
-  if(carChanged)mpRebuildRemoteCar(r);
-  /* teleporte grande (entrou, voltou à rua): encaixa sem deslizar */
-  if(Math.hypot(r.tx-r.x,r.tz-r.z)>28){r.x=r.tx;r.z=r.tz;r.heading=r.th;}
-}
-function mpRemoveRemote(id,announce,nameHint){
-  var r=MP.remotes[id];
-  if(!r)return;
-  if(S.mode==="passenger"&&S.passengerHost===id){
-    toast("O motorista saiu da sala — você assumiu o volante pra não ficar a pé.");
-    assumeWheel();
-  }
-  npcs.forEach(function(npc){
-    if(npc.state==="rideRemote"&&npc.rideHost===id){
-      npc.state="idle";npc.rideHost=null;npc.home={x:npc.x,z:npc.z};
-    }
-  });
-  var name=nameHint||r.name;
-  if(r.person)scene.remove(r.person.group);
-  if(r.carBuilt)scene.remove(r.carBuilt.group);
-  if(r.motoBuilt)scene.remove(r.motoBuilt.group);
-  if(r.scooterBuilt)scene.remove(r.scooterBuilt.group);
-  if(r.jetBuilt)scene.remove(r.jetBuilt.group);
-  if(r.lanchaBuilt)scene.remove(r.lanchaBuilt.group);
-  if(r.nameEl&&r.nameEl.parentNode)r.nameEl.parentNode.removeChild(r.nameEl);
-  if(r.bubbleEl&&r.bubbleEl.parentNode)r.bubbleEl.parentNode.removeChild(r.bubbleEl);
-  delete MP.remotes[id];
-  if(announce&&MP.code)toast(name+" saiu da sala.");
-  mpUpdateChip();mpUpdateRoomInfo();
-}
-function mpOnChat(d){
-  if(!d||!d.text)return;
-  var r=MP.remotes[d.i];
-  if(!r){toast((d.n||"Alguém")+": "+String(d.text).slice(0,80));return;}
-  r.name=d.n||r.name;
-  r.bubbleEl.innerHTML="<b></b><br><span></span>";
-  r.bubbleEl.querySelector("b").textContent=r.name;
-  r.bubbleEl.querySelector("span").textContent=String(d.text).slice(0,120);
-  r.bubbleEl.style.display="block";
-  r.bubbleUntil=performance.now()+5200;
-  var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
-  if(dist>35)toast(r.name+": "+String(d.text).slice(0,80));
-}
-function mpPlace(el,x,y,z,margin){
-  var v=new THREE.Vector3(x,y,z);
-  v.project(camera);
-  if(v.z>1||v.x<-1.05||v.x>1.05||v.y<-1.05||v.y>1.05){el.style.display="none";return false;}
-  el.style.display="block";
-  el.style.left=clamp((v.x*0.5+0.5)*window.innerWidth,margin,window.innerWidth-margin)+"px";
-  el.style.top=clamp((-v.y*0.5+0.5)*window.innerHeight,54,window.innerHeight-30)+"px";
-  return true;
-}
-function mpPoseRemote(r,t){
-  var f={x:Math.sin(r.heading),z:Math.cos(r.heading)};
-  var speed=Math.hypot(r.vx,r.vz);
-  /* carro: dirigindo vai com a pessoa; a pé, fica onde ela estacionou */
-  if(r.carBuilt){
-    /* carro meu devolvido parado: quem mostra é meu próprio carro */
-    r.carBuilt.group.visible=!(r.mode!=="car"&&r.sharedHost===MP.id);
-    if(r.mode==="car"){
-      r.carBuilt.group.position.set(r.x,0,r.z);
-      r.carBuilt.group.rotation.y=r.heading;
-      var vf=r.vx*f.x+r.vz*f.z;
-      r.carBuilt.wheels.forEach(function(w){w.rotation.x+=vf/0.34*0.016;});
-      if(r.carBuilt.steerPivots)r.carBuilt.steerPivots.forEach(function(p){p.rotation.y=-r.st*0.5;});
+    b.doorOpen=clamp(b.doorOpen-dt*1.8,0,1);
+    if(b.mode==="east"||b.mode==="west"){
+      var dir=b.mode==="east"?1:-1;
+      var distStop=(stop.x-b.x)*dir;
+      var atEnd=dir>0?b.x>=452:b.x<=-186;
+      if(stop.dir===dir&&distStop>-0.5&&distStop<30)
+        desired=Math.min(desired,Math.max(0,(distStop-0.25)*0.5));
+      if(stop.dir===dir&&Math.abs(distStop)<0.55&&b.speed<0.45&&b.doorOpen<0.05){
+        b.speed=0;b.dwell=5.6;desired=0;
+      }else if(atEnd){
+        b.mode=dir>0?"arcE":"arcW";b.arc=0;
+      }
     }else{
-      r.carBuilt.group.position.set(r.px,0,r.pz);
-      r.carBuilt.group.rotation.y=r.ph;
+      desired=4.4;
+    }
+    /* não atropela: veículo ou pessoa na frente segura o ônibus */
+    var fx=Math.sin(b.heading),fz=Math.cos(b.heading);
+    var rx=-Math.cos(b.heading),rz=Math.sin(b.heading);
+    function ahead(ox,oz,stopDist){
+      var relx=ox-b.x,relz=oz-b.z;
+      var fwd=relx*fx+relz*fz,lat=relx*rx+relz*rz;
+      if(fwd>4&&fwd<19&&Math.abs(lat)<2.1)
+        desired=Math.min(desired,clamp((fwd-stopDist)*0.55,0,9.5));
+    }
+    if(S.started)ahead(S.pos.x,S.pos.z,S.mode==="foot"?8.5:10.5);
+    trafficCars.forEach(function(c){if(c.active)ahead(c.x,c.z,11);});
+    if(livingMoto)ahead(livingMoto.x,livingMoto.z,8.5);
+  }
+  b.speed+=clamp(desired-b.speed,-6.5*dt,2.4*dt);
+  if(b.speed<0.02&&desired===0)b.speed=0;
+  if(b.mode==="east"){b.x+=b.speed*dt;b.z=8.2;b.heading=Math.PI/2;}
+  else if(b.mode==="west"){b.x-=b.speed*dt;b.z=-0.5;b.heading=-Math.PI/2;}
+  else if(b.mode==="arcE"||b.mode==="arcW"){
+    var east=b.mode==="arcE",R=4.35;
+    b.arc+=b.speed/R*dt;
+    var a=Math.min(b.arc,Math.PI);
+    if(east){
+      b.x=452+Math.sin(a)*R;b.z=3.85+Math.cos(a)*R;
+      b.heading=Math.atan2(Math.cos(a),-Math.sin(a));
+    }else{
+      b.x=-186-Math.sin(a)*R;b.z=3.85-Math.cos(a)*R;
+      b.heading=Math.atan2(-Math.cos(a),Math.sin(a));
+    }
+    if(b.arc>=Math.PI){
+      b.mode=east?"west":"east";b.arc=0;
+      b.x=east?452:-186;b.z=east?-0.5:8.2;
+      b.heading=east?-Math.PI/2:Math.PI/2;
     }
   }
-  var showMoto=r.mode==="moto"||(r.mode==="foot"&&r.ride&&r.ride.type==="moto");
-  var showScooter=r.mode==="scooter"||(r.mode==="foot"&&r.ride&&r.ride.type==="scooter");
-  if(r.motoBuilt){
-    r.motoBuilt.group.visible=!!showMoto;
-    if(showMoto){
-      var mx=r.mode==="moto"?r.x:r.ride.x,mz=r.mode==="moto"?r.z:r.ride.z;
-      var mh=r.mode==="moto"?r.heading:r.ride.h;
-      r.motoBuilt.group.position.set(mx,0,mz);
-      r.motoBuilt.group.rotation.y=mh;
-      r.motoBuilt.group.rotation.z=r.mode==="moto"
-        ?-r.st*clamp(speed/26,0,1)*0.42:0.09;
-      if(r.motoBuilt.steer)r.motoBuilt.steer.rotation.y=
-        r.mode==="moto"?-r.st*0.38:0.32;
+  b.g.position.set(b.x,0,b.z);b.g.rotation.y=b.heading;
+  b.door.position.z=3.55-b.doorOpen*1.05;
+  b.wheels.forEach(function(w){w.rotation.x+=b.speed/0.52*dt;});
+  b.tailMat.emissiveIntensity=desired<b.speed-0.5||b.dwell>0?2.4:0.7;
+  /* passageiro sentado acompanha o ônibus */
+  busPassengers.forEach(function(npc,i){
+    var seat=busSeatPos(i%2);npc.x=seat.x;npc.z=seat.z;npc.heading=b.heading;
+  });
+}
+/* ---- motoboy de entrega circulando pela orla ---- */
+function buildLivingMoto(){
+  var built=buildMoto(0x2a9d8f);
+  var g=new THREE.Group();scene.add(g);g.add(built.group);
+  /* baú de entrega atrás do banco */
+  box(0.62,0.62,0.72,mat(0xffb703,0.8),0,1.12,-0.92,g);
+  signBoard("ENTREGA","#17303c","#ffb703",0.62,0,1.12,-1.3,g,Math.PI);
+  var rider=buildPerson({skin:0x8d5524,top:0x2a9d8f,bottom:0x22262b,
+    bottomType:"pants",gender:"m",hair:0x14100d,hairStyle:"buzz",
+    shoes:0x22262b,scale:0.95});
+  rider.group.position.set(0,0.3,-0.22);g.add(rider.group);
+  /* capacete */
+  var helmet=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10,0,Math.PI*2,0,Math.PI*0.62),
+    mat(0xffb703,0.45,0.1));
+  helmet.position.set(0,0.24,0);rider.headG.add(helmet);
+  var visor=box(0.3,0.11,0.05,mat(0x10151c,0.25,0.3),0,0.14,0.17,rider.headG,false);
+  livingMoto={g:g,wheels:built.wheels,steer:built.steer,rider:rider,
+    x:-40,z:6.8,heading:Math.PI/2,speed:0,mode:"east",arc:0,
+    dwell:0,stopStep:0,tx:-40,tz:6.8,th:Math.PI/2,name:"Motoboy"};
+  g.position.set(livingMoto.x,0,livingMoto.z);
+  g.rotation.y=livingMoto.heading;
+}
+function updateLivingMoto(dt,t){
+  var m=livingMoto;if(!m)return;
+  posePerson(m.rider,"idle",t,0,0);
+  m.rider.hips.position.y=0.56;
+  m.rider.legL.rotation.x=-1.18;m.rider.legR.rotation.x=-1.18;
+  m.rider.shinL.rotation.x=1.25;m.rider.shinR.rotation.x=1.25;
+  m.rider.armL.rotation.x=-0.92;m.rider.armR.rotation.x=-0.92;
+  m.rider.foreL.rotation.x=-0.35;m.rider.foreR.rotation.x=-0.35;
+  m.rider.body.rotation.x=0.22;
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    var k=1-Math.exp(-dt*7);
+    m.x+=(m.tx-m.x)*k;m.z+=(m.tz-m.z)*k;
+    m.heading+=angleDiff(m.th,m.heading)*Math.min(1,dt*8);
+    m.g.position.set(m.x,0,m.z);m.g.rotation.y=m.heading;
+    m.wheels.forEach(function(w){w.rotation.x+=m.speed/0.31*dt;});
+    return;
+  }
+  /* entregas: mercadinho da Barra e barzinho da Ondina, depois volta */
+  var stops=[{x:8,msg:"Entrega do mercadinho chegou!"},
+             {x:284,msg:"Entrega pro barzinho da Ondina!"}];
+  var desired=11;
+  if(m.dwell>0){
+    desired=0;m.dwell-=dt;
+  }else if(m.mode==="east"){
+    var st=stops[m.stopStep];
+    if(st){
+      var dist=st.x-m.x;
+      if(dist>-0.5&&dist<24)desired=Math.min(desired,Math.max(0,(dist-0.2)*0.6));
+      if(Math.abs(dist)<0.6&&m.speed<0.5){
+        m.speed=0;m.dwell=4.2;desired=0;m.stopStep++;
+        if(Math.hypot(S.pos.x-m.x,S.pos.z-m.z)<46)
+          showBubble({name:"Motoboy",x:m.x,z:m.z,scale:0.95},st.msg,3.2);
+      }
+    }else if(m.x>=292){m.mode="arcE";m.arc=0;}
+  }else if(m.mode==="west"){
+    if(m.x<=-40){m.mode="arcW";m.arc=0;}
+  }else desired=5;
+  /* desvia de quem está na frente, sem subir na calçada */
+  var fx=Math.sin(m.heading),fz=Math.cos(m.heading);
+  var rx=-Math.cos(m.heading),rz=Math.sin(m.heading);
+  function aheadM(ox,oz,stopDist){
+    var relx=ox-m.x,relz=oz-m.z;
+    var fwd=relx*fx+relz*fz,lat=relx*rx+relz*rz;
+    if(fwd>1&&fwd<13&&Math.abs(lat)<1.5)
+      desired=Math.min(desired,clamp((fwd-stopDist)*0.8,0,11));
+  }
+  if(S.started)aheadM(S.pos.x,S.pos.z,S.mode==="foot"?4.5:6);
+  trafficCars.forEach(function(c){if(c.active)aheadM(c.x,c.z,6.5);});
+  if(livingBus)aheadM(livingBus.x,livingBus.z,9);
+  m.speed+=clamp(desired-m.speed,-8*dt,4.5*dt);
+  if(m.speed<0.02&&desired===0)m.speed=0;
+  if(m.mode==="east"){m.x+=m.speed*dt;m.z=6.8;m.heading=Math.PI/2;}
+  else if(m.mode==="west"){m.x-=m.speed*dt;m.z=-2.8;m.heading=-Math.PI/2;}
+  else{
+    var east=m.mode==="arcE",R=4.8;
+    m.arc+=m.speed/R*dt;
+    var a=Math.min(m.arc,Math.PI);
+    if(east){
+      m.x=292+Math.sin(a)*R;m.z=2+Math.cos(a)*R;
+      m.heading=Math.atan2(Math.cos(a),-Math.sin(a));
+    }else{
+      m.x=-40-Math.sin(a)*R;m.z=2-Math.cos(a)*R;
+      m.heading=Math.atan2(-Math.cos(a),Math.sin(a));
+    }
+    if(m.arc>=Math.PI){
+      m.mode=east?"west":"east";m.arc=0;
+      m.x=east?292:-40;m.z=east?-2.8:6.8;
+      m.heading=east?-Math.PI/2:Math.PI/2;
+      if(!east)m.stopStep=0;
     }
   }
-  if(r.scooterBuilt){
-    r.scooterBuilt.group.visible=!!showScooter;
-    if(showScooter){
-      var sx=r.mode==="scooter"?r.x:r.ride.x,sz=r.mode==="scooter"?r.z:r.ride.z;
-      var sh=r.mode==="scooter"?r.heading:r.ride.h;
-      r.scooterBuilt.group.position.set(sx,0,sz);
-      r.scooterBuilt.group.rotation.y=sh;
-      r.scooterBuilt.group.rotation.z=r.mode==="scooter"
-        ?-r.st*clamp(speed/8,0,1)*0.2:0;
-      if(r.scooterBuilt.steer)r.scooterBuilt.steer.rotation.y=
-        r.mode==="scooter"?-r.st*0.38:0.18;
-    }
+  m.g.position.set(m.x,0,m.z);m.g.rotation.y=m.heading;
+  m.g.rotation.z=(m.mode==="arcE"||m.mode==="arcW")?0.32:0;
+  m.wheels.forEach(function(w){w.rotation.x+=m.speed/0.31*dt;});
+  if(m.steer)m.steer.rotation.y=(m.mode==="arcE"||m.mode==="arcW")?-0.4:0;
+}
+/* ---- fila anda, detalhe por distância/qualidade, descoberta ---- */
+function updatePlaceQueues(dt){
+  if(typeof isSceneGuest==="function"&&isSceneGuest())return;
+  placeQueues.forEach(function(q){
+    q.timer-=dt;
+    if(q.timer>0)return;
+    q.timer=7.5+Math.random()*3;
+    if(q.members.length<2)return;
+    if(q.members.some(function(n){return n.state!=="queue";}))return;
+    var front=q.members.shift();q.members.push(front);
+    q.members.forEach(function(n,i){
+      var slot=q.slots[i];
+      n.queueSlot=slot;
+      n.queuePath=i===q.members.length-1?[q.exit,slot]:[slot];
+    });
+  });
+}
+function setLivingQuality(){livingLodT=0;}
+function updateLivingPlaces(dt,t){
+  updateLivingBus(dt,t);
+  updateLivingMoto(dt,t);
+  updatePlaceQueues(dt);
+  livingLodT-=dt;
+  if(livingLodT<0){
+    livingLodT=0.35;
+    var detailDist=cfg.quality==="ultra"?170:cfg.quality==="high"?115:
+      cfg.quality==="med"?72:46;
+    livingPlaces.forEach(function(pl){
+      var d=Math.hypot(S.pos.x-pl.x,S.pos.z-pl.z);
+      pl.detail.visible=d<detailDist;
+      if(S.started&&!pl.seen&&d<19){
+        pl.seen=true;
+        var hints={
+          "Mercadinho do Porto":"Entra a pé, conversa com a caixa e pede no balcão. Tem fila, mas anda.",
+          "Padaria da Ondina":"Pão saindo do forno. Fala com a atendente p/ pedir pão e café.",
+          "Barzinho da Ondina":"Senta numa mesa, conversa com a turma e pede com o garçom.",
+          "Feirinha do Rio Vermelho":"Feirante chamando cliente: chega perto e conversa p/ comprar.",
+          "Academia de rua da Barra":"Gente treinando na barra, no supino e no alongamento. Senta no banco p/ descansar.",
+          "Bar do Rio Vermelho":"Turma no bar, garçom circulando. Senta e pede alguma coisa.",
+          "Baiana do Porto da Barra":"Acarajé quentinho: fala com a baiana e pede o teu, com ou sem pimenta.",
+          "Baiana do Rio Vermelho":"Acarajé do Rio Vermelho: fala com a baiana e pede o teu."
+        };
+        if(hints[pl.name])toast(pl.name+" — "+hints[pl.name]);
+      }
+    });
   }
-  var showJet=r.mode==="jet"||(r.mode==="foot"&&r.ride&&r.ride.type==="jet");
-  var showLancha=r.mode==="lancha"||(r.mode==="foot"&&r.ride&&r.ride.type==="lancha");
-  if(r.jetBuilt){
-    r.jetBuilt.group.visible=!!showJet;
-    if(showJet){
-      var jx=r.mode==="jet"?r.x:r.ride.x,jz=r.mode==="jet"?r.z:r.ride.z;
-      var jh=r.mode==="jet"?r.heading:r.ride.h;
-      r.jetBuilt.group.position.set(jx,Math.sin(t*2.1)*0.06,jz);
-      r.jetBuilt.group.rotation.y=jh;
-      r.jetBuilt.group.rotation.z=r.mode==="jet"
-        ?-r.st*clamp(speed/20,0,1)*0.34:Math.sin(t*1.3
+}
+/* ---- comprar: dinheiro fictício da sessão, sem sistema pesado ---- */
+function buyFrom(npc){
+  if(!npc||!npc.vendor)return;
+  var v=npc.vendor;
+  if(wallet<v.price){
+    showBubble(npc,"Sem problema, meu bem: hoje vai no fiado da casa. Volta sempre!",3.6);
+    toast(v.item+" na mão, no fiado da casa. Dinheiro fictício acabou por agora.");
+    return;
+  }
+  wallet-=v.price;
+  showBubble(npc,v.thanks,3.6);
+  showBubbleMe("Valeu! "+v.item+" na mão.",2.6);
+  toast("Pagou R$ "+v.price+" fictícios · restam R$ "+wallet+
+    ". "+v.item+" na mão — aproveita!");
+  if(AC&&cfg.sound){
+    try{
+      var t0=AC.currentTime;
+      [880,1318].forEach(function(fr,i){
+        var o=AC.createOscillator(),gn=AC.createGain();
+        o.type="sine";o.frequency.value=fr;
+        gn.gain.setValueAtTime(0.0001,t0+i*0.09);
+        gn.gain.exponentialRampToValueAtTime(0.06,t0+i*0.09+0.02);
+        gn.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.09+0.22);
+        o.connect(gn);gn.connect(AC.destination);
+        o.start(t0+i*0.09);o.stop(t0+i*0.09+0.25);
+      });
+    }catch(e){}
+  }
+}
+
+/* ---- gente dos lugares vivos: rotina de cada lugar ---- */
+function buildPlaceNPCs(look){
+  function P(name,role,state,x,z,heading,lines,lookOpts,extra){
+    var npc=addNPC({name:name,role:role,state:state,x:x,z:z,heading:heading,
+      lines:lines,look:lookOpts,
+      speed:extra&&extra.speed?extra.speed:1.25,
+      waypoints:extra&&extra.waypoints?extra.waypoints:null,
+      friendly:!!(extra&&extra.friendly),
+      vehicle:extra&&extra.vehicle?extra.vehicle:null});
+    if(extra){
+      if(extra.vendor)npc.vendor=extra.vendor;
+      if(extra.trainKind){npc.trainKind=extra.trainKind;npc.p.trainKind=extra.trainKind;}
+      if(extra.busStop!=null)npc.busStop=extra.busStop;
+    }
+    return npc;
+  }
+  function makeQueue(members,slots,exit){
+    members.forEach(function(n,i){
+      n.queueSlot=slots[i];n.queuePath=[slots[i]];
+      n.x=slots[i][0];n.z=slots[i][1];n.heading=slots[i][2];
+      n.home={x:slots[i][0],z:slots[i][1]};
+    });
+    placeQueues.push({members:members,slots:slots,exit:exit,
+      timer:5+Math.random()*5});
+  }
+  var L={
+    mercado:["Fila anda rápido, viu? Caixa nova aqui.","Tem fruta fresquinha e bebida gelada no fundo."],
+    padaria:["Pão saindo agora, cheiro bom demais!","Café coado na hora, do jeitinho da Ondina."],
+    bar:["Senta aí, a brisa da orla tá perfeita.","Hoje a turma tá completa no barzinho."],
+    feira:["Chega mais, freguesa! Fruta doce, pode provar!","Olha o tempero, olha a flor, preço bom!"],
+    academia:["Mais uma série e eu descanso no banco.","Treinar de frente pro mar é outro nível."],
+    domino:["Bateu! Essa pedra era minha, rapaz.","Dominó na praça é tradição, todo dia tem jogo."],
+    baiana:["Acarajé quentinho, com pimenta ou sem?","Chega mais, meu bem, acabou de sair do azeite."],
+    coco:["Água de coco gelada, direto do coco verde!","Coco geladinho p/ refrescar na orla!"],
+    onibus:["O ônibus da orla passa daqui a pouco.","Vou pra Ondina, depois Rio Vermelho."]
+  };
+  /* mercadinho da Barra: caixa, repositor, fila e cliente */
+  P("Dona Marta, do mercadinho","mercadinho","work",0.6,24.4,Math.PI,L.mercado,
+    look(0x1d9e57,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xf2ead8,bodyType:"soft"}),
+    {friendly:true,vendor:{item:"Compra do mercadinho",price:12,
+      thanks:"Prontinho! Água, fruta e um lanchinho. Volta sempre, viu?"}});
+  P("Caio, repositor","mercadinho","work",-5.4,23.6,Math.PI,L.mercado,
+    look(0xffb703,0x33566b,"pants",{gender:"m",cap:0x14532d}));
+  var filaMercado=[
+    P("Sônia","mercadinho","queue",0.6,21.8,0,L.mercado,
+      look(0xe76f51,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"})),
+    P("Rogério","mercadinho","queue",0.6,20.6,0,L.mercado,
+      look(0x457b9d,0x22262b,"shorts",{gender:"m"})),
+    P("Lúcia","mercadinho","queue",0.6,19.4,0,L.mercado,
+      look(0x7b2d8b,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}))
+  ];
+  makeQueue(filaMercado,[[0.6,21.8,0],[0.6,20.6,0],[0.6,19.4,0]],[-3.5,18.6,0]);
+  P("Fabiana","mercadinho","walk",-5.5,21,0,L.mercado,
+    look(0x2ec4b6,0xf4f6f8,"shorts",{gender:"f",hairStyle:"long"}),
+    {speed:0.95,waypoints:[[-5.5,21],[-3.2,20.2],[-5.8,23],[-3.2,20.2]]});
+  /* academia de rua da Barra */
+  P("Prof. André, instrutor","academia","work",72,17.6,0,L.academia,
+    look(0x17303c,0xd7263d,"shorts",{gender:"m",cap:0xffb703,bodyType:"strong",badge:true}),
+    {friendly:true});
+  P("Kauã","academia","train",67,21.5,Math.PI,L.academia,
+    look(0xd7263d,0x22262b,"shorts",{gender:"m",bodyType:"strong"}),
+    {trainKind:"pullup"});
+  P("Renata, do supino","academia","train",74,22.5,Math.PI,L.academia,
+    look(0x7b2d8b,0x22262b,"shorts",{gender:"f",hairStyle:"bun",bodyType:"strong"}),
+    {trainKind:"bench"});
+  P("Igor, do agachamento","academia","train",77.5,20,Math.PI,L.academia,
+    look(0x2a9d8f,0x1c2126,"shorts",{gender:"m",cap:0x1c2126}),
+    {trainKind:"squat"});
+  P("Camila, alongando","academia","train",69.4,24.3,Math.PI,L.academia,
+    look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"long"}),
+    {trainKind:"stretch"});
+  /* praça do dominó do Farol: idosos jogando + quem assiste */
+  var dominoBarra=[
+    ["Seu Osmar",-149,19.25,0],["Seu Valter",-149,21.75,Math.PI],
+    ["Dona Zilda",-150.25,20.5,Math.PI/2],["Seu Firmino",-147.75,20.5,-Math.PI/2]
+  ];
+  dominoBarra.forEach(function(d,i){
+    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
+      look([0xf2ead8,0x457b9d,0xf3d9d7,0x8a6d4a][i],
+        [0x5b4a36,0x33566b,0x7b2d8b,0x22262b][i],
+        i===2?"skirt":"pants",
+        {gender:i===2?"f":"m",elderly:true,hair:0xe8e2d4,
+         hairStyle:i===2?"bun":"buzz",bodyType:i===2?"soft":"slim",
+         cap:i===0?0xf2ead8:null}));
+  });
+  P("Neto do Seu Osmar","dominó","chat",-146.6,19.6,-2.4,L.domino,
+    look(0x2ec4b6,0x22262b,"shorts",{gender:"m",cap:0xd7263d}));
+  /* baianas do acarajé: turbante branco, saia e tabuleiro */
+  function baiana(name,x,z){
+    var npc=P(name,"baiana","work",x,z+1.55,Math.PI,L.baiana,
+      look(0xffffff,0xffffff,"skirt",
+        {gender:"f",skin:0x5c3a21,hair:0x14100d,hairStyle:"bun",
+         apron:0xf2ead8,bodyType:"soft"}),
+      {friendly:true,vendor:{item:"Acarajé quentinho",price:15,
+        thanks:"Prontinho, meu bem! Acarajé com vatapá e camarão. Bom apetite!"}});
+    var turban=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10),
+      personMat(0xffffff));
+    turban.scale.set(1.05,0.82,1.05);turban.position.set(0,0.27,-0.02);
+    npc.p.headG.add(turban);
+    var necklace=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.028,8,18),
+      personMat(0xe76f51));
+    necklace.position.set(0,0.56,0.1);necklace.rotation.x=1.15;
+    npc.p.hips.add(necklace);
+    return npc;
+  }
+  baiana("Baiana Cida, do acarajé",-131,21.5);
+  baiana("Baiana Rosa, do acarajé",366,20.5);
+  /* vendedor de coco ambulante no calçadão da Barra */
+  var cocoCart=new THREE.Group();
+  box(1.7,1.0,1.05,mat(0xf4f6f8,0.85),0,0.85,0,cocoCart);
+  box(1.8,0.14,1.15,mat(0x1d9e57,0.85),0,1.42,0,cocoCart);
+  var cocoUmb=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.52,10),mat(0x1d9e57,0.88));
+  cocoUmb.position.y=2.55;cocoUmb.castShadow=true;cocoCart.add(cocoUmb);
+  var cocoPole=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.3,6),
+    mat(0x8a6d4a,0.9));
+  cocoPole.position.y=1.95;cocoCart.add(cocoPole);
+  var cocos=[];
+  for(var ci=0;ci<8;ci++)cocos.push({x:-0.55+(ci%4)*0.36,y:1.62,
+    z:-0.22+Math.floor(ci/4)*0.44,sx:0.32,sy:0.34,sz:0.32,c:0x4d7c2e});
+  instSpheres(cocoCart,cocos);
+  [-0.62,0.62].forEach(function(off){
+    var wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.1,12),
+      mat(0x22262b,0.9));
+    wheel.rotation.z=Math.PI/2;wheel.position.set(off,0.3,0.58);cocoCart.add(wheel);
+  });
+  P("Seu Jorge, do coco","coco","walk",-58,17.8,Math.PI/2,L.coco,
+    look(0xf4f6f8,0x14532d,"shorts",
+      {gender:"m",skin:0x6b4423,cap:0x1d9e57,apron:0xf2ead8,beard:true}),
+    {friendly:true,speed:1.05,vehicle:cocoCart,
+     waypoints:[[58,17.8],[-70,17.8]],
+     vendor:{item:"Água de coco gelada",price:8,
+       thanks:"Geladinha, direto do coco! Refresca que é uma beleza."}});
+  /* barzinho da Ondina: bartender, garçom circulando e turma sentada */
+  P("Téo, do bar","bar","work",274.6,26.6,Math.PI,L.bar,
+    look(0x0e6f8e,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Suco e petisco do barzinho",price:18,
+      thanks:"Saindo um suco gelado e petisco da casa. Senta e aproveita a brisa!"}});
+  P("Bia, garçonete","bar","walk",278,20,0,L.bar,
+    look(0xffb703,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0x17303c}),
+    {speed:1.35,waypoints:[[273.4,19.2],[278.6,18.9],[283.6,19.4],[281.4,23],[278,20]]});
+  [["Larissa",273.4,21.42,Math.PI,0xe63946],["Pedro H.",273.4,19.38,0,0x457b9d],
+   ["Amanda",278.6,18.88,0,0x2a9d8f]].forEach(function(p){
+    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
+      look(p[4],0x33566b,"shorts",{hairStyle:p[0]==="Pedro H."?"short":"long"}));
+  });
+  /* padaria da Ondina: padeiro no forno, atendente e fila do café */
+  P("Seu Antônio, padeiro","padaria","work",309.6,24.6,Math.PI,L.padaria,
+    look(0xf4f6f8,0x5b4a36,"pants",
+      {gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",apron:0xffffff,beard:true}));
+  P("Gisele, da padaria","padaria","work",316.4,24.4,Math.PI,L.padaria,
+    look(0xe76f51,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xfff3e0}),
+    {friendly:true,vendor:{item:"Pão quentinho e café",price:10,
+      thanks:"Pão saindo do forno e café coado. Bom dia, Ondina!"}});
+  var filaPadaria=[
+    P("Dona Cleusa","padaria","queue",316.4,21.8,0,L.padaria,
+      look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"})),
+    P("Marcos Vinícius","padaria","queue",316.4,20.6,0,L.padaria,
+      look(0x2a9d8f,0x22262b,"shorts",{gender:"m",cap:0x17303c})),
+    P("Aline, da Ondina","padaria","queue",316.4,19.4,0,L.padaria,
+      look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}))
+  ];
+  makeQueue(filaPadaria,[[316.4,21.8,0],[316.4,20.6,0],[316.4,19.4,0]],
+    [312.5,18.6,0]);
+  /* feirinha do Rio Vermelho: feirantes chamando e clientes */
+  var feirantes=[
+    ["Seu Beto, das frutas",389.6,0xe63946,"Fruta e verdura da feira",10,
+     "Fruta doce e fresquinha, escolhe aí, freguês!"],
+    ["Dona Nalva, do tempero",395.2,0xffb703,"Tempero da feira",9,
+     "Tempero cheiroso p/ deixar a comida com gosto da Bahia!"],
+    ["Iara, das flores",400.8,0xef476f,"Flores da feirinha",12,
+     "Flor bonita p/ alegrar a casa, meu bem!"]
+  ];
+  feirantes.forEach(function(f,i){
+    P(f[0],"feirante","work",f[1],25.6,Math.PI,L.feira,
+      look(f[2],0x33566b,i===1?"skirt":"pants",
+        {gender:i===0?"m":"f",hairStyle:i===0?"short":"long",
+         apron:0xf2ead8,cap:i===0?0xe63946:null,bodyType:"soft"}),
+      {friendly:true,vendor:{item:f[3],price:f[4],thanks:f[5]}});
+  });
+  P("Vanessa, da feira","feirante","walk",392,20.6,0,L.feira,
+    look(0x2ec4b6,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
+    {speed:0.95,waypoints:[[389.6,20.6],[395.2,20.6],[400.8,20.6],[406.4,20.6],[395.2,20.6]]});
+  P("Seu Paulo, da feira","feirante","walk",404,20.6,0,L.feira,
+    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}),
+    {speed:0.8,waypoints:[[406.4,20.6],[400.8,20.6],[389.6,20.6],[400.8,20.6]]});
+  /* bar do Rio Vermelho: turma da noite chegando cedo */
+  P("Rafa, do bar","bar","work",430.6,26.6,Math.PI,L.bar,
+    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Petisco do bar do Rio Vermelho",price:18,
+      thanks:"Petisco saindo! Rio Vermelho é isso: mesa, conversa e brisa do mar."}});
+  P("Ju, garçonete","bar","walk",434,20,0,L.bar,
+    look(0xef476f,0x22262b,"pants",{gender:"f",hairStyle:"curlyLong",apron:0x17303c}),
+    {speed:1.35,waypoints:[[429.4,19.2],[434.6,18.9],[439.6,19.4],[437.4,23],[434,20]]});
+  [["Thiago R.",429.4,21.42,Math.PI,0x2a9d8f],["Mariana R.",429.4,19.38,0,0xe76f51],
+   ["Felipe R.",439.6,19.38,0,0xffb703]].forEach(function(p){
+    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
+      look(p[4],0x22262b,"shorts",{hairStyle:p[0]==="Mariana R."?"long":"short"}));
+  });
+  /* dominó do Rio Vermelho */
+  var dominoRV=[
+    ["Seu Nestor",456,19.25,0],["Seu Djalma",456,21.75,Math.PI],
+    ["Dona Lourdes",454.75,20.5,Math.PI/2],["Seu Everaldo",457.25,20.5,-Math.PI/2]
+  ];
+  dominoRV.forEach(function(d,i){
+    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
+      look([0x8a6d4a,0xf2ead8,0x2a9d8f,0x457b9d][i],
+        [0x33566b,0x5b4a36,0xf4f6f8,0x22262b][i],
+   

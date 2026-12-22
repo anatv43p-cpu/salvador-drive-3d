@@ -1,4 +1,107 @@
-onMat(o.hair));
+  thigh:new THREE.CylinderGeometry(0.088,0.068,0.44,10),
+    shin:new THREE.CylinderGeometry(0.062,0.048,0.42,10),
+    shadow:new THREE.CircleGeometry(0.44,16)};
+  PGEO.upperArm.translate(0,-0.17,0);
+  PGEO.foreArm.translate(0,-0.15,0);
+  PGEO.thigh.translate(0,-0.22,0);
+  PGEO.shin.translate(0,-0.21,0);
+  return PGEO;
+}
+var blobShadowMat=new THREE.MeshBasicMaterial({color:0x0a2a1a,transparent:true,opacity:0.26,depthWrite:false});
+function buildPerson(o){
+  var G=personGeos();
+  var g=new THREE.Group();
+  var shadow=new THREE.Mesh(G.shadow,blobShadowMat);
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=0.03;g.add(shadow);
+  var body=new THREE.Group();g.add(body);
+  var skin=personMat(o.skin);
+  var female=o.gender==="f";
+  var swim=o.bottomType==="swim";
+  var bodyW=o.bodyType==="strong"?1.16:o.bodyType==="soft"?1.1:o.bodyType==="slim"?0.88:1;
+  var hips=new THREE.Group();hips.position.y=0.92;body.add(hips);
+  /* tronco: maiô/camisa coloridos, biquíni e homem sem camisa = pele
+     com faixa do top; roupa de praia só aparece na areia/mar */
+  var torsoMat;
+  if(swim&&female&&o.swimStyle!=="maio")torsoMat=skin;
+  else torsoMat=o.top==null?skin:personMat(o.top);
+  var torso=new THREE.Mesh(G.torsoCyl,torsoMat);
+  torso.position.y=0.34;torso.scale.set(bodyW*1.08,1,0.72);hips.add(torso);
+  var shoulders=new THREE.Mesh(G.shoulder,torsoMat);
+  shoulders.scale.set(bodyW*1.55,0.62,0.85);shoulders.position.y=0.6;hips.add(shoulders);
+  var neck=new THREE.Mesh(G.neck,skin);
+  neck.position.y=0.7;hips.add(neck);
+  var swimTop=null;
+  if(swim&&female&&o.swimStyle!=="maio"){
+    swimTop=new THREE.Mesh(G.bandCyl,personMat(o.top));
+    swimTop.position.y=0.47;swimTop.scale.set(bodyW*1.08,1,0.74);hips.add(swimTop);
+    [-1,1].forEach(function(s){
+      var strap=new THREE.Mesh(G.strap,personMat(o.top));
+      strap.position.set(s*0.13,0.62,0.1);hips.add(strap);
+    });
+  }
+  if(o.apron){
+    var apron=new THREE.Mesh(G.apron,personMat(o.apron));
+    apron.position.set(0,0.22,0.16);hips.add(apron);
+  }
+  if(o.badge){
+    var badge=new THREE.Mesh(G.band,personMat(0xffffff));
+    badge.scale.set(0.34,0.55,0.06);badge.position.set(0,0.48,0.155);hips.add(badge);
+  }
+  var shorts=null;
+  if(o.bottomType==="shorts"||swim){
+    shorts=new THREE.Mesh(G.shortsCyl,personMat(o.bottom));
+    shorts.position.y=swim&&female?-0.04:-0.1;
+    shorts.scale.set(bodyW*1.05,swim&&female?0.72:1.12,0.78); /* bermuda / parte de baixo */
+    hips.add(shorts);
+  }else if(o.bottomType==="skirt"){
+    shorts=new THREE.Mesh(G.skirt,personMat(o.bottom));
+    shorts.position.y=-0.16;shorts.scale.set(bodyW,1,bodyW);hips.add(shorts);
+  }
+  var legMat=o.bottomType==="pants"?personMat(o.bottom):skin;
+  function makeLeg(side){
+    var pivot=new THREE.Group();pivot.position.set(side*0.12*bodyW,0.02,0);hips.add(pivot);
+    var leg=new THREE.Mesh(G.thigh,legMat);
+    leg.scale.set(bodyW,1,bodyW);pivot.add(leg);
+    var knee=new THREE.Group();knee.position.y=-0.44;pivot.add(knee);
+    var shin=new THREE.Mesh(G.shin,legMat);
+    shin.scale.set(bodyW,1,bodyW);knee.add(shin);
+    if(o.shoes){
+      var shoe=new THREE.Mesh(G.shoe,personMat(o.shoes));
+      shoe.position.set(0,-0.44,0.05);knee.add(shoe);
+    }
+    return {pivot:pivot,mesh:leg,shinMesh:shin,knee:knee};
+  }
+  var legL=makeLeg(-1),legR=makeLeg(1);
+  var sleeves=[];
+  function makeArm(side){
+    var pivot=new THREE.Group();pivot.position.set(side*0.27*bodyW,0.58,0);hips.add(pivot);
+    var arm=new THREE.Mesh(G.upperArm,skin);
+    arm.scale.set(bodyW,1,bodyW);pivot.add(arm);
+    if(o.top!=null&&!swim){ /* manga curta da camisa/blusa */
+      var sleeve=new THREE.Mesh(G.sleeve,personMat(o.top));
+      sleeve.position.y=-0.1;pivot.add(sleeve);sleeves.push(sleeve);
+    }
+    var elbow=new THREE.Group();elbow.position.y=-0.34;pivot.add(elbow);
+    var fore=new THREE.Mesh(G.foreArm,skin);
+    fore.scale.set(bodyW,1,bodyW);elbow.add(fore);
+    var hand=new THREE.Mesh(G.hand,skin);
+    hand.position.y=-0.32;elbow.add(hand);
+    pivot.rotation.z=side*0.09;
+    return {pivot:pivot,elbow:elbow};
+  }
+  var armObjL=makeArm(-1),armObjR=makeArm(1);
+  var armL=armObjL.pivot,armR=armObjR.pivot;
+  var headG=new THREE.Group();headG.position.y=0.72;hips.add(headG);
+  var head=new THREE.Mesh(G.head,skin);
+  head.position.y=0.12;head.scale.set(0.94,1.1,0.98);headG.add(head);
+  var detail=new THREE.Group();headG.add(detail); /* rosto/cabelo: só perto */
+  /* rosto: olhos, sobrancelha, nariz e boca numa textura leve */
+  var face=new THREE.Mesh(G.face,new THREE.MeshBasicMaterial({
+    map:faceTex(o.elderly?"elderly":(o.smile?"smile":"neutral")),
+    transparent:true,depthWrite:false}));
+  face.position.set(0,0.12,0.15);detail.add(face);
+  if(o.beard){
+    var beard=new THREE.Mesh(G.beard,personMat(o.hair));
     beard.scale.set(0.92,0.72,0.72);beard.position.set(0,0.005,0.055);detail.add(beard);
   }
   /* cabelo: liso longo, cacheado com volume, coque, curto, raspado, grisalho */
@@ -53,7 +156,8 @@ onMat(o.hair));
 /* poses procedurais: andar, conversar, celular, nadar, sentar, deitar */
 function posePerson(p,pose,t,phase,speed){
   var sw=Math.sin(phase);
-  p.body.rotation.x=p.stoop||0;p.body.position.y=0;p.body.position.z=0;
+  p.body.rotation.x=p.stoop||0;p.body.rotation.z=0;
+  p.body.position.y=0;p.body.position.z=0;
   p.hips.position.y=0.92;p.headG.rotation.x=0;
   p.armL.rotation.z=-0.09;p.armR.rotation.z=0.09;
   /* cotovelos e joelhos dobram como gente: andar, correr, nadar, gesticular */
@@ -120,6 +224,72 @@ function posePerson(p,pose,t,phase,speed){
     p.shinL.rotation.x=0.1;p.shinR.rotation.x=0.16;
     p.armL.rotation.x=0.5;p.armR.rotation.x=-2.6+Math.sin(t*0.9+p.phase)*0.15;
     p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.5;
+  }else if(pose==="work"){
+    /* atendendo no balcão / feirante chamando: gesticula e alcança */
+    p.legL.rotation.x=0.05;p.legR.rotation.x=-0.05;
+    p.shinL.rotation.x=0.05;p.shinR.rotation.x=0.05;
+    p.armL.rotation.x=-0.45+Math.sin(t*2.1+p.phase)*0.22;
+    p.armR.rotation.x=-0.85+Math.sin(t*3.4+p.phase)*0.42;
+    p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.45+Math.sin(t*4.1+p.phase)*0.3;
+    p.hips.position.y=0.92+Math.sin(t*2.4+p.phase)*0.014;
+    p.headG.rotation.x=0.06+Math.sin(t*1.6+p.phase)*0.05;
+  }else if(pose==="queue"){
+    /* na fila: peso de um pé p/ outro, olhando o balcão */
+    var sway=Math.sin(t*0.9+p.phase);
+    p.legL.rotation.x=0.05+sway*0.03;p.legR.rotation.x=-0.05-sway*0.03;
+    p.shinL.rotation.x=0.05;p.shinR.rotation.x=0.05;
+    p.armL.rotation.x=-0.28;p.armR.rotation.x=-0.34+Math.sin(t*1.4+p.phase)*0.08;
+    p.foreL.rotation.x=-0.75;p.foreR.rotation.x=-0.85;
+    p.body.rotation.z=sway*0.035;
+    p.hips.position.y=0.92+Math.abs(Math.sin(t*0.9+p.phase))*0.008;
+  }else if(pose==="domino"){
+    /* sentado à mesa: uma mão bate a pedra, a outra segura as peças */
+    p.hips.position.y=0.5;
+    p.legL.rotation.x=-1.35;p.legR.rotation.x=-1.3;
+    p.shinL.rotation.x=1.25;p.shinR.rotation.x=1.2;
+    var tap=Math.max(0,Math.sin(t*2.6+p.phase));
+    p.armR.rotation.x=-0.95-tap*0.38;
+    p.foreR.rotation.x=-0.25+tap*0.35;
+    p.armL.rotation.x=-0.72;p.foreL.rotation.x=-0.95;
+    p.body.rotation.x=(p.stoop||0)+0.14+tap*0.05;
+    p.headG.rotation.x=0.24;
+  }else if(pose==="train"){
+    var kind=p.trainKind||"squat";
+    if(kind==="pullup"){
+      /* barra fixa: corpo sobe e desce pendurado */
+      var up=(Math.sin(t*1.9+p.phase)+1)/2;
+      p.hips.position.y=1.02+up*0.34;
+      p.armL.rotation.x=-3.05;p.armR.rotation.x=-3.05;
+      p.armL.rotation.z=-0.34;p.armR.rotation.z=0.34;
+      p.foreL.rotation.x=-0.25-up*0.85;p.foreR.rotation.x=-0.25-up*0.85;
+      p.legL.rotation.x=0.18;p.legR.rotation.x=-0.12;
+      p.shinL.rotation.x=0.55;p.shinR.rotation.x=0.4;
+    }else if(kind==="bench"){
+      /* supino deitado no banco, empurrando a barra */
+      var press=(Math.sin(t*2.2+p.phase)+1)/2;
+      p.body.rotation.x=-Math.PI/2+0.06;p.body.position.y=0.62;p.body.position.z=0.55;
+      p.legL.rotation.x=-1.15;p.legR.rotation.x=-1.15;
+      p.shinL.rotation.x=1.2;p.shinR.rotation.x=1.2;
+      p.armL.rotation.x=-2.75+press*0.35;p.armR.rotation.x=-2.75+press*0.35;
+      p.armL.rotation.z=-0.5;p.armR.rotation.z=0.5;
+      p.foreL.rotation.x=-0.15-press*0.75;p.foreR.rotation.x=-0.15-press*0.75;
+    }else if(kind==="stretch"){
+      var bend=Math.sin(t*0.85+p.phase);
+      p.legL.rotation.x=0.1;p.legR.rotation.x=-0.1;
+      p.shinL.rotation.x=0.06;p.shinR.rotation.x=0.06;
+      p.body.rotation.x=0.25+bend*0.38;
+      p.armL.rotation.x=-0.4-bend*0.9;p.armR.rotation.x=-0.4-bend*0.9;
+      p.foreL.rotation.x=-0.15;p.foreR.rotation.x=-0.15;
+      p.hips.position.y=0.92-Math.max(0,bend)*0.06;
+    }else{ /* agachamento com braços p/ frente */
+      var sq=(Math.sin(t*2.0+p.phase)+1)/2;
+      p.hips.position.y=0.92-sq*0.34;
+      p.legL.rotation.x=-sq*1.25;p.legR.rotation.x=-sq*1.25;
+      p.shinL.rotation.x=sq*1.35;p.shinR.rotation.x=sq*1.35;
+      p.armL.rotation.x=-0.25-sq*1.05;p.armR.rotation.x=-0.25-sq*1.05;
+      p.foreL.rotation.x=-0.12;p.foreR.rotation.x=-0.12;
+      p.body.rotation.x=0.08+sq*0.22;
+    }
   }else{ /* idle em pé, respirando */
     p.legL.rotation.x=0.04;p.legR.rotation.x=-0.04;
     p.shinL.rotation.x=0.04;p.shinR.rotation.x=0.04;
@@ -507,6 +677,15 @@ function dynamicCircles(){
   if(typeof trafficCars!=="undefined")trafficCars.forEach(function(c){
     if(c.active)out.push({x:c.x,z:c.z,r:2.15});
   });
+  /* ônibus da orla e motoboy são sólidos p/ o jogador */
+  if(typeof livingBus!=="undefined"&&livingBus){
+    var bf={x:Math.sin(livingBus.heading),z:Math.cos(livingBus.heading)};
+    [-3.6,0,3.6].forEach(function(off){
+      out.push({x:livingBus.x+bf.x*off,z:livingBus.z+bf.z*off,r:1.85});
+    });
+  }
+  if(typeof livingMoto!=="undefined"&&livingMoto)
+    out.push({x:livingMoto.x,z:livingMoto.z,r:1.05});
   /* viatura NÃO entra aqui: o contato com ela é resolvido nos dois
      sentidos em updatePolice — dá p/ empurrar a viatura e escapar */
   return out;
@@ -600,7 +779,11 @@ var TRAFFIC_ROUTES=[
   [[-32,4.5],[202,4.5],[202,-89.4],[-32,-89.4]],
   [[-32,-46.25],[142,-46.25],[142,-89.4],[-32,-89.4]],
   [[-107,-46.25],[57,-46.25],[57,-89.4],[-107,-89.4]],
-  [[-186,4.5],[202,4.5],[202,-49.75],[53,-49.75],[53,-0.5],[-186,-0.5]]
+  [[-186,4.5],[202,4.5],[202,-49.75],[53,-49.75],[53,-0.5],[-186,-0.5]],
+  /* orla inteira até o Rio Vermelho: leste pelo lado sul, retorno
+     sinalizado na ponta, volta pelo lado norte e desce pela
+     transversal da Barra no lado certo p/ retomar o leste */
+  [[-32,4.5],[448,4.5],[448,-0.5],[-32,-0.5]]
 ];
 /* rota e trecho certos p/ um carro que entra no trânsito fora da
    rota (dono que recuperou o carro): o trecho cuja faixa está
@@ -937,6 +1120,11 @@ function updateTraffic(dt,t){
     trafficCars.forEach(function(other){
       if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
     });
+    /* ônibus da orla e motoboy também são trânsito: para atrás */
+    if(typeof livingBus!=="undefined"&&livingBus)
+      obstacle(livingBus.x,livingBus.z,10.5);
+    if(typeof livingMoto!=="undefined"&&livingMoto)
+      obstacle(livingMoto.x,livingMoto.z,5.2);
     /* pedestre na faixa: para, sempre */
     for(var ni=0;ni<npcs.length;ni++){
       var npc=npcs[ni];
@@ -1790,6 +1978,8 @@ function buildNPCs(){
     lines:["Maré e Ondina moram comigo na casinha. Pote de ração e água do lado da porta.",
       "Rio Vermelho é bom de pesca e de acarajé. Fica mais um pouco!"],
     look:look(0xffb703,0x14532d,"shorts",{gender:"m",cap:0x14532d,beard:true,shoes:null})});
+  /* gente dos lugares vivos: Barra, Ondina e Rio Vermelho */
+  buildPlaceNPCs(look);
   /* prioridade de simulação: quem atravessa e o núcleo da Barra primeiro;
      o resto entra conforme a qualidade (Baixa menos gente, Alta mais) */
   npcs.forEach(function(n,i){if(n.prio==null)n.prio=i<26?1:2;});
@@ -1864,7 +2054,7 @@ function updateNPCs(dt,t){
      morador da aldeia aparece no Médio quando você chega na ilha */
   npcSelectT-=dt;
   if(!npcSimList||npcSelectT<0){
-    npcSelectT=1.2;
+    npcSelectT=0.6;
     var sorted=npcs.slice().sort(function(a,b){
       var da=(a.x-S.pos.x)*(a.x-S.pos.x)+(a.z-S.pos.z)*(a.z-S.pos.z);
       var db=(b.x-S.pos.x)*(b.x-S.pos.x)+(b.z-S.pos.z)*(b.z-S.pos.z);
@@ -1872,7 +2062,8 @@ function updateNPCs(dt,t){
     });
     npcSimList=sorted.slice(0,npcActive);
     npcs.forEach(function(n){
-      if((n.state==="cross"||n===npcPassenger||n===npcComing)&&
+      if((n.state==="cross"||n===npcPassenger||n===npcComing||
+          n.state==="board"||n.state==="alight"||n.state==="onBus")&&
          npcSimList.indexOf(n)<0)npcSimList.push(n);
       if(npcSimList.indexOf(n)<0){
         n.p.group.visible=false;
@@ -1885,201 +2076,16 @@ function updateNPCs(dt,t){
     var npc=simList[i];
     var dxP=S.pos.x-npc.x,dzP=S.pos.z-npc.z;
     var distP=Math.hypot(dxP,dzP);
-    if(distP>npcRadius+25){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
-    npc.p.group.visible=true;
-    if(npc.vehicle)npc.vehicle.visible=true;
-    if(distP>npcRadius)continue; /* longe: não simula, igual ao truque do GTA */
+    var busActor=npc.state==="board"||npc.state==="alight"||npc.state==="onBus";
+    if(distP>npcRadius+25&&!busActor){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
+    npc.p.group.visible=distP<=npcRadius+25;
+    if(npc.vehicle)npc.vehicle.visible=npc.p.group.visible;
+    if(distP>npcRadius&&!busActor)continue; /* longe: não simula, igual ao truque do GTA */
     npc.timer-=dt;npc.greetCooldown-=dt;npc.inviteCd-=dt;
     var pose="idle",speedNow=0;
     /* reação: veículo rápido perto = sai da frente */
     if(S.started&&(S.mode==="car"||S.mode==="moto")&&S.speedKmh>20&&distP<7.5&&
        npc.state!=="swim"&&npc.state!=="sit"&&npc.state!=="lie"&&npc.state!=="aside"&&
        npc.state!=="talk"&&npc.state!=="ride"&&npc.state!=="toCar"&&
-       npc.state!=="rideRemote"){
-      npc.returnState=npc.state;npc.state="aside";npc.timer=0.9;
-      npc.asideDir=(Math.sin(S.heading)*dzP-Math.cos(S.heading)*dxP)>0?1:-1;
-      if(distP<5&&npc.greetCooldown<0){showBubble(npc,"Cuidado aí!",1.8);npc.greetCooldown=8;}
-    }
-    /* gente simpática se aproxima de você a pé p/ cumprimentar */
-    if(S.started&&S.mode==="foot"&&npc.friendly&&distP>3.6&&distP<10&&
-       npc.greetCooldown<0&&(npc.state==="idle"||npc.state==="phone"||npc.state==="walk")){
-      npc.returnState=npc.state;npc.state="greet";npc.timer=7;
-    }
-    /* você correndo na direção da pessoa: ela se assusta e sai da frente */
-    if(S.started&&S.mode==="foot"&&Math.abs(S.footSpeed)>3.4&&distP<2.3&&
-       (npc.state==="walk"||npc.state==="idle"||npc.state==="chat"||npc.state==="phone")){
-      npc.returnState=npc.state;npc.state="aside";npc.timer=0.8;
-      npc.asideDir=(Math.sin(S.heading)*dzP-Math.cos(S.heading)*dxP)>0?1:-1;
-      if(npc.greetCooldown<0){showBubble(npc,"Opa! Quase me atropelou a pé!",2);npc.greetCooldown=9;}
-    }
-    if(npc.state==="toCar"){
-      /* aceitou a carona: vem até a porta do carona (lado direito) */
-      var carPose=S.mode==="car"?{x:S.pos.x,z:S.pos.z,heading:S.heading}
-        :S.mode==="foot"&&distP<26?{x:S.pos.x,z:S.pos.z,heading:S.heading}
-        :{x:S.parkedCar.x,z:S.parkedCar.z,heading:S.parkedCar.heading};
-      var doorRx=-Math.cos(carPose.heading),doorRz=Math.sin(carPose.heading);
-      var doorTx=carPose.x+doorRx*1.65,doorTz=carPose.z+doorRz*1.65;
-      var carSp=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
-      var dDoor=npcMoveToward(npc,doorTx,doorTz,2.7,dt);
-      pose=dDoor>0.4?"run":"idle";speedNow=dDoor>0.4?2.7:0;
-      npc.timer-=dt;
-      if(S.mode==="car"&&(carSp>7||Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z)>17)){
-        npc.state=npc.returnState||npc.homeState;npcComing=null;npc.inviteCd=20;
-        showBubble(npc,"Ei, espera! Assim não dá pra entrar!",2.8);
-      }else if(npc.timer<0){
-        npc.state=npc.returnState||npc.homeState;npcComing=null;
-        showBubble(npc,"Deixa pra outra hora, tá?",2.4);
-      }else if(S.mode==="car"&&dDoor<1.2&&carSp<2.4){
-        startNpcRide(npc);
-        pose="sit";
-      }
-    }else if(npc.state==="ride"){
-      /* no banco do carona: conversa, reage e pede p/ descer */
-      if(S.mode!=="car"){dropNpcPassenger(true);pose="idle";}
-      else{
-        var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
-        npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
-        npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
-        npc.heading=S.heading;
-        pose="sit";
-        npc.rideT+=dt;npc.rideTalkCd-=dt;
-        var rideSpeed=Math.hypot(S.vel.x,S.vel.z);
-        var destDist=npc.rideDest?Math.hypot(npc.rideDest.x-npc.x,npc.rideDest.z-npc.z):999;
-        if(destDist<30&&!npc.wantsOut){
-          npc.wantsOut=true;
-          showBubble(npc,"É aqui perto que eu fico! Para num lugar seguro pra eu descer?",3.6);
-          toast(npc.name.split(",")[0]+" quer descer perto de "+npc.rideDest.name+". Para o carro que ela desce.");
-        }
-        if(rideSpeed>19&&npc.rideTalkCd<0){
-          npc.rideTalkCd=9;
-          showBubble(npc,rideSpeed>24
-            ?"Calma! Tá rápido demais, quero descer!"
-            :"Vai devagar, por favor… meu coração!",3);
-          if(rideSpeed>24)npc.wantsOut=true;
-        }else if(wanted.stars>0&&npc.rideTalkCd<0){
-          npc.rideTalkCd=10;npc.wantsOut=true;
-          showBubble(npc,"Polícia atrás?! Para e me deixa descer, por favor!",3.4);
-        }else if(npc.rideT>105&&!npc.wantsOut){
-          npc.wantsOut=true;
-          showBubble(npc,"Já rodei bastante, me deixa num lugar seguro?",3.2);
-        }else if(npc.rideTalkCd<0){
-          npc.rideTalkCd=15+Math.random()*9;
-          var rideLines=[
-            "Obrigada pela carona! A Barra vista daqui é linda.",
-            "Você dirige bem. Tá indo pra onde depois?",
-            "Esse ventinho da orla é bom demais.",
-            npc.rideDest?("Me deixa perto de "+npc.rideDest.name+", tá?"):"Segue pela orla que tá ótimo.",
-            "Olha o Farol ali! Nunca canso dessa vista."];
-          showBubble(npc,rideLines[Math.floor(Math.random()*rideLines.length)],3.4);
-        }
-        if(npc.wantsOut&&rideSpeed<1.2)dropNpcPassenger(false);
-      }
-    }else if(npc.state==="rideRemote"){
-      /* carona no carro do outro jogador (cena sincronizada) */
-      var hostR=(typeof MP!=="undefined"&&MP&&MP.remotes)?MP.remotes[npc.rideHost]:null;
-      if(hostR){
-        var hx=hostR.mode==="car"?hostR.x:hostR.px;
-        var hz=hostR.mode==="car"?hostR.z:hostR.pz;
-        var hh=hostR.mode==="car"?hostR.heading:hostR.ph;
-        npc.x=hx+(-Math.cos(hh))*0.42-Math.sin(hh)*0.05;
-        npc.z=hz+(Math.sin(hh))*0.42-Math.cos(hh)*0.05;
-        npc.heading=hh;
-      }
-      pose="sit";
-    }else if(npc.state==="talk"){
-      /* conversando contigo: para, vira p/ você e gesticula */
-      npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-3.2*dt,3.2*dt);
-      pose="chat";
-      if(distP>8||S.mode!=="foot"){
-        if(typeof closeDialog==="function")closeDialog();
-      }
-    }else if(npc.state==="cross"){
-      var curb=npc.waypoints[npc.wpIndex];
-      if(!npc.crossing){
-        /* esperando na calçada, olhando o sinal e os carros */
-        npc.heading+=clamp(angleDiff(Math.atan2(curb[0]-npc.x,curb[1]-npc.z),npc.heading),-3*dt,3*dt);
-        pose="idle";
-        var ci=CROSS.indexOf(npc.crossCx);
-        var horiz=ci>=0?lightState(ci,t).horiz:"red";
-        var trafficNear=false;
-        trafficCars.forEach(function(car){
-          if(car.active&&car.speed>2&&car.z>-8&&car.z<12&&
-             Math.abs(car.x-npc.x)<17)trafficNear=true;
-        });
-        if(horiz==="red"||(!trafficNear&&npc.timer<0))npc.crossing=true;
-      }else{
-        var dc=npcMoveToward(npc,curb[0],curb[1],npc.speed*(distP<6&&S.speedKmh>25?1.7:1),dt);
-        pose="walk";speedNow=npc.speed;
-        if(dc<0.7){
-          npc.crossing=false;
-          npc.wpIndex=1-npc.wpIndex;
-          npc.timer=2.5+Math.random()*6;
-        }
-      }
-    }else if(npc.state==="aside"){
-      var rx=-Math.cos(S.heading)*npc.asideDir,rz=Math.sin(S.heading)*npc.asideDir;
-      npcMoveToward(npc,npc.x+rx*3,npc.z+rz*3,3.4,dt);
-      pose="run";speedNow=3.4;
-      if(npc.timer<0)npc.state=npc.returnState||npc.homeState;
-    }else if(npc.state==="greet"){
-      if(distP>1.8){npcMoveToward(npc,S.pos.x,S.pos.z,1.5,dt);pose="walk";speedNow=1.5;}
-      else{
-        npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-3*dt,3*dt);
-        pose="chat";
-        if(!npc.greeted){npc.greeted=true;showBubble(npc,"Oi! Tudo bem? A Barra tá linda hoje, né?",3.4);}
-      }
-      if(npc.timer<0||distP>14){
-        npc.state=npc.returnState||npc.homeState;npc.greeted=false;npc.greetCooldown=30;
-        if(npc.state==="idle"||npc.state==="phone"){npc.home.x=npc.x;npc.home.z=npc.z;}
-      }
-    }else if(npc.leader&&(npc.state==="walk"||npc.state==="run")){
-      var L=npc.leader;
-      var tx=L.x+(-Math.cos(L.heading))*npc.offset.side-Math.sin(L.heading)*npc.offset.back;
-      var tz=L.z+(Math.sin(L.heading))*npc.offset.side-Math.cos(L.heading)*npc.offset.back;
-      var d=npcMoveToward(npc,tx,tz,npc.speed*1.25,dt);
-      pose=d>0.25?"walk":"idle";speedNow=d>0.25?npc.speed:0;
-    }else if(npc.state==="walk"||npc.state==="run"||npc.state==="scooter"){
-      var wp=npc.waypoints[npc.wpIndex];
-      var dd=npcMoveToward(npc,wp[0],wp[1],npc.speed,dt);
-      pose=npc.state==="scooter"?"scooter":npc.state;
-      speedNow=npc.speed;
-      if(dd<1.6){
-        npc.wpIndex+=npc.wpDir;
-        if(npc.wpIndex>=npc.waypoints.length){npc.wpDir=-1;npc.wpIndex=npc.waypoints.length-2;}
-        if(npc.wpIndex<0){npc.wpDir=1;npc.wpIndex=1;}
-      }
-    }else if(npc.state==="swim"){
-      npc.x=npc.home.x+Math.sin(t*0.14+npc.phase)*3.2;
-      npc.z=npc.home.z+Math.sin(t*0.5+npc.phase)*0.7;
-      npc.heading=Math.PI+Math.sin(t*0.3+npc.phase)*0.5;
-      pose="swim";
-    }else if(npc.state==="play"){
-      var a=t*0.85+npc.phase;
-      npcMoveToward(npc,npc.home.x+Math.cos(a)*1.9,npc.home.z+Math.sin(a)*1.9,npc.speed,dt);
-      pose="run";speedNow=npc.speed;
-    }else if(npc.state==="chat"||npc.state==="sit"||npc.state==="lie"){
-      pose=npc.state;
-      if(npc.partner&&npc.state==="chat")
-        npc.heading+=clamp(angleDiff(Math.atan2(npc.partner.x-npc.x,npc.partner.z-npc.z),npc.heading),-2*dt,2*dt);
-      if(distP<26)ambientCandidates.push(npc);
-    }else if(npc.state==="phone"){
-      pose="phone";
-    }else{
-      pose="idle";
-      if(npc.home&&(Math.abs(npc.x-npc.home.x)>0.4||Math.abs(npc.z-npc.home.z)>0.4)){
-        npcMoveToward(npc,npc.home.x,npc.home.z,1.1,dt);pose="walk";speedNow=1.1;
-      }
-    }
-    /* olha p/ você quando você chega perto */
-    var targetHeadYaw=0;
-    if(npc.state==="ride")targetHeadYaw=-0.55+Math.sin(t*0.7+npc.phase)*0.25;
-    else if(S.started&&distP<8&&npc.state!=="swim"&&npc.state!=="lie"){
-      targetHeadYaw=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),-0.75,0.75);
-    }
-    npc.headYaw=lerp(npc.headYaw,targetHeadYaw,Math.min(1,dt*6));
-    /* não atravessa você a pé */
-    if(S.mode==="foot"&&distP<0.62&&distP>0.01&&
-       npc.state!=="ride"&&npc.state!=="rideRemote"){
-      S.pos.x+=dxP/distP*(0.62-distP);S.pos.z+=dzP/distP*(0.62-distP);
-    }
-    var bobY=(npc.state==="ride"|
+       npc.state!=="work"&&npc.state!=="queue"&&npc.state!=="train"&&
+       npc.state!=="dom
