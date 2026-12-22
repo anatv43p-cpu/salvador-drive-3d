@@ -1,34 +1,4 @@
-alse;
-  if(typeof mpSceneEvent==="function"){
-    if(stolen)mpSceneEvent({type:"removeTraffic",id:v.id,driverName:v.driverName});
-    else if(v.id)mpSceneEvent({type:"removeParked",id:v.id});
-  }
-  if(stolen){
-    var ti=trafficCars.indexOf(v);
-    if(ti>=0)trafficCars.splice(ti,1);
-    scene.remove(v.group);
-    spawnFleeingDriver(v);
-  }else{
-    var pi=parkedCars.indexOf(v);
-    if(pi>=0)parkedCars.splice(pi,1);
-    removeCollider(v.collider);
-    scene.remove(v.group);
-    if(S.ownEntry===v)S.ownEntry=null;
-  }
-  cfg.car=v.specIdx;cfg.color=v.colorIdx;
-  spawnPlayer();refreshOptions();applyCameraVisibility();
-  S.mode="car";S.ride=null;
-  S.pos.set(v.x,0,v.z);S.heading=v.heading;
-  S.rollAngle=v.rollAngle||0;S.pitchAngle=v.pitchAngle||0;S.rollVel=0;S.pitchVel=0;
-  var sp=stolen?Math.min(v.speed||0,3.5):0;
-  S.vel.set(Math.sin(v.heading)*sp,0,Math.cos(v.heading)*sp);
-  S.gear=1;S.autoGear=1;
-  S.parkedCar={x:v.x,z:v.z,heading:v.heading};
-  S.carIsOwn=false;S.currentStolen=stolen;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  if(stolen){
-    toast("Você tomou o carro de "+v.driverName+"! Se não correr logo, o dono tenta tomar de volta; fugindo, ele chama a polícia.");
+de "+v.driverName+"! Se não correr logo, o dono tenta tomar de volta; fugindo, ele chama a polícia.");
   }else{
     toast("Pegou o "+CARS[v.specIdx].name+" que estava parado. Teu carro ficou onde você deixou, dá p/ voltar nele.");
   }
@@ -1937,4 +1907,37 @@ function syncRideables(dt){
       if(r.steer)r.steer.rotation.y=-S.steer*0.38;
       if(r.wake){
         r.wake.material.opacity=clamp((Math.abs(vf)-2.5)/16,0,1)*0.5;
-        r.wak
+        r.wake.scale.set(1+Math.abs(vf)*0.03,1+Math.abs(vf)*0.05,1);
+      }
+    }else{
+      var bob2=sea?Math.sin(now*1.6+r.x)*0.07:0;
+      ensureVehiclePhys(r);
+      r.group.rotation.order="YXZ";
+      r.group.position.set(r.x,bob2+vehicleLift(
+        r.type==="moto"?MOTO_SPEC:r.type==="jet"?JET_SPEC:
+        r.type==="lancha"?BOAT_SPEC:SCOOTER_SPEC,r.rollAngle,r.pitchAngle),r.z);
+      r.group.rotation.z=r.rollAngle;r.group.rotation.x=r.pitchAngle;
+      r.group.rotation.y=r.heading;
+      r.group.rotation.z=r.type==="moto"?0.09:
+        sea?Math.sin(now*1.3+r.z)*0.03:0; /* moto no descanso; jet/lancha boiando */
+      r.group.rotation.x=sea?Math.cos(now*1.45+r.x)*0.025:0;
+      if(r.steer)r.steer.rotation.y=r.type==="moto"?0.32:0.18;
+      if(r.wake)r.wake.material.opacity=0;
+    }
+  });
+}
+var swimRipple=null,underwaterShown=-1;
+function syncAvatar(dt,t){
+  if(!avatar)return;
+  if(S.mode!=="foot"){
+    if(swimRipple)swimRipple.visible=false;
+    if(underwaterShown!==0){underwaterShown=0;$("underwater").style.opacity=0;}
+  }
+  var show=S.mode!=="car"&&cfg.camera!=="driver"; /* carona aparece no banco */
+  avatar.group.visible=show;
+  if(!show)return;
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  if(S.mode==="busPassenger"){
+    avatar.group.position.set(S.pos.x,0.55,S.pos.z);
+    avatar.group.rotation.y=S.heading;avatar.group.rotation.z=0;
+    posePerson(avatar,"sit",t,0,0

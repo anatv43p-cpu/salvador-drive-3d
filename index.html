@@ -884,10 +884,10 @@ canvas.addEventListener("webglcontextrestored",function(){
    Escala resolução, sombra, distância, gente, carros, detalhe das
    pessoas, água e textura. Troca manual sempre vence a sugestão. */
 var QUALITY={
- low:{label:"Simples",pr:1,shadow:0,far:300,fog:[110,300],aniso:2,seaDetail:0.45},
- med:{label:"Médio",pr:1.25,shadow:1024,far:520,fog:[180,520],aniso:4,seaDetail:1},
- high:{label:"Alto",pr:1.65,shadow:1536,far:760,fog:[260,760],aniso:8,seaDetail:1.45,soft:true},
- ultra:{label:"Ultra",pr:2.2,shadow:2048,far:980,fog:[340,980],aniso:16,seaDetail:2,soft:true}
+ low:{label:"Simples",pr:0.92,shadow:0,far:300,fog:[110,300],aniso:2,seaDetail:0.45},
+ med:{label:"Médio",pr:1.12,shadow:1024,far:520,fog:[180,520],aniso:4,seaDetail:1},
+ high:{label:"Alto",pr:1.5,shadow:1536,far:760,fog:[260,760],aniso:8,seaDetail:1.45,soft:true},
+ ultra:{label:"Ultra",pr:2,shadow:2048,far:980,fog:[340,980],aniso:16,seaDetail:2,soft:true}
 };
 var qualitySuggested=null,qualitySuggestReason="";
 function detectQualitySuggestion(){
@@ -920,6 +920,7 @@ function applyQuality(){
   /* resolução de renderização por nível: Simples 1x, Médio 1.25x (A32),
      Alto 1.65x, Ultra 2.2x — em celular topo de linha é onde o gráfico
      fica nítido de verdade; no A32 o Médio não muda nada */
+  dynScale=1;
   renderer.setPixelRatio(q.pr);
   camera.far=q.far;camera.updateProjectionMatrix();
   scene.fog.near=q.fog[0];scene.fog.far=q.fog[1];
@@ -957,7 +958,16 @@ function applyQuality(){
 }
 
 /* ============ materiais / texturas ============ */
-function mat(color,rough,metal){return new THREE.MeshStandardMaterial({color:color,roughness:rough==null?0.85:rough,metalness:metal||0});}
+var MAT_CACHE={};
+function mat(color,rough,metal){
+  /* material compartilhado por cor/rugosidade: menos trocas de estado
+     na GPU e menos memória — beleza igual, draw call mais barato */
+  var r=rough==null?0.85:rough,m=metal||0;
+  var key=color+"|"+r+"|"+m;
+  if(!MAT_CACHE[key])MAT_CACHE[key]=new THREE.MeshStandardMaterial(
+    {color:color,roughness:r,metalness:m});
+  return MAT_CACHE[key];
+}
 function canvasTex(w,h,draw,repX,repY){
   var c=document.createElement("canvas");c.width=w;c.height=h;
   draw(c.getContext("2d"),w,h);
@@ -1078,10 +1088,53 @@ function addBoxCollider(cx,cz,w,d){
 function removeCollider(c){
   var i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);
 }
+var UNIT_BOX=null;
 function box(w,h,d,material,x,y,z,parent,shadow){
-  var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+  /* uma geometria só p/ todas as caixas, escalada por mesh */
+  if(!UNIT_BOX)UNIT_BOX=new THREE.BoxGeometry(1,1,1);
+  var m=new THREE.Mesh(UNIT_BOX,material);
+  m.scale.set(w,h,d);
   m.position.set(x,y,z);if(shadow!==false){m.castShadow=true;m.receiveShadow=true;}
   (parent||scene).add(m);return m;
+}
+/* grade espacial de colisores: física só olha o quarteirão perto,
+   não a cidade inteira a cada veículo e a cada passo */
+var COLLIDER_GRID=null,COLLIDER_GRID_N=-1,CIRCLE_GRID=null,CIRCLE_GRID_N=-1;
+function buildColliderGrid(){
+  COLLIDER_GRID={};COLLIDER_GRID_N=colliders.length;
+  var cell=26;
+  colliders.forEach(function(b){
+    var x0=Math.floor(b.minX/cell),x1=Math.floor(b.maxX/cell);
+    var z0=Math.floor(b.minZ/cell),z1=Math.floor(b.maxZ/cell);
+    for(var gx=x0;gx<=x1;gx++)for(var gz=z0;gz<=z1;gz++){
+      var k=gx+","+gz;
+      (COLLIDER_GRID[k]||(COLLIDER_GRID[k]=[])).push(b);
+    }
+  });
+  CIRCLE_GRID={};CIRCLE_GRID_N=circleColliders.length;
+  circleColliders.forEach(function(c){
+    var k=Math.floor(c.x/cell)+","+Math.floor(c.z/cell);
+    (CIRCLE_GRID[k]||(CIRCLE_GRID[k]=[])).push(c);
+  });
+}
+function nearBoxColliders(x,z,fn){
+  if(!COLLIDER_GRID||COLLIDER_GRID_N!==colliders.length)buildColliderGrid();
+  var cell=26,gx=Math.floor(x/cell),gz=Math.floor(z/cell),seen=[];
+  for(var ix=gx-1;ix<=gx+1;ix++)for(var iz=gz-1;iz<=gz+1;iz++){
+    var bucket=COLLIDER_GRID[ix+","+iz];if(!bucket)continue;
+    for(var i=0;i<bucket.length;i++){
+      if(seen.indexOf(bucket[i])>=0)continue;
+      seen.push(bucket[i]);fn(bucket[i]);
+    }
+  }
+}
+function nearCircleColliders(x,z,fn){
+  if(!CIRCLE_GRID||CIRCLE_GRID_N!==circleColliders.length)buildColliderGrid();
+  var cell=26,gx=Math.floor(x/cell),gz=Math.floor(z/cell);
+  for(var ix=gx-1;ix<=gx+1;ix++)for(var iz=gz-1;iz<=gz+1;iz++){
+    var bucket=CIRCLE_GRID[ix+","+iz];if(!bucket)continue;
+    for(var i=0;i<bucket.length;i++)fn(bucket[i]);
+  }
 }
 function flatShape(points,material,y){
   var sh=new THREE.Shape();
@@ -2824,7 +2877,7 @@ function collideGenericVehicle(o,spec,dt,dynamics){
   }
   for(var pass=0;pass<2;pass++){
     centers.forEach(function(c){
-      colliders.forEach(function(b){
+      nearBoxColliders(c.x,c.z,function(b){
         var nx=clamp(c.x,b.minX,b.maxX),nz=clamp(c.z,b.minZ,b.maxZ);
         var dx=c.x-nx,dz=c.z-nz,d2=dx*dx+dz*dz;
         if(d2<rad*rad){
@@ -2839,7 +2892,7 @@ function collideGenericVehicle(o,spec,dt,dynamics){
           }else push(dx/d,dz/d,rad-d,c.s,9000);
         }
       });
-      circleColliders.forEach(function(cc){
+      nearCircleColliders(c.x,c.z,function(cc){
         var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
         if(d2<rr*rr&&d2>0.0001){
           var d=Math.sqrt(d2);push(dx/d,dz/d,rr-d,c.s,2600);
@@ -4511,6 +4564,7 @@ function updateTraffic(dt,t){
       }
       return fwd;
     }
+    var farCar=distPlayer>95;
     if(distPlayer<60){
       var fwdP=obstacle(S.pos.x,S.pos.z,S.mode==="foot"?5.6:6.2);
       /* pessoa colada no carro: motorista para e espera (dá p/ tomar) */
@@ -4533,21 +4587,24 @@ function updateTraffic(dt,t){
             [Math.floor(Math.random()*3)],2.6);
       }
     }
-    trafficCars.forEach(function(other){
-      if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
-    });
-    /* ônibus da orla e motoboy também são trânsito: para atrás */
-    if(typeof livingBus!=="undefined"&&livingBus)
-      obstacle(livingBus.x,livingBus.z,10.5);
-    if(typeof livingMoto!=="undefined"&&livingMoto)
-      obstacle(livingMoto.x,livingMoto.z,5.2);
-    /* qualquer pedestre na frente: freia e desvia, não só na faixa */
-    for(var ni=0;ni<npcs.length;ni++){
-      var npc=npcs[ni];
-      if(npc.state==="ride"||npc.state==="onBus"||npc.state==="swim")continue;
-      if(Math.hypot(npc.x-car.x,npc.z-car.z)<24)obstacle(npc.x,npc.z,5.9,true);
+    if(!farCar){
+      trafficCars.forEach(function(other){
+        if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
+      });
+      /* ônibus da orla e motoboy também são trânsito: para atrás */
+      if(typeof livingBus!=="undefined"&&livingBus)
+        obstacle(livingBus.x,livingBus.z,10.5);
+      if(typeof livingMoto!=="undefined"&&livingMoto)
+        obstacle(livingMoto.x,livingMoto.z,5.2);
+      /* qualquer pedestre na frente: freia e desvia, não só na faixa */
+      for(var ni=0;ni<npcs.length;ni++){
+        var npc=npcs[ni];
+        if(npc.state==="ride"||npc.state==="onBus"||npc.state==="swim")continue;
+        if(Math.abs(npc.x-car.x)<24&&Math.abs(npc.z-car.z)<24)
+          obstacle(npc.x,npc.z,5.9,true);
+      }
+      fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.7,true);});
     }
-    fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.7,true);});
     /* semáforo da orla */
     if(Math.abs(Math.sin(car.heading))>0.7&&car.z>-8&&car.z<12){
       var dir=Math.sign(Math.sin(car.heading));
@@ -4575,9 +4632,14 @@ function updateTraffic(dt,t){
     car.heading+=clamp(headDiff,-turnRate*dt,turnRate*dt);
     car.x+=Math.sin(car.heading)*car.speed*dt;
     car.z+=Math.cos(car.heading)*car.speed*dt;
-    collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
-    updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),
-      clamp(headDiff*2.2,-1,1));
+    if(distPlayer<78){
+      collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
+      updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),
+        clamp(headDiff*2.2,-1,1));
+    }else{
+      car.rollAngle*=Math.exp(-dt*3);car.pitchAngle*=Math.exp(-dt*3);
+      car.physY=vehicleLift(CARS[car.specIdx],car.rollAngle,car.pitchAngle);
+    }
     car.group.rotation.order="YXZ";
     car.group.position.set(car.x,car.physY,car.z);
     car.group.rotation.y=car.heading;
@@ -9013,9 +9075,11 @@ function syncAircraft(dt,t){
   if(airLodT<0){
     airLodT=0.4;
     var dAir=Math.hypot(S.pos.x-AIRPORT.x,S.pos.z-AIRPORT.z);
-    var detailDist=cfg.quality==="ultra"?820:cfg.quality==="high"?560:
+    var detailDist=cfg.quality==="ultra"?700:cfg.quality==="high"?520:
       cfg.quality==="med"?400:280;
-    if(airportDetail)airportDetail.visible=dAir<detailDist||(S.alt||0)>35;
+    /* de cima a ilha, a pista e as aeronaves continuam visíveis; o
+       detalhe miúdo de terminal/hangar/torre só chegando perto */
+    if(airportDetail)airportDetail.visible=dAir<detailDist;
     /* de cima a cidade inteira aparece: neblina abre só voando alto */
     var wantFar=isAirMode(S.mode)&&(S.alt||0)>32;
     if(wantFar&&!S.airFar){
@@ -12195,6 +12259,45 @@ $("btnStartTilt").addEventListener("click",function(){startGame("tiltInv");});
 
 /* ============ laço principal: passo fixo, FPS, sugestão de qualidade ============ */
 var lastT=performance.now(),acc=0,fpsEMA=60,fpsTick=0,lowFpsTime=0,qualityHintShown=false;
+/* Governador de desempenho (meta: 30 FPS estáveis no Galaxy A32 e
+   mais quando der, sem esquentar): ajusta só a resolução interna,
+   devagar e com histerese. Perto continua bonito; longe o detalhe
+   some pelos LODs. Nunca remove recurso nem troca a qualidade que
+   a pessoa escolheu — só respira dentro do nível. */
+var dynScale=1,dynT=0,shadowTick=0;
+function dynScaleFloor(){
+  return cfg.quality==="low"?0.52:cfg.quality==="med"?0.55:
+    cfg.quality==="high"?0.62:0.7;
+}
+function applyDynScale(){
+  var q=QUALITY[cfg.quality];
+  renderer.setPixelRatio(q.pr*dynScale);
+  resize();
+}
+function perfGovernor(dt){
+  dynT-=dt;
+  if(dynT>0||!S.playing||S.paused)return;
+  dynT=0.55;
+  var floor=dynScaleFloor(),next=dynScale;
+  if(fpsEMA<26.5)next=Math.max(floor,dynScale-0.09);
+  else if(fpsEMA<29.5)next=Math.max(floor,dynScale-0.045);
+  else if(fpsEMA>47)next=Math.min(1,dynScale+0.05);
+  else if(fpsEMA>36)next=Math.min(1,dynScale+0.02);
+  if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
+}
+function perfStats(){
+  var info=renderer&&renderer.info?renderer.info:{render:{},memory:{}};
+  return{fps:Math.round(fpsEMA),dynScale:+dynScale.toFixed(2),
+    quality:cfg.quality,
+    calls:info.render?info.render.calls:null,
+    triangles:info.render?info.render.triangles:null,
+    geometries:info.memory?info.memory.geometries:null,
+    textures:info.memory?info.memory.textures:null,
+    colliders:typeof colliders!=="undefined"?colliders.length:0,
+    circleColliders:typeof circleColliders!=="undefined"?circleColliders.length:0,
+    npcs:typeof npcs!=="undefined"?npcs.length:0,
+    aircraft:typeof aircraft!=="undefined"?aircraft.length:0};
+}
 var STEP=1/60;
 function frame(now){
   requestAnimationFrame(frame);
@@ -12266,6 +12369,13 @@ function frame(now){
         }
       }else lowFpsTime=0;
     }
+    perfGovernor(dt);
+    /* sombra: Médio/Simples atualiza em quadros alternados (metade do
+       custo, diferença invisível); Alto/Ultra todo quadro */
+    renderer.shadowMap.autoUpdate=false;
+    shadowTick++;
+    renderer.shadowMap.needsUpdate=
+      cfg.quality==="ultra"||cfg.quality==="high"||(shadowTick%2===0);
     renderer.render(scene,camera);
   }catch(err){
     var b=$("errBox");b.style.display="block";
@@ -13742,6 +13852,7 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   collideGenericVehicle:collideGenericVehicle,
   vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
   getLivingBus2:function(){return livingBus;},
+  perfStats:perfStats,
   camera:camera,renderer:renderer};
 </script>
 </body>

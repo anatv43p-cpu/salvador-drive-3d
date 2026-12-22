@@ -1,37 +1,4 @@
-e.scale.set(1+Math.abs(vf)*0.03,1+Math.abs(vf)*0.05,1);
-      }
-    }else{
-      var bob2=sea?Math.sin(now*1.6+r.x)*0.07:0;
-      ensureVehiclePhys(r);
-      r.group.rotation.order="YXZ";
-      r.group.position.set(r.x,bob2+vehicleLift(
-        r.type==="moto"?MOTO_SPEC:r.type==="jet"?JET_SPEC:
-        r.type==="lancha"?BOAT_SPEC:SCOOTER_SPEC,r.rollAngle,r.pitchAngle),r.z);
-      r.group.rotation.z=r.rollAngle;r.group.rotation.x=r.pitchAngle;
-      r.group.rotation.y=r.heading;
-      r.group.rotation.z=r.type==="moto"?0.09:
-        sea?Math.sin(now*1.3+r.z)*0.03:0; /* moto no descanso; jet/lancha boiando */
-      r.group.rotation.x=sea?Math.cos(now*1.45+r.x)*0.025:0;
-      if(r.steer)r.steer.rotation.y=r.type==="moto"?0.32:0.18;
-      if(r.wake)r.wake.material.opacity=0;
-    }
-  });
-}
-var swimRipple=null,underwaterShown=-1;
-function syncAvatar(dt,t){
-  if(!avatar)return;
-  if(S.mode!=="foot"){
-    if(swimRipple)swimRipple.visible=false;
-    if(underwaterShown!==0){underwaterShown=0;$("underwater").style.opacity=0;}
-  }
-  var show=S.mode!=="car"&&cfg.camera!=="driver"; /* carona aparece no banco */
-  avatar.group.visible=show;
-  if(!show)return;
-  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  if(S.mode==="busPassenger"){
-    avatar.group.position.set(S.pos.x,0.55,S.pos.z);
-    avatar.group.rotation.y=S.heading;avatar.group.rotation.z=0;
-    posePerson(avatar,"sit",t,0,0);
+);
     avatar.hips.position.y=0.58;
     avatar.armL.rotation.x=-0.42;avatar.armR.rotation.x=-0.42;
     avatar.foreL.rotation.x=-0.42;avatar.foreR.rotation.x=-0.42;
@@ -1841,9 +1808,11 @@ function syncAircraft(dt,t){
   if(airLodT<0){
     airLodT=0.4;
     var dAir=Math.hypot(S.pos.x-AIRPORT.x,S.pos.z-AIRPORT.z);
-    var detailDist=cfg.quality==="ultra"?820:cfg.quality==="high"?560:
+    var detailDist=cfg.quality==="ultra"?700:cfg.quality==="high"?520:
       cfg.quality==="med"?400:280;
-    if(airportDetail)airportDetail.visible=dAir<detailDist||(S.alt||0)>35;
+    /* de cima a ilha, a pista e as aeronaves continuam visíveis; o
+       detalhe miúdo de terminal/hangar/torre só chegando perto */
+    if(airportDetail)airportDetail.visible=dAir<detailDist;
     /* de cima a cidade inteira aparece: neblina abre só voando alto */
     var wantFar=isAirMode(S.mode)&&(S.alt||0)>32;
     if(wantFar&&!S.airFar){
@@ -2125,4 +2094,36 @@ function addAnimal(kind,name,x,z,lookKey,opts){
       earColor:L.earColor,paw:L.paw,wid:0.62,hgt:0.62,len:1.05,legY:0.42,
       headR:0.27,legR:0.075,tailLen:0.55,tailR:0.055,tailUp:false});
   }else if(kind==="cat"){
-    var C=A
+    var C=ANIMAL_LOOKS[lookKey];
+    built=quadruped({color:C.color,dark:C.dark,patch:C.patch,snout:C.snout,
+      paw:C.paw,tailTip:C.tailTip,ear:"point",wid:0.42,hgt:0.44,len:0.72,
+      legY:0.3,headR:0.2,legR:0.05,tailLen:0.62,tailR:0.04,tailUp:true});
+  }else if(kind==="goat"){
+    var G=ANIMAL_LOOKS.goat;
+    built=quadruped({color:G.color,dark:G.dark,patch:G.patch,snout:G.snout,
+      ear:"point",horns:true,beard:true,wid:0.6,hgt:0.68,len:1.0,legY:0.52,
+      headR:0.24,legR:0.06,tailLen:0.34,tailR:0.045,tailUp:true});
+  }else if(kind==="chicken"){
+    built=buildChicken(lookKey);
+  }else{
+    built=buildTurtle();
+  }
+  if(opts.scale)built.group.scale.setScalar(opts.scale);
+  built.group.position.set(x,groundYAt(x,z),z);
+  scene.add(built.group);
+  /* todo bicho doméstico tem dono, casa e pote de ração e água;
+     só tartaruga vive livre na natureza */
+  var a={kind:kind,name:name,x:x,z:z,
+    homeX:opts.homeX!=null?opts.homeX:x,homeZ:opts.homeZ!=null?opts.homeZ:z,
+    owner:opts.owner||"",homeLabel:opts.homeLabel||"",
+    bowlX:opts.bowlX!=null?opts.bowlX:x,bowlZ:opts.bowlZ!=null?opts.bowlZ:z,
+    heading:Math.random()*6.28,
+    tx:x,tz:z,state:"idle",stateT:1+Math.random()*3,phase:Math.random()*6.28,
+    speed:0,built:built,followT:0,happyT:0,soundCd:Math.random()*4,
+    roam:opts.roam||9,tx2:null,tz2:null,th:null,sceneAt:0,guestState:"idle"};
+  animals.push(a);
+  return a;
+}
+function buildAnimals(){
+  /* Nada de bicho abandonado: cada cachorro, gato, cabra e galinha
+     tem dono, casa/moradia vis

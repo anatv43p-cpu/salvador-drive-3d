@@ -1,34 +1,4 @@
-    return "getup";
-  }
-  if(npc.state==="fleeHit"){
-    npc.timer-=dt;
-    var awayX=npc.x-S.pos.x,awayZ=npc.z-S.pos.z;
-    var ad=Math.hypot(awayX,awayZ)||1;
-    /* foge p/ calçada mais próxima: sul do calçadão ou norte das lojas */
-    var safeZ=npc.z>2?19.5:-12.5;
-    npcMoveToward(npc,npc.x+awayX/ad*9,safeZ,4.35,dt);
-    npc.p.group.position.set(npc.x,npc.onGround?groundYAt(npc.x,npc.z):0,npc.z);
-    npc.p.group.rotation.y=npc.heading;
-    npc.p.group.rotation.x=0;npc.p.group.rotation.z=0;
-    posePerson(npc.p,"panic",t,npc.phase,4.35);
-    if(npc.timer<0){
-      npc.state=npc.returnState||npc.homeState;
-      if(npc.state==="cross"){npc.crossing=false;npc.timer=3;}
-      npc.home={x:npc.x,z:npc.z};
-    }
-    return "panic";
-  }
-  if(!pedCanReact(npc))return null;
-  var vehicles=pedVehicleList(t);
-  for(var i=0;i<vehicles.length;i++){
-    var v=vehicles[i],speed=Math.hypot(v.vx,v.vz);
-    if(speed<0.65)continue;
-    var dx=npc.x-v.x,dz=npc.z-v.z,dist=Math.hypot(dx,dz);
-    if(dist>30)continue;
-    var fx=Math.sin(v.heading),fz=Math.cos(v.heading);
-    var rx=-Math.cos(v.heading),rz=Math.sin(v.heading);
-    var fwd=dx*fx+dz*fz,lat=dx*rx+dz*rz;
-    var halfL=v.spec.len/2+0.38,halfW=v.spec.wid/2+0.34;
+38,halfW=v.spec.wid/2+0.34;
     /* contato de verdade com a carroceria orientada */
     if(Math.abs(fwd)<halfL&&Math.abs(lat)<halfW&&npc.hitCd<=0){
       var closing=(v.vx*dx+v.vz*dz)/(dist||1);
@@ -1497,6 +1467,7 @@ function updateTraffic(dt,t){
       }
       return fwd;
     }
+    var farCar=distPlayer>95;
     if(distPlayer<60){
       var fwdP=obstacle(S.pos.x,S.pos.z,S.mode==="foot"?5.6:6.2);
       /* pessoa colada no carro: motorista para e espera (dá p/ tomar) */
@@ -1519,21 +1490,24 @@ function updateTraffic(dt,t){
             [Math.floor(Math.random()*3)],2.6);
       }
     }
-    trafficCars.forEach(function(other){
-      if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
-    });
-    /* ônibus da orla e motoboy também são trânsito: para atrás */
-    if(typeof livingBus!=="undefined"&&livingBus)
-      obstacle(livingBus.x,livingBus.z,10.5);
-    if(typeof livingMoto!=="undefined"&&livingMoto)
-      obstacle(livingMoto.x,livingMoto.z,5.2);
-    /* qualquer pedestre na frente: freia e desvia, não só na faixa */
-    for(var ni=0;ni<npcs.length;ni++){
-      var npc=npcs[ni];
-      if(npc.state==="ride"||npc.state==="onBus"||npc.state==="swim")continue;
-      if(Math.hypot(npc.x-car.x,npc.z-car.z)<24)obstacle(npc.x,npc.z,5.9,true);
+    if(!farCar){
+      trafficCars.forEach(function(other){
+        if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
+      });
+      /* ônibus da orla e motoboy também são trânsito: para atrás */
+      if(typeof livingBus!=="undefined"&&livingBus)
+        obstacle(livingBus.x,livingBus.z,10.5);
+      if(typeof livingMoto!=="undefined"&&livingMoto)
+        obstacle(livingMoto.x,livingMoto.z,5.2);
+      /* qualquer pedestre na frente: freia e desvia, não só na faixa */
+      for(var ni=0;ni<npcs.length;ni++){
+        var npc=npcs[ni];
+        if(npc.state==="ride"||npc.state==="onBus"||npc.state==="swim")continue;
+        if(Math.abs(npc.x-car.x)<24&&Math.abs(npc.z-car.z)<24)
+          obstacle(npc.x,npc.z,5.9,true);
+      }
+      fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.7,true);});
     }
-    fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.7,true);});
     /* semáforo da orla */
     if(Math.abs(Math.sin(car.heading))>0.7&&car.z>-8&&car.z<12){
       var dir=Math.sign(Math.sin(car.heading));
@@ -1561,9 +1535,14 @@ function updateTraffic(dt,t){
     car.heading+=clamp(headDiff,-turnRate*dt,turnRate*dt);
     car.x+=Math.sin(car.heading)*car.speed*dt;
     car.z+=Math.cos(car.heading)*car.speed*dt;
-    collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
-    updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),
-      clamp(headDiff*2.2,-1,1));
+    if(distPlayer<78){
+      collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
+      updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),
+        clamp(headDiff*2.2,-1,1));
+    }else{
+      car.rollAngle*=Math.exp(-dt*3);car.pitchAngle*=Math.exp(-dt*3);
+      car.physY=vehicleLift(CARS[car.specIdx],car.rollAngle,car.pitchAngle);
+    }
     car.group.rotation.order="YXZ";
     car.group.position.set(car.x,car.physY,car.z);
     car.group.rotation.y=car.heading;
@@ -2217,4 +2196,34 @@ function takeCar(v){
     S.parkedCar.x,S.parkedCar.z,S.parkedCar.heading,S.carIsOwn!==false);
   S.lastParkedEntry=oldEntry;
   if(S.carIsOwn!==false)S.ownEntry=oldEntry;
-  S.sharedHost=null;S.sharedName="";S.passengerHost=null;S.passengerOffer=f
+  S.sharedHost=null;S.sharedName="";S.passengerHost=null;S.passengerOffer=false;
+  if(typeof mpSceneEvent==="function"){
+    if(stolen)mpSceneEvent({type:"removeTraffic",id:v.id,driverName:v.driverName});
+    else if(v.id)mpSceneEvent({type:"removeParked",id:v.id});
+  }
+  if(stolen){
+    var ti=trafficCars.indexOf(v);
+    if(ti>=0)trafficCars.splice(ti,1);
+    scene.remove(v.group);
+    spawnFleeingDriver(v);
+  }else{
+    var pi=parkedCars.indexOf(v);
+    if(pi>=0)parkedCars.splice(pi,1);
+    removeCollider(v.collider);
+    scene.remove(v.group);
+    if(S.ownEntry===v)S.ownEntry=null;
+  }
+  cfg.car=v.specIdx;cfg.color=v.colorIdx;
+  spawnPlayer();refreshOptions();applyCameraVisibility();
+  S.mode="car";S.ride=null;
+  S.pos.set(v.x,0,v.z);S.heading=v.heading;
+  S.rollAngle=v.rollAngle||0;S.pitchAngle=v.pitchAngle||0;S.rollVel=0;S.pitchVel=0;
+  var sp=stolen?Math.min(v.speed||0,3.5):0;
+  S.vel.set(Math.sin(v.heading)*sp,0,Math.cos(v.heading)*sp);
+  S.gear=1;S.autoGear=1;
+  S.parkedCar={x:v.x,z:v.z,heading:v.heading};
+  S.carIsOwn=false;S.currentStolen=stolen;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  if(stolen){
+    toast("Você tomou o carro 

@@ -1,36 +1,4 @@
-NIMAL_LOOKS[lookKey];
-    built=quadruped({color:C.color,dark:C.dark,patch:C.patch,snout:C.snout,
-      paw:C.paw,tailTip:C.tailTip,ear:"point",wid:0.42,hgt:0.44,len:0.72,
-      legY:0.3,headR:0.2,legR:0.05,tailLen:0.62,tailR:0.04,tailUp:true});
-  }else if(kind==="goat"){
-    var G=ANIMAL_LOOKS.goat;
-    built=quadruped({color:G.color,dark:G.dark,patch:G.patch,snout:G.snout,
-      ear:"point",horns:true,beard:true,wid:0.6,hgt:0.68,len:1.0,legY:0.52,
-      headR:0.24,legR:0.06,tailLen:0.34,tailR:0.045,tailUp:true});
-  }else if(kind==="chicken"){
-    built=buildChicken(lookKey);
-  }else{
-    built=buildTurtle();
-  }
-  if(opts.scale)built.group.scale.setScalar(opts.scale);
-  built.group.position.set(x,groundYAt(x,z),z);
-  scene.add(built.group);
-  /* todo bicho doméstico tem dono, casa e pote de ração e água;
-     só tartaruga vive livre na natureza */
-  var a={kind:kind,name:name,x:x,z:z,
-    homeX:opts.homeX!=null?opts.homeX:x,homeZ:opts.homeZ!=null?opts.homeZ:z,
-    owner:opts.owner||"",homeLabel:opts.homeLabel||"",
-    bowlX:opts.bowlX!=null?opts.bowlX:x,bowlZ:opts.bowlZ!=null?opts.bowlZ:z,
-    heading:Math.random()*6.28,
-    tx:x,tz:z,state:"idle",stateT:1+Math.random()*3,phase:Math.random()*6.28,
-    speed:0,built:built,followT:0,happyT:0,soundCd:Math.random()*4,
-    roam:opts.roam||9,tx2:null,tz2:null,th:null,sceneAt:0,guestState:"idle"};
-  animals.push(a);
-  return a;
-}
-function buildAnimals(){
-  /* Nada de bicho abandonado: cada cachorro, gato, cabra e galinha
-     tem dono, casa/moradia visível perto e pote de ração e água.
+ível perto e pote de ração e água.
      Tartaruga é da natureza e vive livre. */
   buildBowls(-116.5,24.6);buildBowls(31,26.2);buildBowls(-131.5,38.5);
   buildBowls(-55.5,-13.6);buildBowls(76.5,-13.6);buildBowls(-44,28.6);
@@ -2138,3 +2106,42 @@ function updateCamera(dt,t){
 (function(){
   function lookScale(){
     var base=3.6/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
+    return base*(LOOK_SENS[cfg.lookSens]||1);
+  }
+  canvas.addEventListener("pointerdown",function(e){
+    if(!S.started||S.paused||freeLook.dragId!=null)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    freeLook.dragId=e.pointerId;
+    freeLook.lastX=freeLook.downX=e.clientX;
+    freeLook.lastY=freeLook.downY=e.clientY;
+    freeLook.pendX=0;freeLook.pendY=0;freeLook.moved=0;
+    freeLook.downAt=e.timeStamp; /* hora do toque, nao do processamento */
+    freeLook.recenter=false;
+    try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  canvas.addEventListener("pointermove",function(e){
+    if(e.pointerId!==freeLook.dragId)return;
+    var dx=e.clientX-freeLook.lastX,dy=e.clientY-freeLook.lastY;
+    freeLook.lastX=e.clientX;freeLook.lastY=e.clientY;
+    freeLook.moved+=Math.abs(dx)+Math.abs(dy);
+    freeLook.pendX+=dx;freeLook.pendY+=dy;
+    if(freeLook.moved<5)return; /* tremidinha de toque não gira a vista */
+    var k=lookScale();
+    /* deslizar p/ direita olha p/ direita (diminuir o rumo, sinal do
+       jogo), p/ esquerda olha p/ esquerda; deslizar p/ cima olha
+       p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch */
+    freeLook.yaw=wrapAngle(freeLook.yaw-freeLook.pendX*k);
+    freeLook.pitch=clamp(freeLook.pitch-freeLook.pendY*k*0.85,
+      LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+    freeLook.pendX=0;freeLook.pendY=0;
+    freeLook.holdUntil=performance.now()+3200;
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointerup",function(e){
+    if(e.pointerId!==freeLook.dragId)return;
+    freeLook.dragId=null;
+    freeLook.holdUntil=performance.now()+3200;
+    var now=e.timeStamp;
+    var isTap=now-freeLook.downAt<500&&freeLook.moved<18;
+    if(isTap){
+      /* janela larga de propósito: no Galaxy A32 com o 

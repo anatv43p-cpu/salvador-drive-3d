@@ -1,43 +1,4 @@
-
-    return base*(LOOK_SENS[cfg.lookSens]||1);
-  }
-  canvas.addEventListener("pointerdown",function(e){
-    if(!S.started||S.paused||freeLook.dragId!=null)return;
-    if(e.pointerType==="mouse"&&e.button!==0)return;
-    freeLook.dragId=e.pointerId;
-    freeLook.lastX=freeLook.downX=e.clientX;
-    freeLook.lastY=freeLook.downY=e.clientY;
-    freeLook.pendX=0;freeLook.pendY=0;freeLook.moved=0;
-    freeLook.downAt=e.timeStamp; /* hora do toque, nao do processamento */
-    freeLook.recenter=false;
-    try{canvas.setPointerCapture(e.pointerId);}catch(err){}
-  });
-  canvas.addEventListener("pointermove",function(e){
-    if(e.pointerId!==freeLook.dragId)return;
-    var dx=e.clientX-freeLook.lastX,dy=e.clientY-freeLook.lastY;
-    freeLook.lastX=e.clientX;freeLook.lastY=e.clientY;
-    freeLook.moved+=Math.abs(dx)+Math.abs(dy);
-    freeLook.pendX+=dx;freeLook.pendY+=dy;
-    if(freeLook.moved<5)return; /* tremidinha de toque não gira a vista */
-    var k=lookScale();
-    /* deslizar p/ direita olha p/ direita (diminuir o rumo, sinal do
-       jogo), p/ esquerda olha p/ esquerda; deslizar p/ cima olha
-       p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch */
-    freeLook.yaw=wrapAngle(freeLook.yaw-freeLook.pendX*k);
-    freeLook.pitch=clamp(freeLook.pitch-freeLook.pendY*k*0.85,
-      LOOK_PITCH_MIN,LOOK_PITCH_MAX);
-    freeLook.pendX=0;freeLook.pendY=0;
-    freeLook.holdUntil=performance.now()+3200;
-    e.preventDefault();
-  });
-  canvas.addEventListener("pointerup",function(e){
-    if(e.pointerId!==freeLook.dragId)return;
-    freeLook.dragId=null;
-    freeLook.holdUntil=performance.now()+3200;
-    var now=e.timeStamp;
-    var isTap=now-freeLook.downAt<500&&freeLook.moved<18;
-    if(isTap){
-      /* janela larga de propósito: no Galaxy A32 com o jogo rodando,
+jogo rodando,
          dois toques rápidos nem sempre chegam em 300ms */
       if(now-freeLook.lastTapAt<650&&
          Math.hypot(e.clientX-freeLook.lastTapX,
@@ -757,6 +718,45 @@ $("btnStartTilt").addEventListener("click",function(){startGame("tiltInv");});
 
 /* ============ laço principal: passo fixo, FPS, sugestão de qualidade ============ */
 var lastT=performance.now(),acc=0,fpsEMA=60,fpsTick=0,lowFpsTime=0,qualityHintShown=false;
+/* Governador de desempenho (meta: 30 FPS estáveis no Galaxy A32 e
+   mais quando der, sem esquentar): ajusta só a resolução interna,
+   devagar e com histerese. Perto continua bonito; longe o detalhe
+   some pelos LODs. Nunca remove recurso nem troca a qualidade que
+   a pessoa escolheu — só respira dentro do nível. */
+var dynScale=1,dynT=0,shadowTick=0;
+function dynScaleFloor(){
+  return cfg.quality==="low"?0.52:cfg.quality==="med"?0.55:
+    cfg.quality==="high"?0.62:0.7;
+}
+function applyDynScale(){
+  var q=QUALITY[cfg.quality];
+  renderer.setPixelRatio(q.pr*dynScale);
+  resize();
+}
+function perfGovernor(dt){
+  dynT-=dt;
+  if(dynT>0||!S.playing||S.paused)return;
+  dynT=0.55;
+  var floor=dynScaleFloor(),next=dynScale;
+  if(fpsEMA<26.5)next=Math.max(floor,dynScale-0.09);
+  else if(fpsEMA<29.5)next=Math.max(floor,dynScale-0.045);
+  else if(fpsEMA>47)next=Math.min(1,dynScale+0.05);
+  else if(fpsEMA>36)next=Math.min(1,dynScale+0.02);
+  if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
+}
+function perfStats(){
+  var info=renderer&&renderer.info?renderer.info:{render:{},memory:{}};
+  return{fps:Math.round(fpsEMA),dynScale:+dynScale.toFixed(2),
+    quality:cfg.quality,
+    calls:info.render?info.render.calls:null,
+    triangles:info.render?info.render.triangles:null,
+    geometries:info.memory?info.memory.geometries:null,
+    textures:info.memory?info.memory.textures:null,
+    colliders:typeof colliders!=="undefined"?colliders.length:0,
+    circleColliders:typeof circleColliders!=="undefined"?circleColliders.length:0,
+    npcs:typeof npcs!=="undefined"?npcs.length:0,
+    aircraft:typeof aircraft!=="undefined"?aircraft.length:0};
+}
 var STEP=1/60;
 function frame(now){
   requestAnimationFrame(frame);
@@ -828,6 +828,13 @@ function frame(now){
         }
       }else lowFpsTime=0;
     }
+    perfGovernor(dt);
+    /* sombra: Médio/Simples atualiza em quadros alternados (metade do
+       custo, diferença invisível); Alto/Ultra todo quadro */
+    renderer.shadowMap.autoUpdate=false;
+    shadowTick++;
+    renderer.shadowMap.needsUpdate=
+      cfg.quality==="ultra"||cfg.quality==="high"||(shadowTick%2===0);
     renderer.render(scene,camera);
   }catch(err){
     var b=$("errBox");b.style.display="block";
@@ -2304,6 +2311,7 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   collideGenericVehicle:collideGenericVehicle,
   vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
   getLivingBus2:function(){return livingBus;},
+  perfStats:perfStats,
   camera:camera,renderer:renderer};
 </script>
 </body>
