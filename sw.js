@@ -1,4 +1,4 @@
-const BUILD = "2026-12-22-aeroporto-viatura-leve-a32";
+const BUILD = "2026-12-22-voo-hud-limpo-mar-suave-a32";
 const CACHE = "salvador-drive-3d-" + BUILD;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {

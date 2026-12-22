@@ -283,6 +283,52 @@
     #busBar,#flightBar{gap:7px;width:97vw;justify-content:center}
     #rideHud{top:calc(92px + env(safe-area-inset-top,0px));font-size:11.5px}}
 
+  /* ===== voo limpo: uma barra só, sem duplicar pedais/ação =====
+     Retrato e paisagem: direção embaixo à esquerda, ACELERAR/FREIO
+     únicos embaixo à direita, SUBIR/DESCER/AEROPORTO/SAIR numa fileira
+     acima deles. Altitude compacta na lateral esquerda, minimapa e
+     CÂMERA livres no topo direito, centro p/ olhar livre. */
+  body.flightMode #place,body.flightMode #tiltBar,
+  body.flightMode #sideBtns,body.flightMode #gearBtns,
+  body.flightMode #btnReverse,body.flightMode #btnReset{display:none !important}
+  body.flightMode #dash{min-width:96px;padding:5px 9px 6px}
+  body.flightMode #speed{font-size:25px}
+  body.flightMode #rideHud{top:calc(92px + env(safe-area-inset-top,0px));left:10px;
+    width:min(47vw,205px);max-width:205px;padding:6px 9px;font-size:11.5px;
+    line-height:1.35;white-space:pre-line;z-index:6}
+  body.flightMode #mpChip{top:calc(164px + env(safe-area-inset-top,0px))}
+  body.flightMode #toast{left:10px;transform:none;max-width:min(47vw,230px);
+    top:calc(164px + env(safe-area-inset-top,0px));text-align:left}
+  body.flightMode #flightBar{width:min(94vw,560px);justify-content:center;
+    bottom:calc(124px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.flightMode #flightBar .rideBtn{flex:1 1 0;width:auto;max-width:none;
+    height:60px;font-size:14px;padding:2px 3px}
+  body.flightMode #flightBar .rideBtn small{font-size:9.5px;line-height:1.15}
+  #btnAirportGuide{background:rgba(29,53,87,.96);color:#fff;border-color:#ffd166}
+  #btnAirportGuide .guideArrow{display:inline-block;font-size:17px;line-height:1;
+    color:#ffd166;transition:transform .18s linear}
+  #flightMarkers{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+  .flightMarker{position:absolute;transform:translate(-50%,-50%);display:none;
+    max-width:168px;padding:4px 8px;border-radius:999px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;background:rgba(7,34,46,.78);
+    border:1.5px solid rgba(255,255,255,.65);color:#fff;font-size:11px;
+    font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+  .flightMarker.airport{border-color:#ffd166;color:#ffe8a3}
+  .flightMarker .mArrow{display:inline-block;color:#ffd166;margin-right:3px}
+  @media (max-height:520px){
+    body.flightMode #rideHud{top:calc(90px + env(safe-area-inset-top,0px));
+      width:min(34vw,205px)}
+    body.flightMode #flightBar{width:min(72vw,560px);
+      bottom:calc(108px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.flightMode #flightBar .rideBtn{height:52px;font-size:13px}
+    body.flightMode #toast{top:calc(150px + env(safe-area-inset-top,0px))}}
+  @media (max-width:430px) and (orientation:portrait){
+    body.flightMode #minimap{width:104px;height:76px}
+    body.flightMode #flightBar{width:94vw;gap:6px}
+    body.flightMode #flightBar .rideBtn{height:60px;font-size:13px}}
+  body.airPassengerMode #flightBar{
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+
   /* ===== multiplayer: sala privada, nome sobre a cabeça, balão ===== */
   #mpChip{top:calc(96px + env(safe-area-inset-top,0px));left:10px;padding:6px 11px;
     font-weight:800;font-size:12.5px;display:none;cursor:pointer;color:#fff;
@@ -406,8 +452,10 @@
 <div class="hud hidden" id="flightBar">
   <button class="ctl rideBtn" id="btnFlyUp" aria-label="Subir: segure">SUBIR<small>segure</small></button>
   <button class="ctl rideBtn" id="btnFlyDown" aria-label="Descer altitude: segure">DESCER<small>segure · pousar</small></button>
+  <button class="ctl rideBtn" id="btnAirportGuide" aria-label="Rota de volta ao aeroporto"><span class="guideArrow">↑</span> AEROPORTO<small>rota e distância</small></button>
   <button class="ctl rideBtn dim" id="btnFlyExit" aria-label="Sair da aeronave">SAIR<small>pousa primeiro</small></button>
 </div>
+<div id="flightMarkers" aria-hidden="true"></div>
 
 <div id="underwater"></div>
 <div class="hud" id="tiltBar"><div id="tiltDot"></div></div>
@@ -1395,23 +1443,32 @@ function buildGroundAndSea(){
       "  float d01=clamp(depth/58.0,0.0,1.0);",
       "  vec3 col=mix(uShallow,uMid,smoothstep(0.0,0.38,d01));",
       "  col=mix(col,uDeep,smoothstep(0.34,1.0,d01));",
+      "  float camAlt=cameraPosition.y;",
+      "  float detailFade=(1.0-smoothstep(24.0,115.0,camAlt))",
+      "    *(1.0-smoothstep(150.0,430.0,distance(cameraPosition,vWorld))*0.82);",
+      "  float broad=sin(vWorld.x*0.017+vWorld.z*0.010+uTime*0.16)",
+      "    +0.62*sin(vWorld.x*-0.008+vWorld.z*0.021-uTime*0.11);",
+      "  col+=broad*0.018;",
+      "  col=mix(col,uDeep,smoothstep(35.0,165.0,camAlt)*0.16);",
       "  float ripple=sin(vWorld.x*0.55+vWorld.z*1.35+uTime*1.15)",
       "              *sin(vWorld.x*0.21-vWorld.z*0.8-uTime*0.8);",
-      "  col+=ripple*0.028*uDetail;",
-      "  col+=sin(vWorld.x*2.3-vWorld.z*3.1+uTime*2.2)*0.008*max(uDetail-0.8,0.0);",
+      "  col+=ripple*0.028*uDetail*detailFade;",
+      "  col+=sin(vWorld.x*1.15-vWorld.z*1.55+uTime*1.4)*0.006*detailFade;",
       "  vec3 viewDir=normalize(cameraPosition-vWorld);",
-      "  vec3 n=normalize(vec3(ripple*0.14,1.0,",
-      "    sin(vWorld.z*0.9+uTime*1.3)*0.07));",
+      "  vec3 n=normalize(vec3(ripple*0.14*detailFade+broad*0.018,1.0,",
+      "    sin(vWorld.z*0.9+uTime*1.3)*0.07*detailFade+broad*0.012));",
       "  float fres=pow(1.0-max(dot(viewDir,n),0.0),3.0);",
       "  col=mix(col,vec3(0.55,0.82,0.9),fres*0.3);",
       "  vec3 hv=normalize(viewDir+uSunDir);",
-      "  float glint=pow(max(dot(n,hv),0.0),130.0-42.0*uDetail);",
-      "  float sparkle=step(0.997-0.011*uDetail,sin(vWorld.x*7.3+uTime*2.6)*sin(vWorld.z*6.1-uTime*2.1));",
-      "  col+=vec3(1.0,0.97,0.88)*(glint*0.85+sparkle*0.16*smoothstep(0.05,0.4,d01));",
+      "  float glint=pow(max(dot(n,hv),0.0),mix(42.0,130.0-42.0*uDetail,detailFade));",
+      "  float sparkleWave=max(sin(vWorld.x*2.15+uTime*1.7)*sin(vWorld.z*1.85-uTime*1.35),0.0);",
+      "  float sparkle=pow(sparkleWave,18.0)*detailFade;",
+      "  col+=vec3(1.0,0.97,0.88)*(glint*(0.28+0.57*detailFade)+sparkle*0.10*smoothstep(0.05,0.4,d01));",
       "  float lap=sin(uTime*0.85+vWorld.x*0.045)*1.15;",
       "  float foam=smoothstep(2.6,0.25,abs(depth-lap-0.6))",
       "    *(0.45+0.4*sin(uTime*1.7+vWorld.x*0.6+sin(vWorld.x*1.7)*1.6));",
       "  foam+=smoothstep(1.1,0.1,abs(depth-lap+2.4))*0.35;",
+      "  foam*=0.25+0.75*detailFade;",
       "  col=mix(col,vec3(1.0),clamp(foam,0.0,1.0)*0.85);",
       "  float alpha=mix(0.46,0.97,smoothstep(-1.5,24.0,depth));",
       "  float clearD=distance(vWorld.xz,vec2(122.0,218.0));",
@@ -6579,11 +6636,14 @@ function updateModeUI(){
   var foot=S.mode==="foot",pass=S.mode==="passenger"||S.mode==="busPassenger";
   var air=typeof isAirMode==="function"&&isAirMode(S.mode);
   var airPass=S.mode==="airPassenger";
+  document.body.classList.toggle("flightMode",air||airPass);
+  document.body.classList.toggle("airPassengerMode",airPass);
   if(air){
     $("btnGas").innerHTML="ACELERAR<small>p/ frente</small>";
-    $("btnBrake").innerHTML="FREIO<small>segura</small>";
-    $("btnHand").innerHTML=S.mode==="heli"?"PAIRAR<small>freio aéreo</small>":"FREIO<br>FORTE";
-    $("btnReverse").innerHTML=S.mode==="heli"?"RÉ<small>p/ trás</small>":"FREIO<small>pouso</small>";
+    $("btnBrake").innerHTML=S.mode==="heli"
+      ?"FREIO/RÉ<small>segura · volta</small>":"FREIO<small>pouso</small>";
+    $("btnHand").innerHTML="FREIO<br>FORTE";
+    $("btnReverse").innerHTML="FREIO<small>pouso</small>";
   }else if(foot){
     $("btnGas").innerHTML="ANDAR<small>segure</small>";
     $("btnBrake").innerHTML="VOLTAR<small>p/ trás</small>";
@@ -7138,6 +7198,10 @@ function currentAction(){
 var lastActionLabel="";
 function updateActionUI(){
   var btn=$("btnAction");
+  if((typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"){
+    if(typeof updateRideBars==="function")updateRideBars();
+    return;
+  }
   var action=S.playing&&!S.paused?currentAction():
     (S.mode==="car"?{type:"exit",label:"DESCER",sub:"do carro"}:null);
   if(!action){
@@ -9080,6 +9144,21 @@ function syncAircraft(dt,t){
     /* de cima a ilha, a pista e as aeronaves continuam visíveis; o
        detalhe miúdo de terminal/hangar/torre só chegando perto */
     if(airportDetail)airportDetail.visible=dAir<detailDist;
+    /* voo alto no A32: gente e folhagem miúda somem de longe (voltam
+       descendo/pousando), cidade/ilhas/aeronaves continuam visíveis */
+    var highFlight=isAirMode(S.mode)&&(S.alt||0)>42;
+    if(typeof npcRadius!=="undefined"){
+      var baseNpc=(NPC_QUALITY[cfg.quality]||NPC_QUALITY.med).radius;
+      npcRadius=highFlight?Math.min(baseNpc,cfg.quality==="med"?52:baseNpc):baseNpc;
+    }
+    if(typeof vegMeshes!=="undefined"&&vegMeshes&&vegMeshes.fronds){
+      var frBase=cfg.quality==="low"?8:cfg.quality==="med"?11:13;
+      vegMeshes.fronds.count=Math.max(1,vegMeshes.np*
+        (highFlight&&cfg.quality==="med"?6:frBase));
+      vegMeshes.canopy.count=Math.max(1,vegMeshes.nt*
+        (highFlight&&cfg.quality==="med"?2:
+          cfg.quality==="low"?3:cfg.quality==="med"?4:5));
+    }
     /* de cima a cidade inteira aparece: neblina abre só voando alto */
     var wantFar=isAirMode(S.mode)&&(S.alt||0)>32;
     if(wantFar&&!S.airFar){
@@ -9149,6 +9228,79 @@ function busBarState(){
     exitSub:stopped?("em "+(stop?stop.name:"ponto")):"no próximo ponto",
     exitReady:stopped};
 }
+function airportGuideInfo(){
+  var dx=AIRPORT.x-S.pos.x,dz=AIRPORT.z-S.pos.z;
+  var dist=Math.hypot(dx,dz);
+  var desired=Math.atan2(dx,dz);
+  var rel=angleDiff(desired,S.heading);
+  var compass=Math.round((90-desired*180/Math.PI+360)%360);
+  var runway=S.pos.x<AIRPORT.x?"09 · leste":"27 · oeste";
+  return {dist:dist,rel:rel,compass:compass,runway:runway,
+    arrowDeg:Math.round(-rel*180/Math.PI)};
+}
+var flightMarkerPool=[],flightMarkerTick=0;
+function updateFlightMarkers(){
+  var wrap=$("flightMarkers");if(!wrap)return;
+  var inAir=(isAirMode(S.mode)||S.mode==="airPassenger")&&S.playing&&!S.paused;
+  if(!inAir){
+    flightMarkerPool.forEach(function(el){el.style.display="none";});
+    return;
+  }
+  if((flightMarkerTick++%3)!==0)return;
+  var targets=[];
+  if(S.airportGuide!==false)
+    targets.push({label:"Aeroporto · pista",x:AIRPORT.x,y:AIRPORT.runwayY+8,
+      z:AIRPORT.z,airport:true});
+  if(typeof MP!=="undefined"&&MP.remotes)Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    var modeLabel=isAirMode(r.mode)?AIR_SPECS[r.mode].name:
+      r.mode==="airPassenger"?"passageiro voo":r.mode==="car"?"carro":
+      r.mode==="busPassenger"?"ônibus":r.mode;
+    targets.push({label:(r.name||"Jogador")+" · "+modeLabel,
+      x:r.x,y:(r.y||0)+2.4,z:r.z});
+  });
+  aircraft.forEach(function(ac){
+    if(S.aircraft===ac)return;
+    var remoteFlying=false;
+    if(typeof MP!=="undefined"&&MP.remotes)Object.keys(MP.remotes).forEach(function(id){
+      if(MP.remotes[id].mode===ac.type)remoteFlying=true;
+    });
+    if(!remoteFlying)targets.push({label:ac.name,x:ac.x,y:ac.y+3.2,z:ac.z});
+  });
+  while(flightMarkerPool.length<Math.min(10,targets.length)){
+    var el=document.createElement("div");el.className="flightMarker";
+    wrap.appendChild(el);flightMarkerPool.push(el);
+  }
+  var W=window.innerWidth,H=window.innerHeight;
+  var camDir=new THREE.Vector3();camera.getWorldDirection(camDir);
+  targets.slice(0,10).forEach(function(t,i){
+    var el=flightMarkerPool[i];
+    var dx=t.x-S.pos.x,dz=t.z-S.pos.z,dist=Math.hypot(dx,dz);
+    var desired=Math.atan2(dx,dz),rel=angleDiff(desired,S.heading);
+    var v=new THREE.Vector3(t.x,t.y,t.z);
+    var behind=camDir.dot(v.clone().sub(camera.position))<0;
+    v.project(camera);
+    var sx=(v.x*0.5+0.5)*W,sy=(-v.y*0.5+0.5)*H;
+    if(behind){sx=W-sx;sy=H-150;}
+    var onScreen=!behind&&sx>64&&sx<W-64&&sy>112&&sy<H-205;
+    /* perto e na tela: o nome 3D/minimapa já mostra; marcador é p/
+       achar quem está longe, fora do quadro ou atrás, sem poluir */
+    if(onScreen&&dist<210&&!t.airport){el.style.display="none";return;}
+    var edgeX=clamp(sx,62,W-62),edgeY=clamp(sy,118,Math.max(150,H-205));
+    if(behind||sx<62||sx>W-62||sy<118||sy>H-205){
+      var ang=Math.atan2(edgeY-H*0.46,edgeX-W/2);
+      edgeX=clamp(W/2+Math.cos(ang)*(W/2-62),62,W-62);
+      edgeY=clamp(H*0.46+Math.sin(ang)*Math.max(90,H*0.30),118,Math.max(150,H-205));
+    }
+    el.className="flightMarker"+(t.airport?" airport":"");
+    el.innerHTML="<span class=\"mArrow\" style=\"transform:rotate("+
+      Math.round(-rel*180/Math.PI)+"deg)\">↑</span>"+
+      escHtml(t.label)+" · "+Math.round(dist)+" m";
+    el.style.left=edgeX+"px";el.style.top=edgeY+"px";el.style.display="block";
+  });
+  for(var j=targets.length;j<flightMarkerPool.length;j++)
+    flightMarkerPool[j].style.display="none";
+}
 function updateRideBars(){
   var busBar=$("busBar"),flightBar=$("flightBar"),rideHud=$("rideHud");
   if(!busBar||!flightBar)return;
@@ -9179,6 +9331,12 @@ function updateRideBars(){
     flyExit.classList.toggle("dim",!canExit);
     $("btnFlyUp").classList.toggle("hidden",S.mode==="airPassenger");
     $("btnFlyDown").classList.toggle("hidden",S.mode==="airPassenger");
+    var guide=airportGuideInfo(),guideBtn=$("btnAirportGuide");
+    if(guideBtn)guideBtn.innerHTML="<span class=\"guideArrow\" style=\"transform:rotate("+
+      guide.arrowDeg+"deg)\">↑</span> AEROPORTO<small>"+
+      (S.airportGuide===false?"guia desligado · toca p/ ligar":
+        Math.round(guide.dist)+" m · rumo "+String(guide.compass).padStart(3,"0")+"°")+
+      "</small>";
   }
   if(rideHud){
     if(inBus&&S.playing){
@@ -9191,13 +9349,16 @@ function updateRideBars(){
       var surf=surfaceHeightAt(S.pos.x,S.pos.z);
       var altM=Math.max(0,Math.round(S.alt-surf-(spec?spec.gearY:0)));
       var fuel=S.aircraft?Math.round(S.aircraft.fuel):null;
-      rideHud.textContent=(spec?spec.name:"voo")+" · altitude "+altM+" m · "+
+      var guide2=airportGuideInfo();
+      rideHud.textContent=(spec?spec.name:"voo")+" · alt. "+altM+" m\n"+
         Math.round(S.speedKmh)+" km/h · rumo "+
-        String(flightHeadingDeg()).padStart(3,"0")+"°"+
-        (fuel!=null?" · combustível "+fuel+"%":" · passageiro");
+        String(flightHeadingDeg()).padStart(3,"0")+"° · "+
+        (fuel!=null?"comb. "+fuel+"%":"passageiro")+"\n"+
+        "Aeroporto "+Math.round(guide2.dist)+" m · pista "+guide2.runway;
       rideHud.classList.remove("hidden");
     }else rideHud.classList.add("hidden");
   }
+  updateFlightMarkers();
 }
 /* ===== fim aeroporto ===== */
 
@@ -11571,7 +11732,9 @@ var mapCtx=$("minimap").getContext("2d");
 function drawMinimap(){
   var cv=$("minimap"),W=cv.width,H=cv.height,g=mapCtx;
   var big=cv.classList.contains("big");
-  var s=W/(big?430:195);              /* pixels por metro do mundo */
+  var inAirMap=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  var s=W/(big?(inAirMap?780:430):(inAirMap?380:195));
   var cx=W/2,cy=H*0.58;               /* carro um pouco abaixo do centro: mais mapa à frente */
   var h=S.heading;
   function proj(x,z){                 /* mundo -> tela do mapa, p/ rótulos em pé */
@@ -11753,7 +11916,8 @@ function drawMinimap(){
   if(typeof aircraft!=="undefined")aircraft.forEach(function(ac){
     if(S.aircraft===ac)return;
     var apt=proj(ac.x,ac.z);
-    if(apt[0]<-8||apt[0]>W+8||apt[1]<-8||apt[1]>H+8)return;
+    if(!inAirMap&&(apt[0]<-8||apt[0]>W+8||apt[1]<-8||apt[1]>H+8))return;
+    apt=[clamp(apt[0],9,W-9),clamp(apt[1],9,H-9)];
     g.fillStyle=ac.type==="heli"?"#2ec4b6":ac.type==="jetplane"?"#1d3557":"#ef476f";
     g.strokeStyle="#ffffff";g.lineWidth=1.6;
     g.beginPath();g.arc(apt[0],apt[1],6,0,7);g.fill();g.stroke();
@@ -11795,15 +11959,36 @@ function drawMinimap(){
     g.fillStyle="#ff8c42";g.strokeStyle="#17303c";g.lineWidth=1.4;
     g.beginPath();g.arc(fpt[0],fpt[1],4.4,0,7);g.fill();g.stroke();
   });
-  /* quem está na sala contigo: ponto rosa com a inicial do nome */
+  /* rota amarela p/ voltar ao aeroporto, mesmo fora do quadro */
+  if(inAirMap&&typeof AIRPORT!=="undefined"&&S.airportGuide!==false){
+    var apt2=proj(AIRPORT.x,AIRPORT.z);
+    var ax2=clamp(apt2[0],13,W-13),ay2=clamp(apt2[1],13,H-13);
+    g.strokeStyle="rgba(255,183,3,.92)";g.lineWidth=2.6;g.setLineDash([6,5]);
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(ax2,ay2);g.stroke();g.setLineDash([]);
+    g.fillStyle="#1d3557";g.strokeStyle="#ffd166";g.lineWidth=2;
+    g.beginPath();g.arc(ax2,ay2,9,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 8px Arial";g.textAlign="center";
+    g.fillText("AERO",ax2,ay2+0.5);
+  }
+  /* quem está na sala contigo: ponto rosa; voando, gruda na borda
+     do minimapa com nome/distância p/ não perder o outro de vista */
   if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
     var r=MP.remotes[id];
     var rpt2=proj(r.x,r.z);
-    if(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8)return;
+    if(!inAirMap&&(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8))return;
+    var rx2=clamp(rpt2[0],10,W-10),ry2=clamp(rpt2[1],10,H-10);
     g.fillStyle="#ef476f";g.strokeStyle="#ffffff";g.lineWidth=2;
-    g.beginPath();g.arc(rpt2[0],rpt2[1],6.5,0,7);g.fill();g.stroke();
+    g.beginPath();g.arc(rx2,ry2,6.5,0,7);g.fill();g.stroke();
     g.fillStyle="#ffffff";g.font="800 8.5px Arial";
-    g.fillText((r.name||"?").charAt(0).toUpperCase(),rpt2[0],rpt2[1]+0.5);
+    g.fillText((r.name||"?").charAt(0).toUpperCase(),rx2,ry2+0.5);
+    if(inAirMap){
+      var rd=Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z));
+      g.font="800 8px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
+      var rlabel=(r.name||"Jogador").slice(0,9)+" "+rd+"m";
+      g.strokeText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
+      g.fillStyle="#ffffff";
+      g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
+    }
   });
   /* bússola: o N gira e mostra p/ onde ficou o norte */
   var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
@@ -11885,7 +12070,8 @@ function placeName(){
 }
 var hudTick=0;
 function updateHUD(){
-  $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
+  if((hudTick%2)===0)
+    $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
   var gearTxt;
   if(S.mode==="busPassenger")gearTxt="ÔNIBUS";
   else if(S.mode==="heli")gearTxt="HELI";
@@ -11912,7 +12098,9 @@ function updateHUD(){
       ?"AEROPORTO DA BAÍA":S.pos.x>=340?"RIO VERMELHO":
       S.pos.x>=238&&S.pos.z<120?"ONDINA":"BARRA")+" · "+clockLabel();
   }
-  if((hudTick%2)===0)drawMinimap();   /* gira suave junto com o carro */
+  var inAirHud=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  if((hudTick%(inAirHud?5:2))===0)drawMinimap();
   hudTick++;
   if(cfg.steer!=="touch"){
     $("tiltBar").style.display="block";
@@ -11968,6 +12156,15 @@ $("btnBusTalk").addEventListener("click",function(){initAudio();talkOnBus();});
 $("btnFlyExit").addEventListener("click",function(){
   initAudio();
   if(S.mode==="airPassenger")exitAirPassenger(false);else exitAircraft();
+});
+$("btnAirportGuide").addEventListener("click",function(){
+  initAudio();S.airportGuide=S.airportGuide===false?true:false;
+  var guide=airportGuideInfo();
+  toast(S.airportGuide===false?"Guia do aeroporto desligado.":
+    "Rota p/ o Aeroporto da Baía: segue a seta do botão AEROPORTO, "+
+    Math.round(guide.dist)+" m, rumo "+String(guide.compass).padStart(3,"0")+
+    "°, pista "+guide.runway+". No minimapa a linha amarela aponta p/ lá.");
+  updateRideBars();
 });
 $("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
 $("btnAction").addEventListener("click",function(){doAction();});
@@ -12266,6 +12463,10 @@ var lastT=performance.now(),acc=0,fpsEMA=60,fpsTick=0,lowFpsTime=0,qualityHintSh
    a pessoa escolheu — só respira dentro do nível. */
 var dynScale=1,dynT=0,shadowTick=0;
 function dynScaleFloor(){
+  var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  if(inAir)return cfg.quality==="low"?0.42:cfg.quality==="med"?0.45:
+    cfg.quality==="high"?0.52:0.6;
   return cfg.quality==="low"?0.52:cfg.quality==="med"?0.55:
     cfg.quality==="high"?0.62:0.7;
 }
@@ -12277,12 +12478,14 @@ function applyDynScale(){
 function perfGovernor(dt){
   dynT-=dt;
   if(dynT>0||!S.playing||S.paused)return;
-  dynT=0.55;
+  var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  dynT=inAir?0.32:0.55;
   var floor=dynScaleFloor(),next=dynScale;
-  if(fpsEMA<26.5)next=Math.max(floor,dynScale-0.09);
-  else if(fpsEMA<29.5)next=Math.max(floor,dynScale-0.045);
-  else if(fpsEMA>47)next=Math.min(1,dynScale+0.05);
-  else if(fpsEMA>36)next=Math.min(1,dynScale+0.02);
+  if(fpsEMA<(inAir?24:26.5))next=Math.max(floor,dynScale-(inAir?0.13:0.09));
+  else if(fpsEMA<29.5)next=Math.max(floor,dynScale-(inAir?0.075:0.045));
+  else if(fpsEMA>47)next=Math.min(1,dynScale+(inAir?0.025:0.05));
+  else if(fpsEMA>(inAir?42:36))next=Math.min(1,dynScale+(inAir?0.012:0.02));
   if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
 }
 function perfStats(){
@@ -12374,8 +12577,13 @@ function frame(now){
        custo, diferença invisível); Alto/Ultra todo quadro */
     renderer.shadowMap.autoUpdate=false;
     shadowTick++;
-    renderer.shadowMap.needsUpdate=
-      cfg.quality==="ultra"||cfg.quality==="high"||(shadowTick%2===0);
+    var inAirFrame=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+      S.mode==="airPassenger";
+    var shadowEvery=inAirFrame&&cfg.quality==="med"?(S.alt>45?6:4):
+      inAirFrame&&cfg.quality==="low"?6:
+      inAirFrame&&cfg.quality==="high"?2:
+      cfg.quality==="ultra"||cfg.quality==="high"?1:2;
+    renderer.shadowMap.needsUpdate=(shadowTick%shadowEvery===0);
     renderer.render(scene,camera);
   }catch(err){
     var b=$("errBox");b.style.display="block";
@@ -13127,10 +13335,16 @@ function mpUpdate(dt,t){
     var labelY=(r.y||0)+(r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
       r.mode==="passenger"?2.05:(r.seated?1.8:
       (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22)));
-    if(!S.started||S.paused||dist>175){
+    var inAirLabel=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+      S.mode==="airPassenger";
+    if(!S.started||S.paused||dist>(inAirLabel?1200:175)){
       r.nameEl.style.display="none";
       r.bubbleEl.style.display="none";
     }else{
+      if(inAirLabel){
+        var rMode=isAirMode(r.mode)?AIR_SPECS[r.mode].name:r.mode;
+        r.nameEl.textContent=r.name+" · "+rMode+" · "+Math.round(dist)+" m";
+      }else if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
       mpPlace(r.nameEl,r.x,labelY,r.z,52);
       if(now<r.bubbleUntil)mpPlace(r.bubbleEl,r.x,labelY+0.62,r.z,80);
       else r.bubbleEl.style.display="none";
@@ -13852,7 +14066,8 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   collideGenericVehicle:collideGenericVehicle,
   vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
   getLivingBus2:function(){return livingBus;},
-  perfStats:perfStats,
+  perfStats:perfStats,airportGuideInfo:airportGuideInfo,
+  updateFlightMarkers:updateFlightMarkers,
   camera:camera,renderer:renderer};
 </script>
 </body>
