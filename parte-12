@@ -39,7 +39,9 @@ var S={playing:false,paused:false,pos:null,heading:-Math.PI/2,vel:null,steer:0,s
   carIsOwn:true,currentStolen:false,ownEntry:null,
   passengerHost:null,passengerName:"",passengerOffer:false,
   passengerCarSpec:0,passengerCarColor:0,sharedHost:null,sharedName:"",
-  parkedCar:{x:-126,z:-0.5,heading:-Math.PI/2}};
+  parkedCar:{x:-126,z:-0.5,heading:-Math.PI/2,roll:0,pitch:0},
+  rollAngle:0,rollVel:0,pitchAngle:0,pitchVel:0,physY:0,physVy:0,
+  damage:0,overturnT:0,unflipT:0,unflipTarget:0,riderFall:0,fallSide:1};
 var input={left:false,right:false,gas:false,brake:false,reverse:false,hand:false};
 
 /* ============ three básico ============ */
@@ -1582,6 +1584,15 @@ function stepPhysics(dt){
   S.hand=input.hand;
   var dragK=surfaceDrag();
   var accel=0;
+  ensureVehiclePhys(S);
+  var overturnedNow=isOverturned(S)&&(S.mode==="car"||S.mode==="moto"||S.mode==="scooter");
+  if(overturnedNow){
+    /* virado não anda: atrito do teto/lateral segura, pedal só faz barulho.
+       Direção balança um pouco, mas não destomba sozinho. */
+    accel=-vf*2.35;
+    if(Math.abs(vf)<0.35)vf=0;
+    S.rollVel+=S.steer*dt*0.16;
+  }
   if(reverse){
     /* botão RÉ segurado: andando p/ frente, primeiro freia; parado ou
        quase, anda para trás. Vale no automático e no manual, sem
@@ -1641,6 +1652,7 @@ function stepPhysics(dt){
   var yaw=-(vf/wheelbase)*Math.tan(S.steerAngle)*spec.turn;
   var maxYaw=(0.88-0.38*speedRatio)*spec.turn*SENS[cfg.sensitivity].yaw*(S.hand?1.25:1);
   yaw=clamp(yaw,-maxYaw,maxYaw);
+  if(overturnedNow)yaw*=clamp(Math.abs(vf)/9,0,0.35);
   S.heading+=yaw*dt;
 
   /* aderência lateral: freio de mão solta a traseira = derrapagem */
@@ -1679,6 +1691,8 @@ function stepPhysics(dt){
   var gearForRpm=gearboxEff==="auto"?S.autoGear:Math.max(1,S.gear);
   var rpmBase=clamp(Math.abs(vf)/GEAR_TOP[gearForRpm],0,1);
   S.rpm=clamp(0.14+rpmBase*0.8+((gas||reverse)?0.14:0),0.1,1);
+  if(overturnedNow)S.rpm=clamp(S.rpm,0.12,0.42);
+  updatePlayerPhys(dt);
   return vf;
 }
 function collide(){
@@ -1690,7 +1704,7 @@ function collide(){
   ];
   var rad=spec.wid*0.52;
   for(var pass=0;pass<2;pass++){
-    centers.forEach(function(c){
+    centers.forEach(function(c,ci){
       colliders.forEach(function(b){
         var nx=clamp(c.x,b.minX,b.maxX),nz=clamp(c.z,b.minZ,b.maxZ);
         var dx=c.x-nx,dz=c.z-nz,d2=dx*dx+dz*dz;
@@ -1701,16 +1715,16 @@ function collide(){
             var m=Math.min(dl,dr,dn,ds);
             if(m===dl){px=-1;pz=0;}else if(m===dr){px=1;pz=0;}
             else if(m===dn){px=0;pz=-1;}else{px=0;pz=1;}
-            pushOut(px,pz,rad);
+            pushOut(px,pz,rad,ci===0?1:-1,null);
           }else{
-            px=dx/d;pz=dz/d;pushOut(px,pz,rad-d);
+            px=dx/d;pz=dz/d;pushOut(px,pz,rad-d,ci===0?1:-1,null);
           }
         }
       });
       circleColliders.forEach(function(cc){
         var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
         if(d2<rr*rr&&d2>0.0001){
-          var d=Math.sqrt(d2);pushOut(dx/d,dz/d,rr-d);
+          var d=Math.sqrt(d2);pushOut(dx/d,dz/d,rr-d,ci===0?1:-1,cc);
         }
       });
       /* veículos parados no mundo: teu carro (quando a pé/moto/patinete),
@@ -1718,7 +1732,7 @@ function collide(){
       dynamicCircles().forEach(function(cc){
         var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
         if(d2<rr*rr&&d2>0.0001){
-          var d=Math.sqrt(d2);pushOut(dx/d,dz/d,rr-d);
+          var d=Math.sqrt(d2);pushOut(dx/d,dz/d,rr-d,ci===0?1:-1,cc);
         }
       });
     });
@@ -1727,14 +1741,39 @@ function collide(){
       {x:S.pos.x-f.x*spec.len*0.30,z:S.pos.z-f.z*spec.len*0.30}
     ];
   }
-  function pushOut(px,pz,depth){
+  function pushOut(px,pz,depth,centerSign,other){
     S.pos.x+=px*depth;S.pos.z+=pz*depth;
     var vn=S.vel.x*px+S.vel.z*pz;
     if(vn<0){
       var impact=-vn;
-      S.vel.x-=vn*px*1.12;S.vel.z-=vn*pz*1.12;   /* mata a componente p/ dentro */
-      S.vel.x*=0.82;S.vel.z*=0.82;
-      if(impact>2.2){S.shake=Math.min(0.55,impact*0.05);thud(impact);}
+      var otherMass=other&&other.mass?other.mass:9000;
+      var massRatio=clamp(otherMass/vehicleMass(spec),0.2,5);
+      S.vel.x-=vn*px*(1.04+0.1*Math.min(massRatio,2));
+      S.vel.z-=vn*pz*(1.04+0.1*Math.min(massRatio,2));
+      var keep=clamp(0.9-impact*0.022-(massRatio>2?0.12:0),0.34,0.9);
+      S.vel.x*=keep;S.vel.z*=keep;
+      physImpactFromNormal(S,spec,px,pz,impact,centerSign||1,otherMass);
+      /* troca de momento com veículo dinâmico: ele também perde
+         velocidade, gira e pode tombar conforme massa/ângulo */
+      if(other&&other.ref){
+        var ref=other.ref;
+        if(ref.speed!=null)ref.speed*=clamp(1-impact*0.05*
+          clamp(vehicleMass(spec)/otherMass,0.25,3),0.18,0.96);
+        if(ref.heading!=null&&impact>2)
+          ref.heading+=clamp((px*(-Math.cos(ref.heading))+pz*Math.sin(ref.heading))*
+            impact*0.016,-0.3,0.3);
+        if(other.spec)physImpactFromNormal(ref,other.spec,-px,-pz,impact,1,vehicleMass(spec));
+        if(other.kind==="traffic"&&impact>5&&ref.hitCooldown<0){
+          ref.hitCooldown=6;honk(Math.hypot(S.pos.x-ref.x,S.pos.z-ref.z),true);
+          showBubble({name:ref.driverName,x:ref.x,z:ref.z,scale:0.95},
+            "Você bateu no meu carro! Vou chamar a polícia!",3.4);
+          wantedAdd(1);
+        }
+        if(other.kind==="bus"&&impact>4)
+          showBubble({name:"Motorista do ônibus",x:ref.x,z:ref.z,scale:1},
+            "Ei! Bateu no ônibus! Todo mundo bem aí?",3.2);
+      }
+      if(impact>2.2){S.shake=Math.min(0.6,impact*0.052);thud(impact);}
     }
   }
 }
@@ -1762,104 +1801,74 @@ function resetToRoad(){
   }
   S.pos.set(x,0,headingEast?4.5:-0.5);
   S.heading=headingEast?Math.PI/2:-Math.PI/2;
+  S.rollAngle=0;S.rollVel=0;S.pitchAngle=0;S.pitchVel=0;S.physY=0;S.riderFall=0;
   S.vel.set(0,0,0);S.steer=0;S.steerAngle=0;S.throttle=0;S.brakeVal=0;S.reverseVal=0;
   snapChaseCamera();
   toast("De volta à orla. Segue o jogo.");
 }
-function syncCarMesh(dt){
-  if(!player)return;
-  player.group.visible=!(typeof myCarTakenByRemote==="function"&&myCarTakenByRemote());
-  if(S.mode!=="car"){ /* carro fica estacionado onde você desceu */
-    player.group.position.set(S.parkedCar.x,0,S.parkedCar.z);
-    player.group.rotation.y=S.parkedCar.heading;
-    player.group.rotation.x=0;player.group.rotation.z=0;
-    return;
-  }
-  player.group.position.copy(S.pos);
-  player.group.rotation.y=S.heading;
-  /* inclinação da carroceria */
-  var vf=S.vel.x*Math.sin(S.heading)+S.vel.z*Math.cos(S.heading);
-  player.group.rotation.z=lerp(player.group.rotation.z,-S.steer*clamp(Math.abs(vf)/28,0,1)*0.055,0.12);
-  player.group.rotation.x=lerp(player.group.rotation.x,
-    ((S.throttle&&!input.reverse)?-0.016:((input.brake||input.reverse)?0.02:0))*clamp(Math.abs(vf)/12,0,1),0.1);
-  var spin=vf/0.34*dt;
-  player.wheels.forEach(function(w){w.rotation.x+=spin;});
-  /* roda: steerAngle + (direita) vira o pivô p/ direita do carro (-x local);
-     volante: topo p/ direita do motorista quando steer é + */
-  player.steerPivots.forEach(function(p){p.rotation.y=-S.steerAngle;});
-  if(player.steerWheel)player.steerWheel.rotation.z=S.steer*2.0;
-}
 
-/* ============ pessoas, moto, patinete e vida na Barra ============
-   Inspirado no jeito GTA: cada pessoa é uma máquina de estados simples
-   (passear, conversar, celular, nadar, tomar sol, reagir, cumprimentar)
-   com tarefas do lugar — calçadão rumo ao Farol, banho de mar no Porto,
-   conversa na esquina — e só quem está perto do jogador é simulado e
-   desenhado. Longe, a pessoa some e volta quando você chega perto:
-   é o truque que mantém o mundo vivo sem pesar no Galaxy A32. */
-/* diversidade real da Barra: do marrom profundo ao claro, cabelo preto,
-   castanho, loiro, ruivo e grisalho — gente baiana de verdade */
-var SKIN=[0x5c3a21,0x6b4423,0x7d4e2d,0x8d5524,0xa9713f,0xb87a4a,
-  0xc68642,0xd29a63,0xe0ac69,0xecc39a,0xf1c27d];
-var HAIR=[0x14100d,0x1c1410,0x2e1d12,0x3d2716,0x4a2f1b,0x6e5636,
-  0x8a6a42,0xb8b0a4,0xd9c9a3,0x7a3b1e];
-var faceTexCache={};
-function faceTex(style){
-  if(faceTexCache[style])return faceTexCache[style];
-  var tex=canvasTex(128,96,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    g.strokeStyle="rgba(40,24,16,.85)";g.fillStyle="rgba(40,24,16,.9)";
-    g.lineWidth=4;g.lineCap="round";
-    /* sobrancelhas e olhos */
-    g.beginPath();g.moveTo(30,34);g.quadraticCurveTo(42,29,54,34);g.stroke();
-    g.beginPath();g.moveTo(74,34);g.quadraticCurveTo(86,29,98,34);g.stroke();
-    g.beginPath();g.arc(42,46,4.6,0,7);g.fill();
-    g.beginPath();g.arc(86,46,4.6,0,7);g.fill();
-    /* nariz e boca */
-    g.lineWidth=3.4;
-    g.beginPath();g.moveTo(64,50);g.quadraticCurveTo(60,62,65,65);g.stroke();
-    g.strokeStyle=style==="elderly"?"rgba(120,70,60,.9)":"rgba(140,70,60,.95)";
-    g.lineWidth=4;
-    g.beginPath();
-    if(style==="smile")g.arc(64,68,15,0.25,Math.PI-0.25);
-    else g.arc(64,72,11,0.35,Math.PI-0.35);
-    g.stroke();
-    if(style==="elderly"){
-      g.strokeStyle="rgba(90,60,45,.45)";g.lineWidth=2.4;
-      g.beginPath();g.moveTo(24,58);g.quadraticCurveTo(34,64,40,72);g.stroke();
-      g.beginPath();g.moveTo(104,58);g.quadraticCurveTo(94,64,88,72);g.stroke();
-      /* óculos de grau */
-      g.strokeStyle="rgba(30,34,40,.85)";g.lineWidth=3;
-      g.beginPath();g.arc(42,46,15,0,7);g.stroke();
-      g.beginPath();g.arc(86,46,15,0,7);g.stroke();
-      g.beginPath();g.moveTo(57,46);g.lineTo(71,46);g.stroke();
-    }
-  });
-  faceTexCache[style]=tex;return tex;
+/* ============ física viva restaurada e ampliada ============
+   Pedestre percebe, pula, tropeça, voa conforme velocidade/ângulo,
+   rola, levanta e foge, sem sangue. Veículo tem massa, atrito,
+   impacto, rolamento e capotamento com energia: pode voltar às
+   rodas, ficar de lado ou preso de cabeça p/ baixo. Nada destomba
+   por mágica; desvirar pede ajuda de gente/outro jogador ou guincho. */
+var physHitWantedCd=0,physScrapeCd=0,towTruck=null;
+function wrapPi(a){
+  while(a>Math.PI)a-=Math.PI*2;
+  while(a<-Math.PI)a+=Math.PI*2;
+  return a;
 }
-var personMatCache={};
-function personMat(color){
-  if(!personMatCache[color])
-    personMatCache[color]=new THREE.MeshStandardMaterial({color:color,roughness:0.92});
-  return personMatCache[color];
+function ensureVehiclePhys(o){
+  if(o.rollAngle==null)o.rollAngle=0;
+  if(o.rollVel==null)o.rollVel=0;
+  if(o.pitchAngle==null)o.pitchAngle=0;
+  if(o.pitchVel==null)o.pitchVel=0;
+  if(o.physY==null)o.physY=0;
+  if(o.physVy==null)o.physVy=0;
+  if(o.damage==null)o.damage=0;
+  if(o.overturnT==null)o.overturnT=0;
+  if(o.unflipT==null)o.unflipT=0;
+  if(o.blockedPhysT==null)o.blockedPhysT=0;
+  return o;
 }
-var PGEO=null;
-function personGeos(){
-  if(PGEO)return PGEO;
-  var arm=new THREE.CylinderGeometry(0.055,0.048,0.58,8);arm.translate(0,-0.29,0);
-  var leg=new THREE.CylinderGeometry(0.078,0.06,0.86,8);leg.translate(0,-0.43,0);
-  var hair=new THREE.SphereGeometry(0.168,12,9);hair.scale(1,0.78,1);
-  PGEO={torso:new THREE.BoxGeometry(0.46,0.62,0.27),
-    head:new THREE.SphereGeometry(0.16,14,11),hair:hair,arm:arm,leg:leg,
-    shorts:new THREE.BoxGeometry(0.45,0.36,0.3),
-    skirt:new THREE.CylinderGeometry(0.23,0.36,0.46,12),
-    glasses:new THREE.BoxGeometry(0.31,0.075,0.045),
-    cap:new THREE.CylinderGeometry(0.175,0.185,0.11,12),
-    brim:new THREE.BoxGeometry(0.24,0.035,0.2),
-    shoe:new THREE.BoxGeometry(0.12,0.08,0.26),
-    face:new THREE.PlaneGeometry(0.21,0.16),
-    curl:new THREE.SphereGeometry(0.095,9,7),
-    bun:new THREE.SphereGeometry(0.095,10,8),
-    backHair:new THREE.BoxGeometry(0.34,0.62,0.13),
-    sleeve:new THREE.CylinderGeometry(0.085,0.075,0.24,9),
-    band:new THREE.BoxGeometry(0.47,0.
+function vehicleMass(spec){
+  if(!spec)return 1200;
+  if(spec.id==="moto")return 210;
+  if(spec.id==="scooter")return 28;
+  if(spec.id==="jet")return 380;
+  if(spec.id==="lancha")return 1450;
+  if(spec.id==="bus")return 11500;
+  return spec.id==="suv"?2050:spec.id==="sedan"?1520:1180;
+}
+function vehicleLift(spec,roll,pitch){
+  if(!spec)return 0;
+  var halfW=(spec.wid||1.8)/2,halfH=(spec.h||1.5)/2,halfL=(spec.len||4.4)/2;
+  var liftRoll=halfW*Math.abs(Math.sin(roll))+halfH*Math.abs(Math.cos(roll))-halfH;
+  var liftPitch=halfL*Math.abs(Math.sin(pitch))*0.42+
+    halfH*Math.abs(Math.cos(pitch))-halfH;
+  return Math.max(0,liftRoll)+Math.max(0,liftPitch);
+}
+function isOverturned(o){
+  ensureVehiclePhys(o);
+  return Math.abs(wrapPi(o.rollAngle))>1.02||
+    Math.abs(wrapPi(o.pitchAngle))>1.02;
+}
+function isRoofRest(o){
+  ensureVehiclePhys(o);
+  return Math.abs(Math.abs(wrapPi(o.rollAngle))-Math.PI)<0.42||
+    Math.abs(Math.abs(wrapPi(o.pitchAngle))-Math.PI)<0.42;
+}
+function scrapeSound(intensity){
+  if(!AC||!cfg.sound||physScrapeCd>0)return;
+  physScrapeCd=0.14;
+  var t=AC.currentTime,len=Math.floor(AC.sampleRate*0.16);
+  var buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type="lowpass";
+  f.frequency.value=420+clamp(intensity,0,10)*55; /* grave, sem agudo */
+  var g=AC.createGain();
+  g.gain.setValueAtTime(clamp(0.025+intensity*0.012,0.025,0.13),t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.17);
+  src.connect(f);f.connect(g);g.connect(
