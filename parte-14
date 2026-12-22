@@ -1,32 +1,4 @@
- var carlos=addNPC({name:"Carlos",role:"passeio",state:"walk",x:64.4,z:24.7,speed:1.3,
-    lines:LINES.passeio,look:look(null,0x1d3557,"shorts",{sunglasses:true})});
-  follow(ana,carlos,1.05,0);
-  /* banhistas no mar do Porto, roupa de praia */
-  [[-116,60.5,0xd7263d],[-96,62,0xffb703],[-72,60,0x2a9d8f],[-46,61.5,0xe76f51]].forEach(function(b,i){
-    addNPC({name:["Lia","Marina","João","Beatriz"][i],role:"banhista",state:"swim",
-      x:b[0],z:b[1],heading:Math.PI,lines:LINES.praia,friendly:i===1,
-      look:look(i%2?b[2]:null,b[2],"swim",{hairStyle:i%2?"long":"short",shoes:null})});
-  });
-  /* família na areia: mãe sentada, pai em pé, criança brincando */
-  var maeAreia=addNPC({name:"Camila",role:"família",state:"sit",x:-66,z:44.5,heading:0,
-    lines:LINES.familia,look:look(0xe63946,0xe63946,"swim",{hairStyle:"long",shoes:null})});
-  var paiAreia=addNPC({name:"Diego",role:"família",state:"chat",x:-64.6,z:44,heading:-0.6,
-    lines:LINES.familia,look:look(null,0x14532d,"swim",{sunglasses:true,shoes:null})});
-  linkChat(maeAreia,paiAreia);
-  addNPC({name:"Alice",role:"criança",state:"play",x:-63,z:47,speed:1.7,
-    lines:LINES.crianca,look:look(0xffb703,0xffb703,"swim",{scale:0.6,hairStyle:"long",shoes:null})});
-  /* casal na areia conversando */
-  var c1=addNPC({name:"Renata",role:"praia",state:"sit",x:-106,z:43,heading:0.15,
-    lines:LINES.praia,look:look(0x7b2d8b,0x7b2d8b,"swim",{hairStyle:"long",shoes:null})});
-  var c2=addNPC({name:"Felipe",role:"praia",state:"sit",x:-104.7,z:43.2,heading:-0.2,
-    lines:LINES.praia,look:look(null,0x22262b,"swim",{shoes:null})});
-  linkChat(c1,c2);
-  /* vendedor e salva-vidas */
-  addNPC({name:"Seu Zé",role:"vendedor",state:"idle",x:-119.5,z:22.2,heading:Math.PI,
-    lines:LINES.vendedor,friendly:true,
-    look:look(0xf4f6f8,0x8a6d4a,"shorts",
-      {gender:"m",cap:0x2a9d8f,apron:0xf2ead8,bodyType:"soft",beard:true})});
-  addNPC({name:"Rafael, salva-vidas",role:"salva-vidas",state:"idle",x:-94.5,z:36.5,heading:0,
+afael, salva-vidas",role:"salva-vidas",state:"idle",x:-94.5,z:36.5,heading:0,
     lines:LINES.salva,friendly:true,
     look:look(0xd7263d,0xd7263d,"shorts",
       {gender:"m",sunglasses:true,shoes:null,bodyType:"strong",badge:true,cap:0xd7263d})});
@@ -248,10 +220,21 @@ function updateNPCs(dt,t){
   npcSelectT-=dt;
   if(!npcSimList||npcSelectT<0){
     npcSelectT=0.6;
+    var simPoints=[{x:S.pos.x,z:S.pos.z}];
+    if(typeof MP!=="undefined"&&MP&&MP.remotes)
+      Object.keys(MP.remotes).forEach(function(id){
+        simPoints.push({x:MP.remotes[id].x,z:MP.remotes[id].z});
+      });
+    var simDist=function(n){
+      var best=1e12;
+      simPoints.forEach(function(pt){
+        var dd=(n.x-pt.x)*(n.x-pt.x)+(n.z-pt.z)*(n.z-pt.z);
+        if(dd<best)best=dd;
+      });
+      return best;
+    };
     var sorted=npcs.slice().sort(function(a,b){
-      var da=(a.x-S.pos.x)*(a.x-S.pos.x)+(a.z-S.pos.z)*(a.z-S.pos.z);
-      var db=(b.x-S.pos.x)*(b.x-S.pos.x)+(b.z-S.pos.z)*(b.z-S.pos.z);
-      return da-db;
+      return simDist(a)-simDist(b);
     });
     npcSimList=sorted.slice(0,npcActive);
     npcs.forEach(function(n){
@@ -269,11 +252,17 @@ function updateNPCs(dt,t){
     var npc=simList[i];
     var dxP=S.pos.x-npc.x,dzP=S.pos.z-npc.z;
     var distP=Math.hypot(dxP,dzP);
+    var distAny=distP;
+    if(typeof MP!=="undefined"&&MP&&MP.remotes)
+      Object.keys(MP.remotes).forEach(function(id){
+        var rr=MP.remotes[id];
+        distAny=Math.min(distAny,Math.hypot(rr.x-npc.x,rr.z-npc.z));
+      });
     var busActor=npc.state==="board"||npc.state==="alight"||npc.state==="onBus";
-    if(distP>npcRadius+25&&!busActor){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
-    npc.p.group.visible=distP<=npcRadius+25;
+    if(distAny>npcRadius+25&&!busActor){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
+    npc.p.group.visible=distAny<=npcRadius+25;
     if(npc.vehicle)npc.vehicle.visible=npc.p.group.visible;
-    if(distP>npcRadius&&!busActor)continue; /* longe: não simula, igual ao truque do GTA */
+    if(distAny>npcRadius&&!busActor)continue; /* longe de todo jogador: não simula */
     npc.timer-=dt;npc.greetCooldown-=dt;npc.inviteCd-=dt;
     var pose="idle",speedNow=0;
     var physPose=pedThreatAndHit(npc,dt,t);
@@ -420,8 +409,8 @@ function updateNPCs(dt,t){
       var ah=npc.asideFrom?npc.asideFrom.heading:S.heading;
       var rx=-Math.cos(ah)*npc.asideDir,rz=Math.sin(ah)*npc.asideDir;
       /* pulo lateral humano: sai da trajetória e cai na calçada */
-      npcMoveToward(npc,npc.x+rx*3.4,npc.z+rz*3.4,4.55,dt);
-      pose="panic";speedNow=4.55;
+      npcMoveToward(npc,npc.x+rx*3.4,npc.z+rz*3.4,3.9,dt);
+      pose="panic";speedNow=3.9;
       if(npc.timer<0){npc.state=npc.returnState||npc.homeState;npc.asideFrom=null;}
     }else if(npc.state==="greet"){
       if(distP>1.8){npcMoveToward(npc,S.pos.x,S.pos.z,1.5,dt);pose="walk";speedNow=1.5;}
@@ -1966,4 +1955,35 @@ function syncAvatar(dt,t){
     avatar.body.rotation.x=0.08;
   }else if(S.seated){
     /* sentado natural: quadril no assento, coxa p/ frente, canela p/ baixo,
-       mãos descans
+       mãos descansando nas coxas; na cadeira de praia, reclinado */
+    avatar.group.position.set(S.pos.x,0,S.pos.z);
+    avatar.group.rotation.y=S.heading;
+    avatar.group.rotation.z=0;
+    posePerson(avatar,"idle",t,0,0);
+    var rec=S.seated.recline||0.08;
+    avatar.hips.position.y=S.seated.hipsY||0.58;
+    avatar.body.rotation.x=-rec;
+    avatar.legL.rotation.x=-1.28+rec*0.55;avatar.legR.rotation.x=-1.28+rec*0.55;
+    avatar.shinL.rotation.x=1.22-rec*0.6;avatar.shinR.rotation.x=1.22-rec*0.6;
+    avatar.armL.rotation.x=-0.52;avatar.armR.rotation.x=-0.52;
+    avatar.foreL.rotation.x=-0.3;avatar.foreR.rotation.x=-0.3;
+    avatar.headG.rotation.x=rec*0.55; /* olhar p/ frente mesmo reclinado */
+  }else{
+    /* entrar no mar: raso, cintura, peito, boiar, nadar, mergulhar
+       e voltar p/ areia andando — o corpo abaixa com a profundidade */
+    var depth=(typeof waterDepthAt==="function")?waterDepthAt(S.pos.x,S.pos.z):0;
+    S.waterDepth=depth;
+    var swimming=depth>1.38;
+    avatar.group.position.set(S.pos.x,avatarWaterY(S.pos.x,S.pos.z,t,S.dive),S.pos.z);
+    avatar.group.rotation.y=S.heading;
+    avatar.group.rotation.z=0;
+    var moving=Math.abs(S.footSpeed)>0.25;
+    if(avatar.shadow)avatar.shadow.visible=depth<0.35;
+    if(swimming){
+      posePerson(avatar,moving?"swim":"float",t,S.walkPhase,Math.abs(S.footSpeed));
+      avatar.body.rotation.x=(moving?0.52:0.34)+S.dive*0.42;
+      avatar.headG.rotation.x=-0.3+S.dive*0.35;
+    }else if(depth>0.35){
+      /* água na cintura/peito: anda devagar, braços abertos equilibrando */
+      posePerson(avatar,moving?"walk":"idle",t,S.walkPhase,Math.abs(S.footSpeed));
+      avatar.body.rotation.x=0.1+depth*0.

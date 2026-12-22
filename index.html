@@ -1129,8 +1129,8 @@ function signTex(text,bg,fg){
 /* colisores: caixas {minX,maxX,minZ,maxZ} e círculos {x,z,r} */
 var colliders=[],circleColliders=[];
 var seatSpots=[]; /* bancos, cadeiras e mesas onde dá p/ SENTAR a pé */
-function addBoxCollider(cx,cz,w,d){
-  var c={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2};
+function addBoxCollider(cx,cz,w,d,h){
+  var c={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2,h:h||0};
   colliders.push(c);return c;
 }
 function removeCollider(c){
@@ -1828,7 +1828,7 @@ function buildBuildings(){
     b.position.set(cx,h/2,cz);b.rotation.y=rotY||0;
     b.castShadow=true;b.receiveShadow=true;scene.add(b);
     roofParts.push({cx:cx,cz:cz,w:w,d:d,h:h}); /* platibanda/máquinas/caixa d'água instanciados no fim */
-    if(rotY){addBoxCollider(cx,cz,d,w);}else{addBoxCollider(cx,cz,w,d);}
+    if(rotY){addBoxCollider(cx,cz,d,w,h+1.4);}else{addBoxCollider(cx,cz,w,d,h+1.4);}
     return b;
   }
   function buildRoofs(){
@@ -3007,9 +3007,30 @@ function pedVehicleList(t){
   if(pedVehicleCache.list&&Math.abs((t||0)-pedVehicleCache.t)<0.001)
     return pedVehicleCache.list;
   var list=[];
-  if(S.started&&(S.mode==="car"||S.mode==="moto"||S.mode==="scooter"))
+  if(S.started&&(S.mode==="car"||S.mode==="moto"||S.mode==="scooter"||
+      S.mode==="jet"||S.mode==="lancha"||
+      ((S.mode==="heli"||S.mode==="plane"||S.mode==="jetplane")&&
+       (S.alt||0)-surfaceHeightAt(S.pos.x,S.pos.z)<3.2)))
     list.push({x:S.pos.x,z:S.pos.z,heading:S.heading,vx:S.vel.x,vz:S.vel.z,
       spec:currentSpec(),kind:"player",mass:vehicleMass(currentSpec())});
+  /* carro/moto/aeronave em táxi do outro jogador da sala: quem simula
+     a cena é o anfitrião, então o veículo do convidado também atropela
+     e assusta pedestre — antes ele atravessava a gente sem contato */
+  if(typeof MP!=="undefined"&&MP&&MP.remotes)
+    Object.keys(MP.remotes).forEach(function(id){
+      var r=MP.remotes[id],rspec=null;
+      if(r.mode==="car")rspec=CARS[clamp(r.car|0,0,CARS.length-1)];
+      else if(r.mode==="moto")rspec=MOTO_SPEC;
+      else if(r.mode==="scooter")rspec=SCOOTER_SPEC;
+      else if(r.mode==="jet")rspec=JET_SPEC;
+      else if(r.mode==="lancha")rspec=BOAT_SPEC;
+      else if((r.mode==="heli"||r.mode==="plane"||r.mode==="jetplane")&&
+              (r.y||0)-surfaceHeightAt(r.x,r.z)<3.2)
+        rspec=AIR_SPECS[r.mode];
+      if(rspec)list.push({x:r.x,z:r.z,heading:r.heading,
+        vx:r.vx||0,vz:r.vz||0,spec:rspec,kind:"remotePlayer",
+        mass:vehicleMass(rspec)});
+    });
   trafficCars.forEach(function(c){
     if(c.active)list.push({x:c.x,z:c.z,heading:c.heading,
       vx:Math.sin(c.heading)*c.speed,vz:Math.cos(c.heading)*c.speed,
@@ -3055,10 +3076,10 @@ function launchPedestrian(npc,v,rel){
     npc.pvy=0.65;npc.spinVel=side*1.4;
     showBubble(npc,"Ei! Olha por onde anda!",2.4);
   }else{
-    var launch=clamp(speed*(child?0.42:0.68),2.2,17.5);
+    var launch=clamp(speed*(child?0.42:0.72),2.2,child?10:21);
     npc.pvx=fx*launch+rx*side*clamp(1.2+speed*0.16,1.2,4.6);
     npc.pvz=fz*launch+rz*side*clamp(1.2+speed*0.16,1.2,4.6);
-    npc.pvy=clamp(1.25+speed*0.36,1.8,child?4.6:7.6);
+    npc.pvy=clamp(1.1+speed*0.42,1.8,child?4.8:9.5);
     npc.spinVel=side*clamp(2.2+speed*0.34,2.2,8.5);
     showBubble(npc,speed>11?"AAAH! Cuidado!":"Ai! Você me acertou!",2.8);
   }
@@ -3153,8 +3174,27 @@ function pedThreatAndHit(npc,dt,t){
     var rx=-Math.cos(v.heading),rz=Math.sin(v.heading);
     var fwd=dx*fx+dz*fz,lat=dx*rx+dz*rz;
     var halfL=v.spec.len/2+0.38,halfW=v.spec.wid/2+0.34;
-    /* contato de verdade com a carroceria orientada */
-    if(Math.abs(fwd)<halfL&&Math.abs(lat)<halfW&&npc.hitCd<=0){
+    /* contato de verdade com a carroceria orientada, varrido entre o
+       quadro anterior e este: a 17 FPS carro rápido anda >1 m/quadro
+       e o teste só no ponto final deixava passar pelo pedestre */
+    var prevDx=dx+v.vx*dt,prevDz=dz+v.vz*dt;
+    var pf=prevDx*fx+prevDz*fz,pl=prevDx*rx+prevDz*rz;
+    var swept=false;
+    if(npc.hitCd<=0){
+      var df=fwd-pf,dl=lat-pl,t0=0,t1=1,okSeg=true;
+      if(Math.abs(df)<1e-6){if(Math.abs(pf)>halfL)okSeg=false;}
+      else{
+        var ta=(-halfL-pf)/df,tb=(halfL-pf)/df;
+        t0=Math.max(t0,Math.min(ta,tb));t1=Math.min(t1,Math.max(ta,tb));
+      }
+      if(Math.abs(dl)<1e-6){if(Math.abs(pl)>halfW)okSeg=false;}
+      else{
+        var tc=(-halfW-pl)/dl,td=(halfW-pl)/dl;
+        t0=Math.max(t0,Math.min(tc,td));t1=Math.min(t1,Math.max(tc,td));
+      }
+      swept=okSeg&&t0<=t1&&t1>=0&&t0<=1;
+    }
+    if(swept){
       var closing=(v.vx*dx+v.vz*dz)/(dist||1);
       if(closing>-0.4||speed<2.6){
         launchPedestrian(npc,v,{fwd:fwd,lat:lat});
@@ -3163,12 +3203,15 @@ function pedThreatAndHit(npc,dt,t){
     }
     /* percepção humana: prevê a trajetória, demora um instante,
        grita, levanta os braços e pula p/ o lado mais seguro */
-    if(fwd>halfL&&fwd<speed*1.45+5&&Math.abs(lat)<halfW+1.15&&speed>3.1){
+    if(fwd>halfL&&fwd<speed*1.2+4&&Math.abs(lat)<halfW+1.15&&speed>3.1){
       var tHit=(fwd-halfL)/Math.max(speed,0.1);
-      if(tHit<1.35){
+      if(tHit<1.05){
         npc.reactT+=dt;
-        var reactionDelay=npc.scale<0.75?0.16:0.24+
-          ((npc.name.charCodeAt(0)*37)%10)/100;
+        /* reação humana: percebe, demora e pula — carro muito rápido
+           ou surgindo de perto acerta antes do pulo terminar */
+        var reactionDelay=(npc.scale<0.75?0.22:0.34)+
+          ((npc.name.charCodeAt(0)*37)%10)/100+
+          clamp((speed-13)*0.012,0,0.22);
         if(npc.reactT>reactionDelay&&npc.state!=="aside"){
           if(npc.state!=="aside")npc.returnState=npc.state;
           npc.state="aside";npc.timer=1.05;npc.fearT=5;
@@ -5724,10 +5767,21 @@ function updateNPCs(dt,t){
   npcSelectT-=dt;
   if(!npcSimList||npcSelectT<0){
     npcSelectT=0.6;
+    var simPoints=[{x:S.pos.x,z:S.pos.z}];
+    if(typeof MP!=="undefined"&&MP&&MP.remotes)
+      Object.keys(MP.remotes).forEach(function(id){
+        simPoints.push({x:MP.remotes[id].x,z:MP.remotes[id].z});
+      });
+    var simDist=function(n){
+      var best=1e12;
+      simPoints.forEach(function(pt){
+        var dd=(n.x-pt.x)*(n.x-pt.x)+(n.z-pt.z)*(n.z-pt.z);
+        if(dd<best)best=dd;
+      });
+      return best;
+    };
     var sorted=npcs.slice().sort(function(a,b){
-      var da=(a.x-S.pos.x)*(a.x-S.pos.x)+(a.z-S.pos.z)*(a.z-S.pos.z);
-      var db=(b.x-S.pos.x)*(b.x-S.pos.x)+(b.z-S.pos.z)*(b.z-S.pos.z);
-      return da-db;
+      return simDist(a)-simDist(b);
     });
     npcSimList=sorted.slice(0,npcActive);
     npcs.forEach(function(n){
@@ -5745,11 +5799,17 @@ function updateNPCs(dt,t){
     var npc=simList[i];
     var dxP=S.pos.x-npc.x,dzP=S.pos.z-npc.z;
     var distP=Math.hypot(dxP,dzP);
+    var distAny=distP;
+    if(typeof MP!=="undefined"&&MP&&MP.remotes)
+      Object.keys(MP.remotes).forEach(function(id){
+        var rr=MP.remotes[id];
+        distAny=Math.min(distAny,Math.hypot(rr.x-npc.x,rr.z-npc.z));
+      });
     var busActor=npc.state==="board"||npc.state==="alight"||npc.state==="onBus";
-    if(distP>npcRadius+25&&!busActor){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
-    npc.p.group.visible=distP<=npcRadius+25;
+    if(distAny>npcRadius+25&&!busActor){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
+    npc.p.group.visible=distAny<=npcRadius+25;
     if(npc.vehicle)npc.vehicle.visible=npc.p.group.visible;
-    if(distP>npcRadius&&!busActor)continue; /* longe: não simula, igual ao truque do GTA */
+    if(distAny>npcRadius&&!busActor)continue; /* longe de todo jogador: não simula */
     npc.timer-=dt;npc.greetCooldown-=dt;npc.inviteCd-=dt;
     var pose="idle",speedNow=0;
     var physPose=pedThreatAndHit(npc,dt,t);
@@ -5896,8 +5956,8 @@ function updateNPCs(dt,t){
       var ah=npc.asideFrom?npc.asideFrom.heading:S.heading;
       var rx=-Math.cos(ah)*npc.asideDir,rz=Math.sin(ah)*npc.asideDir;
       /* pulo lateral humano: sai da trajetória e cai na calçada */
-      npcMoveToward(npc,npc.x+rx*3.4,npc.z+rz*3.4,4.55,dt);
-      pose="panic";speedNow=4.55;
+      npcMoveToward(npc,npc.x+rx*3.4,npc.z+rz*3.4,3.9,dt);
+      pose="panic";speedNow=3.9;
       if(npc.timer<0){npc.state=npc.returnState||npc.homeState;npc.asideFrom=null;}
     }else if(npc.state==="greet"){
       if(distP>1.8){npcMoveToward(npc,S.pos.x,S.pos.z,1.5,dt);pose="walk";speedNow=1.5;}
@@ -9047,6 +9107,7 @@ function stepFlight(dt){
   var lateral=S.mode==="heli"?steer*clamp(S.airSpeed/18,0,1)*2.4:0;
   S.vel.x=f.x*S.airSpeed+r.x*lateral;
   S.vel.z=f.z*S.airSpeed+r.z*lateral;
+  var prevAirX=S.pos.x,prevAirZ=S.pos.z;
   S.pos.x+=S.vel.x*dt;
   S.pos.z+=S.vel.z*dt;
   S.alt+=S.vy*dt;
@@ -9054,38 +9115,91 @@ function stepFlight(dt){
   if(S.alt>185){S.alt=185;S.vy=Math.min(S.vy,0);}
   S.pos.x=clamp(S.pos.x,-760,820);
   S.pos.z=clamp(S.pos.z,-420,700);
-  /* colisão com prédios/torre/hangar: encosta, perde velocidade, não atravessa */
+  /* Colisão com prédios/torre/hangar/terminal: caixa de verdade com
+     altura real do prédio, contato varrido (jatinho a 17 FPS anda
+     ~5 m/quadro), desliza pela parede e o impacto conta UMA vez com
+     espera — antes repetia a cada quadro dentro do raio, cortando a
+     velocidade e somando dano até parecer que explodiu. Sem empurrão
+     p/ cima e sem explodir: bate, perde velocidade conforme o ângulo
+     e contorna ou desce. */
   surf=surfaceHeightAt(S.pos.x,S.pos.z);
   groundY=surf+spec.gearY;
-  var obstacles=airObstacles.slice();
-  if(S.alt<34&&S.pos.z<-12&&S.pos.x>-280&&S.pos.x<600){
-    /* prédios da orla: caixa alta aproximada */
-    for(var ci=0;ci<colliders.length;ci++){
-      var b=colliders[ci];
-      if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&
-         S.pos.x>b.minX-3&&S.pos.x<b.maxX+3&&
-         S.pos.z>b.minZ-3&&S.pos.z<b.maxZ+3){
-        obstacles.push({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,
-          r:Math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2+2.5,h:30,label:"o prédio"});
-        break;
+  S.airHitCd=Math.max(0,(S.airHitCd||0)-dt);
+  var airRad=clamp(spec.wid*0.38,2.1,5.0);
+  var airHit=function(nx,nz,label){
+    var vn=S.vel.x*nx+S.vel.z*nz;
+    if(vn>=-0.4)return; /* já afastando ou só raspando de leve */
+    if(S.airHitCd>0)return; /* deslizando na parede: não repete o impacto */
+    var impact=-vn;
+    var spd=Math.max(Math.abs(S.airSpeed),0.1);
+    /* de frente perde quase tudo; de raspão mantém e desliza */
+    S.airSpeed*=clamp(1-(impact/spd)*0.78,0.22,1);
+    S.vel.x=Math.sin(S.heading)*S.airSpeed;
+    S.vel.z=Math.cos(S.heading)*S.airSpeed;
+    if(S.airHitCd<=0){
+      S.airHitCd=1.6;
+      S.shake=Math.min(0.55,0.14+impact*0.011);
+      ac.damage=Math.min(100,(ac.damage||0)+Math.min(14,impact*0.32));
+      if(typeof thud==="function")thud(Math.min(8,1.5+impact*0.28));
+      if(typeof toast==="function"&&
+         (!S.airHitAt||performance.now()-S.airHitAt>3500)){
+        S.airHitAt=performance.now();
+        toast("Bateu em "+label+"! Perdeu velocidade — sobe e contorna, "+
+          "a aeronave não atravessa prédio nem explode no encostão.");
       }
     }
+  };
+  if(S.alt<46){
+    nearBoxColliders(S.pos.x,S.pos.z,function(b){
+      if(!b.h||b.maxX-b.minX<7||b.maxZ-b.minZ<7)return;
+      if(S.alt>=b.h)return; /* passou por cima do telhado de verdade */
+      var minX=b.minX-airRad,maxX=b.maxX+airRad;
+      var minZ=b.minZ-airRad,maxZ=b.maxZ+airRad;
+      var inside=S.pos.x>minX&&S.pos.x<maxX&&S.pos.z>minZ&&S.pos.z<maxZ;
+      if(!inside){
+        /* varredura do segmento: cruzou o canto entre quadros? */
+        var dxs=S.pos.x-prevAirX,dzs=S.pos.z-prevAirZ;
+        var t0=0,t1=1,hitAxis=0,okSeg=true;
+        if(Math.abs(dxs)<1e-6){if(prevAirX<minX||prevAirX>maxX)okSeg=false;}
+        else{
+          var ta=(minX-prevAirX)/dxs,tb=(maxX-prevAirX)/dxs;
+          var tNear=Math.min(ta,tb);
+          if(tNear>t0){t0=tNear;hitAxis=1;}
+          t1=Math.min(t1,Math.max(ta,tb));
+        }
+        if(Math.abs(dzs)<1e-6){if(prevAirZ<minZ||prevAirZ>maxZ)okSeg=false;}
+        else{
+          var tc=(minZ-prevAirZ)/dzs,td=(maxZ-prevAirZ)/dzs;
+          var tNearZ=Math.min(tc,td);
+          if(tNearZ>t0){t0=tNearZ;hitAxis=2;}
+          t1=Math.min(t1,Math.max(tc,td));
+        }
+        if(!okSeg||t0>t1||t0<=0||t0>1)return;
+        S.pos.x=prevAirX+dxs*t0;S.pos.z=prevAirZ+dzs*t0;
+        if(hitAxis===1){
+          var nx1=dxs>0?-1:1;S.pos.x+=nx1*0.05;airHit(nx1,0,"o prédio");
+        }else{
+          var nz1=dzs>0?-1:1;S.pos.z+=nz1*0.05;airHit(0,nz1,"o prédio");
+        }
+        return;
+      }
+      /* dentro da caixa expandida: sai pelo lado mais perto */
+      var dl=S.pos.x-minX,dr=maxX-S.pos.x,dn=S.pos.z-minZ,ds=maxZ-S.pos.z;
+      var mm=Math.min(dl,dr,dn,ds);
+      if(mm===dl){S.pos.x=minX-0.05;airHit(-1,0,"o prédio");}
+      else if(mm===dr){S.pos.x=maxX+0.05;airHit(1,0,"o prédio");}
+      else if(mm===dn){S.pos.z=minZ-0.05;airHit(0,-1,"o prédio");}
+      else{S.pos.z=maxZ+0.05;airHit(0,1,"o prédio");}
+    });
   }
-  obstacles.forEach(function(o){
+  airObstacles.forEach(function(o){
     if(S.alt>=o.h)return;
     var dx=S.pos.x-o.x,dz=S.pos.z-o.z,d=Math.hypot(dx,dz);
-    if(d>=o.r||d<0.01)return;
+    var rr=o.r; /* raio já generoso no cadastro do obstáculo */
+    if(d>=rr||d<0.01)return;
     var nx=dx/d,nz=dz/d;
-    S.pos.x=o.x+nx*o.r;S.pos.z=o.z+nz*o.r;
-    var impact=Math.abs(S.airSpeed);
-    S.airSpeed*=0.42;S.vy=Math.max(S.vy,1.2);
-    S.shake=Math.min(0.65,0.25+impact*0.012);
-    ac.damage=Math.min(100,(ac.damage||0)+impact*0.5);
-    if(typeof thud==="function")thud(Math.min(9,impact*0.35));
-    if(typeof toast==="function"&&(!S.airHitAt||performance.now()-S.airHitAt>3500)){
-      S.airHitAt=performance.now();
-      toast("Encostou em "+o.label+"! Sobe e contorna — aeronave não atravessa prédio.");
-    }
+    S.pos.x=o.x+nx*(rr+0.05);S.pos.z=o.z+nz*(rr+0.05);
+    airHit(nx,nz,o.label);
   });
   /* pouso: pista, heliponto, grama, prédio seguro ou água flutuando */
   if(S.alt<=groundY){

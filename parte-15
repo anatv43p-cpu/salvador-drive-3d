@@ -1,35 +1,4 @@
-ando nas coxas; na cadeira de praia, reclinado */
-    avatar.group.position.set(S.pos.x,0,S.pos.z);
-    avatar.group.rotation.y=S.heading;
-    avatar.group.rotation.z=0;
-    posePerson(avatar,"idle",t,0,0);
-    var rec=S.seated.recline||0.08;
-    avatar.hips.position.y=S.seated.hipsY||0.58;
-    avatar.body.rotation.x=-rec;
-    avatar.legL.rotation.x=-1.28+rec*0.55;avatar.legR.rotation.x=-1.28+rec*0.55;
-    avatar.shinL.rotation.x=1.22-rec*0.6;avatar.shinR.rotation.x=1.22-rec*0.6;
-    avatar.armL.rotation.x=-0.52;avatar.armR.rotation.x=-0.52;
-    avatar.foreL.rotation.x=-0.3;avatar.foreR.rotation.x=-0.3;
-    avatar.headG.rotation.x=rec*0.55; /* olhar p/ frente mesmo reclinado */
-  }else{
-    /* entrar no mar: raso, cintura, peito, boiar, nadar, mergulhar
-       e voltar p/ areia andando — o corpo abaixa com a profundidade */
-    var depth=(typeof waterDepthAt==="function")?waterDepthAt(S.pos.x,S.pos.z):0;
-    S.waterDepth=depth;
-    var swimming=depth>1.38;
-    avatar.group.position.set(S.pos.x,avatarWaterY(S.pos.x,S.pos.z,t,S.dive),S.pos.z);
-    avatar.group.rotation.y=S.heading;
-    avatar.group.rotation.z=0;
-    var moving=Math.abs(S.footSpeed)>0.25;
-    if(avatar.shadow)avatar.shadow.visible=depth<0.35;
-    if(swimming){
-      posePerson(avatar,moving?"swim":"float",t,S.walkPhase,Math.abs(S.footSpeed));
-      avatar.body.rotation.x=(moving?0.52:0.34)+S.dive*0.42;
-      avatar.headG.rotation.x=-0.3+S.dive*0.35;
-    }else if(depth>0.35){
-      /* água na cintura/peito: anda devagar, braços abertos equilibrando */
-      posePerson(avatar,moving?"walk":"idle",t,S.walkPhase,Math.abs(S.footSpeed));
-      avatar.body.rotation.x=0.1+depth*0.06;
+06;
       avatar.armL.rotation.z=-0.45-depth*0.3;
       avatar.armR.rotation.z=0.45+depth*0.3;
       if(!moving){avatar.armL.rotation.x=-0.35;avatar.armR.rotation.x=-0.35;}
@@ -1603,6 +1572,7 @@ function stepFlight(dt){
   var lateral=S.mode==="heli"?steer*clamp(S.airSpeed/18,0,1)*2.4:0;
   S.vel.x=f.x*S.airSpeed+r.x*lateral;
   S.vel.z=f.z*S.airSpeed+r.z*lateral;
+  var prevAirX=S.pos.x,prevAirZ=S.pos.z;
   S.pos.x+=S.vel.x*dt;
   S.pos.z+=S.vel.z*dt;
   S.alt+=S.vy*dt;
@@ -1610,38 +1580,91 @@ function stepFlight(dt){
   if(S.alt>185){S.alt=185;S.vy=Math.min(S.vy,0);}
   S.pos.x=clamp(S.pos.x,-760,820);
   S.pos.z=clamp(S.pos.z,-420,700);
-  /* colisão com prédios/torre/hangar: encosta, perde velocidade, não atravessa */
+  /* Colisão com prédios/torre/hangar/terminal: caixa de verdade com
+     altura real do prédio, contato varrido (jatinho a 17 FPS anda
+     ~5 m/quadro), desliza pela parede e o impacto conta UMA vez com
+     espera — antes repetia a cada quadro dentro do raio, cortando a
+     velocidade e somando dano até parecer que explodiu. Sem empurrão
+     p/ cima e sem explodir: bate, perde velocidade conforme o ângulo
+     e contorna ou desce. */
   surf=surfaceHeightAt(S.pos.x,S.pos.z);
   groundY=surf+spec.gearY;
-  var obstacles=airObstacles.slice();
-  if(S.alt<34&&S.pos.z<-12&&S.pos.x>-280&&S.pos.x<600){
-    /* prédios da orla: caixa alta aproximada */
-    for(var ci=0;ci<colliders.length;ci++){
-      var b=colliders[ci];
-      if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&
-         S.pos.x>b.minX-3&&S.pos.x<b.maxX+3&&
-         S.pos.z>b.minZ-3&&S.pos.z<b.maxZ+3){
-        obstacles.push({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,
-          r:Math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2+2.5,h:30,label:"o prédio"});
-        break;
+  S.airHitCd=Math.max(0,(S.airHitCd||0)-dt);
+  var airRad=clamp(spec.wid*0.38,2.1,5.0);
+  var airHit=function(nx,nz,label){
+    var vn=S.vel.x*nx+S.vel.z*nz;
+    if(vn>=-0.4)return; /* já afastando ou só raspando de leve */
+    if(S.airHitCd>0)return; /* deslizando na parede: não repete o impacto */
+    var impact=-vn;
+    var spd=Math.max(Math.abs(S.airSpeed),0.1);
+    /* de frente perde quase tudo; de raspão mantém e desliza */
+    S.airSpeed*=clamp(1-(impact/spd)*0.78,0.22,1);
+    S.vel.x=Math.sin(S.heading)*S.airSpeed;
+    S.vel.z=Math.cos(S.heading)*S.airSpeed;
+    if(S.airHitCd<=0){
+      S.airHitCd=1.6;
+      S.shake=Math.min(0.55,0.14+impact*0.011);
+      ac.damage=Math.min(100,(ac.damage||0)+Math.min(14,impact*0.32));
+      if(typeof thud==="function")thud(Math.min(8,1.5+impact*0.28));
+      if(typeof toast==="function"&&
+         (!S.airHitAt||performance.now()-S.airHitAt>3500)){
+        S.airHitAt=performance.now();
+        toast("Bateu em "+label+"! Perdeu velocidade — sobe e contorna, "+
+          "a aeronave não atravessa prédio nem explode no encostão.");
       }
     }
+  };
+  if(S.alt<46){
+    nearBoxColliders(S.pos.x,S.pos.z,function(b){
+      if(!b.h||b.maxX-b.minX<7||b.maxZ-b.minZ<7)return;
+      if(S.alt>=b.h)return; /* passou por cima do telhado de verdade */
+      var minX=b.minX-airRad,maxX=b.maxX+airRad;
+      var minZ=b.minZ-airRad,maxZ=b.maxZ+airRad;
+      var inside=S.pos.x>minX&&S.pos.x<maxX&&S.pos.z>minZ&&S.pos.z<maxZ;
+      if(!inside){
+        /* varredura do segmento: cruzou o canto entre quadros? */
+        var dxs=S.pos.x-prevAirX,dzs=S.pos.z-prevAirZ;
+        var t0=0,t1=1,hitAxis=0,okSeg=true;
+        if(Math.abs(dxs)<1e-6){if(prevAirX<minX||prevAirX>maxX)okSeg=false;}
+        else{
+          var ta=(minX-prevAirX)/dxs,tb=(maxX-prevAirX)/dxs;
+          var tNear=Math.min(ta,tb);
+          if(tNear>t0){t0=tNear;hitAxis=1;}
+          t1=Math.min(t1,Math.max(ta,tb));
+        }
+        if(Math.abs(dzs)<1e-6){if(prevAirZ<minZ||prevAirZ>maxZ)okSeg=false;}
+        else{
+          var tc=(minZ-prevAirZ)/dzs,td=(maxZ-prevAirZ)/dzs;
+          var tNearZ=Math.min(tc,td);
+          if(tNearZ>t0){t0=tNearZ;hitAxis=2;}
+          t1=Math.min(t1,Math.max(tc,td));
+        }
+        if(!okSeg||t0>t1||t0<=0||t0>1)return;
+        S.pos.x=prevAirX+dxs*t0;S.pos.z=prevAirZ+dzs*t0;
+        if(hitAxis===1){
+          var nx1=dxs>0?-1:1;S.pos.x+=nx1*0.05;airHit(nx1,0,"o prédio");
+        }else{
+          var nz1=dzs>0?-1:1;S.pos.z+=nz1*0.05;airHit(0,nz1,"o prédio");
+        }
+        return;
+      }
+      /* dentro da caixa expandida: sai pelo lado mais perto */
+      var dl=S.pos.x-minX,dr=maxX-S.pos.x,dn=S.pos.z-minZ,ds=maxZ-S.pos.z;
+      var mm=Math.min(dl,dr,dn,ds);
+      if(mm===dl){S.pos.x=minX-0.05;airHit(-1,0,"o prédio");}
+      else if(mm===dr){S.pos.x=maxX+0.05;airHit(1,0,"o prédio");}
+      else if(mm===dn){S.pos.z=minZ-0.05;airHit(0,-1,"o prédio");}
+      else{S.pos.z=maxZ+0.05;airHit(0,1,"o prédio");}
+    });
   }
-  obstacles.forEach(function(o){
+  airObstacles.forEach(function(o){
     if(S.alt>=o.h)return;
     var dx=S.pos.x-o.x,dz=S.pos.z-o.z,d=Math.hypot(dx,dz);
-    if(d>=o.r||d<0.01)return;
+    var rr=o.r; /* raio já generoso no cadastro do obstáculo */
+    if(d>=rr||d<0.01)return;
     var nx=dx/d,nz=dz/d;
-    S.pos.x=o.x+nx*o.r;S.pos.z=o.z+nz*o.r;
-    var impact=Math.abs(S.airSpeed);
-    S.airSpeed*=0.42;S.vy=Math.max(S.vy,1.2);
-    S.shake=Math.min(0.65,0.25+impact*0.012);
-    ac.damage=Math.min(100,(ac.damage||0)+impact*0.5);
-    if(typeof thud==="function")thud(Math.min(9,impact*0.35));
-    if(typeof toast==="function"&&(!S.airHitAt||performance.now()-S.airHitAt>3500)){
-      S.airHitAt=performance.now();
-      toast("Encostou em "+o.label+"! Sobe e contorna — aeronave não atravessa prédio.");
-    }
+    S.pos.x=o.x+nx*(rr+0.05);S.pos.z=o.z+nz*(rr+0.05);
+    airHit(nx,nz,o.label);
   });
   /* pouso: pista, heliponto, grama, prédio seguro ou água flutuando */
   if(S.alt<=groundY){
@@ -2128,14 +2151,4 @@ function buildAnimals(){
   /* gatinhos nas portas das casas da orla, com pote do lado */
   addAnimal("cat","Mingau, o gatinho da Aline",-58,-11.5,"cat1",
     {roam:6,owner:"Aline",homeLabel:"a porta da casa da Aline",
-     homeX:-56,homeZ:-13,bowlX:-55.5,bowlZ:-13.6});
-  addAnimal("cat","Pretinha, a gatinha do Thiago",74,-11.5,"cat2",
-    {roam:6,owner:"Thiago",homeLabel:"a porta da casa do Thiago",
-     homeX:76,homeZ:-13,bowlX:76.5,bowlZ:-13.6});
-  addAnimal("cat","Nina, a gatinha da Camila",-42,26.5,"cat3",
-    {roam:7,owner:"Camila",homeLabel:"a casa da Camila",
-     homeX:-44,homeZ:28,bowlX:-44,bowlZ:28.6});
-  addAnimal("cat","Simba, o gatinho do Igor",148,-11.5,"cat1",
-    {roam:6,owner:"Igor",homeLabel:"a porta da casa do Igor",
-     homeX:150,homeZ:-13,bowlX:150.5,bowlZ:-13.6});
-  /* ilha da baía: aldeia de pesc
+     homeX:-56,homeZ:-13,bowlX:-55.5,bowlZ:-13.

@@ -1,4 +1,8 @@
-6],[150,60],[40,66],[-60,70],
+.translate(cx,cy);g.rotate(h+Math.PI);g.scale(s,s);g.translate(-S.pos.x,-S.pos.z);
+  g.fillStyle="#0e6f8e";g.fillRect(-430,-330,860,780);
+  g.fillStyle="#cfe0c8";                                        /* terra */
+  g.beginPath();
+  var coast=[[-430,-330],[430,-330],[430,52],[255,56],[150,60],[40,66],[-60,70],
     [-135,66],[-168,58],[-188,62],[-212,86],[-248,66],[-255,25],[-430,8]];
   coast.forEach(function(pt,i){if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);});
   g.closePath();g.fill();

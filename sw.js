@@ -1,4 +1,4 @@
-const BUILD = "2026-12-22-minimapa-policia-remota-fix";
+const BUILD = "2026-12-22-fisica-pedestre-aviao-sem-explodir";
 const CACHE = "salvador-drive-3d-" + BUILD;
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {

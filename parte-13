@@ -1,45 +1,4 @@
-)mpSendPos(true);
-  lastActionLabel="";updateActionUI();
 }
-function updatePlayerPhys(dt){
-  ensureVehiclePhys(S);
-  physHitWantedCd=Math.max(0,physHitWantedCd-dt);
-  if(S.mode==="car"||S.mode==="moto"||S.mode==="scooter"||
-     S.mode==="jet"||S.mode==="lancha"){
-    var spec=currentSpec();
-    var speed=Math.hypot(S.vel.x,S.vel.z);
-    updateRollDynamics(S,dt,spec,speed,S.steer);
-    S.pos.y=S.physY;
-    if(S.mode==="moto"&&Math.abs(wrapPi(S.rollAngle))>1.02&&speed>2){
-      if(!S.riderFall){S.riderFall=1;S.fallSide=Math.sign(wrapPi(S.rollAngle))||1;
-        toast("A moto caiu! Você rolou p/ o lado — levanta quando ela parar.");}
-    }
-    if(S.riderFall&&speed<0.7)S.riderFall=2;
-  }else if(S.mode==="foot"){
-    S.pos.y=0;
-  }
-}
-
-function syncCarMesh(dt){
-  if(!player)return;
-  if(S.mode==="car"&&S.stolenPolice){
-    player.group.visible=false;
-    var vp=S.stolenPolice;
-    vp.x=S.pos.x;vp.z=S.pos.z;vp.heading=S.heading;
-    vp.speed=S.vel.x*Math.sin(S.heading)+S.vel.z*Math.cos(S.heading);
-    ensureVehiclePhys(vp);
-    vp.rollAngle=S.rollAngle;vp.pitchAngle=S.pitchAngle;vp.physY=S.physY||0;
-    vp.group.rotation.order="YXZ";
-    vp.group.position.set(S.pos.x,S.physY||0,S.pos.z);
-    vp.group.rotation.y=S.heading;
-    vp.group.rotation.z=S.rollAngle;vp.group.rotation.x=S.pitchAngle;
-    vp.wheels.forEach(function(w){w.rotation.x+=vp.speed/0.34*dt;});
-    var flash=S.sirenOn&&Math.sin(performance.now()/150)>0;
-    vp.redMat.emissiveIntensity=S.sirenOn?(flash?2.8:0.15):0.25;
-    vp.blueMat.emissiveIntensity=S.sirenOn?(flash?0.15:2.8):0.25;
-    if(vp.officer)vp.officer.group.visible=false;
-    return;
-  }
   player.group.visible=!(typeof myCarTakenByRemote==="function"&&myCarTakenByRemote());
   player.group.rotation.order="YXZ";
   if(S.mode!=="car"){ /* carro fica onde desceu, inclusive virado */
@@ -2209,4 +2168,32 @@ function buildNPCs(){
   var ana=addNPC({name:"Ana",role:"passeio",state:"walk",x:64,z:23.6,speed:1.3,
     waypoints:promenadeWest,lines:LINES.passeio,
     look:look(0xf4f6f8,0x457b9d,"shorts",{hairStyle:"long"})});
- 
+  var carlos=addNPC({name:"Carlos",role:"passeio",state:"walk",x:64.4,z:24.7,speed:1.3,
+    lines:LINES.passeio,look:look(null,0x1d3557,"shorts",{sunglasses:true})});
+  follow(ana,carlos,1.05,0);
+  /* banhistas no mar do Porto, roupa de praia */
+  [[-116,60.5,0xd7263d],[-96,62,0xffb703],[-72,60,0x2a9d8f],[-46,61.5,0xe76f51]].forEach(function(b,i){
+    addNPC({name:["Lia","Marina","João","Beatriz"][i],role:"banhista",state:"swim",
+      x:b[0],z:b[1],heading:Math.PI,lines:LINES.praia,friendly:i===1,
+      look:look(i%2?b[2]:null,b[2],"swim",{hairStyle:i%2?"long":"short",shoes:null})});
+  });
+  /* família na areia: mãe sentada, pai em pé, criança brincando */
+  var maeAreia=addNPC({name:"Camila",role:"família",state:"sit",x:-66,z:44.5,heading:0,
+    lines:LINES.familia,look:look(0xe63946,0xe63946,"swim",{hairStyle:"long",shoes:null})});
+  var paiAreia=addNPC({name:"Diego",role:"família",state:"chat",x:-64.6,z:44,heading:-0.6,
+    lines:LINES.familia,look:look(null,0x14532d,"swim",{sunglasses:true,shoes:null})});
+  linkChat(maeAreia,paiAreia);
+  addNPC({name:"Alice",role:"criança",state:"play",x:-63,z:47,speed:1.7,
+    lines:LINES.crianca,look:look(0xffb703,0xffb703,"swim",{scale:0.6,hairStyle:"long",shoes:null})});
+  /* casal na areia conversando */
+  var c1=addNPC({name:"Renata",role:"praia",state:"sit",x:-106,z:43,heading:0.15,
+    lines:LINES.praia,look:look(0x7b2d8b,0x7b2d8b,"swim",{hairStyle:"long",shoes:null})});
+  var c2=addNPC({name:"Felipe",role:"praia",state:"sit",x:-104.7,z:43.2,heading:-0.2,
+    lines:LINES.praia,look:look(null,0x22262b,"swim",{shoes:null})});
+  linkChat(c1,c2);
+  /* vendedor e salva-vidas */
+  addNPC({name:"Seu Zé",role:"vendedor",state:"idle",x:-119.5,z:22.2,heading:Math.PI,
+    lines:LINES.vendedor,friendly:true,
+    look:look(0xf4f6f8,0x8a6d4a,"shorts",
+      {gender:"m",cap:0x2a9d8f,apron:0xf2ead8,bodyType:"soft",beard:true})});
+  addNPC({name:"R
