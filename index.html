@@ -256,6 +256,33 @@
     .swatch{width:44px;height:44px}
   }
 
+  /* barra do ônibus e barra de voo: SEMPRE visíveis no modo, fora dos
+     pedais (que somem p/ passageiro) — PEDIR PARADA/DESCER e
+     SUBIR/DESCER/SAIR grandes no centro inferior, sem cobrir a vista */
+  #busBar,#flightBar{left:50%;transform:translateX(-50%);
+    bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex;gap:10px;z-index:6}
+  .rideBtn{width:104px;height:62px;font-size:15px;line-height:1.15;border-radius:18px}
+  .rideBtn small{font-size:10.5px;letter-spacing:.3px}
+  #btnBusStop{background:rgba(255,183,3,.95);color:#17303c;border-color:#fff;text-shadow:none}
+  #btnBusExit,#btnFlyExit{background:rgba(46,196,182,.95);color:#07303a;border-color:#fff;text-shadow:none}
+  #btnBusTalk{background:rgba(14,116,144,.94);color:#fff;border-color:#bfe9f5}
+  #btnFlyUp{background:rgba(46,196,182,.95);color:#07303a;border-color:#fff;text-shadow:none}
+  #btnFlyDown{background:rgba(255,183,3,.95);color:#17303c;border-color:#fff;text-shadow:none}
+  .rideBtn.ready{animation:actionPulse 1.1s ease-in-out infinite}
+  .rideBtn.dim{opacity:.62;animation:none}
+  #rideHud{top:calc(96px + env(safe-area-inset-top,0px));left:10px;
+    padding:6px 11px;font-weight:800;font-size:12.5px;pointer-events:none;
+    max-width:min(78vw,430px)}
+  @media (max-height:520px){
+    .rideBtn{width:92px;height:54px;font-size:13.5px}
+    #busBar,#flightBar{gap:8px;bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #rideHud{top:calc(82px + env(safe-area-inset-top,0px));font-size:11.5px}}
+  @media (max-width:430px){
+    .rideBtn{width:31vw;max-width:112px;height:64px;font-size:14.5px}
+    #busBar,#flightBar{gap:7px;width:97vw;justify-content:center}
+    #rideHud{top:calc(92px + env(safe-area-inset-top,0px));font-size:11.5px}}
+
   /* ===== multiplayer: sala privada, nome sobre a cabeça, balão ===== */
   #mpChip{top:calc(96px + env(safe-area-inset-top,0px));left:10px;padding:6px 11px;
     font-weight:800;font-size:12.5px;display:none;cursor:pointer;color:#fff;
@@ -370,6 +397,18 @@
   <button class="ctl" id="btnGas">ACELERAR<small>pedal</small></button>
 </div>
 
+<div class="hud plate hidden" id="rideHud" role="status"></div>
+<div class="hud hidden" id="busBar">
+  <button class="ctl rideBtn" id="btnBusStop" aria-label="Pedir parada do ônibus">PEDIR PARADA<small>próximo ponto</small></button>
+  <button class="ctl rideBtn dim" id="btnBusExit" aria-label="Descer do ônibus">DESCER<small>no próximo ponto</small></button>
+  <button class="ctl rideBtn" id="btnBusTalk" aria-label="Conversar no ônibus">CONVERSAR<small>passageiro/motorista</small></button>
+</div>
+<div class="hud hidden" id="flightBar">
+  <button class="ctl rideBtn" id="btnFlyUp" aria-label="Subir: segure">SUBIR<small>segure</small></button>
+  <button class="ctl rideBtn" id="btnFlyDown" aria-label="Descer altitude: segure">DESCER<small>segure · pousar</small></button>
+  <button class="ctl rideBtn dim" id="btnFlyExit" aria-label="Sair da aeronave">SAIR<small>pousa primeiro</small></button>
+</div>
+
 <div id="underwater"></div>
 <div class="hud" id="tiltBar"><div id="tiltDot"></div></div>
 <div class="hud plate" id="toast"></div>
@@ -445,8 +484,14 @@
       <b>academia de rua</b> e conversa com quem trabalha e frequenta. Fala com a
       <b>baiana do acarajé</b> e com o <b>vendedor de coco</b> p/ pedir — o pagamento é
       com dinheiro fictício do jogo. O <b>ônibus da orla</b> circula na mão direita e
-      para nos pontos, com gente descendo e subindo, e o <b>motoboy</b> faz entregas
-      pelo caminho.</p>
+      para nos pontos, com gente descendo e subindo — entra de <b>passageiro</b>,
+      senta na janela e usa <b>PEDIR PARADA/DESCER</b> na barra sempre visível — e o
+      <b>motoboy</b> faz entregas pelo caminho. De jet ou lancha, segue as boias até o
+      <b>Aeroporto da Baía</b>, numa ilha própria com pista, helipontos, hangar e torre:
+      pilota o <b>helicóptero</b>, o <b>avião pequeno</b> ou o <b>jatinho particular</b>
+      vendo a cidade de cima, pousa na pista ou na água e leva outro jogador de passageiro.
+      E a <b>viatura da PMBA</b> estacionada na orla dá p/ <b>pegar e sair correndo</b>,
+      com sirene e giroflex — as outras viaturas vêm atrás.</p>
       <div class="mpBox">
         <div class="mpTitle">JOGAR JUNTO · SALA PRIVADA</div>
         <p>Passeando e conversando na mesma Barra, cada um no seu celular: vocês se veem
@@ -778,8 +823,10 @@ var S={playing:false,paused:false,pos:null,heading:-Math.PI/2,vel:null,steer:0,s
   passengerCarSpec:0,passengerCarColor:0,sharedHost:null,sharedName:"",
   parkedCar:{x:-126,z:-0.5,heading:-Math.PI/2,roll:0,pitch:0},
   rollAngle:0,rollVel:0,pitchAngle:0,pitchVel:0,physY:0,physVy:0,
-  damage:0,overturnT:0,unflipT:0,unflipTarget:0,riderFall:0,fallSide:1};
-var input={left:false,right:false,gas:false,brake:false,reverse:false,hand:false};
+  damage:0,overturnT:0,unflipT:0,unflipTarget:0,riderFall:0,fallSide:1,
+  alt:0,vy:0,airSpeed:0,aircraft:null,spool:0,airPitch:0,airRoll:0,
+  fuelWarned:false,airFar:false,stolenPolice:null,sirenOn:false,radioT:0};
+var input={left:false,right:false,gas:false,brake:false,reverse:false,hand:false,up:false,down:false};
 
 /* ============ three básico ============ */
 var canvas=$("gl");
@@ -2260,6 +2307,9 @@ var FOOT_SPEC={id:"foot",len:0.7,wid:0.7,h:1.75,accel:0,top:4.8,grip:8,turn:1};
 var JET_SPEC={id:"jet",len:3.1,wid:1.25,h:1.15,accel:9.5,top:23,grip:3.1,turn:1.12};
 var BOAT_SPEC={id:"lancha",len:6.2,wid:2.3,h:1.7,accel:5.2,top:16.5,grip:4.2,turn:0.82};
 function currentSpec(){
+  if(typeof AIR_SPECS!=="undefined"&&AIR_SPECS[S.mode])return AIR_SPECS[S.mode];
+  if(S.mode==="airPassenger"&&typeof AIR_SPECS!=="undefined")
+    return AIR_SPECS[S.passengerVehicle]||FOOT_SPEC;
   return S.mode==="car"?CARS[cfg.car]:
     S.mode==="passenger"?CARS[S.passengerCarSpec||0]:S.mode==="moto"?MOTO_SPEC:
     S.mode==="scooter"?SCOOTER_SPEC:S.mode==="jet"?JET_SPEC:
@@ -2303,6 +2353,11 @@ function stepPhysics(dt){
   if(S.mode==="passenger"){ /* carona: quem dirige é a outra pessoa */
     S.steer=0;S.throttle=0;S.brakeVal=0;S.reverseVal=0;return 0;
   }
+  if(S.mode==="airPassenger"){ /* passageiro da aeronave do outro jogador */
+    S.steer=0;S.throttle=0;return 0;
+  }
+  if(typeof isAirMode==="function"&&isAirMode(S.mode))
+    return stepFlight(dt);
 
   var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
   var r={x:-Math.cos(S.heading),z:Math.sin(S.heading)}; /* direita do carro */
@@ -2517,6 +2572,15 @@ function collide(){
 function resetToRoad(){
   if(S.mode==="passenger"){toast("De carona quem decide o caminho é o motorista.");return;}
   if(S.mode==="busPassenger"){requestBusStop();return;}
+  if(S.mode==="airPassenger"){toast("De passageiro quem pousa é o piloto. SAIR só depois do pouso.");return;}
+  if(typeof isAirMode==="function"&&isAirMode(S.mode)){
+    if(!aircraftLanded()){toast("Voando não dá p/ voltar à rua: pousa primeiro, com calma.");return;}
+    S.pos.set(AIRPORT.x-AIRPORT.runwayLen/2+18,0,AIRPORT.z);
+    S.heading=Math.PI/2;S.alt=AIRPORT.runwayY+airSpec().gearY;S.vy=0;S.airSpeed=0;
+    S.vel.set(0,0,0);snapChaseCamera();
+    toast("De volta à cabeceira da pista 09 do Aeroporto da Baía.");
+    return;
+  }
   recenterFreeLook(false);
   if(S.mode==="jet"||S.mode==="lancha"){
     S.pos.set(-118,0,104);S.heading=0;S.vel.set(0,0,0);S.steer=0;
@@ -2567,6 +2631,7 @@ function ensureVehiclePhys(o){
   if(o.overturnT==null)o.overturnT=0;
   if(o.unflipT==null)o.unflipT=0;
   if(o.blockedPhysT==null)o.blockedPhysT=0;
+  if(o.impactCd==null)o.impactCd=0;
   return o;
 }
 function vehicleMass(spec){
@@ -2640,47 +2705,66 @@ function updateRollDynamics(o,dt,spec,speedAbs,steerInput){
   }else{
     var roll=wrapPi(o.rollAngle),aRoll=Math.abs(roll);
     var isMoto=spec&&(spec.id==="moto"||spec.id==="scooter");
-    /* torque pela altura real do centro de massa da seção do veículo:
-       rodas, lado e teto são equilíbrios; entre eles há o ponto de
-       tombo. Energia decide se volta, fica de lado, fica de teto ou
-       continua rolando até as rodas. */
+    var isBus=spec&&spec.id==="bus";
+    /* Suspensão estável de verdade. A fórmula antiga aplicava torque
+       constante ±5,4·meia-largura mesmo com roll=0 (bang-bang): a
+       carroceria oscilava sem parar, o lift subia e descia e o
+       ônibus/viatura ficavam pulando. Agora: abaixo do ângulo de
+       tombo a suspensão é mola amortecida p/ as rodas (equilíbrio em
+       0); passando do tombo a gravidade puxa p/ o lado/teto; perto
+       de lado (90°) e de teto (180°) há equilíbrio com atrito.
+       Capotar continua exigindo energia real de impacto/curva. */
     var halfW2=(spec.wid||1.8)/2,halfH2=(spec.h||1.5)/2;
-    var dhRoll=halfW2*Math.cos(roll)*(Math.sin(roll)>=0?1:-1)-
-      halfH2*Math.sin(roll)*(Math.cos(roll)>=0?1:-1);
-    var dampRoll=isMoto?2.2:(speedAbs>5?0.42:1.2);
-    if(speedAbs<2.5&&(Math.abs(aRoll-Math.PI/2)<0.45||aRoll>Math.PI-0.55))
-      dampRoll=4.6; /* atrito de lado/teto parado */
-    var accel=-5.4*dhRoll-o.rollVel*dampRoll;
-    if(aRoll<0.72&&speedAbs>11&&steerInput)
-      accel+=steerInput*clamp((speedAbs-11)/22,0,1)*(isMoto?2.6:1.15);
-    o.rollVel+=accel*dt;
-    o.rollVel=clamp(o.rollVel,-4.6,4.6);
-    var prevQuad=Math.floor((wrapPi(o.rollAngle)+Math.PI)/(Math.PI/2));
-    o.rollAngle=wrapPi(o.rollAngle+o.rollVel*dt);
-    var newQuad=Math.floor((wrapPi(o.rollAngle)+Math.PI)/(Math.PI/2));
-    if(newQuad!==prevQuad){
-      /* cada batida de lado/teto/roda perde energia no atrito */
-      o.rollVel*=speedAbs>7?0.88:0.68;
-      if(speedAbs>2.5)scrapeSound(speedAbs*0.4);
+    var tipRoll=Math.atan2(halfW2,halfH2);
+    var spring=isMoto?7.5:isBus?6.5:10.5;
+    var dampRoll=isMoto?2.4:isBus?3.4:(speedAbs>5?2.6:3.2);
+    var accel;
+    if(aRoll<tipRoll){
+      accel=-spring*roll-o.rollVel*dampRoll;
+    }else if(aRoll<Math.PI-tipRoll){
+      var sideTarget=Math.sign(roll||1)*Math.PI/2;
+      var gravPull=Math.sign(roll||1)*5.2*Math.sin(aRoll-tipRoll);
+      var sideSpring=(sideTarget-roll)*(speedAbs<3?3.2:0.7);
+      accel=gravPull+sideSpring-o.rollVel*(speedAbs<3?3.8:1.15);
+    }else{
+      var roofTarget=Math.sign(roll||1)*Math.PI;
+      accel=(roofTarget-roll)*4.2-o.rollVel*3.6;
     }
+    if(aRoll<0.5&&speedAbs>13&&steerInput)
+      accel+=steerInput*clamp((speedAbs-13)/24,0,1)*(isMoto?1.7:0.62);
+    o.rollVel=clamp(o.rollVel+accel*dt,isBus?-2.2:-4.4,isBus?2.2:4.4);
+    if(aRoll<0.012&&Math.abs(o.rollVel)<0.05){o.rollAngle=0;o.rollVel=0;}
+    else o.rollAngle=wrapPi(o.rollAngle+o.rollVel*dt);
     var pitch=wrapPi(o.pitchAngle),aPitch=Math.abs(pitch);
     var halfL2=(spec.len||4.4)/2;
-    var dhPitch=halfL2*0.42*Math.cos(pitch)*(Math.sin(pitch)>=0?1:-1)-
-      halfH2*Math.sin(pitch)*(Math.cos(pitch)>=0?1:-1);
-    var pAccel=-5.4*dhPitch-o.pitchVel*
-      (speedAbs<2.5&&aPitch>Math.PI-0.55?4.4:1.7);
-    o.pitchVel=clamp(o.pitchVel+pAccel*dt,-4.2,4.2);
-    o.pitchAngle=wrapPi(o.pitchAngle+o.pitchVel*dt);
+    var tipPitch=Math.atan2(halfL2*0.62,halfH2);
+    var pAccel;
+    if(aPitch<tipPitch){
+      pAccel=-(isBus?6:9)*pitch-o.pitchVel*(isBus?3.4:3.1);
+    }else if(aPitch<Math.PI-tipPitch){
+      pAccel=Math.sign(pitch||1)*4.4*Math.sin(aPitch-tipPitch)-o.pitchVel*1.3;
+    }else{
+      pAccel=(Math.sign(pitch||1)*Math.PI-pitch)*4-o.pitchVel*3.4;
+    }
+    o.pitchVel=clamp(o.pitchVel+pAccel*dt,-3.2,3.2);
+    if(aPitch<0.012&&Math.abs(o.pitchVel)<0.05){o.pitchAngle=0;o.pitchVel=0;}
+    else o.pitchAngle=wrapPi(o.pitchAngle+o.pitchVel*dt);
   }
   /* altura do centro conforme lado/teto + salto de impacto */
   var restY=vehicleLift(spec,o.rollAngle,o.pitchAngle);
-  if(o.physY>restY||o.physVy>0){
+  o.impactCd=Math.max(0,(o.impactCd||0)-dt);
+  if(o.physY>restY+0.02||o.physVy>0.25){
     o.physVy-=19.5*dt;o.physY+=o.physVy*dt;
     if(o.physY<=restY){
-      if(o.physVy<-2.4){scrapeSound(-o.physVy);if(o===S)S.shake=Math.min(0.6,-o.physVy*0.07);}
-      o.physY=restY;o.physVy=Math.abs(o.physVy)>3.4?-o.physVy*0.16:0;
+      if(o.physVy<-3){scrapeSound(-o.physVy);if(o===S)S.shake=Math.min(0.6,-o.physVy*0.07);}
+      o.physY=restY;o.physVy=o.physVy<-4.6?-o.physVy*0.12:0;
     }
-  }else o.physY+=(restY-o.physY)*Math.min(1,dt*10);
+  }else{
+    /* rodas no chão: altura acompanha o lift suave, sem quicar */
+    o.physY+=(restY-o.physY)*Math.min(1,dt*14);
+    if(Math.abs(o.physY-restY)<0.004)o.physY=restY;
+    o.physVy=0;
+  }
   if(isOverturned(o)){
     o.overturnT+=dt;
     if(speedAbs>2.5&&Math.abs(o.rollVel)>0.35)scrapeSound(speedAbs*0.45);
@@ -2689,17 +2773,26 @@ function updateRollDynamics(o,dt,spec,speedAbs,steerInput){
 }
 function physImpactFromNormal(o,spec,nx,nz,impact,centerSign,otherMass){
   ensureVehiclePhys(o);
-  if(impact<0.7)return;
+  if(impact<2.1)return;
+  if(o.impactCd>0&&impact<9)return; /* contato repetido não empilha impulso */
+  o.impactCd=0.22;
   var f={x:Math.sin(o.heading),z:Math.cos(o.heading)};
   var r={x:-Math.cos(o.heading),z:Math.sin(o.heading)};
   var lat=nx*r.x+nz*r.z,fwd=nx*f.x+nz*f.z;
   var massRatio=clamp((otherMass||vehicleMass(spec))/vehicleMass(spec),0.25,4);
   /* batida lateral levanta o lado oposto; batida na frente/traseira
      mergulha o nariz/rabo. Centro deslocado aumenta o giro. */
-  var rollImp=-lat*clamp(impact-1.2,0,17)*0.125*Math.sqrt(massRatio);
-  if(Math.abs(lat)>0.45&&impact>7.5)rollImp+=Math.sign(rollImp||-lat)*(impact-7.5)*0.07;
-  var pitchImp=fwd*clamp(impact-2.2,0,15)*0.038*(centerSign||1);
-  addVehicleImpulse(o,rollImp,pitchImp,impact>10?clamp((impact-10)*0.11,0,1.15):0);
+  /* inércia: ônibus/viatura pesada quase não gira com encostão;
+     capotar pede impacto lateral forte de verdade */
+  var inertia=clamp(1250/vehicleMass(spec),0.1,1);
+  var rollImp=-lat*clamp(impact-2.4,0,17)*0.15*Math.sqrt(massRatio)*inertia;
+  if(Math.abs(lat)>0.5&&impact>9.5)
+    rollImp+=Math.sign(rollImp||-lat)*(impact-9.5)*0.09*inertia;
+  if(Math.abs(lat)>0.65&&impact>12.5)
+    rollImp+=Math.sign(rollImp||-lat)*(impact-12.5)*0.17*inertia;
+  var pitchImp=fwd*clamp(impact-3,0,15)*0.03*(centerSign||1)*inertia;
+  addVehicleImpulse(o,rollImp,pitchImp,
+    impact>13?clamp((impact-13)*0.07,0,0.7)*inertia:0);
   o.damage=clamp(o.damage+impact*impact*0.0016,0,1);
   if(impact>3.4)scrapeSound(impact*0.55);
 }
@@ -2719,11 +2812,13 @@ function collideGenericVehicle(o,spec,dt,dynamics){
     if(vn<0){
       var impact=-vn;
       if(impact>hit){hit=impact;hitNx=px;hitNz=pz;}
-      var keep=clamp(1-impact*0.055,0.18,0.94);
+      var heavy=clamp(1250/vehicleMass(spec),0.12,1);
+      var keep=clamp(1-impact*0.05*heavy,0.3,0.97);
       o.speed*=keep;
-      if(impact>4.5)o.speed*=0.62;
-      o.heading+=clamp((px*(-Math.cos(o.heading))+pz*Math.sin(o.heading))*
-        impact*0.018*centerSign,-0.34,0.34);
+      if(impact>6)o.speed*=0.72;
+      if(o.impactCd<=0||impact>9)
+        o.heading+=clamp((px*(-Math.cos(o.heading))+pz*Math.sin(o.heading))*
+          impact*0.014*centerSign*heavy,-0.22,0.22);
       physImpactFromNormal(o,spec,px,pz,impact,centerSign,otherMass);
     }
   }
@@ -2755,8 +2850,8 @@ function collideGenericVehicle(o,spec,dt,dynamics){
         var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
         if(d2<rr*rr&&d2>0.0001){
           var d=Math.sqrt(d2);push(dx/d,dz/d,rr-d,c.s,cc.mass||1400);
-          if(cc.ref&&cc.ref.speed!=null&&hit>2){
-            cc.ref.speed*=clamp(1-hit*0.045,0.25,0.95);
+          if(cc.ref&&cc.ref.speed!=null&&hit>3.2){
+            cc.ref.speed*=clamp(1-hit*0.035,0.35,0.96);
             if(cc.spec)physImpactFromNormal(cc.ref,cc.spec,-dx/d,-dz/d,hit,1,vehicleMass(spec));
           }
         }
@@ -3082,6 +3177,24 @@ function updatePlayerPhys(dt){
 
 function syncCarMesh(dt){
   if(!player)return;
+  if(S.mode==="car"&&S.stolenPolice){
+    player.group.visible=false;
+    var vp=S.stolenPolice;
+    vp.x=S.pos.x;vp.z=S.pos.z;vp.heading=S.heading;
+    vp.speed=S.vel.x*Math.sin(S.heading)+S.vel.z*Math.cos(S.heading);
+    ensureVehiclePhys(vp);
+    vp.rollAngle=S.rollAngle;vp.pitchAngle=S.pitchAngle;vp.physY=S.physY||0;
+    vp.group.rotation.order="YXZ";
+    vp.group.position.set(S.pos.x,S.physY||0,S.pos.z);
+    vp.group.rotation.y=S.heading;
+    vp.group.rotation.z=S.rollAngle;vp.group.rotation.x=S.pitchAngle;
+    vp.wheels.forEach(function(w){w.rotation.x+=vp.speed/0.34*dt;});
+    var flash=S.sirenOn&&Math.sin(performance.now()/150)>0;
+    vp.redMat.emissiveIntensity=S.sirenOn?(flash?2.8:0.15):0.25;
+    vp.blueMat.emissiveIntensity=S.sirenOn?(flash?0.15:2.8):0.25;
+    if(vp.officer)vp.officer.group.visible=false;
+    return;
+  }
   player.group.visible=!(typeof myCarTakenByRemote==="function"&&myCarTakenByRemote());
   player.group.rotation.order="YXZ";
   if(S.mode!=="car"){ /* carro fica onde desceu, inclusive virado */
@@ -4677,6 +4790,80 @@ function convertPoliceKind(p,kind){
   }
   return true;
 }
+var parkedPatrol=null;
+function buildParkedPatrol(){
+  if(parkedPatrol)return parkedPatrol;
+  var p=buildPoliceCar("patrulha");
+  p.x=-150;p.z=15.5;p.heading=Math.PI/2;p.speed=0;p.state="parked";
+  ensureVehiclePhys(p);
+  p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
+  p.redMat.emissiveIntensity=0.25;p.blueMat.emissiveIntensity=0.25;
+  /* policial do lado da viatura, de olho na orla */
+  p.ox=p.x+2.6;p.oz=p.z+1.4;p.oh=-Math.PI/2;
+  p.officer.group.visible=true;
+  p.officer.group.position.set(p.ox,0,p.oz);
+  p.officer.group.rotation.y=p.oh;
+  parkedPatrol=p;
+  return p;
+}
+function syncParkedPatrol(dt,t){
+  var p=parkedPatrol;if(!p)return;
+  if(S.stolenPolice===p)return; /* quem sincroniza é o jogador dirigindo */
+  ensureVehiclePhys(p);
+  updateRollDynamics(p,dt,CARS[2],0,0);
+  p.group.rotation.order="YXZ";
+  p.group.position.set(p.x,p.physY,p.z);
+  p.group.rotation.y=p.heading;
+  p.group.rotation.z=p.rollAngle;p.group.rotation.x=p.pitchAngle;
+  var stolenAway=Math.hypot(p.x-(-150),p.z-15.5)>6;
+  if(p.officer&&!stolenAway){
+    p.officer.group.visible=true;
+    p.officer.group.position.set(p.ox,0,p.oz);
+    p.officer.group.rotation.y=p.oh+Math.sin(t*0.5)*0.25;
+    posePerson(p.officer,"idle",t,0,0);
+  }else if(p.officer)p.officer.group.visible=false;
+}
+function stealPoliceCar(p){
+  if(!p)return;
+  if(S.mode!=="foot"){toast("Desce primeiro p/ entrar na viatura.");return;}
+  if(Math.abs(p.speed||0)>3){toast("A viatura tá andando — espera ela parar.");return;}
+  if(typeof closeDialog==="function")closeDialog();
+  var idx=policeCars.indexOf(p);
+  var wasPursuing=idx>=0;
+  if(idx>=0)policeCars.splice(idx,1);
+  if(p.officer)p.officer.group.visible=p===parkedPatrol;
+  S.mode="car";S.ride=null;S.seated=null;
+  S.stolenPolice=p;S.currentStolen=true;S.sirenOn=false;
+  S.pos.set(p.x,0,p.z);S.heading=p.heading;
+  ensureVehiclePhys(p);
+  S.rollAngle=p.rollAngle;S.pitchAngle=p.pitchAngle;
+  S.rollVel=0;S.pitchVel=0;S.physY=p.physY||0;
+  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  policeBubble(p,"Ei! Sai da viatura! Isso é roubo de viatura!",3.6);
+  toast("Você pegou a viatura da PMBA! ACELERAR foge, botão SIRENE liga/desliga giroflex e sirene. As outras viaturas vão atrás — despista ou estaciona e desce.");
+  S.radioT=4;
+  /* polícia percebe na hora: procura sobe e outras viaturas perseguem */
+  wanted.stars=Math.max(wanted.stars,2);
+  wanted.escapeT=0;updateWantedUI();
+  var maxPolice=cfg.quality==="low"?1:2;
+  while(policeCars.length<maxPolice)
+    spawnPoliceOne(policeCars.length===0?10:-14);
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function toggleSiren(){
+  if(!(S.mode==="car"&&S.stolenPolice)){
+    toast("Sirene só na viatura que você pegou.");return;
+  }
+  S.sirenOn=!S.sirenOn;
+  toast(S.sirenOn
+    ?"Sirene e giroflex ligados! Rádio: \"Viatura tomada circulando pela orla, atenção às guarnições!\""
+    :"Sirene desligada. Rádio baixinho: \"Procurando a viatura tomada…\"");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastCallLabel="";updateCallUI();
+}
 function ensureRondespStrong(){
   if(cfg.quality!=="low"||wanted.stars<2||!policeCars.length)return false;
   return convertPoliceKind(policeCars[0],"rondesp");
@@ -4720,6 +4907,8 @@ function policeCapture(){
   wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
   if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
   if(S.ride){S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;}
+  if(S.stolenPolice){S.stolenPolice.state="parked";S.stolenPolice.speed=0;
+    S.stolenPolice=null;S.sirenOn=false;}
   S.mode="foot";S.ride=null;S.passengerHost=null;S.passengerOffer=false;
   placeBeside(spot.x,spot.z,spot.heading,2.6);
   var hadOwn=restoreOwnCar(spot);
@@ -4985,7 +5174,7 @@ function updatePolice(dt,t){
                     (S.vel.z-Math.cos(p.heading)*p.speed)*nz);
       S.pos.x+=nx*overlap*0.42;S.pos.z+=nz*overlap*0.42;
       p.x-=nx*overlap*0.58;p.z-=nz*overlap*0.58;
-      p.group.position.set(p.x,0,p.z);
+      p.group.position.set(p.x,p.physY||0,p.z);
       var impulse=clamp(0.7+closing*0.32,0.4,3.2);
       S.vel.x+=nx*impulse;S.vel.z+=nz*impulse;
       var playerPushing=playerSpeed>p.speed+2&&closing>-1;
@@ -4997,7 +5186,7 @@ function updatePolice(dt,t){
           toast("Você empurrou a viatura! Aproveita o espaço e foge!");
         }
       }
-      if(closing>1.6){S.shake=Math.min(0.6,closing*0.06);thud(closing+1);
+      if(closing>2.6){S.shake=Math.min(0.6,closing*0.06);thud(closing+1);
         physImpactFromNormal(S,currentSpec(),nx,nz,closing,1,2050);
         physImpactFromNormal(p,CARS[2],-nx,-nz,closing,1,vehicleMass(currentSpec()));}
       if(p.state==="nudge"){
@@ -5020,8 +5209,11 @@ function updatePolice(dt,t){
     if(wanted.escapeT>7){
       wanted.escapeT=0;wanted.stars--;
       if(wanted.stars<=0){
-        clearPolice();S.currentStolen=false;updateWantedUI();
-        toast("Você despistou a polícia. O carro ficou contigo… por enquanto.");
+        clearPolice();updateWantedUI();
+        toast(S.stolenPolice
+          ?"Você despistou as outras viaturas — e continua com a viatura tomada… por enquanto."
+          :"Você despistou a polícia. O carro ficou contigo… por enquanto.");
+        if(!S.stolenPolice)S.currentStolen=false;
       }else{
         toast("A polícia perdeu teu rastro um pouco. Falta despistar de vez.");
         updateWantedUI();
@@ -6323,12 +6515,29 @@ function toggleDive(){
 }
 function updateModeUI(){
   var foot=S.mode==="foot",pass=S.mode==="passenger"||S.mode==="busPassenger";
-  $("btnGas").innerHTML=foot?"ANDAR<small>segure</small>":"ACELERAR<small>pedal</small>";
-  $("btnBrake").innerHTML=foot?"VOLTAR<small>p/ trás</small>":"FREIO<small>para o carro</small>";
-  $("btnHand").innerHTML=foot?"CORRER<small>segure</small>":"FREIO<br>DE MÃO";
-  /* carona não tem pedal nem direção: frente livre, só DESCER/ASSUMIR */
-  $("pedalPad").style.display=pass?"none":"flex";
-  $("steerPad").style.display=pass?"none":"flex";
+  var air=typeof isAirMode==="function"&&isAirMode(S.mode);
+  var airPass=S.mode==="airPassenger";
+  if(air){
+    $("btnGas").innerHTML="ACELERAR<small>p/ frente</small>";
+    $("btnBrake").innerHTML="FREIO<small>segura</small>";
+    $("btnHand").innerHTML=S.mode==="heli"?"PAIRAR<small>freio aéreo</small>":"FREIO<br>FORTE";
+    $("btnReverse").innerHTML=S.mode==="heli"?"RÉ<small>p/ trás</small>":"FREIO<small>pouso</small>";
+  }else if(foot){
+    $("btnGas").innerHTML="ANDAR<small>segure</small>";
+    $("btnBrake").innerHTML="VOLTAR<small>p/ trás</small>";
+    $("btnHand").innerHTML="CORRER<small>segure</small>";
+    $("btnReverse").innerHTML="RÉ<small>segure</small>";
+  }else{
+    $("btnGas").innerHTML="ACELERAR<small>pedal</small>";
+    $("btnBrake").innerHTML="FREIO<small>para o carro</small>";
+    $("btnHand").innerHTML="FREIO<br>DE MÃO";
+    $("btnReverse").innerHTML="RÉ<small>segure</small>";
+  }
+  /* carona/ônibus: pedais somem, mas a barra própria (fora dos
+     pedais) fica sempre visível com PEDIR PARADA/DESCER */
+  $("pedalPad").style.display=(pass||airPass)?"none":"flex";
+  $("steerPad").style.display=(pass||airPass)?"none":"flex";
+  if(typeof updateRideBars==="function")updateRideBars();
   $("gearBtns").classList.toggle("show",cfg.gearbox==="manual"&&S.mode==="car");
   swimUiState="";updateSwimUI();
   lastActionLabel="";
@@ -6337,8 +6546,17 @@ function exitToFoot(){
   S.dive=0;S.diveTarget=0;
   if(S.mode==="passenger"){exitPassenger();return;}
   if(S.mode==="busPassenger"){exitBus();return;}
+  if(S.mode==="airPassenger"){exitAirPassenger(false);return;}
+  if(typeof isAirMode==="function"&&isAirMode(S.mode)){exitAircraft();return;}
   if(S.speedKmh>12&&!isOverturned(S)){toast("Pare primeiro para descer com segurança.");return;}
-  if(S.mode==="car"){
+  if(S.mode==="car"&&S.stolenPolice){
+    if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
+    var vp=S.stolenPolice;
+    vp.x=S.pos.x;vp.z=S.pos.z;vp.heading=S.heading;vp.speed=0;
+    vp.state="parked";S.stolenPolice=null;S.sirenOn=false;
+    placeBeside(S.pos.x,S.pos.z,S.heading,2.4);
+    toast("Você estacionou e desceu da viatura. Ela fica aí — dá p/ pegar de novo ou devolver deixando ela parada.");
+  }else if(S.mode==="car"){
     if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
     S.parkedCar={x:S.pos.x,z:S.pos.z,heading:S.heading,
       roll:S.rollAngle,pitch:S.pitchAngle};
@@ -6359,7 +6577,7 @@ function exitToFoot(){
   syncCarMesh(0);syncRideables(0);syncAvatar(0,performance.now()/1000);
 }
 function enterCar(){
-  S.mode="car";S.ride=null;S.seated=null;
+  S.mode="car";S.ride=null;S.seated=null;S.stolenPolice=null;S.sirenOn=false;
   S.pos.set(S.parkedCar.x,0,S.parkedCar.z);
   S.heading=S.parkedCar.heading;
   S.rollAngle=S.parkedCar.roll||0;S.pitchAngle=S.parkedCar.pitch||0;
@@ -6644,6 +6862,9 @@ function callAction(){
     return{type:"standMoto",label:"LEVANTAR",sub:"a moto caída"};
   if(S.mode==="busPassenger")
     return{type:"talkBus",label:"CONVERSAR",sub:"no ônibus"};
+  if(S.mode==="car"&&S.stolenPolice)
+    return{type:"siren",label:S.sirenOn?"SIRENE":"SIRENE",
+      sub:S.sirenOn?"desligar":"ligar giroflex"};
   if(S.mode==="passenger"&&S.passengerOffer)
     return{type:"assume",label:"ASSUMIR",sub:"o volante"};
   if(S.mode!=="car")return null;
@@ -6700,6 +6921,7 @@ function doCallAction(){
       S.riderFall=0;S.vel.set(0,0,0);toast("Você levantou a moto. Confere se tá tudo bem e segue devagar.");}
   }
   else if(action.type==="talkBus")talkOnBus();
+  else if(action.type==="siren")toggleSiren();
   else if(action.type==="assume")assumeWheel();
   else if(action.type==="invite")inviteNpcToRide(action.npc,false);
   else if(action.type==="dropNpc")dropNpcPassenger(false);
@@ -6731,8 +6953,15 @@ function currentAction(){
   }
   if(S.mode==="passenger")
     return{type:"exit",label:"DESCER",sub:"da carona de "+(S.passengerName||"")};
+  if(S.mode==="airPassenger")
+    return{type:"exitAirPassenger",label:"SAIR",
+      sub:"do "+AIR_SPECS[S.passengerVehicle].name};
+  if(typeof isAirMode==="function"&&isAirMode(S.mode))
+    return{type:"exitAir",label:"SAIR",
+      sub:aircraftLanded()?"descer do "+S.aircraft.name:"pousa primeiro"};
   if(S.mode==="car")return{type:"exit",label:"DESCER",
-    sub:isOverturned(S)?(isRoofRest(S)?"do carro de cabeça p/ baixo":"do carro virado"):"do carro"};
+    sub:S.stolenPolice?"estacionar a viatura":
+      isOverturned(S)?(isRoofRest(S)?"do carro de cabeça p/ baixo":"do carro virado"):"do carro"};
   if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha")
     return{type:"exit",label:"DESCER",
       sub:S.mode==="moto"?"da moto":S.mode==="jet"?"do jet ski":
@@ -6769,7 +6998,15 @@ function currentAction(){
   if(typeof MP!=="undefined"&&MP&&MP.remotes){
     Object.keys(MP.remotes).forEach(function(id){
       var r=MP.remotes[id];
-      if(r.mode==="car"||r.mode==="moto"||r.mode==="jet"||r.mode==="lancha"){
+      if(typeof isAirMode==="function"&&isAirMode(r.mode)){
+        var da2=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+        var hs2=Math.hypot(r.vx||0,r.vz||0);
+        var alt2=(r.y||0)-surfaceHeightAt(r.x,r.z);
+        if(da2<8&&hs2<6&&alt2<4)
+          candidates.push({type:"airPassenger",remote:r,dist:da2-0.6,
+            label:"PASSAGEIRO",
+            sub:"no "+AIR_SPECS[r.mode].name+" de "+r.name});
+      }else if(r.mode==="car"||r.mode==="moto"||r.mode==="jet"||r.mode==="lancha"){
         var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
         var hs=Math.hypot(r.vx||0,r.vz||0);
         if(d<4.6&&hs<4.5&&!r.occ)
@@ -6791,6 +7028,26 @@ function currentAction(){
     if(d<maxD)candidates.push({type:"ride",ride:r,dist:d,
       label:"PEGAR",sub:r.type==="moto"?"a moto":r.type==="jet"?"o jet ski":
         r.type==="lancha"?"a lancha":"o patinete"});
+  });
+  /* aeronaves do Aeroporto da Baía */
+  if(typeof nearestAircraft==="function"){
+    var na=nearestAircraft(8.5);
+    if(na)candidates.push({type:"enterAir",aircraft:na.aircraft,
+      dist:na.dist-1.2,label:"PILOTAR",
+      sub:"o "+na.aircraft.name});
+  }
+  /* viatura parada ou em abordagem: dá p/ pegar e sair correndo */
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&S.stolenPolice!==parkedPatrol){
+    var dp=Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z);
+    if(dp<5)candidates.push({type:"stealPolice",police:parkedPatrol,
+      dist:dp-0.9,label:"PEGAR VIATURA",sub:"e sair correndo"});
+  }
+  policeCars.forEach(function(pc){
+    if(Math.abs(pc.speed||0)>3&&pc.state!=="officer")return;
+    var dpc=Math.hypot(S.pos.x-pc.x,S.pos.z-pc.z);
+    if(dpc<5)candidates.push({type:"stealPolice",police:pc,
+      dist:dpc-0.9,label:"PEGAR VIATURA",
+      sub:pc.state==="officer"?"policial a pé!":"parada na abordagem"});
   });
   var nearAnimal=(typeof nearestAnimal==="function")?nearestAnimal(3.1):null;
   if(nearAnimal)candidates.push({type:"pet",animal:nearAnimal.animal,
@@ -6830,6 +7087,7 @@ function updateActionUI(){
     }
     btn.classList.add("dim");btn.classList.remove("ready");
     updateCallUI();
+    if(typeof updateRideBars==="function")updateRideBars();
     return;
   }
   btn.classList.remove("dim");
@@ -6842,6 +7100,7 @@ function updateActionUI(){
   btn.classList.toggle("ready",action.type==="enterBus"||action.type==="exitBus"||
     action.type==="requestBusStop"||action.type!=="exit"||S.speedKmh<=12);
   updateCallUI();
+  if(typeof updateRideBars==="function")updateRideBars();
 }
 function doAction(){
   if(!S.playing||S.paused)return;
@@ -6869,6 +7128,11 @@ function doAction(){
   else if(action.type==="talk")talkTo(action.npc);
   else if(action.type==="pet")petAnimal(action.animal);
   else if(action.type==="unflip")tryUnflip();
+  else if(action.type==="enterAir")enterAircraft(action.aircraft);
+  else if(action.type==="exitAir")exitAircraft();
+  else if(action.type==="airPassenger")enterAirPassenger(action.remote);
+  else if(action.type==="exitAirPassenger")exitAirPassenger(false);
+  else if(action.type==="stealPolice")stealPoliceCar(action.police);
   lastActionLabel="";updateActionUI();
 }
 function syncRideables(dt){
@@ -6981,6 +7245,21 @@ function syncAvatar(dt,t){
       avatar.foreL.rotation.x=-0.45;avatar.foreR.rotation.x=-0.45;
       avatar.headG.rotation.y=-0.45+Math.sin(t*0.7)*0.2;
     }
+  }else if((typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"){
+    var airType=S.mode==="airPassenger"?S.passengerVehicle:S.mode;
+    var sideOff=S.mode==="airPassenger"?0.55:-0.42;
+    var rxA=-Math.cos(S.heading),rzA=Math.sin(S.heading);
+    var seatY=S.alt+(airType==="heli"?0.72:airType==="jetplane"?1.05:0.82);
+    avatar.group.position.set(S.pos.x+rxA*sideOff,seatY,S.pos.z+rzA*sideOff);
+    avatar.group.rotation.order="YXZ";
+    avatar.group.rotation.y=S.heading;
+    avatar.group.rotation.z=S.airRoll||0;
+    avatar.group.rotation.x=-(S.airPitch||0);
+    posePerson(avatar,"sit",t,0,0);
+    avatar.armL.rotation.x=-0.72;avatar.armR.rotation.x=-0.72;
+    avatar.foreL.rotation.x=-0.4;avatar.foreR.rotation.x=-0.4;
+    avatar.headG.rotation.y=clamp(freeLook.yaw,-1.15,1.15);
+    avatar.headG.rotation.x=clamp(-freeLook.pitch,-0.45,0.45);
   }else if(S.mode==="moto"&&S.riderFall){
     var frx=-Math.cos(S.heading),frz=Math.sin(S.heading);
     avatar.group.position.set(S.pos.x+frx*S.fallSide*1.05,0.08,
@@ -7097,7 +7376,8 @@ function syncAvatar(dt,t){
     var uw=Math.round(S.dive*0.85*50)/50;
     if(uw!==underwaterShown){underwaterShown=uw;$("underwater").style.opacity=uw;}
   }
-  if(S.mode!=="passenger"&&S.mode!=="busPassenger")
+  if(S.mode!=="passenger"&&S.mode!=="busPassenger"&&
+     !(typeof isAirMode==="function"&&isAirMode(S.mode))&&S.mode!=="airPassenger")
     avatar.headG.rotation.y=clamp(S.steer,-1,1)*0.35;
 }
 
@@ -7154,6 +7434,10 @@ function inShoal(x,z){
     var bd=Math.hypot(x-b.x,z-b.z);
     if(bd>b.sandR*0.98&&bd<b.sandR*1.22)return true;
   }
+  if(typeof airportEllipse==="function"){
+    var ae=airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz);
+    if(ae>0.92&&ae<1.45&&!(Math.abs(x-AIRPORT.pierX)<11&&z<AIRPORT.z))return true;
+  }
   return false;
 }
 function seaSolidPush(cx,cz,r,label,boatRad){
@@ -7197,6 +7481,7 @@ function seaBlock(dt){
       "Areia de "+isl.name+"! Para no píerzinho ou encosta devagar na beira.",
       boatRad);
   });
+  if(typeof airportSeaBlock==="function")airportSeaBlock(boatRad);
   seaSolids.forEach(function(s){
     seaSolidPush(s.x,s.z,s.r,
       s.label.indexOf("píer")>=0?
@@ -7220,6 +7505,7 @@ function waterDepthAt(x,z){
   if(Math.abs(x-ISLAND.x)<2.5&&z>ISLAND.z-50&&z<ISLAND.z-30)return 0;
   if(Math.abs(x-FAR_ISLAND.x)<2.5&&z>FAR_ISLAND.z-68&&z<FAR_ISLAND.z-44)return 0;
   if(Math.abs(x-EAST_BEACH.x)<2.5&&z>44&&z<72)return 0;
+  if(typeof airportGroundY==="function"&&airportGroundY(x,z)!=null)return 0;
   var depth=0,nearIsland=false;
   [ISLAND,FAR_ISLAND].concat(BACKDROP_ISLANDS).forEach(function(isl){
     var d=Math.hypot(x-isl.x,(z-isl.z)/0.86);
@@ -7245,6 +7531,9 @@ function avatarWaterY(x,z,t,dive){
   return -0.96+Math.sin(t*1.9+x*0.2)*0.05-(dive||0)*1.05;
 }
 function groundYAt(x,z){
+  if(typeof airportGroundY==="function"){
+    var agy=airportGroundY(x,z);if(agy!=null)return agy;
+  }
   if(Math.abs(x-PIER.x)<2.7&&z>PIER.z0-2&&z<PIER.z1+1)return 1.05;
   if(Math.abs(x-ISLAND.x)<2.5&&z>ISLAND.z-50&&z<ISLAND.z-30)return 1.0;
   if(Math.abs(x-FAR_ISLAND.x)<2.5&&z>FAR_ISLAND.z-68&&z<FAR_ISLAND.z-44)return 1.0;
@@ -7869,6 +8158,7 @@ function buildSeaWorld(){
   }
   buildEastCoast();
   buildFarIsland();
+  buildAirport(); /* ilha-aeroporto: pista, helipontos, aeronaves */
   buildVegetation(); /* árvores e coqueiros registrados, instanciados */
 }
 function buildEastCoast(){
@@ -7965,6 +8255,887 @@ function buildFarIsland(){
   buildBuoy("green",FAR_ISLAND.x-17,FAR_ISLAND.z-86);
   buildBuoy("red",FAR_ISLAND.x+17,FAR_ISLAND.z-86);
 }
+
+/* ===== aeroporto da baía + voo (helicóptero, avião e jatinho) =====
+   Ilha própria no mar a sudeste, alcançável de jet/lancha pelo píer
+   norte seguindo as boias; pista leste-oeste, helipontos, hangar,
+   terminal, torre, combustível e gente trabalhando. Dá p/ pegar o
+   helicóptero, o avião pequeno e o jatinho, pilotar vendo a cidade
+   de cima, pousar na pista/heliponto/prédio seguro ou na água
+   (flutua e sai nadando) e levar outro jogador de passageiro.
+   Controles simples de celular: direção gira/inclina, ACELERAR vai
+   p/ frente, FREIO/RÉ segura, SUBIR/DESCER na barra de voo e SAIR
+   só pousado. Combustível é fictício e nunca trava o jogo: acaba,
+   desce em segurança e abastece de graça no aeroporto. */
+var AIRPORT={x:238,z:352,rx:128,rz:58,plateauRx:112,plateauRz:46,
+  runwayY:1.25,runwayLen:196,runwayWid:17,pierX:238,pierZ0:280,pierZ1:308,
+  name:"Aeroporto da Baía"};
+var AIR_ROUTE=[[118,150],[152,196],[186,240],[214,268],[238,282]];
+var AIR_SPECS={
+  heli:{id:"heli",name:"helicóptero",len:7.6,wid:2.3,h:2.7,top:34,accel:7.5,
+    climb:7.2,descend:5.2,yaw:0.62,gearY:0.18,rotate:0,mass:1450},
+  plane:{id:"plane",name:"avião pequeno",len:8.6,wid:11.2,h:2.9,top:58,
+    accel:9.5,climb:8.5,descend:7,yaw:0.5,gearY:0.78,rotate:17,mass:1150},
+  jetplane:{id:"jetplane",name:"jatinho particular",len:13.2,wid:13,h:3.7,
+    top:96,accel:13.5,climb:13,descend:9,yaw:0.42,gearY:0.98,rotate:27,
+    mass:5200}
+};
+var aircraft=[],airObstacles=[],airportDetail=null,windsock=null;
+var airportBuilt=false,airLodT=0;
+function isAirMode(m){return m==="heli"||m==="plane"||m==="jetplane";}
+function airSpec(){return AIR_SPECS[S.mode]||AIR_SPECS.heli;}
+function airportEllipse(x,z,rx,rz){
+  var dx=(x-AIRPORT.x)/rx,dz=(z-AIRPORT.z)/rz;
+  return dx*dx+dz*dz;
+}
+function onAirport(x,z){return airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz)<1;}
+function onAirportPlateau(x,z){
+  return airportEllipse(x,z,AIRPORT.plateauRx,AIRPORT.plateauRz)<1;
+}
+function airportGroundY(x,z){
+  if(Math.abs(x-AIRPORT.pierX)<2.7&&z>AIRPORT.pierZ0-2&&z<AIRPORT.pierZ1+4)
+    return 1.05;
+  if(onAirportPlateau(x,z))return AIRPORT.runwayY;
+  var e=airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz);
+  if(e<0.82)return 0.72;
+  if(e<1)return 0.24;
+  return null;
+}
+function surfaceHeightAt(x,z){
+  var ag=airportGroundY(x,z);
+  if(ag!=null)return ag;
+  if(typeof waterDepthAt==="function"&&waterDepthAt(x,z)>0.8)return 0;
+  if(typeof groundYAt==="function")return Math.max(0,groundYAt(x,z));
+  return 0;
+}
+function surfaceIsWater(x,z){
+  if(airportGroundY(x,z)!=null)return false;
+  return typeof waterDepthAt==="function"&&waterDepthAt(x,z)>0.8;
+}
+function airportSeaBlock(boatRad){
+  /* ilha sólida p/ jet/lancha, com entrada livre pelo píer norte */
+  var x=S.pos.x,z=S.pos.z;
+  if(Math.abs(x-AIRPORT.pierX)<9&&z<AIRPORT.pierZ1+6)return;
+  var e=airportEllipse(x,z,AIRPORT.rx+boatRad,AIRPORT.rz+boatRad);
+  if(e>=1)return;
+  var dx=x-AIRPORT.x,dz=z-AIRPORT.z;
+  var d=Math.hypot(dx/(AIRPORT.rx+boatRad),dz/(AIRPORT.rz+boatRad))||0.001;
+  var nx=dx/(AIRPORT.rx+boatRad),nz=dz/(AIRPORT.rz+boatRad);
+  var nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
+  S.pos.x=AIRPORT.x+dx/d;S.pos.z=AIRPORT.z+dz/d;
+  var vn=S.vel.x*nx+S.vel.z*nz;
+  if(vn<0){
+    S.vel.x-=vn*nx*1.06;S.vel.z-=vn*nz*1.06;
+    S.vel.x*=0.86;S.vel.z*=0.86;
+    if(typeof seaToast==="function")
+      seaToast("Areia do Aeroporto da Baía! Encosta no píer norte, entre as boias.");
+  }
+}
+function ellipsePoints(cx,cz,rx,rz,n){
+  var pts=[];
+  for(var i=0;i<n;i++){
+    var a=i/n*Math.PI*2;
+    pts.push([cx+Math.cos(a)*rx,cz+Math.sin(a)*rz]);
+  }
+  return pts;
+}
+function airSign(text,bg,fg,w,x,y,z,parent,rotY){
+  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.6),0.24),
+    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=true;
+  (parent||scene).add(s);return s;
+}
+function buildHeliMesh(color){
+  var g=new THREE.Group();
+  var bodyMat=mat(color,0.42,0.18),dark=mat(0x1c242c,0.55,0.25);
+  var glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.12,
+    metalness:0.35,transparent:true,opacity:0.82});
+  var cabin=new THREE.Mesh(new THREE.SphereGeometry(1.28,22,16),bodyMat);
+  cabin.scale.set(0.92,0.88,1.55);cabin.position.set(0,1.42,0.45);
+  cabin.castShadow=true;g.add(cabin);
+  var canopy=new THREE.Mesh(new THREE.SphereGeometry(1.08,20,14),glass);
+  canopy.scale.set(0.86,0.78,1.05);canopy.position.set(0,1.62,1.15);g.add(canopy);
+  box(2.0,0.32,2.6,mat(0xf4f6f8,0.5,0.1),0,0.78,0.25,g);
+  box(2.04,0.2,0.7,mat(0xffb703,0.5),0,1.08,-0.72,g);
+  var tail=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.13,4.4,12),bodyMat);
+  tail.rotation.x=Math.PI/2-0.06;tail.position.set(0,1.72,-2.65);
+  tail.castShadow=true;g.add(tail);
+  box(0.14,1.25,0.85,bodyMat,0,2.05,-4.72,g);
+  box(1.7,0.12,0.62,bodyMat,0,1.82,-4.45,g);
+  var tailRotor=new THREE.Group();tailRotor.position.set(0.2,2.05,-4.72);g.add(tailRotor);
+  box(0.06,1.55,0.16,dark,0,0,0,tailRotor);
+  box(0.06,0.16,1.55,dark,0,0,0,tailRotor);
+  var mast=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,0.62,10),dark);
+  mast.position.set(0,2.72,0.25);g.add(mast);
+  var rotor=new THREE.Group();rotor.position.set(0,3.02,0.25);g.add(rotor);
+  for(var i=0;i<4;i++){
+    var blade=box(0.34,0.05,5.6,dark,0,0,2.8,rotor,false);
+    var holder=new THREE.Group();holder.rotation.y=i*Math.PI/2;
+    rotor.remove(blade);holder.add(blade);rotor.add(holder);
+  }
+  var disc=new THREE.Mesh(new THREE.CircleGeometry(5.65,36),
+    new THREE.MeshBasicMaterial({color:0x22303c,transparent:true,
+      opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+  disc.rotation.x=-Math.PI/2;disc.position.y=0.02;rotor.add(disc);
+  [-0.92,0.92].forEach(function(off){
+    var skid=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.5,8),dark);
+    skid.rotation.x=Math.PI/2;skid.position.set(off,0.12,0.35);g.add(skid);
+    box(0.1,0.62,0.1,dark,off,0.45,1.25,g);
+    box(0.1,0.62,0.1,dark,off,0.45,-0.65,g);
+  });
+  var light=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),
+    new THREE.MeshBasicMaterial({color:0xef476f}));
+  light.position.set(0,2.78,-4.72);g.add(light);
+  g.traverse(function(o){o.frustumCulled=false;});
+  return {group:g,rotor:rotor,tailRotor:tailRotor,disc:disc,prop:null,
+    gear:null,beacon:light};
+}
+function buildPlaneMesh(jet){
+  var g=new THREE.Group();
+  var bodyMat=mat(jet?0xf4f6f8:0x2a9d8f,0.38,0.2);
+  var accent=mat(jet?0x1d3557:0xffb703,0.45,0.15),dark=mat(0x1c242c,0.55,0.25);
+  var glass=new THREE.MeshStandardMaterial({color:0x8fc9e4,roughness:0.12,
+    metalness:0.35,transparent:true,opacity:0.88});
+  var len=jet?13.2:8.6,rad=jet?1.18:0.82;
+  var fus=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad*0.72,len*0.78,20),
+    bodyMat);
+  fus.rotation.x=Math.PI/2;fus.position.set(0,jet?1.72:1.32,-0.3);
+  fus.castShadow=true;g.add(fus);
+  var nose=new THREE.Mesh(new THREE.SphereGeometry(rad,20,14),bodyMat);
+  nose.scale.set(1,0.94,jet?1.9:1.35);
+  nose.position.set(0,jet?1.72:1.32,len*0.39-0.3);nose.castShadow=true;g.add(nose);
+  var tailCone=new THREE.Mesh(new THREE.CylinderGeometry(rad*0.72,0.22,len*0.3,16),
+    bodyMat);
+  tailCone.rotation.x=Math.PI/2+0.1;
+  tailCone.position.set(0,(jet?1.95:1.5),-len*0.52);g.add(tailCone);
+  var cockpit=new THREE.Mesh(new THREE.SphereGeometry(rad*0.86,18,12),glass);
+  cockpit.scale.set(0.92,0.72,1.5);
+  cockpit.position.set(0,(jet?2.28:1.82),len*0.27);g.add(cockpit);
+  box(rad*2.04,0.34,len*0.52,accent,0,jet?1.38:1.02,-0.35,g);
+  if(jet){
+    for(var wi=0;wi<7;wi++){
+      [-1,1].forEach(function(side){
+        var win=new THREE.Mesh(new THREE.CircleGeometry(0.21,14),glass);
+        win.position.set(side*(rad+0.015),2.02,2.5-wi*0.95);
+        win.rotation.y=side*Math.PI/2;g.add(win);
+      });
+    }
+  }
+  var wingSpan=jet?13:11.2;
+  var wing=box(wingSpan,0.16,jet?2.5:1.85,bodyMat,0,jet?1.25:1.02,jet?-0.5:0.15,g);
+  wing.rotation.z=0.015;
+  [-1,1].forEach(function(side){
+    var tip=box(0.16,0.85,1.15,accent,side*(wingSpan/2-0.1),
+      jet?1.62:1.32,jet?-0.85:-0.15,g);
+    tip.rotation.z=side*-0.18;
+  });
+  box(jet?4.6:3.6,0.14,1.15,bodyMat,0,jet?3.15:2.25,-len*0.58,g);
+  var fin=box(0.16,jet?2.5:1.75,jet?2.1:1.45,accent,0,jet?3.05:2.35,-len*0.58,g);
+  fin.rotation.x=-0.16;
+  var prop=null;
+  if(jet){
+    [-1,1].forEach(function(side){
+      var eng=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.46,2.5,16),accent);
+      eng.rotation.x=Math.PI/2;eng.position.set(side*1.55,2.15,-4.35);
+      eng.castShadow=true;g.add(eng);
+      var intake=new THREE.Mesh(new THREE.CircleGeometry(0.42,18),dark);
+      intake.position.set(side*1.55,2.15,-3.08);g.add(intake);
+    });
+  }else{
+    prop=new THREE.Group();prop.position.set(0,1.32,len*0.39+1.02);g.add(prop);
+    box(0.2,2.65,0.07,dark,0,0,0,prop,false);
+    box(2.65,0.2,0.07,dark,0,0,0,prop,false);
+    var spinner=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.72,14),accent);
+    spinner.rotation.x=Math.PI/2;spinner.position.z=0.28;prop.add(spinner);
+    var pdisc=new THREE.Mesh(new THREE.CircleGeometry(1.38,28),
+      new THREE.MeshBasicMaterial({color:0x22303c,transparent:true,
+        opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+    prop.add(pdisc);prop.userData.disc=pdisc;
+  }
+  var gear=new THREE.Group();g.add(gear);
+  function wheel(x,z,r){
+    var w=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.24,16),dark);
+    w.rotation.z=Math.PI/2;w.position.set(x,r,z);w.castShadow=true;gear.add(w);
+    box(0.1,(jet?1.05:0.72),0.1,dark,x,(jet?0.78:0.55),z,gear);
+    return w;
+  }
+  var wheels=[wheel(0,len*0.3,jet?0.34:0.27),
+    wheel(-(jet?1.35:0.95),-0.25,jet?0.44:0.34),
+    wheel(jet?1.35:0.95,-0.25,jet?0.44:0.34)];
+  var light=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),
+    new THREE.MeshBasicMaterial({color:0xef476f}));
+  light.position.set(0,jet?3.05:2.42,-0.4);g.add(light);
+  g.traverse(function(o){o.frustumCulled=false;});
+  return {group:g,rotor:null,tailRotor:null,disc:null,prop:prop,
+    gear:gear,wheels:wheels,beacon:light};
+}
+function registerAircraft(type,x,z,heading,color){
+  var built=type==="heli"?buildHeliMesh(color):
+    buildPlaneMesh(type==="jetplane");
+  var spec=AIR_SPECS[type];
+  var y=surfaceHeightAt(x,z)+spec.gearY;
+  built.group.position.set(x,y,z);
+  built.group.rotation.order="YXZ";
+  built.group.rotation.y=heading;
+  scene.add(built.group);
+  var marker=new THREE.Group();
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,0.1,8,26),
+    new THREE.MeshBasicMaterial({color:0xffb703,transparent:true,opacity:0.92}));
+  ring.rotation.x=Math.PI/2;marker.add(ring);
+  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.48,1.2,12),
+    new THREE.MeshBasicMaterial({color:type==="heli"?0x2ec4b6:
+      type==="jetplane"?0x1d3557:0xef476f}));
+  pin.rotation.x=Math.PI;pin.position.y=0.95;marker.add(pin);
+  marker.position.set(x,y+4.6,z);scene.add(marker);
+  var ac={id:type,type:type,name:spec.name,group:built.group,
+    rotor:built.rotor,tailRotor:built.tailRotor,disc:built.disc,
+    prop:built.prop,gear:built.gear,wheels:built.wheels||[],
+    beacon:built.beacon,marker:marker,x:x,y:y,z:z,heading:heading,
+    vx:0,vz:0,vy:0,airSpeed:0,roll:0,pitch:0,fuel:100,spool:0,damage:0};
+  aircraft.push(ac);
+  return ac;
+}
+function buildAirport(){
+  if(airportBuilt)return;airportBuilt=true;
+  var g=new THREE.Group();scene.add(g);
+  airportDetail=new THREE.Group();g.add(airportDetail);
+  var sand=new THREE.MeshStandardMaterial({map:sandTex,roughness:1});
+  var grass=new THREE.MeshStandardMaterial({map:groundTex,color:0x9fd08a,
+    roughness:1});
+  flatShape(ellipsePoints(AIRPORT.x,AIRPORT.z,AIRPORT.rx,AIRPORT.rz,44),sand,0.2);
+  flatShape(ellipsePoints(AIRPORT.x,AIRPORT.z,AIRPORT.rx*0.9,AIRPORT.rz*0.88,44),
+    grass,0.58);
+  flatShape(ellipsePoints(AIRPORT.x,AIRPORT.z,AIRPORT.plateauRx,
+    AIRPORT.plateauRz,44),
+    new THREE.MeshStandardMaterial({map:groundTex,color:0xb7d69a,roughness:1}),
+    1.14);
+  /* pista leste-oeste 09/27, taxiway e pátio */
+  var asphalt=new THREE.MeshStandardMaterial({map:asphaltTex,roughness:0.96});
+  asphalt.map=asphaltTex;
+  var runway=new THREE.Mesh(new THREE.PlaneGeometry(AIRPORT.runwayLen,
+    AIRPORT.runwayWid),asphalt);
+  runway.rotation.x=-Math.PI/2;
+  runway.position.set(AIRPORT.x,AIRPORT.runwayY,AIRPORT.z);
+  runway.receiveShadow=true;g.add(runway);
+  var apron=new THREE.Mesh(new THREE.PlaneGeometry(150,24),
+    new THREE.MeshStandardMaterial({color:0xb9c0c4,roughness:0.95}));
+  apron.rotation.x=-Math.PI/2;
+  apron.position.set(AIRPORT.x+8,AIRPORT.runwayY-0.015,AIRPORT.z+29);
+  apron.receiveShadow=true;g.add(apron);
+  var taxi=new THREE.Mesh(new THREE.PlaneGeometry(9,22),asphalt);
+  taxi.rotation.x=-Math.PI/2;
+  taxi.position.set(AIRPORT.x+52,AIRPORT.runwayY-0.01,AIRPORT.z+18);
+  taxi.receiveShadow=true;g.add(taxi);
+  var taxi2=taxi.clone();taxi2.position.x=AIRPORT.x-52;g.add(taxi2);
+  var white=mat(0xffffff,0.7),yellow=mat(0xffb703,0.7);
+  for(var dx=-88;dx<=88;dx+=11)
+    box(5.5,0.045,0.55,white,AIRPORT.x+dx,AIRPORT.runwayY+0.035,AIRPORT.z,g,false);
+  [-1,1].forEach(function(side){
+    box(AIRPORT.runwayLen-4,0.04,0.42,white,AIRPORT.x,
+      AIRPORT.runwayY+0.03,AIRPORT.z+side*(AIRPORT.runwayWid/2-0.8),g,false);
+    for(var ti=0;ti<6;ti++)
+      box(7,0.045,0.9,white,AIRPORT.x+side*(AIRPORT.runwayLen/2-7),
+        AIRPORT.runwayY+0.035,AIRPORT.z-6.2+ti*2.5,g,false);
+  });
+  box(120,0.04,0.4,yellow,AIRPORT.x+8,AIRPORT.runwayY+0.03,AIRPORT.z+18.5,g,false);
+  var num09=new THREE.Mesh(new THREE.PlaneGeometry(11,4.4),
+    new THREE.MeshBasicMaterial({map:signTex("09","#343a40","#ffffff"),
+      transparent:false}));
+  num09.rotation.x=-Math.PI/2;num09.rotation.z=Math.PI/2;
+  num09.position.set(AIRPORT.x-AIRPORT.runwayLen/2+17,AIRPORT.runwayY+0.05,AIRPORT.z);
+  g.add(num09);
+  var num27=num09.clone();
+  num27.material=new THREE.MeshBasicMaterial({map:signTex("27","#343a40","#ffffff")});
+  num27.rotation.z=-Math.PI/2;
+  num27.position.x=AIRPORT.x+AIRPORT.runwayLen/2-17;g.add(num27);
+  /* luzes de borda da pista, instanciadas */
+  var lightGeo=new THREE.SphereGeometry(0.24,8,6);
+  var edgeLights=new THREE.InstancedMesh(lightGeo,
+    new THREE.MeshBasicMaterial({color:0xffe9a8}),42);
+  var mtx=new THREE.Matrix4();var li=0;
+  for(var lx=-96;lx<=96;lx+=9.6){
+    [-1,1].forEach(function(side){
+      if(li>=42)return;
+      mtx.makeTranslation(AIRPORT.x+lx,AIRPORT.runwayY+0.32,
+        AIRPORT.z+side*(AIRPORT.runwayWid/2+0.7));
+      edgeLights.setMatrixAt(li++,mtx);
+    });
+  }
+  edgeLights.count=li;edgeLights.frustumCulled=false;g.add(edgeLights);
+  /* helipontos */
+  [[-58,-31],[-36,-31]].forEach(function(hp){
+    var pad=new THREE.Mesh(new THREE.CylinderGeometry(7.2,7.2,0.22,30),
+      new THREE.MeshStandardMaterial({color:0x4a5058,roughness:0.95}));
+    pad.position.set(AIRPORT.x+hp[0],AIRPORT.runwayY+0.02,AIRPORT.z+hp[1]);
+    pad.receiveShadow=true;g.add(pad);
+    var ring=new THREE.Mesh(new THREE.RingGeometry(5.7,6.25,36),
+      new THREE.MeshBasicMaterial({color:0xffb703,side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;
+    ring.position.set(AIRPORT.x+hp[0],AIRPORT.runwayY+0.16,AIRPORT.z+hp[1]);
+    g.add(ring);
+    var hSign=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),
+      new THREE.MeshBasicMaterial({map:signTex("H","#4a5058","#ffffff")}));
+    hSign.rotation.x=-Math.PI/2;
+    hSign.position.set(AIRPORT.x+hp[0],AIRPORT.runwayY+0.17,AIRPORT.z+hp[1]);
+    g.add(hSign);
+  });
+  /* terminal pequeno, hangar, torre e combustível */
+  var termX=AIRPORT.x-42,termZ=AIRPORT.z+43;
+  box(34,6.5,13,mat(0xf2ead8,0.85),termX,AIRPORT.runwayY+3.25,termZ,airportDetail);
+  box(36,0.7,15,mat(0x0e6f8e,0.7),termX,AIRPORT.runwayY+6.8,termZ,airportDetail);
+  box(30,3.6,0.35,new THREE.MeshStandardMaterial({color:0x8fc9e4,
+    roughness:0.15,metalness:0.3,transparent:true,opacity:0.85}),
+    termX,AIRPORT.runwayY+2.7,termZ-6.7,airportDetail);
+  airSign("AEROPORTO DA BAÍA","#0b3b4f","#ffd166",24,termX,
+    AIRPORT.runwayY+8.2,termZ-4,airportDetail,Math.PI);
+  addBoxCollider(termX,termZ,34,13);
+  airObstacles.push({x:termX,z:termZ,r:19,h:AIRPORT.runwayY+8,label:"o terminal"});
+  var hangX=AIRPORT.x+62,hangZ=AIRPORT.z+44;
+  box(38,8,16,mat(0xdfe6ea,0.8,0.15),hangX,AIRPORT.runwayY+4,hangZ,airportDetail);
+  var roof=new THREE.Mesh(new THREE.CylinderGeometry(9.2,9.2,38,18,1,false,0,Math.PI),
+    mat(0x457b9d,0.65,0.2));
+  roof.rotation.z=Math.PI/2;roof.rotation.y=Math.PI/2;
+  roof.position.set(hangX,AIRPORT.runwayY+8,hangZ);roof.castShadow=true;
+  airportDetail.add(roof);
+  box(30,6.4,0.35,mat(0x33566b,0.6,0.25),hangX,AIRPORT.runwayY+3.2,hangZ-8.2,
+    airportDetail);
+  for(var hd=-12;hd<=12;hd+=6)
+    box(0.28,6.4,0.42,mat(0xdfe6ea,0.7),hangX+hd,AIRPORT.runwayY+3.2,hangZ-8.25,
+      airportDetail);
+  airSign("HANGAR","#17303c","#ffffff",13,hangX,AIRPORT.runwayY+9.4,hangZ-6,
+    airportDetail,Math.PI);
+  addBoxCollider(hangX,hangZ,38,16);
+  airObstacles.push({x:hangX,z:hangZ,r:21,h:AIRPORT.runwayY+12,label:"o hangar"});
+  var towerX=AIRPORT.x+18,towerZ=AIRPORT.z-34;
+  var shaft=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.8,17,14),
+    mat(0xf2ead8,0.85));
+  shaft.position.set(towerX,AIRPORT.runwayY+8.5,towerZ);shaft.castShadow=true;
+  airportDetail.add(shaft);
+  var cab=new THREE.Mesh(new THREE.CylinderGeometry(4.1,3.4,3.4,14),
+    new THREE.MeshStandardMaterial({color:0x8fc9e4,roughness:0.15,
+      metalness:0.3,transparent:true,opacity:0.9}));
+  cab.position.set(towerX,AIRPORT.runwayY+18.6,towerZ);airportDetail.add(cab);
+  var cabRoof=new THREE.Mesh(new THREE.ConeGeometry(4.8,1.7,14),mat(0x0e6f8e,0.7));
+  cabRoof.position.set(towerX,AIRPORT.runwayY+21.1,towerZ);airportDetail.add(cabRoof);
+  airSign("TORRE","#0b3b4f","#ffffff",8,towerX,AIRPORT.runwayY+13.5,towerZ-2.6,
+    airportDetail,Math.PI);
+  circleColliders.push({x:towerX,z:towerZ,r:3.1});
+  airObstacles.push({x:towerX,z:towerZ,r:4.6,h:AIRPORT.runwayY+22,label:"a torre"});
+  var fuelX=AIRPORT.x+92,fuelZ=AIRPORT.z+38;
+  [-4.5,4.5].forEach(function(off){
+    var tank=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.1,7.5,18),
+      mat(0xf4f6f8,0.5,0.25));
+    tank.rotation.z=Math.PI/2;
+    tank.position.set(fuelX+off,AIRPORT.runwayY+3.4,fuelZ);
+    tank.castShadow=true;airportDetail.add(tank);
+    box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off-2.4,AIRPORT.runwayY+1.1,fuelZ,
+      airportDetail);
+    box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off+2.4,AIRPORT.runwayY+1.1,fuelZ,
+      airportDetail);
+  });
+  airSign("COMBUSTÍVEL","#b3541e","#ffffff",15,fuelX,AIRPORT.runwayY+7.6,fuelZ-3,
+    airportDetail,Math.PI);
+  addBoxCollider(fuelX,fuelZ,17,8);
+  airObstacles.push({x:fuelX,z:fuelZ,r:10,h:AIRPORT.runwayY+8,label:"os tanques"});
+  /* biruta */
+  var sockX=AIRPORT.x-88,sockZ=AIRPORT.z-24;
+  box(0.22,7.5,0.22,mat(0x555c63,0.6,0.4),sockX,AIRPORT.runwayY+3.75,sockZ,
+    airportDetail);
+  windsock=new THREE.Group();
+  windsock.position.set(sockX,AIRPORT.runwayY+7.4,sockZ);
+  var sock=new THREE.Mesh(new THREE.ConeGeometry(0.75,3.6,12),
+    mat(0xe76f51,0.8));
+  sock.rotation.z=Math.PI/2;sock.position.x=1.9;windsock.add(sock);
+  var sockBand=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.72,0.8,12),
+    mat(0xffffff,0.8));
+  sockBand.rotation.z=Math.PI/2;sockBand.position.x=0.75;windsock.add(sockBand);
+  airportDetail.add(windsock);
+  /* píer norte + caminho de boias vindo da área de jet/Ondina */
+  pierDeck(AIRPORT.pierX,AIRPORT.pierZ0,AIRPORT.pierZ1,"AEROPORTO · PÍER");
+  airSign("AEROPORTO DA BAÍA →","#ffb703","#17303c",17,AIRPORT.pierX,
+    4.4,AIRPORT.pierZ1+3,airportDetail,0);
+  box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX-6.5,2.4,AIRPORT.pierZ1+3,
+    airportDetail);
+  box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX+6.5,2.4,AIRPORT.pierZ1+3,
+    airportDetail);
+  for(var ri=0;ri<AIR_ROUTE.length-1;ri++){
+    var A=AIR_ROUTE[ri],B=AIR_ROUTE[ri+1];
+    var mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;
+    var dl=Math.hypot(B[0]-A[0],B[1]-A[1]);
+    channelPair(mx,mz,(B[0]-A[0])/dl,(B[1]-A[1])/dl);
+  }
+  /* mata e coqueiros nas bordas, longe da pista */
+  var rnd=seededRnd(123);
+  for(var ti=0;ti<26;ti++){
+    var ta=rnd()*6.28;
+    var tx=AIRPORT.x+Math.cos(ta)*(AIRPORT.rx*0.86+rnd()*10);
+    var tz=AIRPORT.z+Math.sin(ta)*(AIRPORT.rz*0.84+rnd()*7);
+    if(Math.abs(tz-AIRPORT.z)<17)continue;
+    if(Math.abs(tx-AIRPORT.pierX)<8&&tz<AIRPORT.z)continue;
+    addTreeSpot(tx,tz,0.95+rnd()*0.5,0.55);
+  }
+  for(var pi=0;pi<14;pi++){
+    var pa=pi/14*6.28+0.22;
+    var px=AIRPORT.x+Math.cos(pa)*(AIRPORT.rx*0.94);
+    var pz=AIRPORT.z+Math.sin(pa)*(AIRPORT.rz*0.94);
+    if(Math.abs(px-AIRPORT.pierX)<9&&pz<AIRPORT.z)continue;
+    addPalmSpot(px,pz,5.6+rnd()*1.8);
+  }
+  /* aeronaves esperando: helicóptero, avião pequeno e jatinho */
+  registerAircraft("heli",AIRPORT.x-58,AIRPORT.z-31,Math.PI/2,0x2ec4b6);
+  registerAircraft("plane",AIRPORT.x+30,AIRPORT.z+29,Math.PI/2,0x2a9d8f);
+  registerAircraft("jetplane",AIRPORT.x+66,AIRPORT.z+29,Math.PI/2,0xf4f6f8);
+  /* gente do aeroporto: piloto, mecânico, atendente e passageiros */
+  if(typeof addNPC==="function"){
+    var looks=[
+      {skin:0x7d4e2d,top:0x1d3557,bottom:0x334155,bottomType:"pants",hair:0x14100d,scale:1.0},
+      {skin:0xb87a4a,top:0xe76f51,bottom:0x334155,bottomType:"pants",hair:0x2e1d12,scale:0.98},
+      {skin:0x5c3a21,top:0x0e6f8e,bottom:0xf2f0e6,bottomType:"pants",hair:0x14100d,scale:0.95,female:true},
+      {skin:0xa9713f,top:0xffb703,bottom:0x2a9d8f,bottomType:"shorts",hair:0x3d2716,scale:0.96},
+      {skin:0x8d5524,top:0xef476f,bottom:0x1d3557,bottomType:"pants",hair:0x14100d,scale:0.94,female:true}
+    ];
+    addNPC({name:"Capitão Rui, piloto do helicóptero",role:"piloto",
+      x:AIRPORT.x-50,z:AIRPORT.z-24,heading:-2.2,state:"idle",onGround:true,
+      look:looks[0],lines:["O helicóptero tá pronto. Sobe devagar, olha a Barra de cima e pousa no H.",
+        "De cima a baía é outra coisa: Farol, Porto, Ondina e Rio Vermelho numa olhada só."]});
+    addNPC({name:"Mecânico Tonho",role:"mecânico",
+      x:AIRPORT.x+52,z:AIRPORT.z+34,heading:2.8,state:"idle",onGround:true,
+      look:looks[1],lines:["Avião e jatinho revisados, tanque cheio. Pista 09 pra leste, 27 pra oeste.",
+        "Se o combustível baixar, pousa aqui que eu completo de graça."]});
+    addNPC({name:"Lara, do terminal",role:"terminal",
+      x:termX+6,z:termZ-10,heading:Math.PI,state:"idle",onGround:true,
+      look:looks[2],lines:["Bem-vindo ao Aeroporto da Baía! Chegou de lancha pelo píer norte, né?",
+        "Tem helicóptero, avião pequeno e jatinho esperando no pátio."]});
+    addNPC({name:"Passageiro Caio",role:"passageiro",
+      x:termX-8,z:termZ-11,heading:Math.PI+0.4,state:"idle",onGround:true,
+      look:looks[3],lines:["Tô esperando um voo panorâmico sobre a Barra. Dizem que é lindo demais.",
+        "Vim de jet ski seguindo as boias. O caminho é bem sinalizado."]});
+    addNPC({name:"Passageira Marina",role:"passageiro",
+      x:termX-13,z:termZ-10,heading:Math.PI-0.3,state:"idle",onGround:true,
+      look:looks[4],lines:["Quero ver o Farol e o Porto lá de cima, bem de pertinho.",
+        "O jatinho é rápido, mas o helicóptero paira e deixa olhar com calma."]});
+  }
+}
+function nearestAircraft(maxDist){
+  var best=null,bestD=maxDist||7;
+  aircraft.forEach(function(ac){
+    if(S.aircraft===ac)return;
+    var d=Math.hypot(S.pos.x-ac.x,S.pos.z-ac.z);
+    if(d<bestD){bestD=d;best=ac;}
+  });
+  return best?{aircraft:best,dist:bestD}:null;
+}
+function enterAircraft(ac){
+  if(!ac)return;
+  if(typeof closeDialog==="function")closeDialog();
+  S.mode=ac.type;S.aircraft=ac;S.ride=null;S.seated=null;
+  S.pos.set(ac.x,ac.y,ac.z);S.heading=ac.heading;
+  S.alt=ac.y;S.vy=0;S.airSpeed=0;S.spool=0;S.airPitch=0;S.airRoll=0;
+  S.vel.set(0,0,0);S.gear=0;S.rpm=0.18;S.rollAngle=0;S.pitchAngle=0;
+  if(ac.fuel<35){ac.fuel=100;
+    if(typeof toast==="function")toast("Tanque completado no aeroporto, de graça.");}
+  if(typeof clearAllInput==="function")clearAllInput();
+  if(typeof updateModeUI==="function")updateModeUI();
+  if(typeof snapChaseCamera==="function")snapChaseCamera();
+  syncAircraft(0,performance.now()/1000);
+  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
+  if(typeof toast==="function")toast(
+    ac.type==="heli"
+      ?"Você entrou no helicóptero! Segura SUBIR p/ decolar, ACELERAR p/ ir p/ frente, ◀ ▶ gira, DESCER pousa no H. Desliza o dedo p/ olhar a cidade."
+      :ac.type==="plane"
+      ?"Você entrou no avião pequeno! Acelera pela pista até passar de 60 km/h e segura SUBIR p/ decolar. FREIO segura no pouso."
+      :"Você entrou no jatinho particular! Acelera forte pela pista, depois de 95 km/h segura SUBIR. Ele é rápido: pousa com calma, FREIO até parar.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
+}
+function aircraftLanded(){
+  if(!isAirMode(S.mode)||!S.aircraft)return false;
+  var spec=airSpec(),surf=surfaceHeightAt(S.pos.x,S.pos.z);
+  return S.alt<=surf+spec.gearY+0.3&&Math.abs(S.airSpeed)<(S.mode==="heli"?3.5:6.5)&&
+    Math.abs(S.vy)<1.2;
+}
+function exitAircraft(){
+  if(!isAirMode(S.mode)||!S.aircraft)return;
+  if(!aircraftLanded()){
+    if(typeof toast==="function")toast(surfaceIsWater(S.pos.x,S.pos.z)
+      ?"Espera o "+S.aircraft.name+" parar flutuando p/ descer e sair nadando."
+      :"Pousa e para primeiro p/ descer com segurança. SUBIR/DESCER na barra de voo.");
+    return;
+  }
+  var ac=S.aircraft;
+  ac.x=S.pos.x;ac.y=S.alt;ac.z=S.pos.z;ac.heading=S.heading;
+  ac.airSpeed=0;ac.vy=0;ac.spool=0;
+  var inWater=surfaceIsWater(S.pos.x,S.pos.z);
+  S.aircraft=null;S.mode="foot";S.gear=0;S.rpm=0.12;S.airSpeed=0;S.vy=0;
+  if(typeof placeBeside==="function")
+    placeBeside(ac.x,ac.z,ac.heading,ac.type==="heli"?3.4:4.4);
+  else{S.pos.x=ac.x+3;S.pos.z=ac.z;}
+  S.alt=surfaceHeightAt(S.pos.x,S.pos.z);
+  if(typeof clearAllInput==="function")clearAllInput();
+  if(typeof updateModeUI==="function")updateModeUI();
+  if(typeof snapChaseCamera==="function")snapChaseCamera();
+  syncAircraft(0,performance.now()/1000);
+  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
+  if(typeof toast==="function")toast(inWater
+    ?"Você desceu do "+ac.name+" na água. Nada até a areia ou o píer — ele fica flutuando aí."
+    :"Você desceu do "+ac.name+". Ele fica aí esperando, tanque com "+Math.round(ac.fuel)+"%.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
+}
+function enterAirPassenger(r){
+  if(!r||!isAirMode(r.mode))return;
+  var hostSpeed=Math.hypot(r.vx||0,r.vz||0);
+  var hostAlt=(r.y||0)-surfaceHeightAt(r.x,r.z);
+  if(hostAlt>4||hostSpeed>6){
+    if(typeof toast==="function")
+      toast("Espera o "+AIR_SPECS[r.mode].name+" de "+r.name+" pousar e parar p/ entrar de passageiro.");
+    return;
+  }
+  if(typeof closeDialog==="function")closeDialog();
+  S.mode="airPassenger";S.ride=null;S.seated=null;S.aircraft=null;
+  S.passengerHost=r.id;S.passengerName=r.name;S.passengerVehicle=r.mode;
+  S.pos.set(r.x,r.y||0,r.z);S.heading=r.heading;S.alt=r.y||0;
+  S.airSpeed=hostSpeed;S.vy=0;
+  if(typeof clearAllInput==="function")clearAllInput();
+  if(typeof updateModeUI==="function")updateModeUI();
+  if(typeof snapChaseCamera==="function")snapChaseCamera();
+  if(typeof toast==="function")
+    toast("Você entrou de passageiro no "+AIR_SPECS[r.mode].name+" de "+r.name+
+      ". Desliza o dedo p/ olhar a cidade de cima; SAIR só depois do pouso.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
+}
+function exitAirPassenger(forced){
+  if(S.mode!=="airPassenger")return;
+  var host=(typeof MP!=="undefined"&&MP.remotes)?MP.remotes[S.passengerHost]:null;
+  var hostAlt=S.alt-surfaceHeightAt(S.pos.x,S.pos.z);
+  if(!forced&&host&&(hostAlt>4||Math.abs(S.airSpeed)>6.5)){
+    if(typeof toast==="function")
+      toast("Espera pousar e parar p/ descer do "+AIR_SPECS[S.passengerVehicle].name+".");
+    return;
+  }
+  var wasType=S.passengerVehicle;
+  S.mode="foot";S.passengerHost=null;S.passengerName="";S.passengerVehicle=null;
+  S.gear=0;S.rpm=0.12;S.airSpeed=0;S.vy=0;
+  if(typeof placeBeside==="function")placeBeside(S.pos.x,S.pos.z,S.heading,4.2);
+  S.alt=surfaceHeightAt(S.pos.x,S.pos.z);
+  if(typeof clearAllInput==="function")clearAllInput();
+  if(typeof updateModeUI==="function")updateModeUI();
+  if(typeof snapChaseCamera==="function")snapChaseCamera();
+  if(typeof toast==="function")
+    toast(forced?"Você desceu em segurança.":"Você desceu do "+AIR_SPECS[wasType].name+". Bom voo!");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
+}
+function syncAirPassenger(){
+  if(S.mode!=="airPassenger")return;
+  var r=(typeof MP!=="undefined"&&MP.remotes)?MP.remotes[S.passengerHost]:null;
+  if(!r)return;
+  S.pos.set(r.x,r.y||0,r.z);S.heading=r.heading;S.alt=r.y||0;
+  S.vel.set(r.vx||0,0,r.vz||0);
+  S.airSpeed=Math.hypot(r.vx||0,r.vz||0);
+  S.speedKmh=S.airSpeed*3.6;S.gear=S.airSpeed>1?1:0;
+  S.rpm=clamp(0.35+S.airSpeed/70,0.35,0.9);
+  S.airRoll=r.troll||0;S.airPitch=r.tpitch||0;
+}
+function flightHeadingDeg(){
+  var deg=Math.atan2(Math.sin(S.heading),Math.cos(S.heading))*180/Math.PI;
+  /* rumo da bússola do jogo: leste (pista 09) = 090, norte = 000 */
+  var compass=(90-deg+360)%360;
+  return Math.round(compass);
+}
+function stepFlight(dt){
+  var ac=S.aircraft;if(!ac)return 0;
+  var spec=airSpec();
+  var surf=surfaceHeightAt(S.pos.x,S.pos.z);
+  var groundY=surf+spec.gearY;
+  var agl=Math.max(0,S.alt-groundY);
+  var airborne=agl>0.35;
+  S.spool=clamp((S.spool||0)+dt*(input.gas||input.up||airborne?0.55:-0.3),0,1);
+  var power=ac.fuel>0?1:0.28;
+  if(airborne||input.gas||input.up)
+    ac.fuel=Math.max(0,ac.fuel-dt*(S.mode==="jetplane"?0.11:S.mode==="plane"?0.07:0.085));
+  if(ac.fuel<=0&&!S.fuelWarned){
+    S.fuelWarned=true;
+    if(typeof toast==="function")
+      toast("Combustível acabou! Desce em segurança — no aeroporto o Tonho completa de graça.");
+  }
+  if(ac.fuel>5)S.fuelWarned=false;
+  /* direção: steer +1 = direita; no ar inclina e gira p/ direita */
+  var steerTarget=(input.right?1:0)-(input.left?1:0);
+  S.steer=lerp(S.steer||0,steerTarget,Math.min(1,dt*7));
+  S.throttle=input.gas?1:0;
+  var steer=S.steer||0;
+  if(S.mode==="heli"){
+    var yawRate=steer*spec.yaw*(airborne?1:0.35);
+    S.heading-=yawRate*dt;
+    var targetSpeed=0;
+    if(input.gas)targetSpeed=spec.top;
+    else if(input.reverse||input.brake)targetSpeed=-9;
+    if(input.hand)targetSpeed=0;
+    var accelRate=input.hand?13:(targetSpeed>S.airSpeed?spec.accel:9);
+    S.airSpeed+=clamp(targetSpeed-S.airSpeed,-accelRate*dt,accelRate*dt)*power;
+    if(!airborne&&!input.up)S.airSpeed*=Math.exp(-dt*2.2);
+    var vyTarget=0;
+    if(input.up)vyTarget=spec.climb*power;
+    else if(input.down)vyTarget=-spec.descend;
+    else if(airborne)vyTarget=clamp((2.2-agl)*0.4,-1.2,0); /* paira sozinho */
+    S.vy=lerp(S.vy,vyTarget,Math.min(1,dt*2.4));
+    S.airPitch=lerp(S.airPitch||0,clamp(S.airSpeed/spec.top,0,1)*0.3+
+      (input.gas?0.08:input.brake||input.reverse?-0.1:0),Math.min(1,dt*3));
+    S.airRoll=lerp(S.airRoll||0,steer*0.34,Math.min(1,dt*3.2));
+  }else{
+    /* avião/jatinho: táxi no chão, sustenta com velocidade no ar */
+    var thrust=0;
+    if(input.gas)thrust=spec.accel*power*(1-clamp(S.airSpeed/spec.top,0,1)*0.72);
+    if(input.brake||input.reverse)
+      thrust-=airborne?4.5:13;
+    if(input.hand)thrust-=airborne?6:16;
+    thrust-=S.airSpeed*0.016*Math.abs(S.airSpeed)*0.12;
+    if(!airborne)thrust-=S.airSpeed*0.32; /* atrito das rodas */
+    S.airSpeed=clamp(S.airSpeed+thrust*dt,0,spec.top+6);
+    var turnAuthority=airborne?clamp(S.airSpeed/spec.rotate,0.25,1):
+      clamp(S.airSpeed/7,0,1)*0.55;
+    S.heading-=steer*spec.yaw*turnAuthority*dt;
+    var lift=clamp((S.airSpeed-spec.rotate*0.82)/(spec.rotate*0.55),0,1);
+    var vyTarget=0;
+    if(airborne||(S.airSpeed>=spec.rotate&&input.up)){
+      if(input.up)vyTarget=spec.climb*lift*power;
+      else if(input.down)vyTarget=-spec.descend;
+      else vyTarget=(lift-0.72)*5.2; /* cruzeiro quase nivelado */
+      if(S.airSpeed<spec.rotate*0.78)vyTarget=Math.min(vyTarget,-4.2); /* estol suave */
+    }
+    S.vy=lerp(S.vy,vyTarget,Math.min(1,dt*(airborne?1.9:3.2)));
+    S.airPitch=lerp(S.airPitch||0,clamp(S.vy/16,-0.32,0.34)+
+      (input.up&&airborne?0.1:0),Math.min(1,dt*2.6));
+    S.airRoll=lerp(S.airRoll||0,steer*(airborne?0.52:0.05),Math.min(1,dt*3));
+    if(!airborne&&S.airSpeed>=spec.rotate&&input.up&&!S.tookOffToast){
+      S.tookOffToast=true;
+      if(typeof toast==="function")
+        toast("Decolou! Sobe e olha a Barra, Ondina e o Rio Vermelho de cima.");
+    }
+    if(!airborne&&S.airSpeed<3)S.tookOffToast=false;
+  }
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  var r={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
+  var lateral=S.mode==="heli"?steer*clamp(S.airSpeed/18,0,1)*2.4:0;
+  S.vel.x=f.x*S.airSpeed+r.x*lateral;
+  S.vel.z=f.z*S.airSpeed+r.z*lateral;
+  S.pos.x+=S.vel.x*dt;
+  S.pos.z+=S.vel.z*dt;
+  S.alt+=S.vy*dt;
+  /* teto e limites suaves do mundo */
+  if(S.alt>185){S.alt=185;S.vy=Math.min(S.vy,0);}
+  S.pos.x=clamp(S.pos.x,-760,820);
+  S.pos.z=clamp(S.pos.z,-420,700);
+  /* colisão com prédios/torre/hangar: encosta, perde velocidade, não atravessa */
+  surf=surfaceHeightAt(S.pos.x,S.pos.z);
+  groundY=surf+spec.gearY;
+  var obstacles=airObstacles.slice();
+  if(S.alt<34&&S.pos.z<-12&&S.pos.x>-280&&S.pos.x<600){
+    /* prédios da orla: caixa alta aproximada */
+    for(var ci=0;ci<colliders.length;ci++){
+      var b=colliders[ci];
+      if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&
+         S.pos.x>b.minX-3&&S.pos.x<b.maxX+3&&
+         S.pos.z>b.minZ-3&&S.pos.z<b.maxZ+3){
+        obstacles.push({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,
+          r:Math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2+2.5,h:30,label:"o prédio"});
+        break;
+      }
+    }
+  }
+  obstacles.forEach(function(o){
+    if(S.alt>=o.h)return;
+    var dx=S.pos.x-o.x,dz=S.pos.z-o.z,d=Math.hypot(dx,dz);
+    if(d>=o.r||d<0.01)return;
+    var nx=dx/d,nz=dz/d;
+    S.pos.x=o.x+nx*o.r;S.pos.z=o.z+nz*o.r;
+    var impact=Math.abs(S.airSpeed);
+    S.airSpeed*=0.42;S.vy=Math.max(S.vy,1.2);
+    S.shake=Math.min(0.65,0.25+impact*0.012);
+    ac.damage=Math.min(100,(ac.damage||0)+impact*0.5);
+    if(typeof thud==="function")thud(Math.min(9,impact*0.35));
+    if(typeof toast==="function"&&(!S.airHitAt||performance.now()-S.airHitAt>3500)){
+      S.airHitAt=performance.now();
+      toast("Encostou em "+o.label+"! Sobe e contorna — aeronave não atravessa prédio.");
+    }
+  });
+  /* pouso: pista, heliponto, grama, prédio seguro ou água flutuando */
+  if(S.alt<=groundY){
+    var hard=S.vy<-(S.mode==="heli"?6.5:8.5);
+    S.alt=groundY;
+    if(hard){
+      S.shake=0.6;ac.damage=Math.min(100,(ac.damage||0)+18);
+      if(typeof thud==="function")thud(8);
+      if(typeof toast==="function")
+        toast(surfaceIsWater(S.pos.x,S.pos.z)
+          ?"Pouso forçado na água! Ele flutua — para e desce nadando."
+          :"Pouso duro! Da próxima desce mais devagarinho, segurando DESCER aos poucos.");
+      S.vy=1.1; /* quica de leve, sem explodir nem travar */
+      S.airSpeed*=0.55;
+    }else{
+      if(airborne&&typeof toast==="function"&&Math.abs(S.vy)>0.8)
+        toast(surfaceIsWater(S.pos.x,S.pos.z)
+          ?"Pousou na água e tá flutuando. Para e toca SAIR p/ nadar."
+          :onAirport(S.pos.x,S.pos.z)
+          ?"Pousou no Aeroporto da Baía. FREIO até parar e SAIR p/ descer."
+          :"Pousou! FREIO até parar e SAIR p/ descer.");
+      S.vy=0;
+      if(S.mode!=="heli"&&!input.gas)
+        S.airSpeed*=Math.exp(-dt*(input.brake||input.hand?2.6:0.55));
+      if(S.mode==="heli"&&!input.up)
+        S.airSpeed*=Math.exp(-dt*1.7);
+      if(onAirport(S.pos.x,S.pos.z)&&Math.abs(S.airSpeed)<2&&ac.fuel<99){
+        ac.fuel=Math.min(100,ac.fuel+dt*22);
+        if(ac.fuel>=99&&!S.refueledToast){
+          S.refueledToast=true;
+          if(typeof toast==="function")toast("Tanque cheio de novo, cortesia do aeroporto.");
+        }
+      }
+      if(ac.fuel<90)S.refueledToast=false;
+    }
+  }
+  S.pos.y=S.alt;
+  S.speedKmh=Math.abs(S.airSpeed)*3.6;
+  S.gear=S.airSpeed>0.6?1:0;
+  S.rpm=clamp(0.22+(S.spool||0)*0.55+clamp(Math.abs(S.airSpeed)/spec.top,0,1)*0.28,0.15,1);
+  S.throttle=input.gas||input.up?1:0;
+  S.drift=0;
+  ac.x=S.pos.x;ac.y=S.alt;ac.z=S.pos.z;ac.heading=S.heading;
+  ac.vx=S.vel.x;ac.vz=S.vel.z;ac.vy=S.vy;ac.airSpeed=S.airSpeed;
+  ac.roll=S.airRoll||0;ac.pitch=S.airPitch||0;ac.spool=S.spool||0;
+  return S.airSpeed;
+}
+function syncAircraft(dt,t){
+  if(!aircraft.length)return;
+  airLodT-=dt;
+  if(airLodT<0){
+    airLodT=0.4;
+    var dAir=Math.hypot(S.pos.x-AIRPORT.x,S.pos.z-AIRPORT.z);
+    var detailDist=cfg.quality==="ultra"?820:cfg.quality==="high"?560:
+      cfg.quality==="med"?400:280;
+    if(airportDetail)airportDetail.visible=dAir<detailDist||(S.alt||0)>35;
+    /* de cima a cidade inteira aparece: neblina abre só voando alto */
+    var wantFar=isAirMode(S.mode)&&(S.alt||0)>32;
+    if(wantFar&&!S.airFar){
+      S.airFar=true;
+      camera.far=Math.max(camera.far,980);camera.updateProjectionMatrix();
+      scene.fog.near=280;scene.fog.far=1050;
+    }else if(!wantFar&&S.airFar&&!isAirMode(S.mode)){
+      S.airFar=false;
+      if(typeof applyQuality==="function")applyQuality();
+    }
+  }
+  if(windsock){
+    windsock.rotation.y=0.7+Math.sin(t*0.6)*0.35;
+    windsock.rotation.z=Math.sin(t*2.3)*0.06;
+  }
+  aircraft.forEach(function(ac){
+    if(!ac.group)return;
+    var mine=S.aircraft===ac;
+    var remoteFlying=false;
+    if(typeof MP!=="undefined"&&MP.remotes&&!mine){
+      Object.keys(MP.remotes).forEach(function(id){
+        if(MP.remotes[id].mode===ac.type)remoteFlying=true;
+      });
+    }
+    ac.group.visible=!remoteFlying;
+    if(ac.marker){
+      var md=Math.hypot(S.pos.x-ac.x,S.pos.z-ac.z);
+      ac.marker.visible=!mine&&!remoteFlying&&md<420;
+      if(ac.marker.visible){
+        ac.marker.position.set(ac.x,ac.y+4.6+Math.sin(t*2.2+ac.x)*0.3,ac.z);
+        ac.marker.rotation.y=t*1.4;
+      }
+    }
+    ac.group.rotation.order="YXZ";
+    ac.group.position.set(ac.x,ac.y,ac.z);
+    ac.group.rotation.y=ac.heading;
+    ac.group.rotation.z=ac.roll||0;
+    ac.group.rotation.x=-(ac.pitch||0);
+    var spool=mine?(S.spool||0):(ac.spool||0);
+    if(ac.rotor){
+      ac.rotor.rotation.y+=dt*(2+spool*38);
+      if(ac.tailRotor)ac.tailRotor.rotation.x+=dt*(3+spool*52);
+      if(ac.disc)ac.disc.material.opacity=spool*0.16;
+    }
+    if(ac.prop){
+      ac.prop.rotation.z+=dt*(2+spool*46);
+      if(ac.prop.userData.disc)
+        ac.prop.userData.disc.material.opacity=spool*0.14;
+    }
+    if(ac.gear){
+      var surf=surfaceHeightAt(ac.x,ac.z);
+      var agl=ac.y-surf-(AIR_SPECS[ac.type].gearY);
+      ac.gear.visible=agl<28||!mine;
+    }
+    if(ac.beacon)
+      ac.beacon.material.color.setHex(Math.sin(t*6+ac.x)>0?0xef476f:0x5c1020);
+  });
+}
+function busBarState(){
+  if(S.mode!=="busPassenger")return null;
+  var stopped=typeof busStoppedAtStop==="function"&&busStoppedAtStop();
+  var stop=typeof busNextStop==="function"?busNextStop():null;
+  return {stopped:stopped,
+    stopLabel:S.busStopRequested?"PARADA PEDIDA":"PEDIR PARADA",
+    stopSub:stop?stop.name:"próximo ponto",
+    exitLabel:"DESCER",
+    exitSub:stopped?("em "+(stop?stop.name:"ponto")):"no próximo ponto",
+    exitReady:stopped};
+}
+function updateRideBars(){
+  var busBar=$("busBar"),flightBar=$("flightBar"),rideHud=$("rideHud");
+  if(!busBar||!flightBar)return;
+  var inBus=S.mode==="busPassenger";
+  var inAir=isAirMode(S.mode)||S.mode==="airPassenger";
+  busBar.classList.toggle("hidden",!inBus||!S.playing);
+  flightBar.classList.toggle("hidden",!inAir||!S.playing);
+  if(inBus){
+    var st=busBarState();
+    if(st){
+      $("btnBusStop").innerHTML=escHtml(st.stopLabel)+"<small>"+
+        escHtml(st.stopSub)+"</small>";
+      $("btnBusStop").classList.toggle("ready",!S.busStopRequested);
+      var exitBtn=$("btnBusExit");
+      exitBtn.innerHTML="DESCER<small>"+escHtml(st.exitSub)+"</small>";
+      exitBtn.classList.toggle("ready",st.exitReady);
+      exitBtn.classList.toggle("dim",!st.exitReady);
+      exitBtn.setAttribute("aria-label","Descer do ônibus "+st.exitSub);
+    }
+  }
+  if(inAir){
+    var canExit=S.mode==="airPassenger"
+      ?((S.alt-surfaceHeightAt(S.pos.x,S.pos.z))<=4&&Math.abs(S.airSpeed)<=6.5)
+      :aircraftLanded();
+    var flyExit=$("btnFlyExit");
+    flyExit.innerHTML="SAIR<small>"+(canExit?"descer agora":"pousa primeiro")+"</small>";
+    flyExit.classList.toggle("ready",canExit);
+    flyExit.classList.toggle("dim",!canExit);
+    $("btnFlyUp").classList.toggle("hidden",S.mode==="airPassenger");
+    $("btnFlyDown").classList.toggle("hidden",S.mode==="airPassenger");
+  }
+  if(rideHud){
+    if(inBus&&S.playing){
+      var bst=typeof busNextStop==="function"?busNextStop():null;
+      rideHud.textContent="Ônibus da orla · próximo: "+(bst?bst.name:"ponto")+
+        (S.busStopRequested?" · parada pedida":" · toca PEDIR PARADA p/ descer");
+      rideHud.classList.remove("hidden");
+    }else if(inAir&&S.playing){
+      var spec=AIR_SPECS[S.mode==="airPassenger"?S.passengerVehicle:S.mode];
+      var surf=surfaceHeightAt(S.pos.x,S.pos.z);
+      var altM=Math.max(0,Math.round(S.alt-surf-(spec?spec.gearY:0)));
+      var fuel=S.aircraft?Math.round(S.aircraft.fuel):null;
+      rideHud.textContent=(spec?spec.name:"voo")+" · altitude "+altM+" m · "+
+        Math.round(S.speedKmh)+" km/h · rumo "+
+        String(flightHeadingDeg()).padStart(3,"0")+"°"+
+        (fuel!=null?" · combustível "+fuel+"%":" · passageiro");
+      rideHud.classList.remove("hidden");
+    }else rideHud.classList.add("hidden");
+  }
+}
+/* ===== fim aeroporto ===== */
 
 /* ---- animais: cachorro, gato, cabra, galinha, tartaruga, golfinho, baleia ---- */
 var animals=[],dolphins=[],whales=[],fishMesh=null,fishData=[];
@@ -9334,8 +10505,8 @@ function updateLivingBus(dt,t){
     b.x+=(b.tx-b.x)*k;b.z+=(b.tz-b.z)*k;
     b.heading+=angleDiff(b.th,b.heading)*Math.min(1,dt*7);
     ensureVehiclePhys(b);
-    b.rollAngle+=wrapPi((b.troll||0)-b.rollAngle)*Math.min(1,dt*6);
-    b.pitchAngle+=wrapPi((b.tpitch||0)-b.pitchAngle)*Math.min(1,dt*6);
+    b.rollAngle+=wrapPi(clamp(b.troll||0,-0.6,0.6)-b.rollAngle)*Math.min(1,dt*6);
+    b.pitchAngle+=wrapPi(clamp(b.tpitch||0,-0.6,0.6)-b.pitchAngle)*Math.min(1,dt*6);
     b.g.rotation.order="YXZ";
     b.g.position.set(b.x,vehicleLift({id:"bus",len:10.8,wid:2.55,h:3.1},b.rollAngle,b.pitchAngle),b.z);
     b.g.rotation.y=b.heading;b.g.rotation.z=b.rollAngle;b.g.rotation.x=b.pitchAngle;
@@ -9940,7 +11111,11 @@ var ENG_PROFILES={
   scooter:{type:"sine",type2:"triangle",base:300,range:520,sub:0.12,filter:2400,vol:0.5},
   jet:{type:"sawtooth",type2:"square",base:96,range:390,sub:0.22,filter:1150,vol:0.85},
   lancha:{type:"triangle",type2:"sawtooth",base:52,range:215,sub:0.55,filter:620,vol:0.95},
-  busPassenger:{type:"square",type2:"sawtooth",base:36,range:118,sub:0.82,filter:300,vol:0.72}
+  busPassenger:{type:"square",type2:"sawtooth",base:36,range:118,sub:0.82,filter:300,vol:0.72},
+  heli:{type:"triangle",type2:"sawtooth",base:44,range:120,sub:0.85,filter:340,vol:1.05},
+  plane:{type:"sawtooth",type2:"square",base:52,range:210,sub:0.5,filter:560,vol:0.95},
+  jetplane:{type:"triangle",type2:"sawtooth",base:68,range:260,sub:0.62,filter:760,vol:1.0},
+  airPassenger:{type:"triangle",type2:"sawtooth",base:50,range:150,sub:0.7,filter:480,vol:0.7}
 };
 function initAudio(){
   if(AC||!cfg.sound)return;
@@ -9995,7 +11170,9 @@ function updateAudio(){
   if(S.mode==="scooter"&&S.speedKmh<1&&!S.throttle)engVol*=0.25; /* elétrico quase mudo parado */
   engGain.gain.setTargetAtTime(engVol,t,0.09);
   var wakeVol=(S.mode==="jet"||S.mode==="lancha")&&cfg.sound?
-    clamp(S.speedKmh/85,0,1)*0.09:0;
+    clamp(S.speedKmh/85,0,1)*0.09:
+    (typeof isAirMode==="function"&&isAirMode(S.mode))&&cfg.sound?
+    clamp(0.025+S.speedKmh/320,0,0.11):0; /* vento/rotor discreto, sem agudo */
   skidGain.gain.setTargetAtTime(cfg.sound?Math.max(S.drift*0.11,wakeVol):0,t,0.06);
   /* ambiente: mar perto da praia, rua perto da avenida */
   var now=performance.now()/1000;
@@ -10021,10 +11198,11 @@ function updateAudio(){
   if(wanted.stars>0)policeCars.forEach(function(p){
     sirenDist=Math.min(sirenDist,Math.hypot(S.pos.x-p.x,S.pos.z-p.z));
   });
-  if(wanted.stars>0&&policeCars.length&&cfg.sound&&S.started&&!S.paused){
-    sirenOsc.frequency.setTargetAtTime(Math.sin(now*7)>0?940:700,t,0.03);
+  var ownSiren=S.mode==="car"&&S.stolenPolice&&S.sirenOn;
+  if((ownSiren||(wanted.stars>0&&policeCars.length))&&cfg.sound&&S.started&&!S.paused){
+    sirenOsc.frequency.setTargetAtTime(Math.sin(now*7)>0?880:660,t,0.03);
     sirenGain.gain.setTargetAtTime(
-      clamp(0.075*(1-sirenDist/90),0,0.075),t,0.12);
+      ownSiren?0.045:clamp(0.075*(1-sirenDist/90),0,0.075),t,0.12);
   }else sirenGain.gain.setTargetAtTime(0,t,0.12);
 }
 function thud(impact){
@@ -10079,7 +11257,9 @@ function updateFreeLookReturn(dt){
   if(freeLook.recenter)rate=6.5;
   else{
     if(performance.now()<freeLook.holdUntil)return;
-    var moving=!S.seated&&S.mode!=="busPassenger"&&(S.mode==="foot"
+    var moving=!S.seated&&S.mode!=="busPassenger"&&
+      !(typeof isAirMode==="function"&&isAirMode(S.mode))&&
+      S.mode!=="airPassenger"&&(S.mode==="foot"
       ?Math.abs(S.footSpeed)>0.55:S.speedKmh>7);
     if(!moving)return; /* parado/sentado: fica olhando p/ onde deixou */
     rate=(S.mode==="foot"?0.85:0.55)+clamp(S.speedKmh/80,0,1)*0.8;
@@ -10106,6 +11286,9 @@ function chaseDistHeight(){
     S.mode==="passenger"?{d:p?12:10.5,h:p?5.0:4.4}:
     S.mode==="jet"?{d:p?10.5:9.5,h:p?4.2:3.9}:
     S.mode==="lancha"?{d:p?13:11.5,h:p?5.2:4.7}:
+    S.mode==="heli"||S.mode==="airPassenger"?{d:p?17:15,h:p?6.4:5.8}:
+    S.mode==="plane"?{d:p?19:17,h:p?7:6.4}:
+    S.mode==="jetplane"?{d:p?24:21,h:p?8.4:7.6}:
     S.mode==="moto"?{d:p?9.8:9,h:p?4.0:3.8}:{d:p?12:10.5,h:p?5.0:4.4};
 }
 var chaseDes={eff:0,dist:0,pos:new THREE.Vector3(),lookY:0};
@@ -10116,12 +11299,14 @@ function chaseDesired(extraDist,extraHeight){
   var eff=camHeading+freeLook.yaw;
   var sp=Math.sin(freeLook.pitch);
   var dH=dist*Math.cos(freeLook.pitch*0.65);
-  var hgt=height-clamp(sp*dist*0.55,-3.4,3.4);
-  var minY=(S.mode==="foot"&&S.dive>0.35)?0.25:0.7; /* nunca entra no chão */
+  var baseY=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+    ?(S.alt||0):0;
+  var hgt=baseY+height-clamp(sp*dist*0.55,-3.4,3.4);
+  var minY=baseY+((S.mode==="foot"&&S.dive>0.35)?0.25:0.7);
   chaseDes.eff=eff;chaseDes.dist=dist;
   chaseDes.pos.set(S.pos.x-Math.sin(eff)*dH,Math.max(hgt,minY),
     S.pos.z-Math.cos(eff)*dH);
-  chaseDes.lookY=(S.mode==="foot"
+  chaseDes.lookY=baseY+(S.mode==="foot"
       ?(S.waterDepth>1.38?0.05-S.dive*0.85:1.15):1.35)
     +clamp(sp*dist*0.4,-2.6,2.6);
   return chaseDes;
@@ -10179,8 +11364,10 @@ function updateCamera(dt,t){
     return;
   }
   if(cfg.camera==="driver"&&S.mode!=="car"){
-    /* visão do personagem a pé / na moto / no patinete */
-    var eyeH=S.mode==="foot"?(S.waterDepth>1.38?0.62-S.dive*1.15:1.62)
+    /* visão do personagem / cockpit da aeronave */
+    var eyeH=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?(S.alt||0)+(S.mode==="jetplane"||S.passengerVehicle==="jetplane"?2.15:1.85)
+      :S.mode==="foot"?(S.waterDepth>1.38?0.62-S.dive*1.15:1.62)
       :S.mode==="moto"?1.5:
       S.mode==="jet"?1.45:S.mode==="lancha"?1.85:1.66;
     var eyeP=new THREE.Vector3(S.pos.x+f.x*0.12,eyeH,S.pos.z+f.z*0.12);
@@ -10225,7 +11412,8 @@ function updateCamera(dt,t){
   /* arrastando, a câmera acompanha o dedo sem atraso; soltando, volta
      ao amortecimento normal de perseguição */
   camPos.lerp(des.pos,1-Math.exp(-dt*(freeLook.dragId!=null?22:9)));
-  camPos.y=Math.max(camPos.y,(S.mode==="foot"&&S.dive>0.35)?0.25:0.7);
+  camPos.y=Math.max(camPos.y,des.pos.y-2.2,
+    (S.mode==="foot"&&S.dive>0.35)?0.25:0.7);
   camera.position.copy(camPos);
   if(S.shake>0.01){
     camera.position.y+=(Math.random()-0.5)*S.shake;
@@ -10397,6 +11585,33 @@ function drawMinimap(){
     g.strokeStyle="rgba(255,183,3,.8)";
     g.strokeRect(JET_AREA.x-JET_AREA.w/2,JET_AREA.z-JET_AREA.d/2,
       JET_AREA.w,JET_AREA.d);
+    if(typeof AIRPORT!=="undefined"){
+      /* ilha-aeroporto, pista, píer e rota das boias */
+      g.fillStyle="#ecd9a8";g.beginPath();
+      g.ellipse(AIRPORT.x,AIRPORT.z,AIRPORT.rx,AIRPORT.rz,0,0,7);g.fill();
+      g.fillStyle="#8fc97e";g.beginPath();
+      g.ellipse(AIRPORT.x,AIRPORT.z,AIRPORT.plateauRx,AIRPORT.plateauRz,0,0,7);g.fill();
+      g.fillStyle="#4a5058";
+      g.fillRect(AIRPORT.x-AIRPORT.runwayLen/2,AIRPORT.z-AIRPORT.runwayWid/2,
+        AIRPORT.runwayLen,AIRPORT.runwayWid);
+      g.strokeStyle="#ffffff";g.lineWidth=2;g.setLineDash([8,7]);
+      g.beginPath();g.moveTo(AIRPORT.x-AIRPORT.runwayLen/2,AIRPORT.z);
+      g.lineTo(AIRPORT.x+AIRPORT.runwayLen/2,AIRPORT.z);g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle="#a9825a";g.lineWidth=5;
+      g.beginPath();g.moveTo(AIRPORT.pierX,AIRPORT.pierZ0);
+      g.lineTo(AIRPORT.pierX,AIRPORT.pierZ1);g.stroke();
+      g.strokeStyle="rgba(255,255,255,.8)";g.lineWidth=2.4;g.setLineDash([7,6]);
+      g.beginPath();
+      AIR_ROUTE.forEach(function(pt,i){
+        if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);
+      });
+      g.stroke();g.setLineDash([]);
+      g.fillStyle="#0e6f8e";g.beginPath();
+      g.arc(AIRPORT.x-58,AIRPORT.z-31,7,0,7);g.fill();
+      g.fillStyle="#ffffff";g.font="900 10px Arial";g.textAlign="center";
+      g.fillText("H",AIRPORT.x-58,AIRPORT.z-30);
+    }
     g.setLineDash([]);
     buoys.forEach(function(b){
       g.fillStyle=b.kind==="red"?"#e63946":b.kind==="green"?"#1d9e57":"#ffb703";
@@ -10409,7 +11624,7 @@ function drawMinimap(){
   g.font="800 "+Math.round(H*0.082)+"px Arial";g.textAlign="center";g.textBaseline="middle";
   [["FAROL",-202,36],["PORTO · PRAIA",-82,50],["ORLA",102,-20],["ONDINA",296,-20],
    ["ILHA",-30,232],["RIO VERMELHO",408,-20],["PRAIA DA MATA",-345,315],
-   ["ÁREA DE JET",58,132]].concat(big?
+   ["ÁREA DE JET",58,132],["AEROPORTO",238,352]].concat(big?
    [["MERCADINHO",-2,30],["ACADEMIA",72,30],["PADARIA",314,30],
     ["FEIRINHA",398,31],["BAR",434,30]]:[]).forEach(function(lb){
     var pt=proj(lb[1],lb[2]);
@@ -10469,6 +11684,25 @@ function drawMinimap(){
       g.beginPath();g.arc(bpt[0],bpt[1],6,0,7);g.fill();g.stroke();
       g.fillStyle="#ffffff";g.font="800 7.5px Arial";
       g.fillText("ÔNIBUS",bpt[0],bpt[1]+13);
+    }
+  }
+  if(typeof aircraft!=="undefined")aircraft.forEach(function(ac){
+    if(S.aircraft===ac)return;
+    var apt=proj(ac.x,ac.z);
+    if(apt[0]<-8||apt[0]>W+8||apt[1]<-8||apt[1]>H+8)return;
+    g.fillStyle=ac.type==="heli"?"#2ec4b6":ac.type==="jetplane"?"#1d3557":"#ef476f";
+    g.strokeStyle="#ffffff";g.lineWidth=1.6;
+    g.beginPath();g.arc(apt[0],apt[1],6,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 8px Arial";g.textAlign="center";
+    g.fillText(ac.type==="heli"?"H":ac.type==="jetplane"?"J":"A",apt[0],apt[1]+0.5);
+  });
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&S.stolenPolice!==parkedPatrol){
+    var ppt=proj(parkedPatrol.x,parkedPatrol.z);
+    if(ppt[0]>-8&&ppt[0]<W+8&&ppt[1]>-8&&ppt[1]<H+8){
+      g.fillStyle="#b8a077";g.strokeStyle="#17303c";g.lineWidth=1.5;
+      g.beginPath();g.arc(ppt[0],ppt[1],5.5,0,7);g.fill();g.stroke();
+      g.fillStyle="#17303c";g.font="900 7.5px Arial";g.textAlign="center";
+      g.fillText("PM",ppt[0],ppt[1]+0.5);
     }
   }
   if(typeof livingMoto!=="undefined"&&livingMoto){
@@ -10556,6 +11790,9 @@ function placeName(){
       if(Math.hypot(x-pl.x,z-pl.z)<pl.r)return pl.name;
     }
   }
+  if(typeof AIRPORT!=="undefined"&&onAirport(x,z))
+    return (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?"Aeroporto da Baía · voando":"Aeroporto da Baía";
   if(typeof ISLAND!=="undefined"){
     if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
     if(Math.hypot(x-FAR_ISLAND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
@@ -10587,6 +11824,11 @@ function updateHUD(){
   $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
   var gearTxt;
   if(S.mode==="busPassenger")gearTxt="ÔNIBUS";
+  else if(S.mode==="heli")gearTxt="HELI";
+  else if(S.mode==="plane")gearTxt="AVIÃO";
+  else if(S.mode==="jetplane")gearTxt="JATINHO";
+  else if(S.mode==="airPassenger")gearTxt="PASSAG.";
+  else if(S.mode==="car"&&S.stolenPolice)gearTxt=S.sirenOn?"SIRENE":"VIATURA";
   else if(S.mode==="passenger")gearTxt="CARONA";
   else if(S.mode==="foot")gearTxt="PÉ";
   else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
@@ -10602,8 +11844,9 @@ function updateHUD(){
         (bst2?bst2.name:"ponto")+(S.busStopRequested?" · parada pedida":"");
     }else $("placeName").textContent=placeName()+
       ((S.mode==="car"&&isOverturned(S))?" · carro virado":"");
-    $("clockLabel").textContent=(S.pos.x>=340?"RIO VERMELHO":
-      S.pos.x>=238?"ONDINA":"BARRA")+" · "+clockLabel();
+    $("clockLabel").textContent=((typeof AIRPORT!=="undefined"&&onAirport(S.pos.x,S.pos.z))
+      ?"AEROPORTO DA BAÍA":S.pos.x>=340?"RIO VERMELHO":
+      S.pos.x>=238&&S.pos.z<120?"ONDINA":"BARRA")+" · "+clockLabel();
   }
   if((hudTick%2)===0)drawMinimap();   /* gira suave junto com o carro */
   hudTick++;
@@ -10641,10 +11884,12 @@ function bindHold(id,key){
 /* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
    acelerando ou virando sozinho ao voltar */
 function clearAllInput(){
-  ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand"].forEach(function(id){
+  ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
+   "btnFlyUp","btnFlyDown"].forEach(function(id){
     var el=$(id);if(el&&el._clearHeld)el._clearHeld();
   });
   input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
+  input.up=input.down=false;
   freeLook.dragId=null;
 }
 window.addEventListener("blur",clearAllInput);
@@ -10652,6 +11897,14 @@ document.addEventListener("visibilitychange",function(){if(document.hidden)clear
 bindHold("btnLeft","left");bindHold("btnRight","right");
 bindHold("btnGas","gas");bindHold("btnBrake","brake");
 bindHold("btnReverse","reverse");bindHold("btnHand","hand");
+bindHold("btnFlyUp","up");bindHold("btnFlyDown","down");
+$("btnBusStop").addEventListener("click",function(){initAudio();requestBusStop();});
+$("btnBusExit").addEventListener("click",function(){initAudio();exitBus();});
+$("btnBusTalk").addEventListener("click",function(){initAudio();talkOnBus();});
+$("btnFlyExit").addEventListener("click",function(){
+  initAudio();
+  if(S.mode==="airPassenger")exitAirPassenger(false);else exitAircraft();
+});
 $("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
 $("btnAction").addEventListener("click",function(){doAction();});
 $("btnDive").addEventListener("click",function(){initAudio();toggleDive();});
@@ -10671,12 +11924,17 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyF"&&!e.repeat)doAction();
   if(e.code==="KeyV"&&!e.repeat)toggleDive();
   if(e.code==="KeyR"&&S.playing)resetToRoad();
-  if(e.code==="KeyE")shiftGear(1);
-  if(e.code==="KeyQ")shiftGear(-1);
+  if(e.code==="KeyE"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.up=true;else shiftGear(1);}
+  if(e.code==="KeyQ"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.down=true;else shiftGear(-1);}
+  if(e.code==="PageUp")input.up=true;
+  if(e.code==="PageDown")input.down=true;
+  if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="Escape"&&S.started)togglePause();
 });
 window.addEventListener("keyup",function(e){
   if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
+  if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
+  if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
 });
 function applyCameraVisibility(){
   var driver=cfg.camera==="driver";
@@ -10702,7 +11960,9 @@ function toggleCamera(){
   refreshOptions();
   toast(cfg.camera==="driver"
     ?(S.mode==="car"?"Câmera do motorista":
-      S.mode==="busPassenger"?"Câmera na janela do ônibus":"Visão do personagem")
+      S.mode==="busPassenger"?"Câmera na janela do ônibus":
+      (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?"Câmera no cockpit":"Visão do personagem")
     :"Câmera externa");
 }
 $("btnCamera").addEventListener("click",function(){
@@ -10951,6 +12211,13 @@ function frame(now){
     }
     if(!S.paused){updateNPCs(dt,t);updateSociety(dt,t);}
     syncRideables(dt);
+    if(typeof syncAircraft==="function")syncAircraft(dt,t);
+    if(typeof syncParkedPatrol==="function")syncParkedPatrol(dt,t);
+    if(S.mode==="car"&&S.stolenPolice&&S.sirenOn){
+      S.radioT-=dt;
+      if(S.radioT<0){S.radioT=17;
+        toast("Rádio da viatura: \"Guarnições, viatura tomada na orla — interceptem com segurança!\"");}
+    }
     syncAvatar(dt,t);
     if(!S.paused)updateAnimals(dt,t);
     S.shake*=Math.exp(-dt*7);
@@ -10979,8 +12246,8 @@ function frame(now){
       pos.needsUpdate=true;
     }
     /* sombra acompanha o carro sem tremer */
-    sun.position.set(Math.round((S.pos.x-90)/4)*4,130,Math.round((S.pos.z+70)/4)*4);
-    sun.target.position.set(S.pos.x,0,S.pos.z);
+    sun.position.set(Math.round((S.pos.x-90)/4)*4,130+(S.alt||0),Math.round((S.pos.z+70)/4)*4);
+    sun.target.position.set(S.pos.x,S.alt||0,S.pos.z);
     updateCamera(dt,t);
     updateHUD();
     updateActionUI();
@@ -11261,7 +12528,8 @@ function mpPayload(){
     roll:r2(S.rollAngle||0),pitch:r2(S.pitchAngle||0),
     proll:r2(S.parkedCar.roll||0),ppitch:r2(S.parkedCar.pitch||0),
     fall:S.riderFall?1:0,
-    seat:S.mode==="passenger"?S.passengerHost:null,
+    seat:(S.mode==="passenger"||S.mode==="airPassenger")?S.passengerHost:null,
+    y:r2(S.alt||0),sp:S.stolenPolice?1:0,sir:S.sirenOn?1:0,pv:S.passengerVehicle||null,
     shared:S.sharedHost||null,
     occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
       (typeof npcComing!=="undefined"&&npcComing)||
@@ -11272,7 +12540,7 @@ function mpSendPos(force){
   if(!MP.joined)return;
   var d=mpPayload();
   var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
-    d.seat,d.shared,d.occ,d.roll,d.pitch,d.proll,d.fall]);
+    d.seat,d.shared,d.occ,d.roll,d.pitch,d.proll,d.fall,d.y,d.sp,d.sir]);
   var now=performance.now();
   if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
   MP.lastSig=sig;MP.lastSentAt=now;
@@ -11290,8 +12558,10 @@ function mpEnsureRemote(d){
     roll:d.roll||0,pitch:d.pitch||0,troll:d.roll||0,tpitch:d.pitch||0,
     proll:d.proll||0,ppitch:d.ppitch||0,fall:!!d.fall,
     seatHost:d.seat||null,sharedHost:d.shared||null,occ:!!d.occ,
+    y:d.y||0,ty:d.y||0,stolen:!!d.sp,siren:!!d.sir,
     person:null,carBuilt:null,motoBuilt:null,scooterBuilt:null,
-    jetBuilt:null,lanchaBuilt:null,
+    jetBuilt:null,lanchaBuilt:null,heliBuilt:null,planeBuilt:null,
+    jetplaneBuilt:null,policeBuilt:null,
     lastSeen:performance.now(),bubbleUntil:0};
   var labels=$("mpLabels");
   r.nameEl=document.createElement("div");
@@ -11306,6 +12576,14 @@ function mpEnsureRemote(d){
   r.scooterBuilt=buildScooter(0x2a9d8f);scene.add(r.scooterBuilt.group);
   r.jetBuilt=buildJet(0x2ec4b6);scene.add(r.jetBuilt.group);
   r.lanchaBuilt=buildLancha(0x457b9d);scene.add(r.lanchaBuilt.group);
+  if(typeof buildHeliMesh==="function"){
+    r.heliBuilt=buildHeliMesh(0x2ec4b6);scene.add(r.heliBuilt.group);
+    r.planeBuilt=buildPlaneMesh(false);scene.add(r.planeBuilt.group);
+    r.jetplaneBuilt=buildPlaneMesh(true);scene.add(r.jetplaneBuilt.group);
+    r.heliBuilt.group.visible=false;r.planeBuilt.group.visible=false;
+    r.jetplaneBuilt.group.visible=false;
+  }
+  r.policeBuilt=buildPoliceCar("patrulha");r.policeBuilt.group.visible=false;
   MP.remotes[d.i]=r;
   mpUpdateChip();mpUpdateRoomInfo();
   return r;
@@ -11346,6 +12624,11 @@ function mpApplyPos(d){
   r.px=d.px||0;r.pz=d.pz||0;r.ph=d.ph||0;r.ride=d.ride||null;
   r.troll=d.roll||0;r.tpitch=d.pitch||0;r.proll=d.proll||0;
   r.ppitch=d.ppitch||0;r.fall=!!d.fall;
+  r.ty=d.y||0;r.stolen=!!d.sp;r.siren=!!d.sir;r.passengerVehicle=d.pv||null;
+  if(prevMode!==r.mode&&(r.mode==="heli"||r.mode==="plane"||r.mode==="jetplane"))
+    toast(r.name+" decolou no "+AIR_SPECS[r.mode].name+"!");
+  if(!r.wasStolen&&r.stolen)toast(r.name+" pegou uma viatura da PMBA e saiu correndo!");
+  r.wasStolen=r.stolen;
   if(r.roll==null){r.roll=r.troll;r.pitch=r.tpitch;}
   r.seatHost=d.seat||null;r.sharedHost=d.shared||null;r.occ=!!d.occ;
   r.lastSeen=performance.now();
@@ -11364,7 +12647,7 @@ function mpApplyPos(d){
   if(appearanceChanged)mpRebuildRemotePerson(r);
   if(carChanged)mpRebuildRemoteCar(r);
   /* teleporte grande (entrou, voltou à rua): encaixa sem deslizar */
-  if(Math.hypot(r.tx-r.x,r.tz-r.z)>28){r.x=r.tx;r.z=r.tz;r.heading=r.th;}
+  if(Math.hypot(r.tx-r.x,r.tz-r.z)>28){r.x=r.tx;r.z=r.tz;r.heading=r.th;r.y=r.ty;}
 }
 function mpRemoveRemote(id,announce,nameHint){
   var r=MP.remotes[id];
@@ -11372,6 +12655,10 @@ function mpRemoveRemote(id,announce,nameHint){
   if(S.mode==="passenger"&&S.passengerHost===id){
     toast("O motorista saiu da sala — você assumiu o volante pra não ficar a pé.");
     assumeWheel();
+  }
+  if(S.mode==="airPassenger"&&S.passengerHost===id){
+    toast("O piloto saiu da sala — você desceu em segurança.");
+    exitAirPassenger(true);
   }
   npcs.forEach(function(npc){
     if(npc.state==="rideRemote"&&npc.rideHost===id){
@@ -11385,6 +12672,11 @@ function mpRemoveRemote(id,announce,nameHint){
   if(r.scooterBuilt)scene.remove(r.scooterBuilt.group);
   if(r.jetBuilt)scene.remove(r.jetBuilt.group);
   if(r.lanchaBuilt)scene.remove(r.lanchaBuilt.group);
+  if(r.heliBuilt)scene.remove(r.heliBuilt.group);
+  if(r.planeBuilt)scene.remove(r.planeBuilt.group);
+  if(r.jetplaneBuilt)scene.remove(r.jetplaneBuilt.group);
+  if(r.policeBuilt){scene.remove(r.policeBuilt.group);
+    if(r.policeBuilt.officer)scene.remove(r.policeBuilt.officer.group);}
   if(r.nameEl&&r.nameEl.parentNode)r.nameEl.parentNode.removeChild(r.nameEl);
   if(r.bubbleEl&&r.bubbleEl.parentNode)r.bubbleEl.parentNode.removeChild(r.bubbleEl);
   delete MP.remotes[id];
@@ -11417,9 +12709,45 @@ function mpPoseRemote(r,t){
   var f={x:Math.sin(r.heading),z:Math.cos(r.heading)};
   var speed=Math.hypot(r.vx,r.vz);
   /* carro: dirigindo vai com a pessoa; a pé, fica onde ela estacionou */
+  if(r.policeBuilt){
+    var showPolice=r.mode==="car"&&r.stolen;
+    r.policeBuilt.group.visible=!!showPolice;
+    if(r.policeBuilt.officer)r.policeBuilt.officer.group.visible=false;
+    if(showPolice){
+      r.policeBuilt.group.rotation.order="YXZ";
+      r.policeBuilt.group.position.set(r.x,vehicleLift(CARS[2],r.troll||0,r.tpitch||0),r.z);
+      r.policeBuilt.group.rotation.y=r.heading;
+      r.policeBuilt.group.rotation.z=r.troll||0;
+      r.policeBuilt.group.rotation.x=r.tpitch||0;
+      r.policeBuilt.wheels.forEach(function(w){w.rotation.x+=speed/0.34*0.016;});
+      var pflash=r.siren&&Math.sin(t*11)>0;
+      r.policeBuilt.redMat.emissiveIntensity=r.siren?(pflash?2.8:0.15):0.25;
+      r.policeBuilt.blueMat.emissiveIntensity=r.siren?(pflash?0.15:2.8):0.25;
+    }
+  }
+  [["heli",r.heliBuilt],["plane",r.planeBuilt],["jetplane",r.jetplaneBuilt]]
+  .forEach(function(pair){
+    var built=pair[1];if(!built)return;
+    var show=r.mode===pair[0]||(r.mode==="foot"&&r.ride&&r.ride.type===pair[0]);
+    built.group.visible=!!show;
+    if(!show)return;
+    var ax=r.mode===pair[0]?r.x:r.ride.x,az=r.mode===pair[0]?r.z:r.ride.z;
+    var ah=r.mode===pair[0]?r.heading:r.ride.h;
+    var ay=r.mode===pair[0]?(r.y||0):(r.ride.y||0);
+    built.group.rotation.order="YXZ";
+    built.group.position.set(ax,ay,az);
+    built.group.rotation.y=ah;
+    built.group.rotation.z=r.mode===pair[0]?(r.troll||0):0;
+    built.group.rotation.x=r.mode===pair[0]?-(r.tpitch||0):0;
+    if(built.rotor)built.rotor.rotation.y+=0.55;
+    if(built.tailRotor)built.tailRotor.rotation.x+=0.8;
+    if(built.prop)built.prop.rotation.z+=0.7;
+    if(built.gear)built.gear.visible=ay-surfaceHeightAt(ax,az)<28;
+  });
   if(r.carBuilt){
     /* carro meu devolvido parado: quem mostra é meu próprio carro */
-    r.carBuilt.group.visible=!(r.mode!=="car"&&r.sharedHost===MP.id);
+    r.carBuilt.group.visible=!(r.mode==="car"&&r.stolen)&&
+      !(r.mode!=="car"&&r.sharedHost===MP.id);
     if(r.mode==="car"){
       r.carBuilt.group.position.set(r.x,0,r.z);
       r.roll+=(wrapPi((r.troll||0)-r.roll))*0.22;
@@ -11514,6 +12842,27 @@ function mpPoseRemote(r,t){
     p.armL.rotation.x=-0.42;p.armR.rotation.x=-0.42;
     p.foreL.rotation.x=-0.42;p.foreR.rotation.x=-0.42;
     p.headG.rotation.y=-0.65+Math.sin(t*0.6)*0.18;
+    return;
+  }
+  if(r.mode==="airPassenger"||(typeof isAirMode==="function"&&isAirMode(r.mode))){
+    var airType2=r.mode==="airPassenger"?(r.passengerVehicle||"heli"):r.mode;
+    var bx2=r.x,bz2=r.z,bh2=r.heading,by2=r.y||0;
+    if(r.mode==="airPassenger"&&r.seatHost===MP.id){
+      bx2=S.pos.x;bz2=S.pos.z;bh2=S.heading;by2=S.alt||0;airType2=S.mode;
+    }else if(r.mode==="airPassenger"&&r.seatHost&&MP.remotes[r.seatHost]){
+      var hostA=MP.remotes[r.seatHost];
+      bx2=hostA.x;bz2=hostA.z;bh2=hostA.heading;by2=hostA.y||0;airType2=hostA.mode;
+    }
+    var arx=-Math.cos(bh2),arz=Math.sin(bh2);
+    var sideA=r.mode==="airPassenger"?0.55:-0.42;
+    p.group.rotation.order="YXZ";
+    p.group.position.set(bx2+arx*sideA,
+      by2+(airType2==="heli"?0.72:airType2==="jetplane"?1.05:0.82),bz2+arz*sideA);
+    p.group.rotation.y=bh2;
+    p.group.rotation.z=r.troll||0;p.group.rotation.x=-(r.tpitch||0);
+    posePerson(p,"sit",t,0,0);
+    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
+    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.4;
     return;
   }
   if(r.mode==="passenger"){
@@ -11624,9 +12973,11 @@ function mpPoseRemote(r,t){
 }
 function mpUpdate(dt,t){
   /* lembra onde a moto/patinete ficou ao descer, p/ o outro ver */
-  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha"){
+  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha"||
+     (typeof isAirMode==="function"&&isAirMode(S.mode))){
     MP.lastRide={type:S.mode,x:Math.round(S.pos.x*100)/100,
-      z:Math.round(S.pos.z*100)/100,h:Math.round(S.heading*100)/100};
+      z:Math.round(S.pos.z*100)/100,h:Math.round(S.heading*100)/100,
+      y:Math.round((S.alt||0)*100)/100};
   }
   if(MP.joined&&S.started){
     MP.sendT-=dt;
@@ -11658,13 +13009,14 @@ function mpUpdate(dt,t){
     var k=1-Math.exp(-dt*(r.mode==="car"?7:10));
     r.x+=(gx-r.x)*k;
     r.z+=(gz-r.z)*k;
+    r.y=((r.y||0)+((r.ty||0)-(r.y||0))*k);
     r.heading+=angleDiff(r.th,r.heading)*Math.min(1,dt*9);
     if(r.mode==="foot"&&!r.seated)r.wp+=dt*Math.abs(r.fs)*3.3;
     mpPoseRemote(r,t);
     var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
-    var labelY=r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
+    var labelY=(r.y||0)+(r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
       r.mode==="passenger"?2.05:(r.seated?1.8:
-      (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22));
+      (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22)));
     if(!S.started||S.paused||dist>175){
       r.nameEl.style.display="none";
       r.bubbleEl.style.display="none";
@@ -11675,6 +13027,7 @@ function mpUpdate(dt,t){
     }
   });
   if(typeof syncPassenger==="function")syncPassenger();
+  if(typeof syncAirPassenger==="function")syncAirPassenger();
   mpUpdateGhosts(dt,t);
 }
 
@@ -12293,15 +13646,16 @@ var buildSteps=[
   ["Porto da Barra, palmeiras e postes…",buildBeachAndPalms],
   ["Carros parados e horizonte da baía…",function(){buildParkedCars();buildBackdrop();}],
   ["Trânsito, semáforos e faixas de pedestre…",function(){buildTrafficLights();buildTraffic();}],
-  ["Píer, ilha, outras praias e boias do caminho…",buildSeaWorld],
+  ["Píer, ilhas, Aeroporto da Baía e boias do caminho…",buildSeaWorld],
   ["Mercadinho, padaria, barzinho, feirinha, ônibus e motoboy…",buildLivingPlaces],
   ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
+  ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
   ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
 ];
 var stepIdx=0;
 function runBuildStep(){
   if(stepIdx>=buildSteps.length){
-    $("loadMsg").textContent="Barra, Ondina e Rio Vermelho prontos e vivos. Escolhe o carro, a roupa e dirige — ou desce, anda a pé e entra nos lugares da orla.";
+    $("loadMsg").textContent="Barra, Ondina, Rio Vermelho e Aeroporto da Baía prontos e vivos. Escolhe o carro, a roupa e dirige — ou desce, anda a pé, pega o ônibus, voa de helicóptero e explora a orla.";
     $("loadFill").style.width="100%";
     setTimeout(function(){
       $("loadBar").classList.add("hidden");
@@ -12378,6 +13732,16 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   placeQueues:placeQueues,
   getBusWaiters:function(){return busWaiters;},
   getBusPassengers:function(){return busPassengers;},
+  aircraft:aircraft,AIRPORT:AIRPORT,AIR_SPECS:AIR_SPECS,
+  enterAircraft:enterAircraft,exitAircraft:exitAircraft,
+  stepFlight:stepFlight,aircraftLanded:aircraftLanded,
+  busBarState:busBarState,updateRideBars:updateRideBars,
+  getParkedPatrol:function(){return parkedPatrol;},
+  stealPoliceCar:stealPoliceCar,toggleSiren:toggleSiren,
+  updateRollDynamics:updateRollDynamics,
+  collideGenericVehicle:collideGenericVehicle,
+  vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
+  getLivingBus2:function(){return livingBus;},
   camera:camera,renderer:renderer};
 </script>
 </body>
