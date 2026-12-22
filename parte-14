@@ -1,4 +1,13 @@
-ino"&&npc.state!=="waitBus"&&npc.state!=="board"&&
+npc.vehicle.visible=npc.p.group.visible;
+    if(distP>npcRadius&&!busActor)continue; /* longe: não simula, igual ao truque do GTA */
+    npc.timer-=dt;npc.greetCooldown-=dt;npc.inviteCd-=dt;
+    var pose="idle",speedNow=0;
+    /* reação: veículo rápido perto = sai da frente */
+    if(S.started&&(S.mode==="car"||S.mode==="moto")&&S.speedKmh>20&&distP<7.5&&
+       npc.state!=="swim"&&npc.state!=="sit"&&npc.state!=="lie"&&npc.state!=="aside"&&
+       npc.state!=="talk"&&npc.state!=="ride"&&npc.state!=="toCar"&&
+       npc.state!=="work"&&npc.state!=="queue"&&npc.state!=="train"&&
+       npc.state!=="domino"&&npc.state!=="waitBus"&&npc.state!=="board"&&
        npc.state!=="onBus"&&npc.state!=="alight"&&
        npc.state!=="rideRemote"){
       npc.returnState=npc.state;npc.state="aside";npc.timer=0.9;
@@ -858,7 +867,7 @@ function toggleDive(){
   if(typeof mpSendPos==="function")mpSendPos(true);
 }
 function updateModeUI(){
-  var foot=S.mode==="foot",pass=S.mode==="passenger";
+  var foot=S.mode==="foot",pass=S.mode==="passenger"||S.mode==="busPassenger";
   $("btnGas").innerHTML=foot?"ANDAR<small>segure</small>":"ACELERAR<small>pedal</small>";
   $("btnBrake").innerHTML=foot?"VOLTAR<small>p/ trás</small>":"FREIO<small>para o carro</small>";
   $("btnHand").innerHTML=foot?"CORRER<small>segure</small>":"FREIO<br>DE MÃO";
@@ -872,6 +881,7 @@ function updateModeUI(){
 function exitToFoot(){
   S.dive=0;S.diveTarget=0;
   if(S.mode==="passenger"){exitPassenger();return;}
+  if(S.mode==="busPassenger"){exitBus();return;}
   if(S.speedKmh>12){toast("Pare primeiro para descer com segurança.");return;}
   if(S.mode==="car"){
     if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
@@ -930,6 +940,109 @@ function standUp(){
   syncAvatar(0,performance.now()/1000);
   toast("De pé de novo. ANDAR anda, CORRER corre sozinho.");
   lastActionLabel="";updateActionUI();
+}
+
+/* ---- passageiro do ônibus da orla ---- */
+function busNextStop(){
+  if(typeof livingBus==="undefined"||!livingBus||typeof BUS_STOPS==="undefined")return null;
+  return BUS_STOPS[livingBus.stopIdx%BUS_STOPS.length];
+}
+function busStoppedAtStop(){
+  return !!(typeof livingBus!=="undefined"&&livingBus&&livingBus.dwell>0&&
+    livingBus.speed<0.5&&livingBus.doorOpen>0.35);
+}
+function syncBusPassenger(){
+  if(S.mode!=="busPassenger"||typeof livingBus==="undefined"||!livingBus)return;
+  var b=livingBus,rx=-Math.cos(b.heading),rz=Math.sin(b.heading);
+  var fx=Math.sin(b.heading),fz=Math.cos(b.heading);
+  /* janela do lado direito, atrás da porta: paisagem da orla sem
+     ficar no colo do passageiro NPC nem do motorista */
+  S.pos.set(b.x+rx*0.78+fx*(-0.65),0,b.z+rz*0.78+fz*(-0.65));
+  S.heading=b.heading;
+  S.vel.set(fx*b.speed,0,fz*b.speed);
+  S.speedKmh=Math.abs(b.speed)*3.6;S.gear=b.speed>0.4?1:0;
+  S.rpm=clamp(0.2+Math.abs(b.speed)/34,0.2,0.72);S.footSpeed=0;
+  if(S.busStopRequested&&busStoppedAtStop()&&!S.busArrivedToast){
+    S.busArrivedToast=true;
+    var stop=busNextStop();
+    toast("Chegou no ponto de "+(stop?stop.name:"")+". Toque DESCER p/ sair na calçada.");
+    lastActionLabel="";updateActionUI();
+  }
+}
+function enterBus(){
+  if(typeof livingBus==="undefined"||!livingBus||!busStoppedAtStop()){
+    toast("Espera o ônibus parar no ponto e abrir a porta p/ entrar.");return;
+  }
+  var door=busDoorPos(),stop=busNextStop();
+  var nearDoor=Math.hypot(S.pos.x-door.x,S.pos.z-door.z)<8;
+  var nearStop=stop&&Math.hypot(S.pos.x-stop.waitX,S.pos.z-stop.waitZ)<7;
+  if(!nearDoor&&!nearStop){toast("Chega perto da porta do ônibus no ponto p/ entrar.");return;}
+  if(typeof closeDialog==="function")closeDialog();
+  var fare=5,paid=false;
+  if(typeof wallet!=="undefined"&&wallet>=fare){wallet-=fare;paid=true;}
+  S.mode="busPassenger";S.ride=null;S.seated=null;
+  S.busStopRequested=false;S.busArrivedToast=false;S.busBoardStop=livingBus.stopIdx;
+  livingBus.dwell=Math.max(livingBus.dwell,4.2);
+  clearAllInput();updateModeUI();
+  freeLook.yaw=-0.82;freeLook.pitch=0.02;freeLook.holdUntil=performance.now()+6000;
+  syncBusPassenger();camHeading=S.heading;camPos.copy(chaseDesired(0,0).pos);
+  syncAvatar(0,performance.now()/1000);
+  var next=BUS_STOPS[(livingBus.stopIdx+1)%BUS_STOPS.length];
+  toast("Você entrou no ônibus e sentou na janela. "+
+    (paid?"Tarifa fictícia R$ 5 · restam R$ "+wallet+". ":"Sem saldo: motorista deixou ir de cortesia. ")+
+    "Desliza o dedo p/ olhar a paisagem. Próximo ponto: "+next.name+
+    ". Toque PEDIR PARADA quando quiser descer.");
+  showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+    "Bem-vindo! Senta na janela e aproveita a orla.",3.4);
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  if(typeof mpSceneEvent==="function"&&typeof MP!=="undefined"&&MP.joined)
+    mpSceneEvent({type:"busBoard"});
+  lastActionLabel="";updateActionUI();
+}
+function requestBusStop(){
+  if(S.mode!=="busPassenger")return;
+  if(busStoppedAtStop()){exitBus();return;}
+  if(S.busStopRequested){
+    var st=busNextStop();
+    toast("Parada já pedida: desce em "+(st?st.name:"próximo ponto")+".");return;
+  }
+  S.busStopRequested=true;S.busArrivedToast=false;
+  var stop=busNextStop();
+  toast("Parada pedida! O ônibus para em "+(stop?stop.name:"próximo ponto")+
+    " e aí aparece DESCER.");
+  if(typeof livingBus!=="undefined"&&livingBus)
+    showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+      "Parada pedida, pode deixar que eu paro no ponto.",3);
+  lastActionLabel="";updateActionUI();
+}
+function exitBus(){
+  if(S.mode!=="busPassenger")return;
+  if(!busStoppedAtStop()){requestBusStop();return;}
+  var stop=busNextStop(),door=busDoorPos();
+  S.mode="foot";S.busStopRequested=false;S.busArrivedToast=false;
+  S.pos.set(stop?stop.waitX:door.x,0,stop?stop.waitZ:door.z);
+  S.heading=livingBus.heading;S.vel.set(0,0,0);S.speedKmh=0;S.gear=0;S.rpm=0.12;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncAvatar(0,performance.now()/1000);
+  toast("Você desceu no ponto de "+(stop?stop.name:"")+", na calçada. Teu carro continua onde você deixou.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function talkOnBus(){
+  if(S.mode!=="busPassenger"||typeof livingBus==="undefined"||!livingBus)return;
+  var npc=(typeof busPassengers!=="undefined"&&busPassengers.length)?busPassengers[0]:null;
+  if(npc){
+    var lines=["Essa vista da Barra pela janela é boa demais, né?",
+      "Vou descer mais pra frente, passeando sem pressa.",
+      "O ônibus da orla é o melhor jeito de olhar a paisagem."];
+    showBubble(npc,lines[Math.floor(Math.random()*lines.length)],3.6);
+    toast("Você conversou com "+npc.name.split(",")[0]+" no ônibus.");
+  }else{
+    var next=BUS_STOPS[(livingBus.stopIdx+1)%BUS_STOPS.length];
+    showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+      "Próximo ponto é "+next.name+". Aproveita a vista da janela!",3.6);
+    toast("Motorista: próximo ponto, "+next.name+".");
+  }
 }
 
 /* ---- carona entre jogadores: primeiro que entra dirige ---- */
@@ -1058,6 +1171,8 @@ function syncPassenger(){
 /* botão CHAMAR: carona de pessoa da rua, deixar descer, assumir */
 function callAction(){
   if(!S.started||S.paused)return null;
+  if(S.mode==="busPassenger")
+    return{type:"talkBus",label:"CONVERSAR",sub:"no ônibus"};
   if(S.mode==="passenger"&&S.passengerOffer)
     return{type:"assume",label:"ASSUMIR",sub:"o volante"};
   if(S.mode!=="car")return null;
@@ -1106,7 +1221,8 @@ function doCallAction(){
   var action=callAction();
   if(!action)return;
   initAudio();
-  if(action.type==="assume")assumeWheel();
+  if(action.type==="talkBus")talkOnBus();
+  else if(action.type==="assume")assumeWheel();
   else if(action.type==="invite")inviteNpcToRide(action.npc,false);
   else if(action.type==="dropNpc")dropNpcPassenger(false);
   else if(action.type==="waiting")
@@ -1118,7 +1234,23 @@ function doCallAction(){
 
 function currentAction(){
   if(!S.started)return null;
+  if(S.mode==="foot"&&typeof livingBus!=="undefined"&&livingBus&&busStoppedAtStop()){
+    var bd0=busDoorPos(),bs0=busNextStop();
+    if(Math.hypot(S.pos.x-bd0.x,S.pos.z-bd0.z)<8||
+       (bs0&&Math.hypot(S.pos.x-bs0.waitX,S.pos.z-bs0.waitZ)<7))
+      return{type:"enterBus",label:"ENTRAR ÔNIBUS",sub:"sentar na janela"};
+  }
   if(S.seated)return{type:"stand",label:"LEVANTAR",sub:S.seated.sub};
+  if(S.mode==="busPassenger"){
+    if(busStoppedAtStop()){
+      var bst=busNextStop();
+      return{type:"exitBus",label:"DESCER",sub:"em "+(bst?bst.name:"ponto")};
+    }
+    var nst=busNextStop();
+    return{type:"requestBusStop",
+      label:S.busStopRequested?"PARADA":"PEDIR PARADA",
+      sub:S.busStopRequested?"pedida · "+(nst?nst.name:""):"próx. "+(nst?nst.name:"ponto")};
+  }
   if(S.mode==="passenger")
     return{type:"exit",label:"DESCER",sub:"da carona de "+(S.passengerName||"")};
   if(S.mode==="car")return{type:"exit",label:"DESCER",sub:"do carro"};
@@ -1127,6 +1259,19 @@ function currentAction(){
       sub:S.mode==="moto"?"da moto":S.mode==="jet"?"do jet ski":
         S.mode==="lancha"?"da lancha":"do patinete"};
   var candidates=[];
+  if(typeof livingBus!=="undefined"&&livingBus&&typeof BUS_STOPS!=="undefined"){
+    var bDoor=busDoorPos(),bStop=busNextStop();
+    var dDoor=Math.hypot(S.pos.x-bDoor.x,S.pos.z-bDoor.z);
+    var dStop=bStop?Math.min(
+      Math.hypot(S.pos.x-bStop.waitX,S.pos.z-bStop.waitZ),
+      Math.hypot(S.pos.x-bStop.shelterX,S.pos.z-bStop.shelterZ)):99;
+    if(busStoppedAtStop()&&(dDoor<8||dStop<7))
+      candidates.push({type:"enterBus",label:"ENTRAR ÔNIBUS",
+        sub:"sentar na janela",dist:Math.min(dDoor,dStop)-2.2});
+    else if(dStop<5.5)
+      candidates.push({type:"waitBus",label:"ESPERAR",
+        sub:"ônibus · "+(bStop?bStop.name:"ponto"),dist:dStop-0.6});
+  }
   /* banco, cadeira ou mesa por perto: SENTAR */
   seatSpots.forEach(function(seat){
     var d=Math.hypot(S.pos.x-seat.x,S.pos.z-seat.z);
@@ -1211,7 +1356,8 @@ function updateActionUI(){
     btn.innerHTML=escHtml(action.label)+"<br>"+escHtml(action.sub);
     btn.setAttribute("aria-label",action.label+" "+action.sub);
   }
-  btn.classList.toggle("ready",action.type!=="exit"||S.speedKmh<=12);
+  btn.classList.toggle("ready",action.type==="enterBus"||action.type==="exitBus"||
+    action.type==="requestBusStop"||action.type!=="exit"||S.speedKmh<=12);
   updateCallUI();
 }
 function doAction(){
@@ -1222,7 +1368,14 @@ function doAction(){
     return;
   }
   initAudio();
-  if(action.type==="stand")standUp();
+  if(action.type==="enterBus")enterBus();
+  else if(action.type==="waitBus"){
+    var wst=busNextStop();
+    toast("Ponto de "+(wst?wst.name:"")+". Quando o ônibus parar e abrir a porta, aparece ENTRAR ÔNIBUS.");
+  }
+  else if(action.type==="requestBusStop")requestBusStop();
+  else if(action.type==="exitBus")exitBus();
+  else if(action.type==="stand")standUp();
   else if(action.type==="sit")sitDown(action.seat);
   else if(action.type==="exit")exitToFoot();
   else if(action.type==="car")enterCar();
@@ -1291,7 +1444,16 @@ function syncAvatar(dt,t){
   avatar.group.visible=show;
   if(!show)return;
   var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  if(S.mode==="passenger"){
+  if(S.mode==="busPassenger"){
+    avatar.group.position.set(S.pos.x,0.55,S.pos.z);
+    avatar.group.rotation.y=S.heading;avatar.group.rotation.z=0;
+    posePerson(avatar,"sit",t,0,0);
+    avatar.hips.position.y=0.58;
+    avatar.armL.rotation.x=-0.42;avatar.armR.rotation.x=-0.42;
+    avatar.foreL.rotation.x=-0.42;avatar.foreR.rotation.x=-0.42;
+    avatar.headG.rotation.y=clamp(freeLook.yaw,-1.15,1.15);
+    avatar.headG.rotation.x=clamp(-freeLook.pitch,-0.45,0.45);
+  }else if(S.mode==="passenger"){
     var prx=-Math.cos(S.heading),prz=Math.sin(S.heading);
     var pv=S.passengerVehicle||"car";
     if(pv==="moto"||pv==="jet"){
@@ -1431,7 +1593,7 @@ function syncAvatar(dt,t){
     var uw=Math.round(S.dive*0.85*50)/50;
     if(uw!==underwaterShown){underwaterShown=uw;$("underwater").style.opacity=uw;}
   }
-  if(S.mode!=="passenger")
+  if(S.mode!=="passenger"&&S.mode!=="busPassenger")
     avatar.headG.rotation.y=clamp(S.steer,-1,1)*0.35;
 }
 
@@ -1844,197 +2006,4 @@ function buildBuoy(kind,x,z){
 function channelPair(cx,cz,dirX,dirZ){
   /* dir = rumo de quem SAI (píer -> ilha). Voltando do mar, vermelho à
      direita: na saída ele fica à esquerda, verde à direita. */
-  var rx=-dirZ,rz=dirX; /* direita de quem sai */
-  buildBuoy("green",cx+rx*9.5,cz+rz*9.5);
-  buildBuoy("red",cx-rx*9.5,cz-rz*9.5);
-}
-function simplePalm(x,z,h,parent){
-  /* coqueiro entra no sistema instanciado de vegetação */
-  addPalmSpot(x,z,h||6.4);
-}
-/* Ilha de verdade: contorno irregular, areia clara descendo p/ dentro
-   do mar, faixa molhada, grama e mata no meio — uma malha só, com
-   cor por vértice, leve p/ o A32 e bonita de longe e de perto. */
-function islandMesh(isl,seed){
-  var SEG=56;
-  var rings=[ /* [raio/sandR, altura, cor] do centro p/ o fundo */
-    [0.001,1.28,0x4d9a52],[0.34,1.12,0x55a558],[0.58,0.88,0x63b25e],
-    [0.76,0.58,0x7fbc66],[0.88,0.34,0xd9c98f],[0.97,0.17,0xf0dfae],
-    [1.08,-0.28,0xe6d29c],[1.24,-1.15,0xcdbb8d]
-  ];
-  var pos=[],col=[],idx=[],uv=[];
-  var c=new THREE.Color();
-  rings.forEach(function(ring,ri){
-    for(var i=0;i<=SEG;i++){
-      var a=i/SEG*Math.PI*2;
-      var noise=1+0.055*Math.sin(a*3+seed)+0.04*Math.sin(a*5+seed*2.7)+
-        0.025*Math.sin(a*9+seed*5.1);
-      var rr=isl.sandR*ring[0]*noise;
-      var x=isl.x+Math.cos(a)*rr,z=isl.z+Math.sin(a)*rr*0.86;
-      var y=ring[1]+(ri<4?0.1*Math.sin(a*4+seed):0);
-      pos.push(x,y,z);uv.push(x/16,z/16);
-      c.setHex(ring[2]);
-      var vary=0.92+0.14*Math.abs(Math.sin(a*7+seed+ri));
-      col.push(c.r*vary,c.g*vary,c.b*vary);
-    }
-  });
-  for(var r=0;r<rings.length-1;r++)for(var i2=0;i2<SEG;i2++){
-    var a0=r*(SEG+1)+i2,b0=a0+SEG+1;
-    idx.push(a0,a0+1,b0,a0+1,b0+1,b0); /* normal p/ cima: chão visível */
-  }
-  var geo=new THREE.BufferGeometry();
-  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(idx);geo.computeVertexNormals();
-  var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
-    map:sandTex,vertexColors:true,roughness:1,side:THREE.DoubleSide}));
-  m.receiveShadow=true;
-  return m;
-}
-function shoreRocks(isl,seed,count){
-  var rnd=seededRnd(seed);
-  var rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),
-    mat(0x77705f,1),count);
-  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
-  for(var i=0;i<count;i++){
-    var a=rnd()*6.28,rr=isl.sandR*(0.94+rnd()*0.14);
-    var x=isl.x+Math.cos(a)*rr,z=isl.z+Math.sin(a)*rr*0.86;
-    var s=0.9+rnd()*1.7;
-    e.set(rnd()*3,rnd()*3,rnd()*3);q.setFromEuler(e);
-    mtx.compose(new THREE.Vector3(x,s*0.22,z),q,
-      new THREE.Vector3(s,s*0.72,s));
-    rocks.setMatrixAt(i,mtx);
-    circleColliders.push({x:x,z:z,r:s*1.05});
-    seaSolids.push({x:x,z:z,r:s*1.02,label:"a pedra da beira da ilha"});
-  }
-  rocks.castShadow=rocks.receiveShadow=true;
-  rocks.frustumCulled=false;
-  scene.add(rocks);
-}
-/* trilha de areia batida ligando píer, aldeia e casas */
-function buildTrail(points){
-  var spots=[];
-  for(var i=0;i<points.length-1;i++){
-    var A=points[i],B=points[i+1];
-    var d=Math.hypot(B[0]-A[0],B[1]-A[1]),steps=Math.max(2,Math.round(d/1.5));
-    for(var s=0;s<steps;s++)
-      spots.push([A[0]+(B[0]-A[0])*s/steps,A[1]+(B[1]-A[1])*s/steps]);
-  }
-  var geo=new THREE.CircleGeometry(1.45,14);
-  geo.rotateX(-Math.PI/2);
-  var trail=new THREE.InstancedMesh(geo,
-    new THREE.MeshStandardMaterial({map:sandTex,color:0xe8d5a4,roughness:1}),
-    spots.length);
-  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
-  spots.forEach(function(p,i){
-    mtx.compose(new THREE.Vector3(p[0],groundYAt(p[0],p[1])+0.045,p[1]),q,
-      new THREE.Vector3(1,1,0.82));
-    trail.setMatrixAt(i,mtx);
-  });
-  trail.receiveShadow=true;trail.frustumCulled=false;
-  scene.add(trail);
-}
-/* pote de ração e pote de água: todo bicho doméstico tem os seus,
-   do lado da casa do dono */
-function buildBowls(x,z,parent){
-  var g=new THREE.Group();
-  g.position.set(x,groundYAt(x,z),z);
-  var food=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
-    mat(0xd7263d,0.7));
-  food.position.set(-0.34,0.09,0);food.castShadow=true;g.add(food);
-  var kibble=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,7),
-    mat(0x8a5a30,1));
-  kibble.scale.y=0.42;kibble.position.set(-0.34,0.17,0);g.add(kibble);
-  var water=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
-    mat(0x2a7fc4,0.7));
-  water.position.set(0.34,0.09,0);water.castShadow=true;g.add(water);
-  var surf=new THREE.Mesh(new THREE.CircleGeometry(0.25,12),
-    new THREE.MeshStandardMaterial({color:0x7fd4e8,roughness:0.15,
-      transparent:true,opacity:0.9}));
-  surf.rotation.x=-Math.PI/2;surf.position.set(0.34,0.175,0);g.add(surf);
-  (parent||scene).add(g);
-  return g;
-}
-/* casinha de pescador: parede colorida, telhado, varanda, porta e
-   janela — forma simples e bonita, sem bloco seco */
-function fisherHouse(x,z,rotY,wallColor,roofColor,parent){
-  var g=new THREE.Group();
-  g.position.set(x,groundYAt(x,z),z);g.rotation.y=rotY;
-  box(5.6,2.9,4.4,mat(wallColor,0.95),0,1.45,0,g);
-  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,1.9,4),
-    mat(roofColor,0.95));
-  roof.position.y=3.85;roof.rotation.y=Math.PI/4;
-  roof.scale.set(1.12,1,0.92);roof.castShadow=true;g.add(roof);
-  box(5.9,0.18,1.7,mat(0xa9825a,0.95),0,0.32,2.95,g);      /* varanda */
-  [-2.6,2.6].forEach(function(px){
-    box(0.16,2.3,0.16,mat(0x8a6d4a,0.95),px,1.45,3.65,g);
-  });
-  var proof=box(6.1,0.12,2.1,mat(roofColor,0.95),0,2.68,3.0,g);
-  proof.rotation.x=0.24;
-  box(1.05,2.15,0.14,mat(0x5d4630,0.9),-1.25,1.1,2.26,g);  /* porta */
-  box(1.25,1.05,0.12,mat(0xbfe3f2,0.3),1.35,1.75,2.26,g);  /* janela */
-  box(1.45,0.12,0.2,mat(0xf7ead2,0.9),1.35,2.34,2.28,g);
-  box(0.5,0.65,0.5,mat(0xc96f24,0.9),2.15,0.55,3.1,g);     /* caixote */
-  (parent||scene).add(g);
-  addBoxCollider(x,z,6.2,5.4);
-  return g;
-}
-/* aldeia/vila de pescadores: casinhas, rede de pesca secando, varal,
-   fogueira, canoa na areia e vida simples — quem cuida dos animais
-   é o povo da aldeia */
-function buildFisherVillage(cx,cz,rotY,parent){
-  var g=new THREE.Group();(parent||scene).add(g);
-  var walls=[0xf7ead2,0xf3d9b8,0xd8ecd8,0xf6cfa8];
-  var roofs=[0xa34a32,0x8a5a30,0xb3543e,0x7a4a2e];
-  var houses=[[-7.5,-2,0.35],[0,-6.5,0.1],[7.5,-2.5,-0.3],[-3.5,4.5,2.85]];
-  houses.forEach(function(hp,i){
-    var hx=cx+hp[0],hz=cz+hp[1];
-    fisherHouse(hx,hz,rotY+hp[2],walls[i%4],roofs[i%4],g);
-  });
-  /* rede de pesca secando entre dois mourões */
-  var netTex=canvasTex(128,96,function(g2,w,h){
-    g2.clearRect(0,0,w,h);
-    g2.strokeStyle="rgba(240,238,225,.9)";g2.lineWidth=1.6;
-    for(var x=-h;x<w+h;x+=11){
-      g2.beginPath();g2.moveTo(x,0);g2.lineTo(x+h,h);g2.stroke();
-      g2.beginPath();g2.moveTo(x+h,0);g2.lineTo(x,h);g2.stroke();
-    }
-  },3,2);
-  [-2.6,2.6].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.5,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx+3.2+off,groundYAt(cx+3.2+off,cz+6.5)+1.25,cz+6.5);
-    post.castShadow=true;g.add(post);
-  });
-  var net=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.9),
-    new THREE.MeshBasicMaterial({map:netTex,transparent:true,
-      side:THREE.DoubleSide,depthWrite:false}));
-  net.position.set(cx+3.2,groundYAt(cx+3.2,cz+6.5)+1.55,cz+6.5);
-  g.add(net);
-  /* varal com roupa colorida */
-  [-2.4,2.4].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.3,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx-6.5+off,groundYAt(cx-6.5+off,cz+7)+1.15,cz+7);
-    g.add(post);
-  });
-  var line=box(4.9,0.03,0.03,mat(0xf4f6f8,0.8),cx-6.5,
-    groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
-  [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
-    var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
-      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
-    cloth.rotation.z=(i%2?0.05:-0.05);
-  });
-  /* fogueira do terreiro: pedras, lenha e brasa acesa */
-  var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
-  for(var si=0;si<8;si++){
-    var sa=si/8*6.28;
-    var stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3,0),
-      mat(0x77705f,1));
-    stone.position.set(fx+Math.cos(sa)*0.85,fy+0.16,fz+Math.sin(sa)*0.85);
-    stone.castShadow=true;g.add(stone);
-  }
-  for(var li=0;li<4;li++){
-    var log=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,1.15,7),
-   
+  var rx=-dirZ,rz=dirX;

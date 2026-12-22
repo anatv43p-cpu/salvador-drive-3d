@@ -1,4 +1,260 @@
-value=sala;$("mpCode2").value=sala;
+senger)<0)list.push(npcPassenger);
+  if(npcComing&&list.indexOf(npcComing)<0)list.push(npcComing);
+  list.forEach(function(npc){
+    npc.inviteCd-=dt;npc.greetCooldown-=dt;
+    var distP=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+    var fresh=npc.sceneAt&&performance.now()-npc.sceneAt<6000;
+    npc.p.group.visible=!!fresh||npc===npcPassenger||npc===npcComing;
+    if(npc.vehicle)npc.vehicle.visible=npc.p.group.visible;
+    if(!npc.p.group.visible)return;
+    var pose="idle",speedNow=0,bobY=0;
+    if(npc===npcPassenger){
+      var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
+      npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
+      npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
+      npc.heading=S.heading;pose="sit";bobY=0.12;
+      npc.rideT+=dt;npc.rideTalkCd-=dt;
+      var rideSpeed=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
+      if(S.mode!=="car")dropNpcPassenger(true);
+      else{
+        var destDist=npc.rideDest?
+          Math.hypot(npc.rideDest.x-npc.x,npc.rideDest.z-npc.z):999;
+        if(destDist<30&&!npc.wantsOut){
+          npc.wantsOut=true;
+          showBubble(npc,"É aqui perto que eu fico! Para num lugar seguro?",3.6);
+        }
+        if(rideSpeed>19&&npc.rideTalkCd<0){
+          npc.rideTalkCd=9;
+          showBubble(npc,"Calma! Tá rápido demais, quero descer!",3);
+          if(rideSpeed>24)npc.wantsOut=true;
+        }else if(npc.rideTalkCd<0){
+          npc.rideTalkCd=16+Math.random()*8;
+          showBubble(npc,"Obrigada pela carona! A Barra daqui é linda.",3.2);
+        }
+        if(npc.wantsOut&&rideSpeed<1.2)dropNpcPassenger(false);
+      }
+    }else if(npc===npcComing){
+      var doorRx=-Math.cos(S.heading),doorRz=Math.sin(S.heading);
+      var tx2=(S.mode==="car"?S.pos.x:S.parkedCar.x)+doorRx*1.65;
+      var tz2=(S.mode==="car"?S.pos.z:S.parkedCar.z)+doorRz*1.65;
+      var dd=npcMoveToward(npc,tx2,tz2,2.7,dt);
+      pose=dd>0.4?"run":"idle";speedNow=dd>0.4?2.7:0;
+      if(S.mode==="car"&&dd<1.2&&Math.hypot(S.vel.x,S.vel.z)<2.4){
+        startNpcRide(npc);pose="sit";bobY=0.12;
+      }
+    }else if(dialog.open&&dialog.npc===npc){
+      npc.heading+=clamp(angleDiff(Math.atan2(S.pos.x-npc.x,S.pos.z-npc.z),
+        npc.heading),-3*dt,3*dt);
+      pose="chat";
+    }else if(fresh&&npc.tx!=null){
+      var ox=npc.x,oz=npc.z;
+      var k=1-Math.exp(-dt*8);
+      npc.x+=(npc.tx-npc.x)*k;npc.z+=(npc.tz-npc.z)*k;
+      npc.heading+=angleDiff(npc.th,npc.heading)*Math.min(1,dt*8);
+      var moved=Math.hypot(npc.x-ox,npc.z-oz);
+      npc.phase+=moved*3.4;
+      speedNow=moved/Math.max(dt,0.001);
+      var st=npc.sceneState||"idle";
+      pose=st==="ride"||st==="rideRemote"||st==="onBus"?"sit":
+        st==="toCar"||st==="aside"||st==="play"?"run":
+        st==="cross"||st==="board"||st==="alight"?"walk":
+        st==="greet"||st==="talk"?"chat":
+        st==="waitBus"?"idle":st;
+      if(pose==="sit")bobY=st==="onBus"?0.52:0.12;
+      if((st==="queue"||st==="work")&&speedNow>0.45)pose="walk";
+      if(st==="swim")bobY=-0.88+Math.sin(t*1.7+npc.phase)*0.07;
+      if(st==="scooter")bobY=0.18;
+    }
+    if(npc.p.detail)npc.p.detail.visible=distP<42;
+    npc.p.group.position.set(npc.x,bobY+(npc.onGround?groundYAt(npc.x,npc.z):0),npc.z);
+    npc.p.group.rotation.y=npc.heading;
+    if(pose==="scooter"){
+      posePerson(npc.p,"idle",t,npc.phase,0);
+      npc.p.legL.rotation.x=-0.25;npc.p.legR.rotation.x=0.55;
+      npc.p.armL.rotation.x=-0.7;npc.p.armR.rotation.x=-0.7;
+      npc.p.foreL.rotation.x=-0.35;npc.p.foreR.rotation.x=-0.35;
+    }else posePerson(npc.p,pose,t,npc.phase,speedNow);
+    if(npc.vehicle){
+      npc.vehicle.position.set(npc.x,0,npc.z);
+      npc.vehicle.rotation.y=npc.heading;
+    }
+  });
+}
+
+function mpNames(){
+  var names=[];
+  if(cfg.name)names.push(cfg.name);
+  Object.keys(MP.presence).forEach(function(id){
+    if(id===MP.id)return;
+    var n=MP.presence[id].name;
+    if(n&&names.indexOf(n)<0)names.push(n);
+  });
+  Object.keys(MP.remotes).forEach(function(id){
+    var n=MP.remotes[id].name;
+    if(n&&names.indexOf(n)<0)names.push(n);
+  });
+  return names;
+}
+function mpUpdateChip(){
+  var chip=$("mpChip");
+  if(!chip)return;
+  if(!MP.code){chip.style.display="none";return;}
+  chip.style.display="block";
+  chip.className="hud plate"+(MP.joined
+    ?(mpNames().length>1?"":" wait"):" off");
+  var who=mpEscape(mpNames().join(" + "));
+  chip.innerHTML="<span class=\"dot\"></span>Sala "+escHtml(MP.code)+
+    "<small>"+(MP.joined
+      ?(who||"conectado")+(mpNames().length>1?"":" · esperando entrar…")
+      :"reconectando…")+"</small>";
+}
+function mpUpdateRoomInfo(){
+  var info=$("mpRoomInfo");
+  var copy=$("btnMpCopy"),leave=$("btnMpLeave");
+  if(info){
+    if(MP.code){
+      var who=mpEscape(mpNames().join(" + "));
+      info.innerHTML="<p>Você está na sala</p><div class=\"mpCodeBig\">"+escHtml(MP.code)+"</div>"+
+        "<p>"+(MP.joined
+          ?(mpNames().length>1?"Na sala: <b>"+who+"</b>. Vocês já se veem na Barra."
+            :"Esperando a outra pessoa entrar com esse código pelo link do jogo.")
+          :"Reconectando… o jogo continua, a sala volta sozinha.")+"</p>";
+    }else{
+      info.innerHTML="<p>Você está jogando sozinho. Cria uma sala e manda o código,"+
+        " ou entra na sala de quem te chamou — vocês se veem passeando e conversam em balãozinho.</p>";
+    }
+  }
+  if(copy)copy.classList.toggle("hidden",!MP.code);
+  if(leave)leave.classList.toggle("hidden",!MP.code);
+  mpUpdateChip();
+}
+function mpCopyCode(){
+  if(!MP.code)return;
+  var done=function(){
+    toast("Código "+MP.code+" copiado. Manda junto do link do jogo pra outra pessoa entrar.");
+    mpStatus("Código "+MP.code+" copiado.");
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(MP.code).then(done,function(){
+      toast("Código da sala: "+MP.code);
+    });
+  }else toast("Código da sala: "+MP.code);
+}
+function mpLeaveRoom(){
+  if(!MP.code)return;
+  if(S.mode==="passenger"){
+    toast("Você saiu da sala e assumiu o volante pra seguir o passeio.");
+    assumeWheel();
+  }
+  mpClearGhosts();MP.lastSceneAt=0;
+  MP.manualClose=true;
+  clearTimeout(MP.startTimer);
+  clearTimeout(MP.reconnectTimer);
+  clearInterval(MP.heartbeat);MP.heartbeat=null;
+  if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
+  if(MP.ws){
+    mpRaw(MP.room,"phx_leave",{});
+    try{MP.ws.close();}catch(e){}
+    MP.ws=null;
+  }
+  Object.keys(MP.remotes).slice().forEach(function(id){mpRemoveRemote(id,false);});
+  MP.presence={};MP.code=null;MP.room=null;MP.joined=false;MP.connecting=false;
+  MP.everJoined=false;
+  $("btnChat").classList.add("hidden");
+  mpCloseChat();
+  mpStatus("Você saiu da sala. Dá pra jogar sozinho ou entrar de novo quando quiser.");
+  mpUpdateChip();mpUpdateRoomInfo();
+  toast("Você saiu da sala. O passeio continua sozinho.");
+}
+/* conversa da sala: barra fina + balãozinho na cabeça de quem fala */
+function mpOpenChat(){
+  if(!MP.code){toast("Entra numa sala primeiro pra conversar.");return;}
+  if(typeof dialog!=="undefined"&&dialog.open)closeDialog();
+  var bar=$("mpChat");
+  bar.style.display="block";
+  var names=mpNames().filter(function(n){return n!==cfg.name;});
+  $("mpChatTitle").textContent=names.length
+    ?"Conversando com "+names.join(", ")+" · "+MP.code
+    :"Sala "+MP.code+" · esperando entrar…";
+}
+function mpCloseChat(){
+  var bar=$("mpChat");
+  if(bar)bar.style.display="none";
+}
+function mpSendChat(text){
+  text=String(text||"").trim().slice(0,120);
+  if(!text)return;
+  if(!MP.joined){toast("A sala ainda está conectando — tenta de novo já já.");return;}
+  showBubbleMe(text,3.4);
+  mpBroadcast("chat",{i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,text:text});
+}
+(function mpInit(){
+  var quick=["Oi!","Vem cá","Vamos pra praia?","Pega um carro",
+    "Tô perto do Farol","Espera aí","Vamos passear juntos"];
+  var wrap=$("mpQuick");
+  quick.forEach(function(q){
+    var b=document.createElement("button");
+    b.className="dlgBtn";b.textContent=q;
+    b.addEventListener("click",function(){mpSendChat(q);});
+    wrap.appendChild(b);
+  });
+  $("btnMpCreate").addEventListener("click",mpCreateRoom);
+  $("btnMpJoin").addEventListener("click",mpJoinRoom);
+  $("btnMpCreate2").addEventListener("click",function(){mpCreateRoom();});
+  $("btnMpJoin2").addEventListener("click",function(){mpJoinRoom();});
+  $("btnMpCopy").addEventListener("click",mpCopyCode);
+  $("btnMpLeave").addEventListener("click",mpLeaveRoom);
+  $("mpChip").addEventListener("click",mpCopyCode);
+  $("btnChat").addEventListener("click",function(){
+    if($("mpChat").style.display==="block")mpCloseChat();
+    else mpOpenChat();
+  });
+  $("mpChatClose").addEventListener("click",mpCloseChat);
+  $("mpChatSend").addEventListener("click",function(){
+    var input=$("mpChatInput");
+    mpSendChat(input.value);
+    input.value="";
+    input.blur(); /* fecha o teclado e libera a frente */
+  });
+  $("mpChatInput").addEventListener("keydown",function(e){
+    e.stopPropagation();
+    if(e.code==="Enter")$("mpChatSend").click();
+  });
+  ["mpName","mpName2"].forEach(function(id){
+    $(id).addEventListener("input",mpReadName);
+    $(id).addEventListener("keydown",function(e){e.stopPropagation();});
+  });
+  ["mpCode","mpCode2"].forEach(function(id){
+    $(id).addEventListener("keydown",function(e){
+      e.stopPropagation();
+      if(e.code==="Enter")mpJoinRoom();
+    });
+  });
+  window.addEventListener("keydown",function(e){
+    if(e.code==="Enter"&&MP.code&&S.started&&!S.paused&&
+       !(typeof dialog!=="undefined"&&dialog.open)&&
+       document.activeElement&&document.activeElement.tagName!=="INPUT"){
+      mpOpenChat();
+      $("mpChatInput").focus();
+    }
+  });
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden||!MP.code||MP.manualClose)return;
+    if(!MP.ws||MP.ws.readyState>1)mpConnect(MP.code,MP.created,true);
+    else mpSendPos(true);
+  });
+  window.addEventListener("pagehide",function(){
+    if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
+    if(MP.ws){try{MP.ws.close();}catch(e){}}
+  });
+  /* link com ?sala=BARRA-1234&nome=Erica já deixa tudo preenchido */
+  try{
+    var q=new URLSearchParams(window.location.search);
+    var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
+    var nome=(q.get("nome")||"").trim().slice(0,16);
+    if(nome){$("mpName").value=nome;$("mpName2").value=nome;cfg.name=nome;}
+    if(sala){
+      $("mpCode").value=sala;$("mpCode2").value=sala;
       mpStatus("Sala "+sala+" no link: escreve teu nome, escolhe personagem e roupa, e toca em “Entrar na sala do código”.");
     }
   }catch(e){}

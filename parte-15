@@ -1,4 +1,197 @@
-   mat(0x5d4630,1));
+ /* direita de quem sai */
+  buildBuoy("green",cx+rx*9.5,cz+rz*9.5);
+  buildBuoy("red",cx-rx*9.5,cz-rz*9.5);
+}
+function simplePalm(x,z,h,parent){
+  /* coqueiro entra no sistema instanciado de vegetação */
+  addPalmSpot(x,z,h||6.4);
+}
+/* Ilha de verdade: contorno irregular, areia clara descendo p/ dentro
+   do mar, faixa molhada, grama e mata no meio — uma malha só, com
+   cor por vértice, leve p/ o A32 e bonita de longe e de perto. */
+function islandMesh(isl,seed){
+  var SEG=56;
+  var rings=[ /* [raio/sandR, altura, cor] do centro p/ o fundo */
+    [0.001,1.28,0x4d9a52],[0.34,1.12,0x55a558],[0.58,0.88,0x63b25e],
+    [0.76,0.58,0x7fbc66],[0.88,0.34,0xd9c98f],[0.97,0.17,0xf0dfae],
+    [1.08,-0.28,0xe6d29c],[1.24,-1.15,0xcdbb8d]
+  ];
+  var pos=[],col=[],idx=[],uv=[];
+  var c=new THREE.Color();
+  rings.forEach(function(ring,ri){
+    for(var i=0;i<=SEG;i++){
+      var a=i/SEG*Math.PI*2;
+      var noise=1+0.055*Math.sin(a*3+seed)+0.04*Math.sin(a*5+seed*2.7)+
+        0.025*Math.sin(a*9+seed*5.1);
+      var rr=isl.sandR*ring[0]*noise;
+      var x=isl.x+Math.cos(a)*rr,z=isl.z+Math.sin(a)*rr*0.86;
+      var y=ring[1]+(ri<4?0.1*Math.sin(a*4+seed):0);
+      pos.push(x,y,z);uv.push(x/16,z/16);
+      c.setHex(ring[2]);
+      var vary=0.92+0.14*Math.abs(Math.sin(a*7+seed+ri));
+      col.push(c.r*vary,c.g*vary,c.b*vary);
+    }
+  });
+  for(var r=0;r<rings.length-1;r++)for(var i2=0;i2<SEG;i2++){
+    var a0=r*(SEG+1)+i2,b0=a0+SEG+1;
+    idx.push(a0,a0+1,b0,a0+1,b0+1,b0); /* normal p/ cima: chão visível */
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+    map:sandTex,vertexColors:true,roughness:1,side:THREE.DoubleSide}));
+  m.receiveShadow=true;
+  return m;
+}
+function shoreRocks(isl,seed,count){
+  var rnd=seededRnd(seed);
+  var rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),
+    mat(0x77705f,1),count);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  for(var i=0;i<count;i++){
+    var a=rnd()*6.28,rr=isl.sandR*(0.94+rnd()*0.14);
+    var x=isl.x+Math.cos(a)*rr,z=isl.z+Math.sin(a)*rr*0.86;
+    var s=0.9+rnd()*1.7;
+    e.set(rnd()*3,rnd()*3,rnd()*3);q.setFromEuler(e);
+    mtx.compose(new THREE.Vector3(x,s*0.22,z),q,
+      new THREE.Vector3(s,s*0.72,s));
+    rocks.setMatrixAt(i,mtx);
+    circleColliders.push({x:x,z:z,r:s*1.05});
+    seaSolids.push({x:x,z:z,r:s*1.02,label:"a pedra da beira da ilha"});
+  }
+  rocks.castShadow=rocks.receiveShadow=true;
+  rocks.frustumCulled=false;
+  scene.add(rocks);
+}
+/* trilha de areia batida ligando píer, aldeia e casas */
+function buildTrail(points){
+  var spots=[];
+  for(var i=0;i<points.length-1;i++){
+    var A=points[i],B=points[i+1];
+    var d=Math.hypot(B[0]-A[0],B[1]-A[1]),steps=Math.max(2,Math.round(d/1.5));
+    for(var s=0;s<steps;s++)
+      spots.push([A[0]+(B[0]-A[0])*s/steps,A[1]+(B[1]-A[1])*s/steps]);
+  }
+  var geo=new THREE.CircleGeometry(1.45,14);
+  geo.rotateX(-Math.PI/2);
+  var trail=new THREE.InstancedMesh(geo,
+    new THREE.MeshStandardMaterial({map:sandTex,color:0xe8d5a4,roughness:1}),
+    spots.length);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
+  spots.forEach(function(p,i){
+    mtx.compose(new THREE.Vector3(p[0],groundYAt(p[0],p[1])+0.045,p[1]),q,
+      new THREE.Vector3(1,1,0.82));
+    trail.setMatrixAt(i,mtx);
+  });
+  trail.receiveShadow=true;trail.frustumCulled=false;
+  scene.add(trail);
+}
+/* pote de ração e pote de água: todo bicho doméstico tem os seus,
+   do lado da casa do dono */
+function buildBowls(x,z,parent){
+  var g=new THREE.Group();
+  g.position.set(x,groundYAt(x,z),z);
+  var food=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
+    mat(0xd7263d,0.7));
+  food.position.set(-0.34,0.09,0);food.castShadow=true;g.add(food);
+  var kibble=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,7),
+    mat(0x8a5a30,1));
+  kibble.scale.y=0.42;kibble.position.set(-0.34,0.17,0);g.add(kibble);
+  var water=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
+    mat(0x2a7fc4,0.7));
+  water.position.set(0.34,0.09,0);water.castShadow=true;g.add(water);
+  var surf=new THREE.Mesh(new THREE.CircleGeometry(0.25,12),
+    new THREE.MeshStandardMaterial({color:0x7fd4e8,roughness:0.15,
+      transparent:true,opacity:0.9}));
+  surf.rotation.x=-Math.PI/2;surf.position.set(0.34,0.175,0);g.add(surf);
+  (parent||scene).add(g);
+  return g;
+}
+/* casinha de pescador: parede colorida, telhado, varanda, porta e
+   janela — forma simples e bonita, sem bloco seco */
+function fisherHouse(x,z,rotY,wallColor,roofColor,parent){
+  var g=new THREE.Group();
+  g.position.set(x,groundYAt(x,z),z);g.rotation.y=rotY;
+  box(5.6,2.9,4.4,mat(wallColor,0.95),0,1.45,0,g);
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,1.9,4),
+    mat(roofColor,0.95));
+  roof.position.y=3.85;roof.rotation.y=Math.PI/4;
+  roof.scale.set(1.12,1,0.92);roof.castShadow=true;g.add(roof);
+  box(5.9,0.18,1.7,mat(0xa9825a,0.95),0,0.32,2.95,g);      /* varanda */
+  [-2.6,2.6].forEach(function(px){
+    box(0.16,2.3,0.16,mat(0x8a6d4a,0.95),px,1.45,3.65,g);
+  });
+  var proof=box(6.1,0.12,2.1,mat(roofColor,0.95),0,2.68,3.0,g);
+  proof.rotation.x=0.24;
+  box(1.05,2.15,0.14,mat(0x5d4630,0.9),-1.25,1.1,2.26,g);  /* porta */
+  box(1.25,1.05,0.12,mat(0xbfe3f2,0.3),1.35,1.75,2.26,g);  /* janela */
+  box(1.45,0.12,0.2,mat(0xf7ead2,0.9),1.35,2.34,2.28,g);
+  box(0.5,0.65,0.5,mat(0xc96f24,0.9),2.15,0.55,3.1,g);     /* caixote */
+  (parent||scene).add(g);
+  addBoxCollider(x,z,6.2,5.4);
+  return g;
+}
+/* aldeia/vila de pescadores: casinhas, rede de pesca secando, varal,
+   fogueira, canoa na areia e vida simples — quem cuida dos animais
+   é o povo da aldeia */
+function buildFisherVillage(cx,cz,rotY,parent){
+  var g=new THREE.Group();(parent||scene).add(g);
+  var walls=[0xf7ead2,0xf3d9b8,0xd8ecd8,0xf6cfa8];
+  var roofs=[0xa34a32,0x8a5a30,0xb3543e,0x7a4a2e];
+  var houses=[[-7.5,-2,0.35],[0,-6.5,0.1],[7.5,-2.5,-0.3],[-3.5,4.5,2.85]];
+  houses.forEach(function(hp,i){
+    var hx=cx+hp[0],hz=cz+hp[1];
+    fisherHouse(hx,hz,rotY+hp[2],walls[i%4],roofs[i%4],g);
+  });
+  /* rede de pesca secando entre dois mourões */
+  var netTex=canvasTex(128,96,function(g2,w,h){
+    g2.clearRect(0,0,w,h);
+    g2.strokeStyle="rgba(240,238,225,.9)";g2.lineWidth=1.6;
+    for(var x=-h;x<w+h;x+=11){
+      g2.beginPath();g2.moveTo(x,0);g2.lineTo(x+h,h);g2.stroke();
+      g2.beginPath();g2.moveTo(x+h,0);g2.lineTo(x,h);g2.stroke();
+    }
+  },3,2);
+  [-2.6,2.6].forEach(function(off){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.5,7),
+      mat(0x8a6d4a,1));
+    post.position.set(cx+3.2+off,groundYAt(cx+3.2+off,cz+6.5)+1.25,cz+6.5);
+    post.castShadow=true;g.add(post);
+  });
+  var net=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.9),
+    new THREE.MeshBasicMaterial({map:netTex,transparent:true,
+      side:THREE.DoubleSide,depthWrite:false}));
+  net.position.set(cx+3.2,groundYAt(cx+3.2,cz+6.5)+1.55,cz+6.5);
+  g.add(net);
+  /* varal com roupa colorida */
+  [-2.4,2.4].forEach(function(off){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.3,7),
+      mat(0x8a6d4a,1));
+    post.position.set(cx-6.5+off,groundYAt(cx-6.5+off,cz+7)+1.15,cz+7);
+    g.add(post);
+  });
+  var line=box(4.9,0.03,0.03,mat(0xf4f6f8,0.8),cx-6.5,
+    groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
+  [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
+    var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
+      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
+    cloth.rotation.z=(i%2?0.05:-0.05);
+  });
+  /* fogueira do terreiro: pedras, lenha e brasa acesa */
+  var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
+  for(var si=0;si<8;si++){
+    var sa=si/8*6.28;
+    var stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3,0),
+      mat(0x77705f,1));
+    stone.position.set(fx+Math.cos(sa)*0.85,fy+0.16,fz+Math.sin(sa)*0.85);
+    stone.castShadow=true;g.add(stone);
+  }
+  for(var li=0;li<4;li++){
+    var log=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,1.15,7),
+      mat(0x5d4630,1));
     log.rotation.z=Math.PI/2;log.rotation.y=li*0.8;
     log.position.set(fx,fy+0.16,fz);g.add(log);
   }
@@ -1625,6 +1818,10 @@ function updateLivingBus(dt,t){
     b.g.position.set(b.x,0,b.z);b.g.rotation.y=b.heading;
     b.door.position.z=3.55-b.doorOpen*1.05;
     b.wheels.forEach(function(w){w.rotation.x+=b.speed/0.52*dt;});
+    busPassengers.forEach(function(npc,i){
+      var seat=busSeatPos(i%2);npc.x=seat.x;npc.z=seat.z;npc.heading=b.heading;
+    });
+    if(typeof syncBusPassenger==="function")syncBusPassenger();
     return;
   }
   var desired=9.5,stop=BUS_STOPS[b.stopIdx];
@@ -1660,7 +1857,8 @@ function updateLivingBus(dt,t){
       if(fwd>4&&fwd<19&&Math.abs(lat)<2.1)
         desired=Math.min(desired,clamp((fwd-stopDist)*0.55,0,9.5));
     }
-    if(S.started)ahead(S.pos.x,S.pos.z,S.mode==="foot"?8.5:10.5);
+    if(S.started&&S.mode!=="busPassenger")
+      ahead(S.pos.x,S.pos.z,S.mode==="foot"?8.5:10.5);
     trafficCars.forEach(function(c){if(c.active)ahead(c.x,c.z,11);});
     if(livingMoto)ahead(livingMoto.x,livingMoto.z,8.5);
   }
@@ -1693,6 +1891,7 @@ function updateLivingBus(dt,t){
   busPassengers.forEach(function(npc,i){
     var seat=busSeatPos(i%2);npc.x=seat.x;npc.z=seat.z;npc.heading=b.heading;
   });
+  if(typeof syncBusPassenger==="function")syncBusPassenger();
 }
 /* ---- motoboy de entrega circulando pela orla ---- */
 function buildLivingMoto(){
@@ -1922,158 +2121,4 @@ function buildPlaceNPCs(look){
   ];
   makeQueue(filaMercado,[[0.6,21.8,0],[0.6,20.6,0],[0.6,19.4,0]],[-3.5,18.6,0]);
   P("Fabiana","mercadinho","walk",-5.5,21,0,L.mercado,
-    look(0x2ec4b6,0xf4f6f8,"shorts",{gender:"f",hairStyle:"long"}),
-    {speed:0.95,waypoints:[[-5.5,21],[-3.2,20.2],[-5.8,23],[-3.2,20.2]]});
-  /* academia de rua da Barra */
-  P("Prof. André, instrutor","academia","work",72,17.6,0,L.academia,
-    look(0x17303c,0xd7263d,"shorts",{gender:"m",cap:0xffb703,bodyType:"strong",badge:true}),
-    {friendly:true});
-  P("Kauã","academia","train",67,21.5,Math.PI,L.academia,
-    look(0xd7263d,0x22262b,"shorts",{gender:"m",bodyType:"strong"}),
-    {trainKind:"pullup"});
-  P("Renata, do supino","academia","train",74,22.5,Math.PI,L.academia,
-    look(0x7b2d8b,0x22262b,"shorts",{gender:"f",hairStyle:"bun",bodyType:"strong"}),
-    {trainKind:"bench"});
-  P("Igor, do agachamento","academia","train",77.5,20,Math.PI,L.academia,
-    look(0x2a9d8f,0x1c2126,"shorts",{gender:"m",cap:0x1c2126}),
-    {trainKind:"squat"});
-  P("Camila, alongando","academia","train",69.4,24.3,Math.PI,L.academia,
-    look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"long"}),
-    {trainKind:"stretch"});
-  /* praça do dominó do Farol: idosos jogando + quem assiste */
-  var dominoBarra=[
-    ["Seu Osmar",-149,19.25,0],["Seu Valter",-149,21.75,Math.PI],
-    ["Dona Zilda",-150.25,20.5,Math.PI/2],["Seu Firmino",-147.75,20.5,-Math.PI/2]
-  ];
-  dominoBarra.forEach(function(d,i){
-    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
-      look([0xf2ead8,0x457b9d,0xf3d9d7,0x8a6d4a][i],
-        [0x5b4a36,0x33566b,0x7b2d8b,0x22262b][i],
-        i===2?"skirt":"pants",
-        {gender:i===2?"f":"m",elderly:true,hair:0xe8e2d4,
-         hairStyle:i===2?"bun":"buzz",bodyType:i===2?"soft":"slim",
-         cap:i===0?0xf2ead8:null}));
-  });
-  P("Neto do Seu Osmar","dominó","chat",-146.6,19.6,-2.4,L.domino,
-    look(0x2ec4b6,0x22262b,"shorts",{gender:"m",cap:0xd7263d}));
-  /* baianas do acarajé: turbante branco, saia e tabuleiro */
-  function baiana(name,x,z){
-    var npc=P(name,"baiana","work",x,z+1.55,Math.PI,L.baiana,
-      look(0xffffff,0xffffff,"skirt",
-        {gender:"f",skin:0x5c3a21,hair:0x14100d,hairStyle:"bun",
-         apron:0xf2ead8,bodyType:"soft"}),
-      {friendly:true,vendor:{item:"Acarajé quentinho",price:15,
-        thanks:"Prontinho, meu bem! Acarajé com vatapá e camarão. Bom apetite!"}});
-    var turban=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10),
-      personMat(0xffffff));
-    turban.scale.set(1.05,0.82,1.05);turban.position.set(0,0.27,-0.02);
-    npc.p.headG.add(turban);
-    var necklace=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.028,8,18),
-      personMat(0xe76f51));
-    necklace.position.set(0,0.56,0.1);necklace.rotation.x=1.15;
-    npc.p.hips.add(necklace);
-    return npc;
-  }
-  baiana("Baiana Cida, do acarajé",-131,21.5);
-  baiana("Baiana Rosa, do acarajé",366,20.5);
-  /* vendedor de coco ambulante no calçadão da Barra */
-  var cocoCart=new THREE.Group();
-  box(1.7,1.0,1.05,mat(0xf4f6f8,0.85),0,0.85,0,cocoCart);
-  box(1.8,0.14,1.15,mat(0x1d9e57,0.85),0,1.42,0,cocoCart);
-  var cocoUmb=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.52,10),mat(0x1d9e57,0.88));
-  cocoUmb.position.y=2.55;cocoUmb.castShadow=true;cocoCart.add(cocoUmb);
-  var cocoPole=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.3,6),
-    mat(0x8a6d4a,0.9));
-  cocoPole.position.y=1.95;cocoCart.add(cocoPole);
-  var cocos=[];
-  for(var ci=0;ci<8;ci++)cocos.push({x:-0.55+(ci%4)*0.36,y:1.62,
-    z:-0.22+Math.floor(ci/4)*0.44,sx:0.32,sy:0.34,sz:0.32,c:0x4d7c2e});
-  instSpheres(cocoCart,cocos);
-  [-0.62,0.62].forEach(function(off){
-    var wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.1,12),
-      mat(0x22262b,0.9));
-    wheel.rotation.z=Math.PI/2;wheel.position.set(off,0.3,0.58);cocoCart.add(wheel);
-  });
-  P("Seu Jorge, do coco","coco","walk",-58,17.8,Math.PI/2,L.coco,
-    look(0xf4f6f8,0x14532d,"shorts",
-      {gender:"m",skin:0x6b4423,cap:0x1d9e57,apron:0xf2ead8,beard:true}),
-    {friendly:true,speed:1.05,vehicle:cocoCart,
-     waypoints:[[58,17.8],[-70,17.8]],
-     vendor:{item:"Água de coco gelada",price:8,
-       thanks:"Geladinha, direto do coco! Refresca que é uma beleza."}});
-  /* barzinho da Ondina: bartender, garçom circulando e turma sentada */
-  P("Téo, do bar","bar","work",274.6,26.6,Math.PI,L.bar,
-    look(0x0e6f8e,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
-    {friendly:true,vendor:{item:"Suco e petisco do barzinho",price:18,
-      thanks:"Saindo um suco gelado e petisco da casa. Senta e aproveita a brisa!"}});
-  P("Bia, garçonete","bar","walk",278,20,0,L.bar,
-    look(0xffb703,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0x17303c}),
-    {speed:1.35,waypoints:[[273.4,19.2],[278.6,18.9],[283.6,19.4],[281.4,23],[278,20]]});
-  [["Larissa",273.4,21.42,Math.PI,0xe63946],["Pedro H.",273.4,19.38,0,0x457b9d],
-   ["Amanda",278.6,18.88,0,0x2a9d8f]].forEach(function(p){
-    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
-      look(p[4],0x33566b,"shorts",{hairStyle:p[0]==="Pedro H."?"short":"long"}));
-  });
-  /* padaria da Ondina: padeiro no forno, atendente e fila do café */
-  P("Seu Antônio, padeiro","padaria","work",309.6,24.6,Math.PI,L.padaria,
-    look(0xf4f6f8,0x5b4a36,"pants",
-      {gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",apron:0xffffff,beard:true}));
-  P("Gisele, da padaria","padaria","work",316.4,24.4,Math.PI,L.padaria,
-    look(0xe76f51,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xfff3e0}),
-    {friendly:true,vendor:{item:"Pão quentinho e café",price:10,
-      thanks:"Pão saindo do forno e café coado. Bom dia, Ondina!"}});
-  var filaPadaria=[
-    P("Dona Cleusa","padaria","queue",316.4,21.8,0,L.padaria,
-      look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"})),
-    P("Marcos Vinícius","padaria","queue",316.4,20.6,0,L.padaria,
-      look(0x2a9d8f,0x22262b,"shorts",{gender:"m",cap:0x17303c})),
-    P("Aline, da Ondina","padaria","queue",316.4,19.4,0,L.padaria,
-      look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}))
-  ];
-  makeQueue(filaPadaria,[[316.4,21.8,0],[316.4,20.6,0],[316.4,19.4,0]],
-    [312.5,18.6,0]);
-  /* feirinha do Rio Vermelho: feirantes chamando e clientes */
-  var feirantes=[
-    ["Seu Beto, das frutas",389.6,0xe63946,"Fruta e verdura da feira",10,
-     "Fruta doce e fresquinha, escolhe aí, freguês!"],
-    ["Dona Nalva, do tempero",395.2,0xffb703,"Tempero da feira",9,
-     "Tempero cheiroso p/ deixar a comida com gosto da Bahia!"],
-    ["Iara, das flores",400.8,0xef476f,"Flores da feirinha",12,
-     "Flor bonita p/ alegrar a casa, meu bem!"]
-  ];
-  feirantes.forEach(function(f,i){
-    P(f[0],"feirante","work",f[1],25.6,Math.PI,L.feira,
-      look(f[2],0x33566b,i===1?"skirt":"pants",
-        {gender:i===0?"m":"f",hairStyle:i===0?"short":"long",
-         apron:0xf2ead8,cap:i===0?0xe63946:null,bodyType:"soft"}),
-      {friendly:true,vendor:{item:f[3],price:f[4],thanks:f[5]}});
-  });
-  P("Vanessa, da feira","feirante","walk",392,20.6,0,L.feira,
-    look(0x2ec4b6,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
-    {speed:0.95,waypoints:[[389.6,20.6],[395.2,20.6],[400.8,20.6],[406.4,20.6],[395.2,20.6]]});
-  P("Seu Paulo, da feira","feirante","walk",404,20.6,0,L.feira,
-    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}),
-    {speed:0.8,waypoints:[[406.4,20.6],[400.8,20.6],[389.6,20.6],[400.8,20.6]]});
-  /* bar do Rio Vermelho: turma da noite chegando cedo */
-  P("Rafa, do bar","bar","work",430.6,26.6,Math.PI,L.bar,
-    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
-    {friendly:true,vendor:{item:"Petisco do bar do Rio Vermelho",price:18,
-      thanks:"Petisco saindo! Rio Vermelho é isso: mesa, conversa e brisa do mar."}});
-  P("Ju, garçonete","bar","walk",434,20,0,L.bar,
-    look(0xef476f,0x22262b,"pants",{gender:"f",hairStyle:"curlyLong",apron:0x17303c}),
-    {speed:1.35,waypoints:[[429.4,19.2],[434.6,18.9],[439.6,19.4],[437.4,23],[434,20]]});
-  [["Thiago R.",429.4,21.42,Math.PI,0x2a9d8f],["Mariana R.",429.4,19.38,0,0xe76f51],
-   ["Felipe R.",439.6,19.38,0,0xffb703]].forEach(function(p){
-    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
-      look(p[4],0x22262b,"shorts",{hairStyle:p[0]==="Mariana R."?"long":"short"}));
-  });
-  /* dominó do Rio Vermelho */
-  var dominoRV=[
-    ["Seu Nestor",456,19.25,0],["Seu Djalma",456,21.75,Math.PI],
-    ["Dona Lourdes",454.75,20.5,Math.PI/2],["Seu Everaldo",457.25,20.5,-Math.PI/2]
-  ];
-  dominoRV.forEach(function(d,i){
-    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
-      look([0x8a6d4a,0xf2ead8,0x2a9d8f,0x457b9d][i],
-        [0x33566b,0x5b4a36,0xf4f6f8,0x22262b][i],
-   
+    look(0x2ec4b6,0xf4f6f8,"shorts",{gender:"f",hairStyle

@@ -1,4 +1,158 @@
-     i===2?"skirt":"pants",
+:"long"}),
+    {speed:0.95,waypoints:[[-5.5,21],[-3.2,20.2],[-5.8,23],[-3.2,20.2]]});
+  /* academia de rua da Barra */
+  P("Prof. André, instrutor","academia","work",72,17.6,0,L.academia,
+    look(0x17303c,0xd7263d,"shorts",{gender:"m",cap:0xffb703,bodyType:"strong",badge:true}),
+    {friendly:true});
+  P("Kauã","academia","train",67,21.5,Math.PI,L.academia,
+    look(0xd7263d,0x22262b,"shorts",{gender:"m",bodyType:"strong"}),
+    {trainKind:"pullup"});
+  P("Renata, do supino","academia","train",74,22.5,Math.PI,L.academia,
+    look(0x7b2d8b,0x22262b,"shorts",{gender:"f",hairStyle:"bun",bodyType:"strong"}),
+    {trainKind:"bench"});
+  P("Igor, do agachamento","academia","train",77.5,20,Math.PI,L.academia,
+    look(0x2a9d8f,0x1c2126,"shorts",{gender:"m",cap:0x1c2126}),
+    {trainKind:"squat"});
+  P("Camila, alongando","academia","train",69.4,24.3,Math.PI,L.academia,
+    look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"long"}),
+    {trainKind:"stretch"});
+  /* praça do dominó do Farol: idosos jogando + quem assiste */
+  var dominoBarra=[
+    ["Seu Osmar",-149,19.25,0],["Seu Valter",-149,21.75,Math.PI],
+    ["Dona Zilda",-150.25,20.5,Math.PI/2],["Seu Firmino",-147.75,20.5,-Math.PI/2]
+  ];
+  dominoBarra.forEach(function(d,i){
+    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
+      look([0xf2ead8,0x457b9d,0xf3d9d7,0x8a6d4a][i],
+        [0x5b4a36,0x33566b,0x7b2d8b,0x22262b][i],
+        i===2?"skirt":"pants",
+        {gender:i===2?"f":"m",elderly:true,hair:0xe8e2d4,
+         hairStyle:i===2?"bun":"buzz",bodyType:i===2?"soft":"slim",
+         cap:i===0?0xf2ead8:null}));
+  });
+  P("Neto do Seu Osmar","dominó","chat",-146.6,19.6,-2.4,L.domino,
+    look(0x2ec4b6,0x22262b,"shorts",{gender:"m",cap:0xd7263d}));
+  /* baianas do acarajé: turbante branco, saia e tabuleiro */
+  function baiana(name,x,z){
+    var npc=P(name,"baiana","work",x,z+1.55,Math.PI,L.baiana,
+      look(0xffffff,0xffffff,"skirt",
+        {gender:"f",skin:0x5c3a21,hair:0x14100d,hairStyle:"bun",
+         apron:0xf2ead8,bodyType:"soft"}),
+      {friendly:true,vendor:{item:"Acarajé quentinho",price:15,
+        thanks:"Prontinho, meu bem! Acarajé com vatapá e camarão. Bom apetite!"}});
+    var turban=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10),
+      personMat(0xffffff));
+    turban.scale.set(1.05,0.82,1.05);turban.position.set(0,0.27,-0.02);
+    npc.p.headG.add(turban);
+    var necklace=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.028,8,18),
+      personMat(0xe76f51));
+    necklace.position.set(0,0.56,0.1);necklace.rotation.x=1.15;
+    npc.p.hips.add(necklace);
+    return npc;
+  }
+  baiana("Baiana Cida, do acarajé",-131,21.5);
+  baiana("Baiana Rosa, do acarajé",366,20.5);
+  /* vendedor de coco ambulante no calçadão da Barra */
+  var cocoCart=new THREE.Group();
+  box(1.7,1.0,1.05,mat(0xf4f6f8,0.85),0,0.85,0,cocoCart);
+  box(1.8,0.14,1.15,mat(0x1d9e57,0.85),0,1.42,0,cocoCart);
+  var cocoUmb=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.52,10),mat(0x1d9e57,0.88));
+  cocoUmb.position.y=2.55;cocoUmb.castShadow=true;cocoCart.add(cocoUmb);
+  var cocoPole=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.3,6),
+    mat(0x8a6d4a,0.9));
+  cocoPole.position.y=1.95;cocoCart.add(cocoPole);
+  var cocos=[];
+  for(var ci=0;ci<8;ci++)cocos.push({x:-0.55+(ci%4)*0.36,y:1.62,
+    z:-0.22+Math.floor(ci/4)*0.44,sx:0.32,sy:0.34,sz:0.32,c:0x4d7c2e});
+  instSpheres(cocoCart,cocos);
+  [-0.62,0.62].forEach(function(off){
+    var wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.1,12),
+      mat(0x22262b,0.9));
+    wheel.rotation.z=Math.PI/2;wheel.position.set(off,0.3,0.58);cocoCart.add(wheel);
+  });
+  P("Seu Jorge, do coco","coco","walk",-58,17.8,Math.PI/2,L.coco,
+    look(0xf4f6f8,0x14532d,"shorts",
+      {gender:"m",skin:0x6b4423,cap:0x1d9e57,apron:0xf2ead8,beard:true}),
+    {friendly:true,speed:1.05,vehicle:cocoCart,
+     waypoints:[[58,17.8],[-70,17.8]],
+     vendor:{item:"Água de coco gelada",price:8,
+       thanks:"Geladinha, direto do coco! Refresca que é uma beleza."}});
+  /* barzinho da Ondina: bartender, garçom circulando e turma sentada */
+  P("Téo, do bar","bar","work",274.6,26.6,Math.PI,L.bar,
+    look(0x0e6f8e,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Suco e petisco do barzinho",price:18,
+      thanks:"Saindo um suco gelado e petisco da casa. Senta e aproveita a brisa!"}});
+  P("Bia, garçonete","bar","walk",278,20,0,L.bar,
+    look(0xffb703,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0x17303c}),
+    {speed:1.35,waypoints:[[273.4,19.2],[278.6,18.9],[283.6,19.4],[281.4,23],[278,20]]});
+  [["Larissa",273.4,21.42,Math.PI,0xe63946],["Pedro H.",273.4,19.38,0,0x457b9d],
+   ["Amanda",278.6,18.88,0,0x2a9d8f]].forEach(function(p){
+    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
+      look(p[4],0x33566b,"shorts",{hairStyle:p[0]==="Pedro H."?"short":"long"}));
+  });
+  /* padaria da Ondina: padeiro no forno, atendente e fila do café */
+  P("Seu Antônio, padeiro","padaria","work",309.6,24.6,Math.PI,L.padaria,
+    look(0xf4f6f8,0x5b4a36,"pants",
+      {gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",apron:0xffffff,beard:true}));
+  P("Gisele, da padaria","padaria","work",316.4,24.4,Math.PI,L.padaria,
+    look(0xe76f51,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xfff3e0}),
+    {friendly:true,vendor:{item:"Pão quentinho e café",price:10,
+      thanks:"Pão saindo do forno e café coado. Bom dia, Ondina!"}});
+  var filaPadaria=[
+    P("Dona Cleusa","padaria","queue",316.4,21.8,0,L.padaria,
+      look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"})),
+    P("Marcos Vinícius","padaria","queue",316.4,20.6,0,L.padaria,
+      look(0x2a9d8f,0x22262b,"shorts",{gender:"m",cap:0x17303c})),
+    P("Aline, da Ondina","padaria","queue",316.4,19.4,0,L.padaria,
+      look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}))
+  ];
+  makeQueue(filaPadaria,[[316.4,21.8,0],[316.4,20.6,0],[316.4,19.4,0]],
+    [312.5,18.6,0]);
+  /* feirinha do Rio Vermelho: feirantes chamando e clientes */
+  var feirantes=[
+    ["Seu Beto, das frutas",389.6,0xe63946,"Fruta e verdura da feira",10,
+     "Fruta doce e fresquinha, escolhe aí, freguês!"],
+    ["Dona Nalva, do tempero",395.2,0xffb703,"Tempero da feira",9,
+     "Tempero cheiroso p/ deixar a comida com gosto da Bahia!"],
+    ["Iara, das flores",400.8,0xef476f,"Flores da feirinha",12,
+     "Flor bonita p/ alegrar a casa, meu bem!"]
+  ];
+  feirantes.forEach(function(f,i){
+    P(f[0],"feirante","work",f[1],25.6,Math.PI,L.feira,
+      look(f[2],0x33566b,i===1?"skirt":"pants",
+        {gender:i===0?"m":"f",hairStyle:i===0?"short":"long",
+         apron:0xf2ead8,cap:i===0?0xe63946:null,bodyType:"soft"}),
+      {friendly:true,vendor:{item:f[3],price:f[4],thanks:f[5]}});
+  });
+  P("Vanessa, da feira","feirante","walk",392,20.6,0,L.feira,
+    look(0x2ec4b6,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
+    {speed:0.95,waypoints:[[389.6,20.6],[395.2,20.6],[400.8,20.6],[406.4,20.6],[395.2,20.6]]});
+  P("Seu Paulo, da feira","feirante","walk",404,20.6,0,L.feira,
+    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}),
+    {speed:0.8,waypoints:[[406.4,20.6],[400.8,20.6],[389.6,20.6],[400.8,20.6]]});
+  /* bar do Rio Vermelho: turma da noite chegando cedo */
+  P("Rafa, do bar","bar","work",430.6,26.6,Math.PI,L.bar,
+    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Petisco do bar do Rio Vermelho",price:18,
+      thanks:"Petisco saindo! Rio Vermelho é isso: mesa, conversa e brisa do mar."}});
+  P("Ju, garçonete","bar","walk",434,20,0,L.bar,
+    look(0xef476f,0x22262b,"pants",{gender:"f",hairStyle:"curlyLong",apron:0x17303c}),
+    {speed:1.35,waypoints:[[429.4,19.2],[434.6,18.9],[439.6,19.4],[437.4,23],[434,20]]});
+  [["Thiago R.",429.4,21.42,Math.PI,0x2a9d8f],["Mariana R.",429.4,19.38,0,0xe76f51],
+   ["Felipe R.",439.6,19.38,0,0xffb703]].forEach(function(p){
+    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
+      look(p[4],0x22262b,"shorts",{hairStyle:p[0]==="Mariana R."?"long":"short"}));
+  });
+  /* dominó do Rio Vermelho */
+  var dominoRV=[
+    ["Seu Nestor",456,19.25,0],["Seu Djalma",456,21.75,Math.PI],
+    ["Dona Lourdes",454.75,20.5,Math.PI/2],["Seu Everaldo",457.25,20.5,-Math.PI/2]
+  ];
+  dominoRV.forEach(function(d,i){
+    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
+      look([0x8a6d4a,0xf2ead8,0x2a9d8f,0x457b9d][i],
+        [0x33566b,0x5b4a36,0xf4f6f8,0x22262b][i],
+        i===2?"skirt":"pants",
         {gender:i===2?"f":"m",elderly:true,hair:0xe8e2d4,
          hairStyle:i===2?"bun":"buzz",bodyType:"soft"}));
   });
@@ -90,7 +244,8 @@ var ENG_PROFILES={
   moto:{type:"sawtooth",type2:"square",base:82,range:330,sub:0.3,filter:900,vol:0.9},
   scooter:{type:"sine",type2:"triangle",base:300,range:520,sub:0.12,filter:2400,vol:0.5},
   jet:{type:"sawtooth",type2:"square",base:96,range:390,sub:0.22,filter:1150,vol:0.85},
-  lancha:{type:"triangle",type2:"sawtooth",base:52,range:215,sub:0.55,filter:620,vol:0.95}
+  lancha:{type:"triangle",type2:"sawtooth",base:52,range:215,sub:0.55,filter:620,vol:0.95},
+  busPassenger:{type:"square",type2:"sawtooth",base:36,range:118,sub:0.82,filter:300,vol:0.72}
 };
 function initAudio(){
   if(AC||!cfg.sound)return;
@@ -229,7 +384,7 @@ function updateFreeLookReturn(dt){
   if(freeLook.recenter)rate=6.5;
   else{
     if(performance.now()<freeLook.holdUntil)return;
-    var moving=!S.seated&&(S.mode==="foot"
+    var moving=!S.seated&&S.mode!=="busPassenger"&&(S.mode==="foot"
       ?Math.abs(S.footSpeed)>0.55:S.speedKmh>7);
     if(!moving)return; /* parado/sentado: fica olhando p/ onde deixou */
     rate=(S.mode==="foot"?0.85:0.55)+clamp(S.speedKmh/80,0,1)*0.8;
@@ -252,6 +407,7 @@ function chaseDistHeight(){
   return S.mode==="foot"?(S.waterDepth>1.38
       ?{d:p?6.4:5.9,h:2.15-S.dive*0.95}:{d:p?7.4:6.8,h:p?3.4:3.1}):
     S.mode==="scooter"?{d:p?8.6:8,h:p?3.6:3.4}:
+    S.mode==="busPassenger"?{d:p?15:13.5,h:p?5.8:5.2}:
     S.mode==="passenger"?{d:p?12:10.5,h:p?5.0:4.4}:
     S.mode==="jet"?{d:p?10.5:9.5,h:p?4.2:3.9}:
     S.mode==="lancha"?{d:p?13:11.5,h:p?5.2:4.7}:
@@ -302,6 +458,17 @@ function updateCamera(dt,t){
       camera.position.copy(camPos);
       camera.lookAt(S.pos.x+sf.x*11,2.4,S.pos.z+sf.z*11);
     }
+    return;
+  }
+  if(cfg.camera==="driver"&&S.mode==="busPassenger"){
+    /* sentado na janela: olho dentro do ônibus, olhar livre p/ fora,
+       p/ frente, motorista e passageiros */
+    var eyeB=new THREE.Vector3(S.pos.x,2.18,S.pos.z);
+    camera.position.copy(eyeB);
+    var effB=S.heading+freeLook.yaw;
+    camera.lookAt(eyeB.x+Math.sin(effB)*24,
+      2.02+Math.tan(freeLook.pitch)*24,
+      eyeB.z+Math.cos(effB)*24);
     return;
   }
   if(cfg.camera==="driver"&&S.mode==="passenger"){
@@ -724,7 +891,8 @@ var hudTick=0;
 function updateHUD(){
   $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
   var gearTxt;
-  if(S.mode==="passenger")gearTxt="CARONA";
+  if(S.mode==="busPassenger")gearTxt="ÔNIBUS";
+  else if(S.mode==="passenger")gearTxt="CARONA";
   else if(S.mode==="foot")gearTxt="PÉ";
   else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
   else if(cfg.gearbox==="auto"){
@@ -733,7 +901,11 @@ function updateHUD(){
   $("gear").textContent=gearTxt;
   $("rpmFill").style.width=Math.round(S.rpm*100)+"%";
   if((hudTick%12)===0){
-    $("placeName").textContent=placeName();
+    if(S.mode==="busPassenger"&&typeof busNextStop==="function"){
+      var bst2=busNextStop();
+      $("placeName").textContent="Ônibus da orla · próximo: "+
+        (bst2?bst2.name:"ponto")+(S.busStopRequested?" · parada pedida":"");
+    }else $("placeName").textContent=placeName();
     $("clockLabel").textContent=(S.pos.x>=340?"RIO VERMELHO":
       S.pos.x>=238?"ONDINA":"BARRA")+" · "+clockLabel();
   }
@@ -833,7 +1005,8 @@ function toggleCamera(){
   setCameraMode(cfg.camera==="chase"?"driver":"chase");
   refreshOptions();
   toast(cfg.camera==="driver"
-    ?(S.mode==="car"?"Câmera do motorista":"Visão do personagem")
+    ?(S.mode==="car"?"Câmera do motorista":
+      S.mode==="busPassenger"?"Câmera na janela do ônibus":"Visão do personagem")
     :"Câmera externa");
 }
 $("btnCamera").addEventListener("click",function(){
@@ -1456,8 +1629,13 @@ function mpApplyPos(d){
   if(!r)return;
   var appearanceChanged=(r.gender!==(d.g||"m")||r.outfit!==(d.o||"praia"));
   var carChanged=(r.car!==(d.car||0)||r.col!==(d.col||0));
+  var prevMode=r.mode;
   r.name=d.n||r.name;r.gender=d.g||"m";r.outfit=d.o||"praia";
   r.mode=d.m||"foot";r.seated=!!d.se;
+  if(prevMode!=="busPassenger"&&r.mode==="busPassenger")
+    toast(r.name+" entrou no ônibus e sentou na janela!");
+  if(prevMode==="busPassenger"&&r.mode==="foot")
+    toast(r.name+" desceu do ônibus no ponto.");
   r.tx=d.x||0;r.tz=d.z||0;r.th=d.h||0;
   r.vx=d.vx||0;r.vz=d.vz||0;r.fs=d.fs||0;r.wp=d.wp||0;r.st=d.st||0;
   r.dv=d.dv||0;
@@ -1609,6 +1787,16 @@ function mpPoseRemote(r,t){
   var p=r.person;
   p.group.visible=r.mode!=="car";
   if(r.mode==="car")return;
+  if(r.mode==="busPassenger"){
+    p.group.position.set(r.x,0.55,r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"sit",t,0,0);
+    p.hips.position.y=0.58;
+    p.armL.rotation.x=-0.42;p.armR.rotation.x=-0.42;
+    p.foreL.rotation.x=-0.42;p.foreR.rotation.x=-0.42;
+    p.headG.rotation.y=-0.65+Math.sin(t*0.6)*0.18;
+    return;
+  }
   if(r.mode==="passenger"){
     /* carona no carro, garupa na moto/jet, banco na lancha */
     var bx=r.x,bz=r.z,bh=r.heading,vmode="car";
@@ -1744,7 +1932,8 @@ function mpUpdate(dt,t){
     if(r.mode==="foot"&&!r.seated)r.wp+=dt*Math.abs(r.fs)*3.3;
     mpPoseRemote(r,t);
     var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
-    var labelY=r.mode==="car"?2.35:r.mode==="passenger"?2.05:(r.seated?1.8:
+    var labelY=r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
+      r.mode==="passenger"?2.05:(r.seated?1.8:
       (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22));
     if(!S.started||S.paused||dist>175){
       r.nameEl.style.display="none";
@@ -1839,7 +2028,7 @@ function mpBuildScene(){
       r1(livingBus.x),r1(livingBus.z),Math.round(livingBus.heading*100)/100,
       Math.round(livingBus.doorOpen*100)/100,r1(livingBus.speed),
       r1(livingMoto.x),r1(livingMoto.z),Math.round(livingMoto.heading*100)/100,
-      r1(livingMoto.speed)]:null};
+      r1(livingMoto.speed),livingBus.stopIdx,r1(livingBus.dwell)]:null};
 }
 function mpReconcileParked(sender,list,hostPacket){
   if(!list)return;
@@ -1920,6 +2109,7 @@ function mpApplyScene(d){
   if(d.living&&typeof livingBus!=="undefined"&&livingBus&&livingMoto){
     livingBus.tx=d.living[0];livingBus.tz=d.living[1];livingBus.th=d.living[2];
     livingBus.doorOpen=d.living[3];livingBus.speed=d.living[4];
+    if(d.living.length>10){livingBus.stopIdx=d.living[9];livingBus.dwell=d.living[10];}
     if(Math.hypot(livingBus.tx-livingBus.x,livingBus.tz-livingBus.z)>42){
       livingBus.x=livingBus.tx;livingBus.z=livingBus.tz;
       livingBus.heading=livingBus.th;
@@ -1959,6 +2149,9 @@ function mpOnSceneEvent(d){
         removeCollider(c.collider);scene.remove(c.group);
       }
     });
+  }else if(d.type==="busBoard"&&MP.created){
+    if(livingBus&&livingBus.dwell>0)livingBus.dwell=Math.max(livingBus.dwell,4.2);
+    toast(d.n+" entrou no ônibus e sentou na janela!");
   }else if(d.type==="npcRide"&&MP.created){
     var npc=npcs[d.index];
     if(npc&&npc!==npcPassenger){
@@ -2072,260 +2265,4 @@ function mpUpdateGhosts(dt,t){
 function updateGuestNPCs(dt,t){
   var list=[];
   for(var li=0;li<npcs.length;li++)list.push(npcs[li]);
-  if(npcPassenger&&list.indexOf(npcPassenger)<0)list.push(npcPassenger);
-  if(npcComing&&list.indexOf(npcComing)<0)list.push(npcComing);
-  list.forEach(function(npc){
-    npc.inviteCd-=dt;npc.greetCooldown-=dt;
-    var distP=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
-    var fresh=npc.sceneAt&&performance.now()-npc.sceneAt<6000;
-    npc.p.group.visible=!!fresh||npc===npcPassenger||npc===npcComing;
-    if(npc.vehicle)npc.vehicle.visible=npc.p.group.visible;
-    if(!npc.p.group.visible)return;
-    var pose="idle",speedNow=0,bobY=0;
-    if(npc===npcPassenger){
-      var seatRx=-Math.cos(S.heading),seatRz=Math.sin(S.heading);
-      npc.x=S.pos.x+seatRx*0.42-Math.sin(S.heading)*0.05;
-      npc.z=S.pos.z+seatRz*0.42-Math.cos(S.heading)*0.05;
-      npc.heading=S.heading;pose="sit";bobY=0.12;
-      npc.rideT+=dt;npc.rideTalkCd-=dt;
-      var rideSpeed=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
-      if(S.mode!=="car")dropNpcPassenger(true);
-      else{
-        var destDist=npc.rideDest?
-          Math.hypot(npc.rideDest.x-npc.x,npc.rideDest.z-npc.z):999;
-        if(destDist<30&&!npc.wantsOut){
-          npc.wantsOut=true;
-          showBubble(npc,"É aqui perto que eu fico! Para num lugar seguro?",3.6);
-        }
-        if(rideSpeed>19&&npc.rideTalkCd<0){
-          npc.rideTalkCd=9;
-          showBubble(npc,"Calma! Tá rápido demais, quero descer!",3);
-          if(rideSpeed>24)npc.wantsOut=true;
-        }else if(npc.rideTalkCd<0){
-          npc.rideTalkCd=16+Math.random()*8;
-          showBubble(npc,"Obrigada pela carona! A Barra daqui é linda.",3.2);
-        }
-        if(npc.wantsOut&&rideSpeed<1.2)dropNpcPassenger(false);
-      }
-    }else if(npc===npcComing){
-      var doorRx=-Math.cos(S.heading),doorRz=Math.sin(S.heading);
-      var tx2=(S.mode==="car"?S.pos.x:S.parkedCar.x)+doorRx*1.65;
-      var tz2=(S.mode==="car"?S.pos.z:S.parkedCar.z)+doorRz*1.65;
-      var dd=npcMoveToward(npc,tx2,tz2,2.7,dt);
-      pose=dd>0.4?"run":"idle";speedNow=dd>0.4?2.7:0;
-      if(S.mode==="car"&&dd<1.2&&Math.hypot(S.vel.x,S.vel.z)<2.4){
-        startNpcRide(npc);pose="sit";bobY=0.12;
-      }
-    }else if(dialog.open&&dialog.npc===npc){
-      npc.heading+=clamp(angleDiff(Math.atan2(S.pos.x-npc.x,S.pos.z-npc.z),
-        npc.heading),-3*dt,3*dt);
-      pose="chat";
-    }else if(fresh&&npc.tx!=null){
-      var ox=npc.x,oz=npc.z;
-      var k=1-Math.exp(-dt*8);
-      npc.x+=(npc.tx-npc.x)*k;npc.z+=(npc.tz-npc.z)*k;
-      npc.heading+=angleDiff(npc.th,npc.heading)*Math.min(1,dt*8);
-      var moved=Math.hypot(npc.x-ox,npc.z-oz);
-      npc.phase+=moved*3.4;
-      speedNow=moved/Math.max(dt,0.001);
-      var st=npc.sceneState||"idle";
-      pose=st==="ride"||st==="rideRemote"||st==="onBus"?"sit":
-        st==="toCar"||st==="aside"||st==="play"?"run":
-        st==="cross"||st==="board"||st==="alight"?"walk":
-        st==="greet"||st==="talk"?"chat":
-        st==="waitBus"?"idle":st;
-      if(pose==="sit")bobY=st==="onBus"?0.52:0.12;
-      if((st==="queue"||st==="work")&&speedNow>0.45)pose="walk";
-      if(st==="swim")bobY=-0.88+Math.sin(t*1.7+npc.phase)*0.07;
-      if(st==="scooter")bobY=0.18;
-    }
-    if(npc.p.detail)npc.p.detail.visible=distP<42;
-    npc.p.group.position.set(npc.x,bobY+(npc.onGround?groundYAt(npc.x,npc.z):0),npc.z);
-    npc.p.group.rotation.y=npc.heading;
-    if(pose==="scooter"){
-      posePerson(npc.p,"idle",t,npc.phase,0);
-      npc.p.legL.rotation.x=-0.25;npc.p.legR.rotation.x=0.55;
-      npc.p.armL.rotation.x=-0.7;npc.p.armR.rotation.x=-0.7;
-      npc.p.foreL.rotation.x=-0.35;npc.p.foreR.rotation.x=-0.35;
-    }else posePerson(npc.p,pose,t,npc.phase,speedNow);
-    if(npc.vehicle){
-      npc.vehicle.position.set(npc.x,0,npc.z);
-      npc.vehicle.rotation.y=npc.heading;
-    }
-  });
-}
-
-function mpNames(){
-  var names=[];
-  if(cfg.name)names.push(cfg.name);
-  Object.keys(MP.presence).forEach(function(id){
-    if(id===MP.id)return;
-    var n=MP.presence[id].name;
-    if(n&&names.indexOf(n)<0)names.push(n);
-  });
-  Object.keys(MP.remotes).forEach(function(id){
-    var n=MP.remotes[id].name;
-    if(n&&names.indexOf(n)<0)names.push(n);
-  });
-  return names;
-}
-function mpUpdateChip(){
-  var chip=$("mpChip");
-  if(!chip)return;
-  if(!MP.code){chip.style.display="none";return;}
-  chip.style.display="block";
-  chip.className="hud plate"+(MP.joined
-    ?(mpNames().length>1?"":" wait"):" off");
-  var who=mpEscape(mpNames().join(" + "));
-  chip.innerHTML="<span class=\"dot\"></span>Sala "+escHtml(MP.code)+
-    "<small>"+(MP.joined
-      ?(who||"conectado")+(mpNames().length>1?"":" · esperando entrar…")
-      :"reconectando…")+"</small>";
-}
-function mpUpdateRoomInfo(){
-  var info=$("mpRoomInfo");
-  var copy=$("btnMpCopy"),leave=$("btnMpLeave");
-  if(info){
-    if(MP.code){
-      var who=mpEscape(mpNames().join(" + "));
-      info.innerHTML="<p>Você está na sala</p><div class=\"mpCodeBig\">"+escHtml(MP.code)+"</div>"+
-        "<p>"+(MP.joined
-          ?(mpNames().length>1?"Na sala: <b>"+who+"</b>. Vocês já se veem na Barra."
-            :"Esperando a outra pessoa entrar com esse código pelo link do jogo.")
-          :"Reconectando… o jogo continua, a sala volta sozinha.")+"</p>";
-    }else{
-      info.innerHTML="<p>Você está jogando sozinho. Cria uma sala e manda o código,"+
-        " ou entra na sala de quem te chamou — vocês se veem passeando e conversam em balãozinho.</p>";
-    }
-  }
-  if(copy)copy.classList.toggle("hidden",!MP.code);
-  if(leave)leave.classList.toggle("hidden",!MP.code);
-  mpUpdateChip();
-}
-function mpCopyCode(){
-  if(!MP.code)return;
-  var done=function(){
-    toast("Código "+MP.code+" copiado. Manda junto do link do jogo pra outra pessoa entrar.");
-    mpStatus("Código "+MP.code+" copiado.");
-  };
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(MP.code).then(done,function(){
-      toast("Código da sala: "+MP.code);
-    });
-  }else toast("Código da sala: "+MP.code);
-}
-function mpLeaveRoom(){
-  if(!MP.code)return;
-  if(S.mode==="passenger"){
-    toast("Você saiu da sala e assumiu o volante pra seguir o passeio.");
-    assumeWheel();
-  }
-  mpClearGhosts();MP.lastSceneAt=0;
-  MP.manualClose=true;
-  clearTimeout(MP.startTimer);
-  clearTimeout(MP.reconnectTimer);
-  clearInterval(MP.heartbeat);MP.heartbeat=null;
-  if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
-  if(MP.ws){
-    mpRaw(MP.room,"phx_leave",{});
-    try{MP.ws.close();}catch(e){}
-    MP.ws=null;
-  }
-  Object.keys(MP.remotes).slice().forEach(function(id){mpRemoveRemote(id,false);});
-  MP.presence={};MP.code=null;MP.room=null;MP.joined=false;MP.connecting=false;
-  MP.everJoined=false;
-  $("btnChat").classList.add("hidden");
-  mpCloseChat();
-  mpStatus("Você saiu da sala. Dá pra jogar sozinho ou entrar de novo quando quiser.");
-  mpUpdateChip();mpUpdateRoomInfo();
-  toast("Você saiu da sala. O passeio continua sozinho.");
-}
-/* conversa da sala: barra fina + balãozinho na cabeça de quem fala */
-function mpOpenChat(){
-  if(!MP.code){toast("Entra numa sala primeiro pra conversar.");return;}
-  if(typeof dialog!=="undefined"&&dialog.open)closeDialog();
-  var bar=$("mpChat");
-  bar.style.display="block";
-  var names=mpNames().filter(function(n){return n!==cfg.name;});
-  $("mpChatTitle").textContent=names.length
-    ?"Conversando com "+names.join(", ")+" · "+MP.code
-    :"Sala "+MP.code+" · esperando entrar…";
-}
-function mpCloseChat(){
-  var bar=$("mpChat");
-  if(bar)bar.style.display="none";
-}
-function mpSendChat(text){
-  text=String(text||"").trim().slice(0,120);
-  if(!text)return;
-  if(!MP.joined){toast("A sala ainda está conectando — tenta de novo já já.");return;}
-  showBubbleMe(text,3.4);
-  mpBroadcast("chat",{i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,text:text});
-}
-(function mpInit(){
-  var quick=["Oi!","Vem cá","Vamos pra praia?","Pega um carro",
-    "Tô perto do Farol","Espera aí","Vamos passear juntos"];
-  var wrap=$("mpQuick");
-  quick.forEach(function(q){
-    var b=document.createElement("button");
-    b.className="dlgBtn";b.textContent=q;
-    b.addEventListener("click",function(){mpSendChat(q);});
-    wrap.appendChild(b);
-  });
-  $("btnMpCreate").addEventListener("click",mpCreateRoom);
-  $("btnMpJoin").addEventListener("click",mpJoinRoom);
-  $("btnMpCreate2").addEventListener("click",function(){mpCreateRoom();});
-  $("btnMpJoin2").addEventListener("click",function(){mpJoinRoom();});
-  $("btnMpCopy").addEventListener("click",mpCopyCode);
-  $("btnMpLeave").addEventListener("click",mpLeaveRoom);
-  $("mpChip").addEventListener("click",mpCopyCode);
-  $("btnChat").addEventListener("click",function(){
-    if($("mpChat").style.display==="block")mpCloseChat();
-    else mpOpenChat();
-  });
-  $("mpChatClose").addEventListener("click",mpCloseChat);
-  $("mpChatSend").addEventListener("click",function(){
-    var input=$("mpChatInput");
-    mpSendChat(input.value);
-    input.value="";
-    input.blur(); /* fecha o teclado e libera a frente */
-  });
-  $("mpChatInput").addEventListener("keydown",function(e){
-    e.stopPropagation();
-    if(e.code==="Enter")$("mpChatSend").click();
-  });
-  ["mpName","mpName2"].forEach(function(id){
-    $(id).addEventListener("input",mpReadName);
-    $(id).addEventListener("keydown",function(e){e.stopPropagation();});
-  });
-  ["mpCode","mpCode2"].forEach(function(id){
-    $(id).addEventListener("keydown",function(e){
-      e.stopPropagation();
-      if(e.code==="Enter")mpJoinRoom();
-    });
-  });
-  window.addEventListener("keydown",function(e){
-    if(e.code==="Enter"&&MP.code&&S.started&&!S.paused&&
-       !(typeof dialog!=="undefined"&&dialog.open)&&
-       document.activeElement&&document.activeElement.tagName!=="INPUT"){
-      mpOpenChat();
-      $("mpChatInput").focus();
-    }
-  });
-  document.addEventListener("visibilitychange",function(){
-    if(document.hidden||!MP.code||MP.manualClose)return;
-    if(!MP.ws||MP.ws.readyState>1)mpConnect(MP.code,MP.created,true);
-    else mpSendPos(true);
-  });
-  window.addEventListener("pagehide",function(){
-    if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
-    if(MP.ws){try{MP.ws.close();}catch(e){}}
-  });
-  /* link com ?sala=BARRA-1234&nome=Erica já deixa tudo preenchido */
-  try{
-    var q=new URLSearchParams(window.location.search);
-    var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
-    var nome=(q.get("nome")||"").trim().slice(0,16);
-    if(nome){$("mpName").value=nome;$("mpName2").value=nome;cfg.name=nome;}
-    if(sala){
-      $("mpCode").
+  if(npcPassenger&&list.indexOf(npcPas

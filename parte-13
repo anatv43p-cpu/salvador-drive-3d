@@ -1,4 +1,16 @@
-  thigh:new THREE.CylinderGeometry(0.088,0.068,0.44,10),
+17,0.29),
+    strap:new THREE.BoxGeometry(0.05,0.24,0.03),
+    apron:new THREE.PlaneGeometry(0.3,0.44),
+    beard:new THREE.SphereGeometry(0.145,12,9),
+    torsoCyl:new THREE.CylinderGeometry(0.205,0.165,0.62,14),
+    shortsCyl:new THREE.CylinderGeometry(0.225,0.24,0.38,14),
+    bandCyl:new THREE.CylinderGeometry(0.222,0.222,0.17,14),
+    neck:new THREE.CylinderGeometry(0.058,0.068,0.16,10),
+    shoulder:new THREE.SphereGeometry(0.16,12,9),
+    upperArm:new THREE.CylinderGeometry(0.062,0.052,0.34,9),
+    foreArm:new THREE.CylinderGeometry(0.05,0.042,0.3,9),
+    hand:new THREE.SphereGeometry(0.056,9,7),
+    thigh:new THREE.CylinderGeometry(0.088,0.068,0.44,10),
     shin:new THREE.CylinderGeometry(0.062,0.048,0.42,10),
     shadow:new THREE.CircleGeometry(0.44,16)};
   PGEO.upperArm.translate(0,-0.17,0);
@@ -2079,13 +2091,4 @@ function updateNPCs(dt,t){
     var busActor=npc.state==="board"||npc.state==="alight"||npc.state==="onBus";
     if(distP>npcRadius+25&&!busActor){npc.p.group.visible=false;if(npc.vehicle)npc.vehicle.visible=false;continue;}
     npc.p.group.visible=distP<=npcRadius+25;
-    if(npc.vehicle)npc.vehicle.visible=npc.p.group.visible;
-    if(distP>npcRadius&&!busActor)continue; /* longe: não simula, igual ao truque do GTA */
-    npc.timer-=dt;npc.greetCooldown-=dt;npc.inviteCd-=dt;
-    var pose="idle",speedNow=0;
-    /* reação: veículo rápido perto = sai da frente */
-    if(S.started&&(S.mode==="car"||S.mode==="moto")&&S.speedKmh>20&&distP<7.5&&
-       npc.state!=="swim"&&npc.state!=="sit"&&npc.state!=="lie"&&npc.state!=="aside"&&
-       npc.state!=="talk"&&npc.state!=="ride"&&npc.state!=="toCar"&&
-       npc.state!=="work"&&npc.state!=="queue"&&npc.state!=="train"&&
-       npc.state!=="dom
+    if(npc.vehicle)
