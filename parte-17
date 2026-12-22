@@ -193,9 +193,9 @@
     g.strokeStyle="#ffffff";g.lineWidth=1.8;
     g.beginPath();g.arc(pt[0],pt[1],5,0,7);g.fill();g.stroke();
   });
-  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(g){
-    if(!g.car.group.visible)return;
-    var gpt=proj(g.x,g.z);
+  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(rg){
+    if(!rg.car.group.visible)return;
+    var gpt=proj(rg.x,rg.z);
     g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
     g.strokeStyle="#ffffff";g.lineWidth=1.8;
     g.beginPath();g.arc(gpt[0],gpt[1],5,0,7);g.fill();g.stroke();
