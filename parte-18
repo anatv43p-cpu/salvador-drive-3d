@@ -1,0 +1,2241 @@
+eita, igual à direção), pitch positivo
+   olha p/ cima, com limite p/ nunca virar de cabeça p/ baixo nem
+   entrar no chão. Ao soltar, a vista fica uns segundos onde ele
+   deixou e, andando/dirigindo, volta suave p/ trás; parado ou
+   sentado, fica olhando p/ onde deixou. Dois toques na tela (ou o
+   botão CÂMERA com a vista desviada) recentralizam. Botão nunca vira
+   arrasto: o gesto só nasce no canvas e cada dedo tem seu pointerId,
+   então um dedo acelera/freia/anda e o outro olha, ao mesmo tempo. */
+var freeLook={yaw:0,pitch:0,dragId:null,lastX:0,lastY:0,pendX:0,pendY:0,
+  moved:0,downAt:0,downX:0,downY:0,holdUntil:0,
+  lastTapAt:0,lastTapX:0,lastTapY:0,recenter:false};
+var LOOK_SENS={suave:0.62,normal:1,rapida:1.45};
+var LOOK_PITCH_MIN=-0.6,LOOK_PITCH_MAX=0.7;
+function wrapAngle(a){
+  while(a>Math.PI)a-=Math.PI*2;
+  while(a<-Math.PI)a+=Math.PI*2;
+  return a;
+}
+function freeLookOffset(){
+  return Math.hypot(wrapAngle(freeLook.yaw),freeLook.pitch);
+}
+function recenterFreeLook(smooth){
+  if(smooth&&freeLookOffset()>0.01){freeLook.recenter=true;freeLook.holdUntil=0;}
+  else{freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;}
+}
+function updateFreeLookReturn(dt){
+  if(!S.started||S.paused||freeLook.dragId!=null)return;
+  if(freeLookOffset()<0.0005){
+    freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;return;
+  }
+  var rate;
+  if(freeLook.recenter)rate=6.5;
+  else{
+    if(performance.now()<freeLook.holdUntil)return;
+    var moving=!S.seated&&S.mode!=="busPassenger"&&
+      !(typeof isAirMode==="function"&&isAirMode(S.mode))&&
+      S.mode!=="airPassenger"&&(S.mode==="foot"
+      ?Math.abs(S.footSpeed)>0.55:S.speedKmh>7);
+    if(!moving)return; /* parado/sentado: fica olhando p/ onde deixou */
+    rate=(S.mode==="foot"?0.85:0.55)+clamp(S.speedKmh/80,0,1)*0.8;
+  }
+  /* volta suave, com teto de velocidade angular: sem tranco nem
+     rodopio quando a vista estava virada p/ trás */
+  var k=1-Math.exp(-dt*rate);
+  var maxStep=dt*(freeLook.recenter?2.8:1.5);
+  freeLook.yaw=wrapAngle(freeLook.yaw)
+    -clamp(wrapAngle(freeLook.yaw)*k,-maxStep,maxStep);
+  freeLook.pitch-=clamp(freeLook.pitch*k,-maxStep*0.7,maxStep*0.7);
+  if(freeLookOffset()<0.004){
+    freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;
+  }
+}
+function chaseDistHeight(){
+  /* em pé a tela é estreita: câmera um pouco mais longe/alta p/ o boneco
+     (ou o carro) caber no corredor central livre entre os botões */
+  var p=window.innerWidth<window.innerHeight;
+  return S.mode==="foot"?(S.waterDepth>1.38
+      ?{d:p?6.4:5.9,h:2.15-S.dive*1.35}:{d:p?7.4:6.8,h:p?3.4:3.1}):
+    S.mode==="scooter"?{d:p?8.6:8,h:p?3.6:3.4}:
+    S.mode==="busPassenger"?{d:p?15:13.5,h:p?5.8:5.2}:
+    S.mode==="passenger"?{d:p?12:10.5,h:p?5.0:4.4}:
+    S.mode==="jet"?{d:p?10.5:9.5,h:p?4.2:3.9}:
+    S.mode==="lancha"?{d:p?13:11.5,h:p?5.2:4.7}:
+    S.mode==="heli"||S.mode==="airPassenger"?{d:p?17:15,h:p?6.4:5.8}:
+    S.mode==="plane"?{d:p?19:17,h:p?7:6.4}:
+    S.mode==="jetplane"?{d:p?24:21,h:p?8.4:7.6}:
+    S.mode==="moto"?{d:p?9.8:9,h:p?4.0:3.8}:{d:p?12:10.5,h:p?5.0:4.4};
+}
+var chaseDes={eff:0,dist:0,pos:new THREE.Vector3(),lookY:0};
+function chaseDesired(extraDist,extraHeight){
+  var ch=chaseDistHeight();
+  var dist=ch.d+(extraDist||0);
+  var height=ch.h+(extraHeight||0);
+  var eff=camHeading+freeLook.yaw;
+  var sp=Math.sin(freeLook.pitch);
+  var dH=dist*Math.cos(freeLook.pitch*0.65);
+  var baseY=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+    ?(S.alt||0):(S.mode==="foot"&&(S.waterDepth||0)>1.38?0:groundLift(S.pos.x,S.pos.z));
+  var hgt=baseY+height-clamp(sp*dist*0.55,-3.4,3.4);
+  var minY=baseY+((S.mode==="foot"&&S.dive>0.35)?-1.65:0.7);
+  chaseDes.eff=eff;chaseDes.dist=dist;
+  chaseDes.pos.set(S.pos.x-Math.sin(eff)*dH,Math.max(hgt,minY),
+    S.pos.z-Math.cos(eff)*dH);
+  chaseDes.lookY=baseY+(S.mode==="foot"
+      ?(S.waterDepth>1.38?0.05-S.dive*1.0:1.15):1.35)
+    +clamp(sp*dist*0.4,-2.6,2.6);
+  return chaseDes;
+}
+function snapChaseCamera(){
+  camHeading=S.heading;
+  camPos.copy(chaseDesired(0,0).pos);
+}
+function updateCamera(dt,t){
+  var spec=CARS[cfg.car];
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  updateFreeLookReturn(dt);
+  if(!S.started){ /* tela inicial: carro em primeiro plano, farol ao fundo */
+    orbitA+=dt*0.16;
+    var sway=Math.sin(orbitA)*1.6;
+    var sf={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+    var sr={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
+    var portrait=window.innerWidth<window.innerHeight;
+    if(portrait){
+      /* em pé: câmera na linha farol→carro, os dois no quadro estreito */
+      camPos.lerp(new THREE.Vector3(
+        S.pos.x+17.5+sway*0.6,8.4,S.pos.z-13.3+sway),Math.min(1,dt*2.2));
+      camera.position.copy(camPos);
+      camera.lookAt(S.pos.x-9,-0.4,S.pos.z+7);
+    }else{
+      camPos.lerp(new THREE.Vector3(
+        S.pos.x-sf.x*13.5-sr.x*(4+sway),5.2,
+        S.pos.z-sf.z*13.5-sr.z*(4+sway)),Math.min(1,dt*2.2));
+      camera.position.copy(camPos);
+      camera.lookAt(S.pos.x+sf.x*11,2.4,S.pos.z+sf.z*11);
+    }
+    return;
+  }
+  if(cfg.camera==="driver"&&S.mode==="busPassenger"){
+    /* sentado na janela: olho dentro do ônibus, olhar livre p/ fora,
+       p/ frente, motorista e passageiros */
+    var eyeB=new THREE.Vector3(S.pos.x,2.18,S.pos.z);
+    camera.position.copy(eyeB);
+    var effB=S.heading+freeLook.yaw;
+    camera.lookAt(eyeB.x+Math.sin(effB)*24,
+      2.02+Math.tan(freeLook.pitch)*24,
+      eyeB.z+Math.cos(effB)*24);
+    return;
+  }
+  if(cfg.camera==="driver"&&S.mode==="passenger"){
+    /* visão do banco do carona */
+    var prx2=-Math.cos(S.heading),prz2=Math.sin(S.heading);
+    var eyeP2=new THREE.Vector3(S.pos.x+prx2*0.42-f.x*0.05,
+      spec.h*0.92,S.pos.z+prz2*0.42-f.z*0.05);
+    camera.position.copy(eyeP2);
+    var effP=S.heading+freeLook.yaw;
+    camera.lookAt(eyeP2.x+Math.sin(effP)*22,
+      groundLift(S.pos.x,S.pos.z)+spec.h*0.72+Math.tan(freeLook.pitch)*22,
+      eyeP2.z+Math.cos(effP)*22);
+    return;
+  }
+  if(cfg.camera==="driver"&&S.mode!=="car"){
+    /* visão do personagem / cockpit da aeronave */
+    var eyeH=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?(S.alt||0)+(S.mode==="jetplane"||S.passengerVehicle==="jetplane"?2.15:1.85)
+      :S.mode==="foot"?(S.waterDepth>1.38?0.62-S.dive*1.15:groundLift(S.pos.x,S.pos.z)+1.62)
+      :S.mode==="moto"?1.5:
+      S.mode==="jet"?1.45:S.mode==="lancha"?1.85:1.66;
+    var eyeP=new THREE.Vector3(S.pos.x+f.x*0.12,eyeH,S.pos.z+f.z*0.12);
+    camera.position.copy(eyeP);
+    var effD=S.heading+freeLook.yaw;
+    camera.lookAt(eyeP.x+Math.sin(effD)*22-Math.cos(effD)*S.steer*2.2,
+      eyeH-(S.mode==="foot"?(S.waterDepth>1.38?0.05:0.25):1.1)
+        +Math.tan(freeLook.pitch)*22,
+      eyeP.z+Math.cos(effD)*22+Math.sin(effD)*S.steer*2.2);
+    return;
+  }
+  if(cfg.camera==="driver"){
+    var eye=new THREE.Vector3(
+      S.pos.x-f.x*0.38+Math.cos(S.heading)*0.42,
+      groundLift(S.pos.x,S.pos.z)+spec.h*0.92,
+      S.pos.z-f.z*0.38-Math.sin(S.heading)*0.42);
+    /* assento esquerdo: direita local é -x, logo esquerda desloca +cos/-sin */
+    camera.position.copy(eye);
+    /* olhar desloca p/ direita do carro (r=(-cos,sin)) quando steer é + */
+    var effC=S.heading+freeLook.yaw;
+    var look=new THREE.Vector3(
+      eye.x+Math.sin(effC)*22-Math.cos(effC)*S.steer*2.2,
+      groundLift(S.pos.x,S.pos.z)+spec.h*0.72+Math.tan(freeLook.pitch)*22,
+      eye.z+Math.cos(effC)*22+Math.sin(effC)*S.steer*2.2);
+    camera.lookAt(look);
+    if(S.shake>0.01){
+      camera.position.y+=(Math.random()-0.5)*S.shake*0.35;
+      camera.position.x+=(Math.random()-0.5)*S.shake*0.35;
+    }
+    return;
+  }
+  /* Câmera persegue o RUMO do carro com atraso pequeno e limitado
+     (~8° em curva forte). Antes a posição perseguia em linha reta com
+     atraso de dezenas de graus: na curva a câmera ficava de lado e a
+     direção parecia trocada na tela. Direita da tela = direita do carro. */
+  var dh=S.heading-camHeading;
+  while(dh>Math.PI)dh-=Math.PI*2;
+  while(dh<-Math.PI)dh+=Math.PI*2;
+  camHeading+=dh*(1-Math.exp(-dt*6.5));
+  var speedBoost=clamp(S.speedKmh/160,0,1);
+  var des=chaseDesired(speedBoost*(S.mode==="car"?3.4:1.6),speedBoost*0.9);
+  /* arrastando, a câmera acompanha o dedo sem atraso; soltando, volta
+     ao amortecimento normal de perseguição */
+  camPos.lerp(des.pos,1-Math.exp(-dt*(freeLook.dragId!=null?22:9)));
+  camPos.y=Math.max(camPos.y,des.pos.y-2.2,
+    (S.mode==="foot"&&S.dive>0.35)?-1.65:0.7);
+  camera.position.copy(camPos);
+  if(S.shake>0.01){
+    camera.position.y+=(Math.random()-0.5)*S.shake;
+    camera.position.x+=(Math.random()-0.5)*S.shake;
+  }
+  /* olhar só um pouco à frente: personagem/carro sobe p/ o centro da tela,
+     sem esconder a rua à frente nem cair atrás dos botões de baixo */
+  camLook.set(S.pos.x+Math.sin(des.eff)*(S.mode==="foot"?2.8:6),
+    des.lookY,
+    S.pos.z+Math.cos(des.eff)*(S.mode==="foot"?2.8:6));
+  camera.lookAt(camLook);
+  var targetFov=(window.innerWidth<window.innerHeight?70:60)+clamp(S.speedKmh/160,0,1)*7;
+  if(Math.abs(camera.fov-targetFov)>0.05){camera.fov=lerp(camera.fov,targetFov,0.06);camera.updateProjectionMatrix();}
+}
+
+/* ============ olhar livre: gesto de deslizar na área livre ============
+   Só nasce no canvas: deslizar começando em cima de botão continua
+   sendo botão (o botão captura o próprio dedo), e deslizar na área
+   livre gira a câmera — um dedo no acelerador e outro olhando p/ o
+   lado funciona ao mesmo tempo. Dois toques recentralizam. */
+(function(){
+  function lookScale(){
+    var base=3.6/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
+    return base*(LOOK_SENS[cfg.lookSens]||1);
+  }
+  canvas.addEventListener("pointerdown",function(e){
+    if(!S.started||S.paused||freeLook.dragId!=null)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    freeLook.dragId=e.pointerId;
+    freeLook.lastX=freeLook.downX=e.clientX;
+    freeLook.lastY=freeLook.downY=e.clientY;
+    freeLook.pendX=0;freeLook.pendY=0;freeLook.moved=0;
+    freeLook.downAt=e.timeStamp; /* hora do toque, nao do processamento */
+    freeLook.recenter=false;
+    try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  canvas.addEventListener("pointermove",function(e){
+    if(e.pointerId!==freeLook.dragId)return;
+    var dx=e.clientX-freeLook.lastX,dy=e.clientY-freeLook.lastY;
+    freeLook.lastX=e.clientX;freeLook.lastY=e.clientY;
+    freeLook.moved+=Math.abs(dx)+Math.abs(dy);
+    freeLook.pendX+=dx;freeLook.pendY+=dy;
+    if(freeLook.moved<5)return; /* tremidinha de toque não gira a vista */
+    var k=lookScale();
+    /* deslizar p/ direita olha p/ direita (diminuir o rumo, sinal do
+       jogo), p/ esquerda olha p/ esquerda; deslizar p/ cima olha
+       p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch */
+    freeLook.yaw=wrapAngle(freeLook.yaw-freeLook.pendX*k);
+    freeLook.pitch=clamp(freeLook.pitch-freeLook.pendY*k*0.85,
+      LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+    freeLook.pendX=0;freeLook.pendY=0;
+    freeLook.holdUntil=performance.now()+3200;
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointerup",function(e){
+    if(e.pointerId!==freeLook.dragId)return;
+    freeLook.dragId=null;
+    freeLook.holdUntil=performance.now()+3200;
+    var now=e.timeStamp;
+    var isTap=now-freeLook.downAt<500&&freeLook.moved<18;
+    if(isTap){
+      /* janela larga de propósito: no Galaxy A32 com o jogo rodando,
+         dois toques rápidos nem sempre chegam em 300ms */
+      if(now-freeLook.lastTapAt<650&&
+         Math.hypot(e.clientX-freeLook.lastTapX,
+                    e.clientY-freeLook.lastTapY)<90){
+        freeLook.lastTapAt=0;
+        recenterFreeLook(true); /* dois toques: atrás de novo, suave */
+      }else{
+        freeLook.lastTapAt=now;
+        freeLook.lastTapX=e.clientX;freeLook.lastTapY=e.clientY;
+      }
+    }
+  });
+  canvas.addEventListener("pointercancel",function(e){
+    if(e.pointerId===freeLook.dragId){
+      freeLook.dragId=null;
+      freeLook.holdUntil=performance.now()+3200;
+    }
+  });
+  canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
+})();
+
+/* ============ minimapa: gira com o carro, direção p/ cima ============
+   Nada de norte fixo: o mapa é móvel, centrado no carro, e roda junto
+   com ele — a frente do carro aponta sempre p/ cima da tela do mapa,
+   igual GPS em modo direção. A seta fica fixa apontando p/ cima e quem
+   gira é a cidade em volta. O "N" da bússola mostra p/ onde ficou o
+   norte de verdade. Toque amplia (vê mais rua em volta, mesmo giro). */
+var mapCtx=$("minimap").getContext("2d");
+function drawMinimap(){
+  var cv=$("minimap"),W=cv.width,H=cv.height,g=mapCtx;
+  var big=cv.classList.contains("big");
+  var inAirMap=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  var s=W/(big?(inAirMap?780:430):(inAirMap?380:195));
+  var cx=W/2,cy=H*0.58;               /* carro um pouco abaixo do centro: mais mapa à frente */
+  var h=S.heading;
+  function proj(x,z){                 /* mundo -> tela do mapa, p/ rótulos em pé */
+    var dx=x-S.pos.x,dz=z-S.pos.z;
+    var right=dx*(-Math.cos(h))+dz*Math.sin(h);
+    var fwd=dx*Math.sin(h)+dz*Math.cos(h);
+    return [cx+right*s,cy-fwd*s];
+  }
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle="#0e6f8e";g.fillRect(0,0,W,H);                    /* mar */
+  g.save();
+  /* desenha o mundo já girado: frente do carro = cima do mapa */
+  g.translate(cx,cy);g.rotate(h+Math.PI);g.scale(s,s);g.translate(-S.pos.x,-S.pos.z);
+  g.fillStyle="#0e6f8e";g.fillRect(-430,-330,860,780);
+  g.fillStyle="#cfe0c8";                                        /* terra */
+  g.beginPath();
+  var coast=[[-430,-330],[430,-330],[430,52],[255,56],[150,60],[40,66],[-60,70],
+    [-135,66],[-168,58],[-188,62],[-212,86],[-248,66],[-255,25],[-430,8]];
+  coast.forEach(function(pt,i){if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);});
+  g.closePath();g.fill();
+  g.strokeStyle="#ecd9a8";g.lineWidth=15;g.lineCap="round";     /* faixa de areia */
+  g.beginPath();g.moveTo(-172,44);g.quadraticCurveTo(-60,55,120,49);
+  g.lineTo(330,42);g.stroke();
+  g.strokeStyle="#ffffff";g.lineWidth=2.6;                      /* espuma */
+  g.beginPath();g.moveTo(-168,57);g.quadraticCurveTo(-60,67,120,61);
+  g.lineTo(330,54);g.stroke();
+  g.strokeStyle="#4a5058";                                      /* ruas */
+  g.lineWidth=13;g.beginPath();g.moveTo(-232,2);g.lineTo(468,2);g.stroke();
+  g.strokeStyle="#e8dcc0";g.lineWidth=7;
+  g.beginPath();g.moveTo(-232,19.5);g.lineTo(468,19.5);g.stroke();
+  g.strokeStyle="#4a5058";
+  g.lineWidth=10;g.beginPath();g.moveTo(-182,-87);g.lineTo(238,-87);g.stroke();
+  g.beginPath();g.moveTo(-168,MID_Z);g.lineTo(238,MID_Z);g.stroke();
+  CROSS.forEach(function(cxr){g.beginPath();g.moveTo(cxr,9);g.lineTo(cxr,-92);g.stroke();});
+  g.beginPath();g.arc(222,2,12,0,7);g.stroke();                 /* rotatória do retorno */
+  g.fillStyle="#4a5058";g.fillRect(-114,12,64,17);              /* estacionamento do Porto */
+  g.fillStyle="#9aa5ad";                                        /* quarteirões */
+  colliders.forEach(function(b){
+    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9)
+      g.fillRect(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
+  });
+  g.fillStyle="#1c2126";g.beginPath();g.arc(-208,58,6.5,0,7);g.fill();  /* farol */
+  g.fillStyle="#ffffff";g.beginPath();g.arc(-208,58,4,0,7);g.fill();
+  g.fillStyle="#ffb703";g.beginPath();g.arc(-208,58,2,0,7);g.fill();
+  /* mar expandido no mapa: costa leste, ilhas, píer, caminho das boias */
+  g.fillStyle="#cfe0c8";
+  g.beginPath();g.moveTo(255,-170);g.lineTo(590,-170);g.lineTo(590,26);
+  g.lineTo(520,44);g.lineTo(440,56);g.lineTo(360,60);g.lineTo(300,58);
+  g.lineTo(262,52);g.closePath();g.fill();
+  g.strokeStyle="#ecd9a8";g.lineWidth=13;
+  g.beginPath();g.moveTo(262,52);g.quadraticCurveTo(400,62,590,30);g.stroke();
+  if(typeof ISLAND!=="undefined"){
+    [[ISLAND.x,ISLAND.z,ISLAND.sandR],[FAR_ISLAND.x,FAR_ISLAND.z,FAR_ISLAND.sandR]]
+    .concat(BACKDROP_ISLANDS.map(function(b){return [b.x,b.z,b.sandR];}))
+    .forEach(function(isl){
+      g.fillStyle="#ecd9a8";g.beginPath();g.arc(isl[0],isl[1],isl[2],0,7);g.fill();
+      g.fillStyle="#8fc97e";g.beginPath();g.arc(isl[0],isl[1],isl[2]*0.78,0,7);g.fill();
+    });
+    g.fillStyle="rgba(120,230,220,.5)";
+    g.beginPath();g.arc(CLEAR_COVE.x,CLEAR_COVE.z,CLEAR_COVE.r,0,7);g.fill();
+    g.strokeStyle="#a9825a";g.lineWidth=5;g.lineCap="round";
+    g.beginPath();g.moveTo(PIER.x,PIER.z0);g.lineTo(PIER.x,PIER.z1);g.stroke();
+    g.beginPath();g.moveTo(ISLAND.x,ISLAND.z-50);g.lineTo(ISLAND.x,ISLAND.z-31);g.stroke();
+    g.beginPath();g.moveTo(FAR_ISLAND.x,FAR_ISLAND.z-68);
+    g.lineTo(FAR_ISLAND.x,FAR_ISLAND.z-45);g.stroke();
+    g.beginPath();g.moveTo(EAST_BEACH.x,46);g.lineTo(EAST_BEACH.x,70);g.stroke();
+    g.strokeStyle="rgba(255,255,255,.75)";g.lineWidth=2.2;
+    g.setLineDash([7,6]);
+    g.beginPath();
+    CHANNEL.forEach(function(pt,i){
+      if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);
+    });
+    g.stroke();
+    g.beginPath();g.arc(ISLAND.x,ISLAND.z,54,0,7);g.stroke();
+    g.strokeStyle="rgba(255,183,3,.8)";
+    g.strokeRect(JET_AREA.x-JET_AREA.w/2,JET_AREA.z-JET_AREA.d/2,
+      JET_AREA.w,JET_AREA.d);
+    if(typeof AIRPORT!=="undefined"){
+      /* ilha-aeroporto, pista, píer e rota das boias */
+      g.fillStyle="#ecd9a8";g.beginPath();
+      g.ellipse(AIRPORT.x,AIRPORT.z,AIRPORT.rx,AIRPORT.rz,0,0,7);g.fill();
+      g.fillStyle="#8fc97e";g.beginPath();
+      g.ellipse(AIRPORT.x,AIRPORT.z,AIRPORT.plateauRx,AIRPORT.plateauRz,0,0,7);g.fill();
+      g.fillStyle="#4a5058";
+      g.fillRect(AIRPORT.x-AIRPORT.runwayLen/2,AIRPORT.z-AIRPORT.runwayWid/2,
+        AIRPORT.runwayLen,AIRPORT.runwayWid);
+      g.strokeStyle="#ffffff";g.lineWidth=2;g.setLineDash([8,7]);
+      g.beginPath();g.moveTo(AIRPORT.x-AIRPORT.runwayLen/2,AIRPORT.z);
+      g.lineTo(AIRPORT.x+AIRPORT.runwayLen/2,AIRPORT.z);g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle="#a9825a";g.lineWidth=5;
+      g.beginPath();g.moveTo(AIRPORT.pierX,AIRPORT.pierZ0);
+      g.lineTo(AIRPORT.pierX,AIRPORT.pierZ1);g.stroke();
+      g.strokeStyle="rgba(255,255,255,.8)";g.lineWidth=2.4;g.setLineDash([7,6]);
+      g.beginPath();
+      AIR_ROUTE.forEach(function(pt,i){
+        if(i===0)g.moveTo(pt[0],pt[1]);else g.lineTo(pt[0],pt[1]);
+      });
+      g.stroke();g.setLineDash([]);
+      g.fillStyle="#0e6f8e";g.beginPath();
+      g.arc(AIRPORT.x-58,AIRPORT.z-31,7,0,7);g.fill();
+      g.fillStyle="#ffffff";g.font="900 10px Arial";g.textAlign="center";
+      g.fillText("H",AIRPORT.x-58,AIRPORT.z-30);
+    }
+    g.setLineDash([]);
+    /* Comunidade do Vale: vale verde, ladeira, becos e largo */
+    if(typeof COMM!=="undefined"){
+      g.fillStyle="rgba(110,175,95,.85)";
+      g.beginPath();g.ellipse(COMM.x,COMM.z,92,72,0,0,7);g.fill();
+      g.strokeStyle="#8a8d90";g.lineWidth=6;g.lineCap="round";
+      g.beginPath();g.moveTo(258,-12);g.lineTo(262,-48);g.lineTo(270,-82);
+      g.lineTo(280,-112);g.lineTo(290,-132);g.lineTo(300,-152);g.stroke();
+      g.strokeStyle="#d8cfb8";g.lineWidth=4;
+      [272,328].forEach(function(bx){
+        g.beginPath();g.moveTo(bx,-104);g.lineTo(bx,-212);g.stroke();
+      });
+      g.beginPath();g.moveTo(244,-152);g.lineTo(360,-152);g.stroke();
+      g.beginPath();g.moveTo(300,-176);g.lineTo(300,-224);g.stroke();
+      g.fillStyle="#f2e3b3";g.beginPath();
+      g.arc(COMM.largoX,COMM.largoZ,17,0,7);g.fill();
+      g.fillStyle="#e76f51";
+      [[284,-164],[316,-164],[320,-143],[281,-142],[315,-134],[300,-170]]
+        .forEach(function(p){g.fillRect(p[0]-5,p[1]-4,10,8);});
+    }
+    /* naufrágios: âncora no mapa; ferry só depois do mapa na garrafa
+       ou chegando perto da boia */
+    if(typeof WRECKS!=="undefined")WRECKS.forEach(function(w){
+      var dw=Math.hypot(S.pos.x-w.x,S.pos.z-w.z);
+      if(w.id==="ferry"&&typeof mapFound!=="undefined"&&!mapFound&&dw>150)return;
+      g.fillStyle="#0b3b4f";g.strokeStyle="#ffd166";g.lineWidth=2.4;
+      g.beginPath();g.arc(w.x,w.z,10,0,7);g.fill();g.stroke();
+      g.fillStyle="#ffd166";g.font="900 13px Arial";g.textAlign="center";
+      g.textBaseline="middle";g.fillText("⚓",w.x,w.z+0.5);
+    });
+    buoys.forEach(function(b){
+      g.fillStyle=b.kind==="red"?"#e63946":b.kind==="green"?"#1d9e57":"#ffb703";
+      g.strokeStyle="#ffffff";g.lineWidth=1.4;
+      g.beginPath();g.arc(b.x,b.z,3.4,0,7);g.fill();g.stroke();
+    });
+  }
+  g.restore();
+  /* rótulos em pé, na posição girada — só os que estão no quadro */
+  g.font="800 "+Math.round(H*0.082)+"px Arial";g.textAlign="center";g.textBaseline="middle";
+  [["FAROL",-202,36],["PORTO · PRAIA",-82,50],["ORLA",102,-20],["ONDINA",296,-20],
+   ["ILHA",-30,232],["RIO VERMELHO",408,-20],["PRAIA DA MATA",-345,315],
+   ["ÁREA DE JET",58,132],["AEROPORTO",238,352],["VALE",300,-164],
+   ["GALEÃO",430,104],["NAVIO DE FERRO",-238,100]].concat(big?
+   [["MERCADINHO",-2,30],["ACADEMIA",72,30],["PADARIA",314,30],
+    ["FEIRINHA",398,31],["BAR",434,30],["LARGO DO VALE",300,-140],
+    ["MERGULHO",-107,22],
+    ((typeof mapFound!=="undefined"&&mapFound)||
+      Math.hypot(S.pos.x-505,S.pos.z-288)<170)?["FERRY RECIFE",505,272]:["",""]]:[]).forEach(function(lb){
+    if(!lb[0])return;
+    var pt=proj(lb[1],lb[2]);
+    if(pt[0]<-30||pt[0]>W+30||pt[1]<-14||pt[1]>H+14)return;
+    g.strokeStyle="rgba(255,255,255,.8)";g.lineWidth=3.5;g.strokeText(lb[0],pt[0],pt[1]);
+    g.fillStyle="#0b3b4f";g.fillText(lb[0],pt[0],pt[1]);
+  });
+  /* gente por perto, teu carro estacionado e veículos p/ pegar */
+  g.fillStyle="rgba(255,255,255,.85)";
+  for(var ni=0;ni<npcActive;ni++){
+    var npt=proj(npcs[ni].x,npcs[ni].z);
+    if(npt[0]>2&&npt[0]<W-2&&npt[1]>2&&npt[1]<H-2){
+      g.beginPath();g.arc(npt[0],npt[1],2.1,0,7);g.fill();
+    }
+  }
+  if(S.mode!=="car"){
+    var cpt=proj(S.parkedCar.x,S.parkedCar.z);
+    g.fillStyle="#ffffff";g.strokeStyle="#17303c";g.lineWidth=1.6;
+    g.beginPath();g.arc(cpt[0],cpt[1],4.6,0,7);g.fill();g.stroke();
+    g.fillStyle="#17303c";g.font="800 8px Arial";g.fillText("C",cpt[0],cpt[1]+0.5);
+  }
+  rideables.forEach(function(r){
+    if(S.ride===r)return;
+    var rpt=proj(r.x,r.z);
+    if(rpt[0]<-6||rpt[0]>W+6||rpt[1]<-6||rpt[1]>H+6)return;
+    g.strokeStyle="#17303c";g.lineWidth=1.4;
+    if(r.type==="jet"||r.type==="lancha"){
+      /* ícone de embarcação: casco com bico, amarelo p/ achar fácil */
+      g.fillStyle="#ffb703";
+      g.beginPath();
+      g.moveTo(rpt[0],rpt[1]-7);g.lineTo(rpt[0]+5.5,rpt[1]+4);
+      g.lineTo(rpt[0]-5.5,rpt[1]+4);g.closePath();g.fill();g.stroke();
+      g.fillStyle="#17303c";
+      g.font="900 8px Arial";g.textAlign="center";g.textBaseline="middle";
+      g.fillText(r.type==="jet"?"J":"L",rpt[0],rpt[1]+1);
+      if(big){
+        g.fillStyle="#ffffff";g.font="800 10px Arial";
+        g.fillText(r.type==="jet"?"JET SKI":"LANCHA",rpt[0],rpt[1]+14);
+      }
+    }else{
+      g.fillStyle=r.type==="moto"?"#ef476f":"#2ec4b6";
+      g.beginPath();g.arc(rpt[0],rpt[1],4.2,0,7);g.fill();g.stroke();
+    }
+  });
+  /* trânsito circulando e viatura piscando no mapa */
+  trafficCars.forEach(function(c){
+    if(!c.active)return;
+    var pt=proj(c.x,c.z);
+    if(pt[0]<2||pt[0]>W-2||pt[1]<2||pt[1]>H-2)return;
+    g.fillStyle="#f4f6f8";g.strokeStyle="#4a5058";g.lineWidth=1.2;
+    g.beginPath();g.arc(pt[0],pt[1],3.1,0,7);g.fill();g.stroke();
+  });
+  if(typeof livingBus!=="undefined"&&livingBus){
+    var bpt=proj(livingBus.x,livingBus.z);
+    if(bpt[0]>-8&&bpt[0]<W+8&&bpt[1]>-8&&bpt[1]<H+8){
+      g.fillStyle="#0e6f8e";g.strokeStyle="#ffffff";g.lineWidth=1.8;
+      g.beginPath();g.arc(bpt[0],bpt[1],6,0,7);g.fill();g.stroke();
+      g.fillStyle="#ffffff";g.font="800 7.5px Arial";
+      g.fillText("ÔNIBUS",bpt[0],bpt[1]+13);
+    }
+  }
+  if(typeof aircraft!=="undefined")aircraft.forEach(function(ac){
+    if(S.aircraft===ac)return;
+    var apt=proj(ac.x,ac.z);
+    if(!inAirMap&&(apt[0]<-8||apt[0]>W+8||apt[1]<-8||apt[1]>H+8))return;
+    apt=[clamp(apt[0],9,W-9),clamp(apt[1],9,H-9)];
+    g.fillStyle=ac.type==="heli"?"#2ec4b6":ac.type==="jetplane"?"#1d3557":"#ef476f";
+    g.strokeStyle="#ffffff";g.lineWidth=1.6;
+    g.beginPath();g.arc(apt[0],apt[1],6,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 8px Arial";g.textAlign="center";
+    g.fillText(ac.type==="heli"?"H":ac.type==="jetplane"?"J":"A",apt[0],apt[1]+0.5);
+  });
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&S.stolenPolice!==parkedPatrol){
+    var ppt=proj(parkedPatrol.x,parkedPatrol.z);
+    if(ppt[0]>-8&&ppt[0]<W+8&&ppt[1]>-8&&ppt[1]<H+8){
+      g.fillStyle="#b8a077";g.strokeStyle="#17303c";g.lineWidth=1.5;
+      g.beginPath();g.arc(ppt[0],ppt[1],5.5,0,7);g.fill();g.stroke();
+      g.fillStyle="#17303c";g.font="900 7.5px Arial";g.textAlign="center";
+      g.fillText("PM",ppt[0],ppt[1]+0.5);
+    }
+  }
+  if(typeof livingMoto!=="undefined"&&livingMoto){
+    var mpt=proj(livingMoto.x,livingMoto.z);
+    if(mpt[0]>2&&mpt[0]<W-2&&mpt[1]>2&&mpt[1]<H-2){
+      g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.3;
+      g.beginPath();g.arc(mpt[0],mpt[1],3.6,0,7);g.fill();g.stroke();
+    }
+  }
+  policeCars.forEach(function(p){
+    var pt=proj(p.x,p.z);
+    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.strokeStyle="#ffffff";g.lineWidth=1.8;
+    g.beginPath();g.arc(pt[0],pt[1],5,0,7);g.fill();g.stroke();
+  });
+  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(rg){
+    if(!rg.car.group.visible)return;
+    var gpt=proj(rg.x,rg.z);
+    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.strokeStyle="#ffffff";g.lineWidth=1.8;
+    g.beginPath();g.arc(gpt[0],gpt[1],5,0,7);g.fill();g.stroke();
+  });
+  fleeingPeople.forEach(function(f){
+    var fpt=proj(f.x,f.z);
+    if(fpt[0]<2||fpt[0]>W-2||fpt[1]<2||fpt[1]>H-2)return;
+    g.fillStyle="#ff8c42";g.strokeStyle="#17303c";g.lineWidth=1.4;
+    g.beginPath();g.arc(fpt[0],fpt[1],4.4,0,7);g.fill();g.stroke();
+  });
+  /* rota amarela p/ voltar ao aeroporto, mesmo fora do quadro */
+  if(inAirMap&&typeof AIRPORT!=="undefined"&&S.airportGuide!==false){
+    var apt2=proj(AIRPORT.x,AIRPORT.z);
+    var ax2=clamp(apt2[0],13,W-13),ay2=clamp(apt2[1],13,H-13);
+    g.strokeStyle="rgba(255,183,3,.92)";g.lineWidth=2.6;g.setLineDash([6,5]);
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(ax2,ay2);g.stroke();g.setLineDash([]);
+    g.fillStyle="#1d3557";g.strokeStyle="#ffd166";g.lineWidth=2;
+    g.beginPath();g.arc(ax2,ay2,9,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 8px Arial";g.textAlign="center";
+    g.fillText("AERO",ax2,ay2+0.5);
+  }
+  /* quem está na sala contigo: ponto rosa; voando, gruda na borda
+     do minimapa com nome/distância p/ não perder o outro de vista */
+  if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    var rpt2=proj(r.x,r.z);
+    if(!inAirMap&&(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8))return;
+    var rx2=clamp(rpt2[0],10,W-10),ry2=clamp(rpt2[1],10,H-10);
+    g.fillStyle="#ef476f";g.strokeStyle="#ffffff";g.lineWidth=2;
+    g.beginPath();g.arc(rx2,ry2,6.5,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="800 8.5px Arial";
+    g.fillText((r.name||"?").charAt(0).toUpperCase(),rx2,ry2+0.5);
+    if(inAirMap){
+      var rd=Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z));
+      g.font="800 8px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
+      var rlabel=(r.name||"Jogador").slice(0,9)+" "+rd+"m";
+      g.strokeText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
+      g.fillStyle="#ffffff";
+      g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
+    }
+  });
+  /* bússola: o N gira e mostra p/ onde ficou o norte */
+  var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
+  var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
+  g.fillStyle="rgba(7,34,46,.68)";g.beginPath();g.arc(bx,by,br,0,7);g.fill();
+  g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1.6;g.stroke();
+  g.strokeStyle="#ffb703";g.lineWidth=2.4;g.lineCap="round";
+  g.beginPath();g.moveTo(bx-ndx*br*0.5,by-ndy*br*0.5);
+  g.lineTo(bx+ndx*br*0.42,by+ndy*br*0.42);g.stroke();
+  g.fillStyle="#ffffff";g.font="800 "+Math.round(br*0.78)+"px Arial";
+  g.fillText("N",bx+ndx*br*0.66,by+ndy*br*0.66);
+  /* seta do carro: fixa, apontando p/ cima = direção que está indo */
+  var a=H*0.075;
+  g.fillStyle="rgba(255,255,255,.20)";                            /* cone à frente */
+  g.beginPath();g.moveTo(cx,cy-a*0.4);g.lineTo(cx-a*1.5,cy-a*3.4);
+  g.lineTo(cx+a*1.5,cy-a*3.4);g.closePath();g.fill();
+  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.6;g.lineJoin="round";
+  g.beginPath();g.moveTo(cx,cy-a*1.75);g.lineTo(cx+a,cy+a*1.15);
+  g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
+}
+$("minimap").addEventListener("click",function(){
+  this.classList.toggle("big");
+  if(this.classList.contains("big")){this.width=480;this.height=360;}
+  else{this.width=264;this.height=192;}
+  drawMinimap();
+});
+
+/* ============ HUD / avisos ============ */
+var toastTimer=null;
+function toast(msg,actionLabel,actionFn){
+  var t=$("toast");t.innerHTML="";
+  t.appendChild(document.createTextNode(msg));
+  if(actionLabel){
+    var b=document.createElement("button");b.textContent=actionLabel;
+    b.addEventListener("click",function(){hideToast();if(actionFn)actionFn();});
+    t.appendChild(b);
+  }
+  t.style.display="block";
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(hideToast,actionLabel?9000:3400);
+}
+function hideToast(){$("toast").style.display="none";}
+function placeName(){
+  var x=S.pos.x,z=S.pos.z;
+  if(typeof PLACE_NAMES!=="undefined"){
+    for(var pi=0;pi<PLACE_NAMES.length;pi++){
+      var pl=PLACE_NAMES[pi];
+      if(Math.hypot(x-pl.x,z-pl.z)<pl.r)return pl.name;
+    }
+  }
+  if(typeof AIRPORT!=="undefined"&&onAirport(x,z))
+    return (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?"Aeroporto da Baía · voando":"Aeroporto da Baía";
+  if(typeof ISLAND!=="undefined"){
+    if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
+    if(Math.hypot(x-FAR_ISLAND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
+    if(typeof WRECKS!=="undefined"){
+      for(var wi=0;wi<WRECKS.length;wi++)
+        if(Math.hypot(x-WRECKS[wi].x,z-WRECKS[wi].z)<30)
+          return WRECKS[wi].name+" · naufrágio";
+    }
+    if(typeof COMM!=="undefined"&&x>212&&x<398&&z<-88&&z>-242)
+      return Math.hypot(x-COMM.largoX,z-COMM.largoZ)<34?
+        "Comunidade do Vale · largo":"Comunidade do Vale";
+    if(x>=340&&z<95)return "Rio Vermelho";
+    if(x>=238&&z<95)return "Ondina";
+    if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
+      return "Água cristalina · peixes";
+    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
+      return "Área de jet ski";
+    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
+    if(z>82)return "Mar da Baía";
+  }
+  if(x<-158)return "Farol da Barra";
+  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
+  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
+  if(z>12)return "Calçadão da Barra";
+  if(z<-16){
+    var near=CROSS.some(function(c){return Math.abs(x-c)<10;});
+    if(near)return "Rua transversal da Barra";
+    if(Math.abs(z-MID_Z)<9)return "Rua do meio da Barra";
+    if(z<-78)return "Rua de trás da Barra";
+    return "Quarteirões da Barra";
+  }
+  if(x>195)return "Orla · rumo a Ondina";
+  return "Orla da Barra";
+}
+var hudTick=0;
+function updateHUD(){
+  if((hudTick%2)===0)
+    $("speed").innerHTML=Math.round(S.speedKmh)+" <small>km/h</small>";
+  var gearTxt;
+  if(S.mode==="busPassenger")gearTxt="ÔNIBUS";
+  else if(S.mode==="heli")gearTxt="HELI";
+  else if(S.mode==="plane")gearTxt="AVIÃO";
+  else if(S.mode==="jetplane")gearTxt="JATINHO";
+  else if(S.mode==="airPassenger")gearTxt="PASSAG.";
+  else if(S.mode==="car"&&S.stolenPolice)gearTxt=S.sirenOn?"SIRENE":"VIATURA";
+  else if(S.mode==="passenger")gearTxt="CARONA";
+  else if(S.mode==="foot")gearTxt=(S.diveLevel||0)>0?"MERGULHO":"PÉ";
+  else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
+  else if(cfg.gearbox==="auto"){
+    gearTxt=S.gear<0?"R":(S.gear===0?"N":"D"+S.autoGear);
+  }else gearTxt=S.gear<0?"R":(S.gear===0?"N":String(S.gear));
+  $("gear").textContent=gearTxt;
+  $("rpmFill").style.width=Math.round(S.rpm*100)+"%";
+  if((hudTick%12)===0){
+    if(S.mode==="busPassenger"&&typeof busNextStop==="function"){
+      var bst2=busNextStop();
+      $("placeName").textContent="Ônibus da orla · próximo: "+
+        (bst2?bst2.name:"ponto")+(S.busStopRequested?" · parada pedida":"");
+    }else $("placeName").textContent=placeName()+
+      ((S.mode==="car"&&isOverturned(S))?" · carro virado":"");
+    $("clockLabel").textContent=((typeof AIRPORT!=="undefined"&&onAirport(S.pos.x,S.pos.z))
+      ?"AEROPORTO DA BAÍA":
+      (S.mode==="foot"&&(S.diveLevel||0)>0)?"FUNDO DO MAR":
+      (typeof COMM!=="undefined"&&S.pos.x>212&&S.pos.z<-88)?"COMUNIDADE DO VALE":
+      S.pos.x>=340?"RIO VERMELHO":
+      S.pos.x>=238&&S.pos.z<120?"ONDINA":"BARRA")+" · "+clockLabel();
+  }
+  var inAirHud=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  if((hudTick%(inAirHud?5:2))===0)drawMinimap();
+  hudTick++;
+  if(cfg.steer!=="touch"){
+    $("tiltBar").style.display="block";
+    /* ponto = direção real das rodas: direita da barra é direita do carro */
+    $("tiltDot").style.left=(50+clamp(S.steer,-1,1)*46)+"%";
+  }else $("tiltBar").style.display="none";
+}
+
+/* ============ controles: toque, teclado, inclinação ============ */
+function bindHold(id,key){
+  var el=$(id),held={};
+  function refresh(){
+    var any=Object.keys(held).length>0;
+    input[key]=any;el.classList.toggle("active",any);
+  }
+  function on(e){
+    e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
+    /* captura: segurar firme com o polegar, mesmo escorregando um pouco
+       da borda do botão, sem soltar nem trocar de lado no meio da curva */
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+  }
+  function off(e){
+    if(e)e.preventDefault();
+    delete held[e.pointerId];refresh();
+  }
+  el.addEventListener("pointerdown",on);
+  el.addEventListener("pointerup",off);
+  el.addEventListener("pointercancel",off);
+  el.addEventListener("lostpointercapture",off);
+  el.addEventListener("contextmenu",function(e){e.preventDefault();});
+  el._clearHeld=function(){held={};refresh();};
+}
+/* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
+   acelerando ou virando sozinho ao voltar */
+function clearAllInput(){
+  ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
+   "btnFlyUp","btnFlyDown"].forEach(function(id){
+    var el=$(id);if(el&&el._clearHeld)el._clearHeld();
+  });
+  input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
+  input.up=input.down=false;
+  freeLook.dragId=null;
+}
+window.addEventListener("blur",clearAllInput);
+document.addEventListener("visibilitychange",function(){if(document.hidden)clearAllInput();});
+bindHold("btnLeft","left");bindHold("btnRight","right");
+bindHold("btnGas","gas");bindHold("btnBrake","brake");
+bindHold("btnReverse","reverse");bindHold("btnHand","hand");
+bindHold("btnFlyUp","up");bindHold("btnFlyDown","down");
+function busHonk(){
+  if(S.mode!=="busPassenger")return;
+  initAudio();honk(0,true);
+  if(typeof livingBus!=="undefined"&&livingBus)showBubble(
+    {name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+    S.busStopRequested?"Já vai, já vai! Parada tá pedida.":"Ôpa! Ouvi a buzina.",2.8);
+}
+$("btnBusStop").addEventListener("click",function(){initAudio();requestBusStop();});
+$("btnBusHonk").addEventListener("click",function(){initAudio();busHonk();});
+$("btnBusExit").addEventListener("click",function(){initAudio();exitBus();});
+$("btnBusTalk").addEventListener("click",function(){initAudio();talkOnBus();});
+$("btnFlyExit").addEventListener("click",function(){
+  initAudio();
+  if(S.mode==="airPassenger")exitAirPassenger(false);else exitAircraft();
+});
+$("btnAirportGuide").addEventListener("click",function(){
+  initAudio();S.airportGuide=S.airportGuide===false?true:false;
+  var guide=airportGuideInfo();
+  toast(S.airportGuide===false?"Guia do aeroporto desligado.":
+    "Rota p/ o Aeroporto da Baía: segue a seta do botão AEROPORTO, "+
+    Math.round(guide.dist)+" m, rumo "+String(guide.compass).padStart(3,"0")+
+    "°, pista "+guide.runway+". No minimapa a linha amarela aponta p/ lá.");
+  updateRideBars();
+});
+$("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
+$("btnAction").addEventListener("click",function(){doAction();});
+/* MERGULHAR/MAIS FUNDO: toque desce um nível, segurar vai direto ao
+   fundo máximo; SUBIR volta a boiar. O clique depois de segurar é
+   ignorado p/ não descer de novo sem querer. */
+var diveHoldTimer=null,diveHeld=false;
+$("btnDive").addEventListener("pointerdown",function(){
+  initAudio();diveHeld=false;
+  clearTimeout(diveHoldTimer);
+  diveHoldTimer=setTimeout(function(){diveHeld=true;diveToBottom();},520);
+});
+["pointerup","pointercancel","pointerleave"].forEach(function(ev){
+  $("btnDive").addEventListener(ev,function(){clearTimeout(diveHoldTimer);});
+});
+$("btnDive").addEventListener("click",function(){
+  initAudio();
+  if(diveHeld){diveHeld=false;return;}
+  toggleDive();
+});
+$("btnSurface").addEventListener("click",function(){initAudio();surfaceDive();});
+$("btnCall").addEventListener("click",function(){doCallAction();});
+$("btnGearUp").addEventListener("click",function(){shiftGear(1);});
+$("btnGearDown").addEventListener("click",function(){shiftGear(-1);});
+function shiftGear(d){
+  if(cfg.gearbox!=="manual"||S.mode!=="car")return;
+  S.gear=clamp(S.gear+d,-1,5);
+  toast(S.gear<0?"Ré engatada":S.gear===0?"Neutro":"Marcha "+S.gear);
+}
+var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
+  ArrowUp:"gas",KeyW:"gas",ArrowDown:"brake",KeyS:"brake",KeyX:"reverse",Space:"hand"};
+window.addEventListener("keydown",function(e){
+  if(KEYMAP[e.code]){input[KEYMAP[e.code]]=true;e.preventDefault();initAudio();}
+  if(e.code==="KeyC"&&!e.repeat)toggleCamera();
+  if(e.code==="KeyF"&&!e.repeat)doAction();
+  if(e.code==="KeyV"&&!e.repeat)toggleDive();
+  if(e.code==="KeyB"&&!e.repeat)surfaceDive();
+  if(e.code==="KeyR"&&S.playing)resetToRoad();
+  if(e.code==="KeyE"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.up=true;else shiftGear(1);}
+  if(e.code==="KeyQ"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.down=true;else shiftGear(-1);}
+  if(e.code==="PageUp")input.up=true;
+  if(e.code==="PageDown")input.down=true;
+  if(e.code==="KeyL"&&!e.repeat)toggleSiren();
+  if(e.code==="Escape"&&S.started)togglePause();
+});
+window.addEventListener("keyup",function(e){
+  if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
+  if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
+  if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
+});
+function applyCameraVisibility(){
+  var driver=cfg.camera==="driver";
+  if(player){
+    if(player.interior)player.interior.visible=driver&&S.mode==="car";
+    if(player.cabinParts)player.cabinParts.forEach(function(m){
+      m.visible=!(driver&&S.mode==="car");});
+  }
+  if(typeof avatar!=="undefined"&&avatar)
+    avatar.group.visible=S.mode!=="car"&&!driver;
+}
+function setCameraMode(v){
+  cfg.camera=v==="driver"?"driver":"chase";
+  if(cfg.camera==="chase")snapChaseCamera(); /* volta atrás, sem giro maluco */
+  applyCameraVisibility();
+  /* responde na hora, em qualquer qualidade, sem esperar o próximo quadro */
+  if(S.started&&typeof updateCamera==="function")
+    updateCamera(0.016,performance.now()/1000);
+  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
+}
+function toggleCamera(){
+  setCameraMode(cfg.camera==="chase"?"driver":"chase");
+  refreshOptions();
+  toast(cfg.camera==="driver"
+    ?(S.mode==="car"?"Câmera do motorista":
+      S.mode==="busPassenger"?"Câmera na janela do ônibus":
+      (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?"Câmera no cockpit":"Visão do personagem")
+    :"Câmera externa");
+}
+$("btnCamera").addEventListener("click",function(){
+  if(freeLookOffset()>0.3){
+    recenterFreeLook(true);
+    toast("Câmera recentralizada atrás de ti. Toca de novo p/ trocar a câmera.");
+  }else toggleCamera();
+});
+$("btnSound").addEventListener("click",function(){
+  cfg.sound=!cfg.sound;
+  this.classList.toggle("on",!cfg.sound);
+  if(cfg.sound)initAudio();
+  toast(cfg.sound?"Som ligado":"Som desligado");
+  if(typeof refreshOptions==="function")refreshOptions();
+});
+/* Inclinação como volante: mede a ROLAGEM da tela em pé ou deitado dos
+   dois lados, com o sinal corrigido pelo teste no A32 (ver abaixo).
+   Não usa gamma cru: com o celular em pé o gamma satura em ±90° a
+   qualquer tombinho, e a direção ia p/ fim de curso de um lado p/ outro
+   — o "carro doido". Aqui a gravidade é projetada nos eixos da tela:
+   vetor "p/ baixo" no aparelho = (cosβ·sinγ, -sinβ, -cosβ·cosγ). */
+var tiltAttached=false;
+function onTilt(e){
+  if(e.beta==null||e.gamma==null)return;
+  var angle=((screen.orientation&&screen.orientation.angle)||window.orientation||0);
+  angle=((angle%360)+360)%360;
+  var b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
+  var down={x:Math.cos(b)*Math.sin(g),y:-Math.sin(b),z:-Math.cos(b)*Math.cos(g)};
+  /* eixos da tela escritos nos eixos do aparelho, por orientação */
+  var right,downScreen;
+  if(angle===90){right={x:0,y:-1};downScreen={x:-1,y:0};}        /* deitado, topo p/ esquerda */
+  else if(angle===270){right={x:0,y:1};downScreen={x:1,y:0};}    /* deitado, topo p/ direita */
+  else if(angle===180){right={x:-1,y:0};downScreen={x:0,y:1};}   /* de cabeça p/ baixo */
+  else{right={x:1,y:0};downScreen={x:0,y:-1};}                   /* em pé */
+  var dotR=down.x*right.x+down.y*right.y;
+  var dotD=down.x*downScreen.x+down.y*downScreen.y;
+  if(Math.hypot(dotR,dotD)<0.25)return; /* celular quase deitado na mesa: sem leitura confiável */
+  /* Rolagem da tela a partir da gravidade projetada. O sinal final quem
+     define é o modo invertido na física (target = -tiltVal), que foi o
+     que o Jefferson testou e confirmou no Galaxy A32 dele: inclinar à
+     direita vira à direita, à esquerda vira à esquerda. Não mexer neste
+     sinal sem teste no aparelho. Toque e teclado não mudam. */
+  var roll=-Math.atan2(dotR,dotD)*180/Math.PI;
+  var now=performance.now();
+  var dt=S.tiltStamp?clamp((now-S.tiltStamp)/1000,0.001,0.1):0.016;
+  S.tiltStamp=now;
+  if(S.tiltAngle!==angle){ /* girou a tela: a posição atual vira o reto, sem salto */
+    S.tiltAngle=angle;S.tiltNeutral=roll;S.tiltVal=0;
+  }
+  S.tiltRaw=roll;
+  if(S.tiltNeutral==null)S.tiltNeutral=roll;
+  var d=roll-S.tiltNeutral;
+  while(d>180)d-=360;
+  while(d<-180)d+=360;
+  var sens=SENS[cfg.sensitivity];
+  if(Math.abs(d)<sens.dead)d=0;        /* zona morta pequena */
+  var target=clamp(d/sens.tiltFull,-1,1); /* inclinação p/ fim de curso, ajustável */
+  S.tiltVal+=(target-S.tiltVal)*(1-Math.exp(-dt*9));
+}
+function enableTilt(){
+  function attach(){
+    if(!tiltAttached){window.addEventListener("deviceorientation",onTilt);tiltAttached=true;}
+    S.tiltNeutral=null;S.tiltAngle=null;S.tiltVal=0;S.tiltStamp=0;
+    toast("Inclinação invertida ativa: inclinar à direita vira à direita. Calibre na pausa se precisar.");
+  }
+  if(typeof DeviceOrientationEvent!=="undefined"&&
+     typeof DeviceOrientationEvent.requestPermission==="function"){
+    DeviceOrientationEvent.requestPermission().then(function(r){
+      if(r==="granted")attach();
+      else toast("Permissão de inclinação negada — direção por toque continua ativa.");
+    }).catch(function(){toast("Inclinação indisponível neste navegador — use o toque.");});
+  }else if(typeof DeviceOrientationEvent!=="undefined"){
+    attach();
+  }else toast("Este aparelho não expôs o sensor — direção por toque continua ativa.");
+}
+function calibrateTilt(){
+  if(S.tiltRaw!=null){S.tiltNeutral=S.tiltRaw;S.tiltVal=0;toast("Posição reta calibrada.");}
+  else toast("Sensor ainda sem leitura — mexa o celular e tente de novo.");
+}
+$("btnCalibrate").addEventListener("click",calibrateTilt);
+$("btnCalibrate0").addEventListener("click",calibrateTilt);
+/* ============ opções (carro, cor, câmbio, qualidade) ============ */
+function buildOptionGroups(){
+  [["carOpts"],["carOpts2"]].forEach(function(pair){
+    var wrap=$(pair[0]);wrap.innerHTML="";
+    CARS.forEach(function(c,i){
+      var b=document.createElement("button");
+      b.className="opt"+(cfg.car===i?" sel":"");b.textContent=c.name;
+      b.addEventListener("click",function(){
+        cfg.car=i;spawnPlayer();refreshOptions();applyCameraVisibility();
+        toast(c.name+" na pista.");
+      });
+      wrap.appendChild(b);
+    });
+  });
+  ["colorOpts","colorOpts2"].forEach(function(id){
+    var wrap=$(id);wrap.innerHTML="";
+    COLORS.forEach(function(hex,i){
+      var b=document.createElement("button");
+      b.className="swatch"+(cfg.color===i?" sel":"");
+      b.style.background="#"+hex.toString(16).padStart(6,"0");
+      b.setAttribute("aria-label","Cor "+(i+1));
+      b.addEventListener("click",function(){
+        cfg.color=i;
+        if(player)player.paint.color.setHex(hex);
+        refreshOptions();
+      });
+      wrap.appendChild(b);
+    });
+  });
+}
+function wireOptGroup(id,fn){
+  var wrap=$(id);
+  Array.prototype.forEach.call(wrap.querySelectorAll(".opt"),function(b){
+    b.addEventListener("click",function(){fn(b.getAttribute("data-v"));refreshOptions();});
+  });
+}
+function setGearbox(v){
+  cfg.gearbox=v;
+  S.gear=v==="manual"?1:1;
+  $("gearBtns").classList.toggle("show",v==="manual"&&S.mode==="car");
+  toast(v==="manual"?"Câmbio manual: botões + e − trocam a marcha (ré abaixo do neutro).":"Câmbio automático.");
+}
+function setSensitivity(v){
+  cfg.sensitivity=v;
+  toast("Sensibilidade da direção: "+SENS[v].label+".");
+}
+function setLookSens(v){
+  cfg.lookSens=v;
+  toast("Olhar livre ao deslizar na tela: "+
+    (v==="suave"?"suave":v==="rapida"?"rápido":"normal")+".");
+}
+var steerChosen=false; /* direção escolhida nas configurações vence o botão de começar */
+function setSteerMode(v){
+  if(v==="tilt")v="tiltInv"; /* modo normal não existe mais: só o invertido */
+  cfg.steer=v;steerChosen=true;
+  if(v!=="touch")enableTilt();
+  else toast("Direção por toque ◀ ▶.");
+}
+function setSoundOpt(v){
+  cfg.sound=v==="on";
+  $("btnSound").classList.toggle("on",!cfg.sound);
+  if(cfg.sound)initAudio();
+  toast(cfg.sound?"Som ligado":"Som desligado");
+}
+function setCameraOpt(v){
+  setCameraMode(v);
+  toast(v==="driver"?(S.mode==="car"?"Câmera do motorista":"Visão do personagem"):"Câmera externa");
+}
+function setQuality(v){
+  cfg.quality=v;applyQuality();
+  toast("Qualidade "+QUALITY[v].label+": "+
+    (v==="low"?"leve p/ aparelho simples, mais FPS":
+     v==="med"?"equilíbrio do Galaxy A32":
+     v==="high"?"mais resolução, sombra, gente e carros":
+     "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
+}
+function refreshOptions(){
+  buildOptionGroups();
+  ["outfitOpts","outfitOpts2"].forEach(function(id){
+    Array.prototype.forEach.call($(id).querySelectorAll(".opt"),function(b){
+      if(b.getAttribute("data-v")==="praia")
+        b.textContent=cfg.gender==="f"?"Praia · maiô":"Praia · short, sem camisa";
+      else
+        b.textContent=cfg.gender==="f"?"Rua · blusa e calça":"Rua · camisa e calça";
+    });
+  });
+  [["gearOpts",cfg.gearbox],["gearOpts2",cfg.gearbox],
+   ["steerOpts",cfg.steer],["steerOpts0",cfg.steer],
+   ["sensOpts",cfg.sensitivity],["sensOpts0",cfg.sensitivity],
+   ["lookOpts",cfg.lookSens],["lookOpts0",cfg.lookSens],
+   ["qualityOpts",cfg.quality],["qualityOpts0",cfg.quality],
+   ["cameraOpts",cfg.camera],["cameraOpts0",cfg.camera],
+   ["soundOpts",cfg.sound?"on":"off"],["soundOpts0",cfg.sound?"on":"off"],
+   ["outfitOpts",cfg.outfit],["outfitOpts2",cfg.outfit],
+   ["genderOpts",cfg.gender],["genderOpts2",cfg.gender]].forEach(function(pair){
+    Array.prototype.forEach.call($(pair[0]).querySelectorAll(".opt"),function(b){
+      b.classList.toggle("sel",b.getAttribute("data-v")===pair[1]);
+    });
+  });
+}
+wireOptGroup("gearOpts",setGearbox);
+wireOptGroup("gearOpts2",setGearbox);
+wireOptGroup("steerOpts",setSteerMode);
+wireOptGroup("steerOpts0",setSteerMode);
+wireOptGroup("sensOpts",setSensitivity);
+wireOptGroup("sensOpts0",setSensitivity);
+wireOptGroup("lookOpts",setLookSens);
+wireOptGroup("lookOpts0",setLookSens);
+wireOptGroup("qualityOpts",setQuality);
+wireOptGroup("qualityOpts0",setQuality);
+wireOptGroup("cameraOpts",setCameraOpt);
+wireOptGroup("cameraOpts0",setCameraOpt);
+wireOptGroup("soundOpts",setSoundOpt);
+wireOptGroup("soundOpts0",setSoundOpt);
+wireOptGroup("outfitOpts",setOutfit);
+wireOptGroup("outfitOpts2",setOutfit);
+wireOptGroup("genderOpts",setGender);
+wireOptGroup("genderOpts2",setGender);
+$("btnInfo").addEventListener("click",function(){$("infoBox").classList.toggle("hidden");});
+
+function togglePause(force){
+  if(!S.started)return;
+  S.paused=(force!=null)?force:!S.paused;
+  $("pauseOverlay").classList.toggle("hidden",!S.paused);
+  if(S.paused)refreshOptions();
+}
+$("btnPause").addEventListener("click",function(){togglePause();});
+$("btnResume").addEventListener("click",function(){togglePause(false);});
+
+function startGame(steerMode){
+  initAudio();
+  if(steerMode==="tilt")steerMode="tiltInv";
+  if(steerChosen)steerMode=cfg.steer; /* configuração da 1ª tela manda */
+  cfg.steer=steerMode;
+  if(steerMode!=="touch")enableTilt();
+  S.started=true;S.playing=true;S.paused=false;document.body.classList.add("started");
+  $("startOverlay").classList.add("hidden");
+  /* câmera já nasce atrás do carro, olhando o farol — ou na visão do
+     motorista, se foi a escolhida nas configurações da 1ª tela */
+  recenterFreeLook(false);
+  snapChaseCamera();
+  applyCameraVisibility();
+  updateModeUI();
+  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. Desliza o dedo na tela p/ olhar p/ os lados, p/ cima e p/ baixo; dois toques recentralizam.");
+  refreshOptions();
+}
+$("btnStartTouch").addEventListener("click",function(){startGame("touch");});
+$("btnStartTilt").addEventListener("click",function(){startGame("tiltInv");});
+
+/* ============ laço principal: passo fixo, FPS, sugestão de qualidade ============ */
+var lastT=performance.now(),acc=0,fpsEMA=60,fpsTick=0,lowFpsTime=0,qualityHintShown=false;
+/* Governador de desempenho (meta: 30 FPS estáveis no Galaxy A32 e
+   mais quando der, sem esquentar): ajusta só a resolução interna,
+   devagar e com histerese. Perto continua bonito; longe o detalhe
+   some pelos LODs. Nunca remove recurso nem troca a qualidade que
+   a pessoa escolheu — só respira dentro do nível. */
+var dynScale=1,dynT=0,shadowTick=0;
+function dynScaleFloor(){
+  var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  if(inAir)return cfg.quality==="low"?0.42:cfg.quality==="med"?0.45:
+    cfg.quality==="high"?0.52:0.6;
+  return cfg.quality==="low"?0.52:cfg.quality==="med"?0.55:
+    cfg.quality==="high"?0.62:0.7;
+}
+function applyDynScale(){
+  var q=QUALITY[cfg.quality];
+  renderer.setPixelRatio(q.pr*dynScale);
+  resize();
+}
+function perfGovernor(dt){
+  dynT-=dt;
+  if(dynT>0||!S.playing||S.paused)return;
+  var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  dynT=inAir?0.32:0.55;
+  var floor=dynScaleFloor(),next=dynScale;
+  if(fpsEMA<(inAir?24:26.5))next=Math.max(floor,dynScale-(inAir?0.13:0.09));
+  else if(fpsEMA<29.5)next=Math.max(floor,dynScale-(inAir?0.075:0.045));
+  else if(fpsEMA>47)next=Math.min(1,dynScale+(inAir?0.025:0.05));
+  else if(fpsEMA>(inAir?42:36))next=Math.min(1,dynScale+(inAir?0.012:0.02));
+  if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
+}
+function perfStats(){
+  var info=renderer&&renderer.info?renderer.info:{render:{},memory:{}};
+  return{fps:Math.round(fpsEMA),dynScale:+dynScale.toFixed(2),
+    quality:cfg.quality,
+    calls:info.render?info.render.calls:null,
+    triangles:info.render?info.render.triangles:null,
+    geometries:info.memory?info.memory.geometries:null,
+    textures:info.memory?info.memory.textures:null,
+    colliders:typeof colliders!=="undefined"?colliders.length:0,
+    circleColliders:typeof circleColliders!=="undefined"?circleColliders.length:0,
+    npcs:typeof npcs!=="undefined"?npcs.length:0,
+    aircraft:typeof aircraft!=="undefined"?aircraft.length:0};
+}
+var STEP=1/60;
+function frame(now){
+  requestAnimationFrame(frame);
+  try{
+    var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
+    if(dt>0)fpsEMA=lerp(fpsEMA,1/Math.max(dt,0.001),0.05);
+    var t=now/1000;
+    if(S.playing&&!S.paused){
+      acc+=dt;
+      var n=0;
+      while(acc>=STEP&&n<4){stepPhysics(STEP);acc-=STEP;n++;}
+      if(n===4)acc=0;
+      syncCarMesh(dt);
+    }
+    if(!S.paused){updateNPCs(dt,t);updateSociety(dt,t);}
+    syncRideables(dt);
+    if(typeof syncAircraft==="function")syncAircraft(dt,t);
+    if(typeof syncParkedPatrol==="function")syncParkedPatrol(dt,t);
+    if(S.mode==="car"&&S.stolenPolice&&S.sirenOn){
+      S.radioT-=dt;
+      if(S.radioT<0){S.radioT=17;
+        toast("Rádio da viatura: \"Guarnições, viatura tomada na orla — interceptem com segurança!\"");}
+    }
+    syncAvatar(dt,t);
+    if(!S.paused){updateAnimals(dt,t);
+      if(typeof updateUnderwater==="function")updateUnderwater(dt,t);
+      if(typeof updateCommunity==="function")updateCommunity(dt,t);}
+    S.shake*=Math.exp(-dt*7);
+    /* vida do cenário */
+    if(seaUniforms)seaUniforms.uTime.value=t;
+    if(foamMesh){
+      var lap=Math.sin(t*0.85)*1.15;   /* a água sobe e desce na areia, sem pressa */
+      foamMesh.position.z=lap;
+      foamMesh.material.opacity=0.34+Math.max(0,Math.sin(t*0.85+0.7))*0.3;
+    }
+    if(foamMesh2){
+      foamMesh2.position.z=Math.sin(t*0.85-1.1)*1.3;
+      foamMesh2.material.opacity=0.16+Math.max(0,Math.sin(t*0.85-0.4))*0.22;
+    }
+    boats.forEach(function(b){
+      b.g.position.y=0.1+Math.sin(t*1.1+b.phase)*0.14;
+      b.g.rotation.z=Math.sin(t*0.9+b.phase)*0.05;
+    });
+    clouds.forEach(function(c,i){c.position.x+=dt*(1.1+i*0.06);if(c.position.x>520)c.position.x=-520;});
+    if(flagMesh){
+      var pos=flagMesh.geometry.attributes.position;
+      for(var i=0;i<pos.count;i++){
+        var px=pos.getX(i);
+        pos.setZ(i,Math.sin(t*5+px*1.6)*0.14*(px+1.8)/3.6);
+      }
+      pos.needsUpdate=true;
+    }
+    /* sombra acompanha o carro sem tremer */
+    sun.position.set(Math.round((S.pos.x-90)/4)*4,130+(S.alt||0),Math.round((S.pos.z+70)/4)*4);
+    sun.target.position.set(S.pos.x,S.alt||0,S.pos.z);
+    updateCamera(dt,t);
+    updateHUD();
+    updateActionUI();
+    updateBubble();
+    mpUpdate(dt,t);
+    updateAudio();
+    if((fpsTick++%20)===0)$("fps").textContent=Math.round(clamp(fpsEMA,0,240))+" FPS";
+    /* se o FPS cair de verdade, oferece reduzir — sem mexer sozinho */
+    if(S.playing&&!S.paused&&cfg.quality!=="low"&&!qualityHintShown){
+      if(fpsEMA<24){lowFpsTime+=dt;
+        if(lowFpsTime>6){qualityHintShown=true;
+          var lower={ultra:"high",high:"med",med:"low"}[cfg.quality];
+          toast("FPS baixo neste nível neste aparelho.",
+            "Baixar p/ "+QUALITY[lower].label,
+            function(){setQuality(lower);refreshOptions();});
+        }
+      }else lowFpsTime=0;
+    }
+    perfGovernor(dt);
+    /* sombra: Médio/Simples atualiza em quadros alternados (metade do
+       custo, diferença invisível); Alto/Ultra todo quadro */
+    renderer.shadowMap.autoUpdate=false;
+    shadowTick++;
+    var inAirFrame=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+      S.mode==="airPassenger";
+    var shadowEvery=inAirFrame&&cfg.quality==="med"?(S.alt>45?6:4):
+      inAirFrame&&cfg.quality==="low"?6:
+      inAirFrame&&cfg.quality==="high"?2:
+      cfg.quality==="ultra"||cfg.quality==="high"?1:2;
+    renderer.shadowMap.needsUpdate=(shadowTick%shadowEvery===0);
+    renderer.render(scene,camera);
+  }catch(err){
+    var b=$("errBox");b.style.display="block";
+    b.textContent="Erro durante o jogo: "+err.message;
+  }
+}
+
+/* ============ multiplayer: sala privada pelo Supabase Realtime ============
+   Um cria a sala (código tipo BARRA-1234) e manda o código; o outro
+   abre o mesmo link, escreve o nome, escolhe personagem/roupa e entra
+   com o código. Posição, direção, estado (a pé/carro/moto/patinete/
+   sentado), veículo e conversa em balãozinho viajam pelo canal em
+   tempo real do Supabase (broadcast + presença) — sem cadastro, sem
+   senha, nada guardado: fechou a página, saiu da sala. Sem sala, o
+   jogo roda sozinho exatamente como antes.
+   Envio leve p/ o Galaxy A32: posição 10x/s andando/dirigindo,
+   ~2x/s parado, e o outro jogador é interpolado entre os pacotes. */
+var MP_URL="wss://jfupfbhtfjjrygnifzoe.supabase.co/realtime/v1/websocket";
+var MP_KEY="sb_publishable_7Vit8rALW6YUXlT9r6VegA_1hG2ya15";
+var MP={ws:null,room:null,code:null,joined:false,connecting:false,created:false,
+  id:"p"+Math.random().toString(36).slice(2,9)+Date.now().toString(36),
+  ref:0,remotes:{},presence:{},sendT:0,lastSig:"",lastSentAt:0,lastRide:null,
+  heartbeat:null,reconnectTimer:null,retries:0,manualClose:false,
+  spawnChecked:false,everJoined:false,sceneT:0,actorT:0,lastSceneAt:0,
+  lightOffset:0,lastActorSig:""};
+function mpEscape(s){
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function mpStatus(msg){
+  var a=$("mpStatus"),b=$("mpStatus2");
+  if(a)a.textContent=msg||"";
+  if(b)b.textContent=msg||"";
+}
+function mpNormalizeCode(raw){
+  var s=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(/^\d{4}$/.test(s))return "BARRA-"+s;
+  if(/^BARRA\d{4}$/.test(s))return "BARRA-"+s.slice(5);
+  return null;
+}
+function mpReadName(){
+  var a=$("mpName"),b=$("mpName2");
+  var name=((a&&a.value)||(b&&b.value)||cfg.name||"").trim().slice(0,16);
+  cfg.name=name;
+  if(a&&a.value!==name)a.value=name;
+  if(b&&b.value!==name)b.value=name;
+  return name;
+}
+function mpRequireName(){
+  var name=mpReadName();
+  if(!name){
+    mpStatus("Escreve teu nome primeiro — é ele que aparece sobre a tua cabeça.");
+    toast("Escreve teu nome pra entrar na sala.");
+    var input=S.started?$("mpName2"):$("mpName");
+    if(input)input.focus();
+    return null;
+  }
+  return name;
+}
+function mpCreateRoom(){
+  if(!mpRequireName())return;
+  if(MP.joined&&MP.code){toast("Você já está na sala "+MP.code+".");return;}
+  var code="BARRA-"+(1000+Math.floor(Math.random()*9000));
+  mpConnect(code,true,false);
+}
+function mpJoinRoom(){
+  if(!mpRequireName())return;
+  var raw=(($("mpCode")&&$("mpCode").value)||($("mpCode2")&&$("mpCode2").value)||"");
+  var code=mpNormalizeCode(raw);
+  if(!code){
+    mpStatus("Código inválido. É tipo BARRA-1234 — confere o código que te mandaram.");
+    toast("Código inválido. É tipo BARRA-1234.");
+    return;
+  }
+  if(MP.joined&&MP.code===code){toast("Você já está na sala "+code+".");return;}
+  mpConnect(code,false,false);
+}
+function mpConnect(code,created,isReconnect){
+  mpReadName();
+  if(MP.ws){MP.manualClose=true;try{MP.ws.close();}catch(e){}MP.ws=null;}
+  clearTimeout(MP.reconnectTimer);
+  MP.code=code;MP.room="realtime:sd3d-"+code.toLowerCase();
+  MP.created=!!created;MP.manualClose=false;MP.joined=false;MP.connecting=true;
+  if(!isReconnect){MP.retries=0;MP.spawnChecked=false;MP.everJoined=false;}
+  var ci=$("mpCode"),ci2=$("mpCode2");
+  if(ci)ci.value=code;
+  if(ci2)ci2.value=code;
+  mpStatus(isReconnect?"Reconectando na sala "+code+"…":"Conectando na sala "+code+"…");
+  if(!isReconnect){
+    clearTimeout(MP.startTimer);
+    MP.startTimer=setTimeout(function(){
+      if(MP.code&&!MP.joined&&!S.started){
+        startGame(steerChosen?cfg.steer:"touch");
+        toast("A sala ainda está conectando — já pode passear, ela entra sozinha quando a internet responder.");
+      }
+    },9000);
+  }
+  mpUpdateChip();mpUpdateRoomInfo();
+  var ws;
+  try{ws=new WebSocket(MP_URL+"?apikey="+MP_KEY+"&vsn=1.0.0");}
+  catch(e){mpConnectionLost();return;}
+  MP.ws=ws;
+  ws.onopen=function(){
+    if(MP.ws!==ws)return;
+    mpRaw(MP.room,"phx_join",{config:{broadcast:{self:false,ack:false},
+      presence:{key:MP.id},postgres_changes:[],private:false},
+      access_token:MP_KEY});
+  };
+  ws.onmessage=function(ev){
+    if(MP.ws!==ws)return;
+    var m;
+    try{m=JSON.parse(ev.data);}catch(e){return;}
+    mpOnMessage(m);
+  };
+  ws.onerror=function(){try{ws.close();}catch(e){}};
+  ws.onclose=function(){
+    if(MP.ws!==ws)return;
+    MP.ws=null;MP.joined=false;MP.connecting=false;
+    clearInterval(MP.heartbeat);MP.heartbeat=null;
+    if(!MP.manualClose&&MP.code)mpConnectionLost();
+  };
+}
+function mpConnectionLost(){
+  MP.retries++;
+  var delay=Math.min(15000,1000*Math.pow(2,Math.min(MP.retries,4)));
+  mpStatus("Conexão da sala caiu. Tentando de novo em "+Math.round(delay/1000)+" s — o jogo continua.");
+  mpUpdateChip();
+  clearTimeout(MP.reconnectTimer);
+  MP.reconnectTimer=setTimeout(function(){
+    if(MP.code&&!MP.manualClose)mpConnect(MP.code,MP.created,true);
+  },delay);
+}
+function mpRaw(topic,event,payload){
+  if(!MP.ws||MP.ws.readyState!==1)return false;
+  MP.ref++;
+  try{
+    MP.ws.send(JSON.stringify({topic:topic,event:event,payload:payload,
+      ref:String(MP.ref),join_ref:"1"}));
+    return true;
+  }catch(e){return false;}
+}
+function mpBroadcast(event,payload){
+  if(!MP.joined)return false;
+  return mpRaw(MP.room,"broadcast",{type:"broadcast",event:event,payload:payload});
+}
+function mpTrackPresence(){
+  if(!MP.joined)return;
+  mpRaw(MP.room,"presence",{type:"presence",event:"track",
+    payload:{name:cfg.name||"Jogador",gender:cfg.gender,outfit:cfg.outfit}});
+}
+function mpOnMessage(m){
+  if(m.event==="phx_reply"&&m.topic===MP.room){
+    if(m.payload&&m.payload.status==="ok"&&!MP.joined)mpOnJoined();
+    return;
+  }
+  if(m.event==="presence_state"){mpOnPresenceState(m.payload||{});return;}
+  if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
+  if(m.event==="broadcast"&&m.payload){
+    var d=m.payload.payload||{};
+    if(d.i===MP.id)return;
+    if(m.payload.event==="pos")mpApplyPos(d);
+    else if(m.payload.event==="scene")mpApplyScene(d);
+    else if(m.payload.event==="actors"){
+      mpApplyActors(d.i,d.police,d.owners);
+      if(d.parked)mpReconcileParked(d.i,d.parked,false);
+    }
+    else if(m.payload.event==="sceneEvent")mpOnSceneEvent(d);
+    else if(m.payload.event==="bubble")
+      showBubble({name:d.name,x:d.x,z:d.z,scale:d.scale||0.95},
+        d.text,d.seconds||3,true);
+    else if(m.payload.event==="chat")mpOnChat(d);
+    else if(m.payload.event==="voice"&&typeof voiceSignal==="function")voiceSignal(d);
+    else if(m.payload.event==="hello")mpSendPos(true);
+    else if(m.payload.event==="bye")mpRemoveRemote(d.i,true);
+    return;
+  }
+  if(m.event==="system"&&m.payload&&m.payload.status==="error"){
+    mpStatus("O canal da sala avisou: "+(m.payload.message||"erro")+".");
+  }
+}
+function mpOnJoined(){
+  MP.joined=true;MP.connecting=false;MP.retries=0;
+  clearTimeout(MP.startTimer);
+  clearInterval(MP.heartbeat);
+  MP.heartbeat=setInterval(function(){
+    mpRaw("phoenix","heartbeat",{});
+  },25000);
+  mpTrackPresence();
+  mpBroadcast("hello",{i:MP.id,n:cfg.name});
+  mpSendPos(true);
+  var first=!MP.everJoined;
+  MP.everJoined=true;
+  mpUpdateChip();mpUpdateRoomInfo();
+  $("btnChat").classList.remove("hidden");
+  $("btnVoice").classList.remove("hidden");
+  if(first){
+    mpStatus(MP.created
+      ?"Sala "+MP.code+" criada! Manda o código pra outra pessoa entrar pelo link do jogo."
+      :"Você entrou na sala "+MP.code+".");
+    if(!S.started){
+      startGame(steerChosen?cfg.steer:"touch");
+    }
+    toast(MP.created
+      ?"Sala "+MP.code+" criada! Manda esse código pra Érica entrar pelo link. Toque no selo da sala p/ copiar."
+      :"Você entrou na sala "+MP.code+". Procura o nome sobre a cabeça e o ponto rosa no minimapa.");
+    if(S.paused)togglePause(false);
+  }else{
+    mpStatus("De volta à sala "+MP.code+".");
+    toast("Reconectou na sala "+MP.code+".");
+  }
+}
+function mpPresenceMeta(entry){
+  if(entry&&entry.metas&&entry.metas[0])return entry.metas[0];
+  return {};
+}
+function mpOnPresenceState(state){
+  MP.presence={};
+  Object.keys(state).forEach(function(id){
+    MP.presence[id]=mpPresenceMeta(state[id]);
+  });
+  /* entrou numa sala que já tinha gente e ainda está no ponto de
+     partida: nasce do lado, não dentro do carro da outra pessoa */
+  if(!MP.spawnChecked){
+    MP.spawnChecked=true;
+    var others=Object.keys(MP.presence).filter(function(id){return id!==MP.id;});
+    if(others.length&&S.mode==="car"&&S.speedKmh<1&&
+       Math.abs(S.pos.x+126)<3&&Math.abs(S.pos.z+2.5)<3){
+      S.pos.x+=8;S.parkedCar.x+=8;
+      syncCarMesh(0);
+      if(cfg.camera==="chase")snapChaseCamera();
+    }
+  }
+  mpUpdateChip();mpUpdateRoomInfo();
+}
+function mpOnPresenceDiff(diff){
+  var joins=diff.joins||{},leaves=diff.leaves||{};
+  Object.keys(joins).forEach(function(id){
+    var meta=mpPresenceMeta(joins[id]);
+    var isNew=!MP.presence[id];
+    MP.presence[id]=meta;
+    if(id!==MP.id&&isNew&&MP.everJoined){
+      toast((meta.name||"Alguém")+" entrou na sala "+MP.code+"!");
+      mpSendPos(true);
+    }
+  });
+  Object.keys(leaves).forEach(function(id){
+    var meta=MP.presence[id]||mpPresenceMeta(leaves[id]);
+    delete MP.presence[id];
+    if(id!==MP.id)mpRemoveRemote(id,true,meta.name);
+  });
+  mpUpdateChip();mpUpdateRoomInfo();
+}
+function mpPayload(){
+  var r2=function(v){return Math.round(v*100)/100;};
+  return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
+    m:S.mode,se:S.seated?1:0,
+    x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
+    vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
+    fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),dv:r2(S.dive),
+    car:cfg.car,col:cfg.color,
+    px:r2(S.parkedCar.x),pz:r2(S.parkedCar.z),ph:r2(S.parkedCar.heading),
+    roll:r2(S.rollAngle||0),pitch:r2(S.pitchAngle||0),
+    proll:r2(S.parkedCar.roll||0),ppitch:r2(S.parkedCar.pitch||0),
+    fall:S.riderFall?1:0,
+    seat:(S.mode==="passenger"||S.mode==="airPassenger")?S.passengerHost:null,
+    y:r2(S.alt||0),sp:S.stolenPolice?1:0,sir:S.sirenOn?1:0,pv:S.passengerVehicle||null,
+    shared:S.sharedHost||null,
+    occ:((typeof npcPassenger!=="undefined"&&npcPassenger)||
+      (typeof npcComing!=="undefined"&&npcComing)||
+      (typeof remotePassengerInMyCar==="function"&&remotePassengerInMyCar()))?1:0,
+    ride:(S.mode==="foot"&&MP.lastRide)?MP.lastRide:null};
+}
+function mpSendPos(force){
+  if(!MP.joined)return;
+  var d=mpPayload();
+  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
+    d.seat,d.shared,d.occ,d.roll,d.pitch,d.proll,d.fall,d.y,d.sp,d.sir]);
+  var now=performance.now();
+  if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
+  MP.lastSig=sig;MP.lastSentAt=now;
+  mpBroadcast("pos",d);
+}
+function mpEnsureRemote(d){
+  var r=MP.remotes[d.i];
+  if(r)return r;
+  if(Object.keys(MP.remotes).length>=6)return null;
+  r={id:d.i,name:d.n||"Jogador",gender:d.g||"m",outfit:d.o||"praia",
+    mode:d.m||"foot",seated:!!d.se,
+    x:d.x||0,z:d.z||0,heading:d.h||0,tx:d.x||0,tz:d.z||0,th:d.h||0,
+    vx:0,vz:0,fs:0,wp:0,st:0,dv:0,car:d.car||0,col:d.col||0,
+    px:d.px||0,pz:d.pz||0,ph:d.ph||0,ride:d.ride||null,
+    roll:d.roll||0,pitch:d.pitch||0,troll:d.roll||0,tpitch:d.pitch||0,
+    proll:d.proll||0,ppitch:d.ppitch||0,fall:!!d.fall,
+    seatHost:d.seat||null,sharedHost:d.shared||null,occ:!!d.occ,
+    y:d.y||0,ty:d.y||0,stolen:!!d.sp,siren:!!d.sir,
+    person:null,carBuilt:null,motoBuilt:null,scooterBuilt:null,
+    jetBuilt:null,lanchaBuilt:null,heliBuilt:null,planeBuilt:null,
+    jetplaneBuilt:null,policeBuilt:null,
+    lastSeen:performance.now(),bubbleUntil:0};
+  var labels=$("mpLabels");
+  r.nameEl=document.createElement("div");
+  r.nameEl.className="mpName";r.nameEl.textContent=r.name;
+  labels.appendChild(r.nameEl);
+  r.bubbleEl=document.createElement("div");
+  r.bubbleEl.className="mpBubble";
+  labels.appendChild(r.bubbleEl);
+  mpRebuildRemotePerson(r);
+  mpRebuildRemoteCar(r);
+  r.motoBuilt=buildMoto(0xd7263d);scene.add(r.motoBuilt.group);
+  r.scooterBuilt=buildScooter(0x2a9d8f);scene.add(r.scooterBuilt.group);
+  r.jetBuilt=buildJet(0x2ec4b6);scene.add(r.jetBuilt.group);
+  r.lanchaBuilt=buildLancha(0x457b9d);scene.add(r.lanchaBuilt.group);
+  if(typeof buildHeliMesh==="function"){
+    r.heliBuilt=buildHeliMesh(0x2ec4b6);scene.add(r.heliBuilt.group);
+    r.planeBuilt=buildPlaneMesh(false);scene.add(r.planeBuilt.group);
+    r.jetplaneBuilt=buildPlaneMesh(true);scene.add(r.jetplaneBuilt.group);
+    r.heliBuilt.group.visible=false;r.planeBuilt.group.visible=false;
+    r.jetplaneBuilt.group.visible=false;
+  }
+  r.policeBuilt=buildPoliceCar("patrulha");r.policeBuilt.group.visible=false;
+  MP.remotes[d.i]=r;
+  mpUpdateChip();mpUpdateRoomInfo();
+  return r;
+}
+function mpRebuildRemotePerson(r){
+  if(r.person)scene.remove(r.person.group);
+  r.person=makePlayerPerson(r.gender,r.outfit);
+  r.person.group.visible=true;
+  if(r.person.detail)r.person.detail.visible=true;
+  scene.add(r.person.group);
+}
+function mpRebuildRemoteCar(r){
+  if(r.carBuilt)scene.remove(r.carBuilt.group);
+  var spec=CARS[clamp(r.car|0,0,CARS.length-1)];
+  var color=COLORS[clamp(r.col|0,0,COLORS.length-1)];
+  r.carBuilt=buildCar(spec,color,false);
+  scene.add(r.carBuilt.group);
+}
+function mpApplyPos(d){
+  if(!d||!d.i||d.i===MP.id)return;
+  var r=mpEnsureRemote(d);
+  if(!r)return;
+  var appearanceChanged=(r.gender!==(d.g||"m")||r.outfit!==(d.o||"praia"));
+  var carChanged=(r.car!==(d.car||0)||r.col!==(d.col||0));
+  var prevMode=r.mode;
+  r.name=d.n||r.name;r.gender=d.g||"m";r.outfit=d.o||"praia";
+  r.mode=d.m||"foot";r.seated=!!d.se;
+  if(prevMode!=="busPassenger"&&r.mode==="busPassenger")
+    toast(r.name+" entrou no ônibus e sentou na janela!");
+  if(prevMode==="busPassenger"&&r.mode==="foot")
+    toast(r.name+" desceu do ônibus no ponto.");
+  r.tx=d.x||0;r.tz=d.z||0;r.th=d.h||0;
+  r.vx=d.vx||0;r.vz=d.vz||0;r.fs=d.fs||0;r.wp=d.wp||0;r.st=d.st||0;
+  r.dv=d.dv||0;
+  r.car=d.car||0;r.col=d.col||0;
+  var wasPassengerMine=r.mode==="passenger"&&r.seatHost===MP.id;
+  var wasDrivingMine=r.mode==="car"&&r.sharedHost===MP.id;
+  r.px=d.px||0;r.pz=d.pz||0;r.ph=d.ph||0;r.ride=d.ride||null;
+  r.troll=d.roll||0;r.tpitch=d.pitch||0;r.proll=d.proll||0;
+  r.ppitch=d.ppitch||0;r.fall=!!d.fall;
+  r.ty=d.y||0;r.stolen=!!d.sp;r.siren=!!d.sir;r.passengerVehicle=d.pv||null;
+  if(prevMode!==r.mode&&(r.mode==="heli"||r.mode==="plane"||r.mode==="jetplane"))
+    toast(r.name+" decolou no "+AIR_SPECS[r.mode].name+"!");
+  if(!r.wasStolen&&r.stolen)toast(r.name+" pegou uma viatura da PMBA e saiu correndo!");
+  r.wasStolen=r.stolen;
+  if(r.roll==null){r.roll=r.troll;r.pitch=r.tpitch;}
+  r.seatHost=d.seat||null;r.sharedHost=d.shared||null;r.occ=!!d.occ;
+  r.lastSeen=performance.now();
+  if(!wasPassengerMine&&r.mode==="passenger"&&r.seatHost===MP.id)
+    toast(r.name+" entrou no teu banco do carona! Quem entrou primeiro dirige: você.");
+  if(!wasDrivingMine&&r.mode==="car"&&r.sharedHost===MP.id)
+    toast(r.name+" entrou primeiro e tá dirigindo teu carro. Chega perto pra ir de carona.");
+  /* devolveu meu carro parado: ele reaparece onde foi deixado */
+  if(r.mode!=="car"&&r.sharedHost===MP.id&&S.mode!=="car"&&S.mode!=="passenger"){
+    if(Math.abs(S.parkedCar.x-r.px)>0.2||Math.abs(S.parkedCar.z-r.pz)>0.2){
+      S.parkedCar={x:r.px,z:r.pz,heading:r.ph,roll:r.proll||0,pitch:r.ppitch||0};
+      syncCarMesh(0);
+    }
+  }
+  if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
+  if(appearanceChanged)mpRebuildRemotePerson(r);
+  if(carChanged)mpRebuildRemoteCar(r);
+  /* teleporte grande (entrou, voltou à rua): encaixa sem deslizar */
+  if(Math.hypot(r.tx-r.x,r.tz-r.z)>28){r.x=r.tx;r.z=r.tz;r.heading=r.th;r.y=r.ty;}
+}
+function mpRemoveRemote(id,announce,nameHint){
+  var r=MP.remotes[id];
+  if(typeof voiceClosePeer==="function")voiceClosePeer(id);
+  if(!r)return;
+  if(S.mode==="passenger"&&S.passengerHost===id){
+    toast("O motorista saiu da sala — você assumiu o volante pra não ficar a pé.");
+    assumeWheel();
+  }
+  if(S.mode==="airPassenger"&&S.passengerHost===id){
+    toast("O piloto saiu da sala — você desceu em segurança.");
+    exitAirPassenger(true);
+  }
+  npcs.forEach(function(npc){
+    if(npc.state==="rideRemote"&&npc.rideHost===id){
+      npc.state="idle";npc.rideHost=null;npc.home={x:npc.x,z:npc.z};
+    }
+  });
+  var name=nameHint||r.name;
+  if(r.person)scene.remove(r.person.group);
+  if(r.carBuilt)scene.remove(r.carBuilt.group);
+  if(r.motoBuilt)scene.remove(r.motoBuilt.group);
+  if(r.scooterBuilt)scene.remove(r.scooterBuilt.group);
+  if(r.jetBuilt)scene.remove(r.jetBuilt.group);
+  if(r.lanchaBuilt)scene.remove(r.lanchaBuilt.group);
+  if(r.heliBuilt)scene.remove(r.heliBuilt.group);
+  if(r.planeBuilt)scene.remove(r.planeBuilt.group);
+  if(r.jetplaneBuilt)scene.remove(r.jetplaneBuilt.group);
+  if(r.policeBuilt){scene.remove(r.policeBuilt.group);
+    if(r.policeBuilt.officer)scene.remove(r.policeBuilt.officer.group);}
+  if(r.nameEl&&r.nameEl.parentNode)r.nameEl.parentNode.removeChild(r.nameEl);
+  if(r.bubbleEl&&r.bubbleEl.parentNode)r.bubbleEl.parentNode.removeChild(r.bubbleEl);
+  delete MP.remotes[id];
+  if(announce&&MP.code)toast(name+" saiu da sala.");
+  mpUpdateChip();mpUpdateRoomInfo();
+}
+function mpOnChat(d){
+  if(!d||!d.text)return;
+  var r=MP.remotes[d.i];
+  if(!r){toast((d.n||"Alguém")+": "+String(d.text).slice(0,80));return;}
+  r.name=d.n||r.name;
+  r.bubbleEl.innerHTML="<b></b><br><span></span>";
+  r.bubbleEl.querySelector("b").textContent=r.name;
+  r.bubbleEl.querySelector("span").textContent=String(d.text).slice(0,120);
+  r.bubbleEl.style.display="block";
+  r.bubbleUntil=performance.now()+5200;
+  var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
+  if(dist>35)toast(r.name+": "+String(d.text).slice(0,80));
+}
+function mpPlace(el,x,y,z,margin){
+  var v=new THREE.Vector3(x,y,z);
+  v.project(camera);
+  if(v.z>1||v.x<-1.05||v.x>1.05||v.y<-1.05||v.y>1.05){el.style.display="none";return false;}
+  el.style.display="block";
+  el.style.left=clamp((v.x*0.5+0.5)*window.innerWidth,margin,window.innerWidth-margin)+"px";
+  el.style.top=clamp((-v.y*0.5+0.5)*window.innerHeight,54,window.innerHeight-30)+"px";
+  return true;
+}
+function mpPoseRemote(r,t){
+  var f={x:Math.sin(r.heading),z:Math.cos(r.heading)};
+  var speed=Math.hypot(r.vx,r.vz);
+  /* carro: dirigindo vai com a pessoa; a pé, fica onde ela estacionou */
+  if(r.policeBuilt){
+    var showPolice=r.mode==="car"&&r.stolen;
+    r.policeBuilt.group.visible=!!showPolice;
+    if(r.policeBuilt.officer)r.policeBuilt.officer.group.visible=false;
+    if(showPolice){
+      r.policeBuilt.group.rotation.order="YXZ";
+      r.policeBuilt.group.position.set(r.x,vehicleLift(CARS[2],r.troll||0,r.tpitch||0),r.z);
+      r.policeBuilt.group.rotation.y=r.heading;
+      r.policeBuilt.group.rotation.z=r.troll||0;
+      r.policeBuilt.group.rotation.x=r.tpitch||0;
+      r.policeBuilt.wheels.forEach(function(w){w.rotation.x+=speed/0.34*0.016;});
+      var pflash=r.siren&&Math.sin(t*11)>0;
+      r.policeBuilt.redMat.emissiveIntensity=r.siren?(pflash?2.8:0.15):0.25;
+      r.policeBuilt.blueMat.emissiveIntensity=r.siren?(pflash?0.15:2.8):0.25;
+    }
+  }
+  [["heli",r.heliBuilt],["plane",r.planeBuilt],["jetplane",r.jetplaneBuilt]]
+  .forEach(function(pair){
+    var built=pair[1];if(!built)return;
+    var show=r.mode===pair[0]||(r.mode==="foot"&&r.ride&&r.ride.type===pair[0]);
+    built.group.visible=!!show;
+    if(!show)return;
+    var ax=r.mode===pair[0]?r.x:r.ride.x,az=r.mode===pair[0]?r.z:r.ride.z;
+    var ah=r.mode===pair[0]?r.heading:r.ride.h;
+    var ay=r.mode===pair[0]?(r.y||0):(r.ride.y||0);
+    built.group.rotation.order="YXZ";
+    built.group.position.set(ax,ay,az);
+    built.group.rotation.y=ah;
+    built.group.rotation.z=r.mode===pair[0]?(r.troll||0):0;
+    built.group.rotation.x=r.mode===pair[0]?-(r.tpitch||0):0;
+    if(built.rotor)built.rotor.rotation.y+=0.55;
+    if(built.tailRotor)built.tailRotor.rotation.x+=0.8;
+    if(built.prop)built.prop.rotation.z+=0.7;
+    if(built.gear)built.gear.visible=ay-surfaceHeightAt(ax,az)<28;
+  });
+  if(r.carBuilt){
+    /* carro meu devolvido parado: quem mostra é meu próprio carro */
+    r.carBuilt.group.visible=!(r.mode==="car"&&r.stolen)&&
+      !(r.mode!=="car"&&r.sharedHost===MP.id);
+    if(r.mode==="car"){
+      r.carBuilt.group.position.set(r.x,0,r.z);
+      r.roll+=(wrapPi((r.troll||0)-r.roll))*0.22;
+      r.pitch+=(wrapPi((r.tpitch||0)-r.pitch))*0.22;
+      r.carBuilt.group.rotation.order="YXZ";
+      r.carBuilt.group.position.y=groundLift(r.x,r.z)+vehicleLift(CARS[r.car||0],r.roll,r.pitch);
+      r.carBuilt.group.rotation.y=r.heading;
+      r.carBuilt.group.rotation.z=r.roll;r.carBuilt.group.rotation.x=r.pitch;
+      var vf=r.vx*f.x+r.vz*f.z;
+      r.carBuilt.wheels.forEach(function(w){w.rotation.x+=vf/0.34*0.016;});
+      if(r.carBuilt.steerPivots)r.carBuilt.steerPivots.forEach(function(p){p.rotation.y=-r.st*0.5;});
+    }else{
+      r.carBuilt.group.rotation.order="YXZ";
+      r.carBuilt.group.position.set(r.px,
+        groundLift(r.px,r.pz)+vehicleLift(CARS[r.car||0],r.proll||0,r.ppitch||0),r.pz);
+      r.carBuilt.group.rotation.y=r.ph;
+      r.carBuilt.group.rotation.z=r.proll||0;
+      r.carBuilt.group.rotation.x=r.ppitch||0;
+    }
+  }
+  var showMoto=r.mode==="moto"||(r.mode==="foot"&&r.ride&&r.ride.type==="moto");
+  var showScooter=r.mode==="scooter"||(r.mode==="foot"&&r.ride&&r.ride.type==="scooter");
+  if(r.motoBuilt){
+    r.motoBuilt.group.visible=!!showMoto;
+    if(showMoto){
+      var mx=r.mode==="moto"?r.x:r.ride.x,mz=r.mode==="moto"?r.z:r.ride.z;
+      var mh=r.mode==="moto"?r.heading:r.ride.h;
+      r.motoBuilt.group.position.set(mx,0,mz);
+      r.motoBuilt.group.rotation.y=mh;
+      r.motoBuilt.group.rotation.order="YXZ";
+      r.motoBuilt.group.position.y=groundLift(mx,mz)+vehicleLift(MOTO_SPEC,r.troll||0,0);
+      r.motoBuilt.group.rotation.z=r.mode==="moto"
+        ?(r.troll||0)-r.st*clamp(speed/26,0,1)*0.42:0.09;
+      if(r.motoBuilt.steer)r.motoBuilt.steer.rotation.y=
+        r.mode==="moto"?-r.st*0.38:0.32;
+    }
+  }
+  if(r.scooterBuilt){
+    r.scooterBuilt.group.visible=!!showScooter;
+    if(showScooter){
+      var sx=r.mode==="scooter"?r.x:r.ride.x,sz=r.mode==="scooter"?r.z:r.ride.z;
+      var sh=r.mode==="scooter"?r.heading:r.ride.h;
+      r.scooterBuilt.group.position.set(sx,0,sz);
+      r.scooterBuilt.group.rotation.y=sh;
+      r.scooterBuilt.group.rotation.z=r.mode==="scooter"
+        ?-r.st*clamp(speed/8,0,1)*0.2:0;
+      if(r.scooterBuilt.steer)r.scooterBuilt.steer.rotation.y=
+        r.mode==="scooter"?-r.st*0.38:0.18;
+    }
+  }
+  var showJet=r.mode==="jet"||(r.mode==="foot"&&r.ride&&r.ride.type==="jet");
+  var showLancha=r.mode==="lancha"||(r.mode==="foot"&&r.ride&&r.ride.type==="lancha");
+  if(r.jetBuilt){
+    r.jetBuilt.group.visible=!!showJet;
+    if(showJet){
+      var jx=r.mode==="jet"?r.x:r.ride.x,jz=r.mode==="jet"?r.z:r.ride.z;
+      var jh=r.mode==="jet"?r.heading:r.ride.h;
+      r.jetBuilt.group.position.set(jx,Math.sin(t*2.1)*0.06,jz);
+      r.jetBuilt.group.rotation.y=jh;
+      r.jetBuilt.group.rotation.order="YXZ";
+      r.jetBuilt.group.rotation.z=r.mode==="jet"
+        ?(r.troll||0)-r.st*clamp(speed/20,0,1)*0.34:Math.sin(t*1.3+jz)*0.03;
+      r.jetBuilt.group.rotation.x=r.mode==="jet"?(r.tpitch||0):0;
+      if(r.jetBuilt.wake)r.jetBuilt.wake.material.opacity=
+        r.mode==="jet"?clamp((speed-2.5)/16,0,1)*0.5:0;
+    }
+  }
+  if(r.lanchaBuilt){
+    r.lanchaBuilt.group.visible=!!showLancha;
+    if(showLancha){
+      var lx=r.mode==="lancha"?r.x:r.ride.x,lz=r.mode==="lancha"?r.z:r.ride.z;
+      var lh=r.mode==="lancha"?r.heading:r.ride.h;
+      r.lanchaBuilt.group.position.set(lx,Math.sin(t*1.7)*0.06,lz);
+      r.lanchaBuilt.group.rotation.y=lh;
+      r.lanchaBuilt.group.rotation.order="YXZ";
+      r.lanchaBuilt.group.rotation.z=r.mode==="lancha"
+        ?(r.troll||0)-r.st*clamp(speed/14,0,1)*0.12:Math.sin(t*1.3+lz)*0.03;
+      r.lanchaBuilt.group.rotation.x=r.mode==="lancha"?(r.tpitch||0):0;
+      if(r.lanchaBuilt.wake)r.lanchaBuilt.wake.material.opacity=
+        r.mode==="lancha"?clamp((speed-2.5)/13,0,1)*0.5:0;
+    }
+  }
+  if(!r.person)return;
+  var p=r.person;
+  p.group.visible=r.mode!=="car";
+  if(r.mode==="car")return;
+  if(r.mode==="busPassenger"){
+    p.group.position.set(r.x,0.55,r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"sit",t,0,0);
+    p.hips.position.y=0.58;
+    p.armL.rotation.x=-0.42;p.armR.rotation.x=-0.42;
+    p.foreL.rotation.x=-0.42;p.foreR.rotation.x=-0.42;
+    p.headG.rotation.y=-0.65+Math.sin(t*0.6)*0.18;
+    return;
+  }
+  if(r.mode==="airPassenger"||(typeof isAirMode==="function"&&isAirMode(r.mode))){
+    var airType2=r.mode==="airPassenger"?(r.passengerVehicle||"heli"):r.mode;
+    var bx2=r.x,bz2=r.z,bh2=r.heading,by2=r.y||0;
+    if(r.mode==="airPassenger"&&r.seatHost===MP.id){
+      bx2=S.pos.x;bz2=S.pos.z;bh2=S.heading;by2=S.alt||0;airType2=S.mode;
+    }else if(r.mode==="airPassenger"&&r.seatHost&&MP.remotes[r.seatHost]){
+      var hostA=MP.remotes[r.seatHost];
+      bx2=hostA.x;bz2=hostA.z;bh2=hostA.heading;by2=hostA.y||0;airType2=hostA.mode;
+    }
+    var arx=-Math.cos(bh2),arz=Math.sin(bh2);
+    var sideA=r.mode==="airPassenger"?0.55:-0.42;
+    p.group.rotation.order="YXZ";
+    p.group.position.set(bx2+arx*sideA,
+      by2+(airType2==="heli"?0.72:airType2==="jetplane"?1.05:0.82),bz2+arz*sideA);
+    p.group.rotation.y=bh2;
+    p.group.rotation.z=r.troll||0;p.group.rotation.x=-(r.tpitch||0);
+    posePerson(p,"sit",t,0,0);
+    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
+    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.4;
+    return;
+  }
+  if(r.mode==="passenger"){
+    /* carona no carro, garupa na moto/jet, banco na lancha */
+    var bx=r.x,bz=r.z,bh=r.heading,vmode="car";
+    if(r.seatHost===MP.id){bx=S.pos.x;bz=S.pos.z;bh=S.heading;vmode=S.mode;}
+    else if(r.seatHost&&MP.remotes[r.seatHost]){
+      var hostR=MP.remotes[r.seatHost];
+      bx=hostR.x;bz=hostR.z;bh=hostR.heading;vmode=hostR.mode;
+    }
+    var brx=-Math.cos(bh),brz=Math.sin(bh);
+    var bfx=Math.sin(bh),bfz=Math.cos(bh);
+    p.group.rotation.order="YXZ";
+    p.group.rotation.y=bh;
+    p.group.rotation.z=hostR&&hostR.troll?hostR.troll:
+      (r.seatHost===MP.id?S.rollAngle||0:0);
+    if(vmode==="moto"||vmode==="jet"){
+      var back2=vmode==="jet"?1.35:0.85;
+      p.group.position.set(bx-bfx*back2,vmode==="jet"?0.55:0.42,bz-bfz*back2);
+      posePerson(p,"idle",t,0,0);
+      p.hips.position.y=vmode==="jet"?0.62:0.58;
+      p.legL.rotation.x=-1.1;p.legR.rotation.x=-1.1;
+      p.shinL.rotation.x=1.15;p.shinR.rotation.x=1.15;
+      p.armL.rotation.x=-0.85;p.armR.rotation.x=-0.85;
+      p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.55;
+      p.body.rotation.x=0.2;
+    }else if(vmode==="lancha"){
+      p.group.position.set(bx-brx*0.48-bfx*0.62,0.68,bz-brz*0.48-bfz*0.62);
+      posePerson(p,"sit",t,0,0);
+      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
+      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
+    }else{
+      p.group.position.set(bx+brx*0.42-bfx*0.05,groundLift(bx,bz)+0.12,bz+brz*0.42-bfz*0.05);
+      posePerson(p,"sit",t,0,0);
+      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
+      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
+      p.headG.rotation.y=-0.45+Math.sin(t*0.7)*0.2;
+    }
+    return;
+  }
+  if(r.mode==="moto"&&r.fall){
+    var rrx=-Math.cos(r.heading),rrz=Math.sin(r.heading);
+    var rside=Math.sign(r.troll||1)||1;
+    p.group.position.set(r.x+rrx*rside*1.05,0.08,r.z+rrz*rside*1.05);
+    p.group.rotation.order="YXZ";p.group.rotation.y=r.heading;
+    p.group.rotation.z=rside*1.25;p.group.rotation.x=0.25;
+    posePerson(p,"panic",t,r.wp,0);return;
+  }
+  if(r.mode==="moto"){
+    p.group.position.set(r.x-f.x*0.22,groundLift(r.x,r.z)+0.3,r.z-f.z*0.22);
+    p.group.rotation.y=r.heading;
+    p.group.rotation.z=(r.troll||0)-r.st*clamp(speed/26,0,1)*0.4;
+    posePerson(p,"idle",t,0,0);
+    p.hips.position.y=0.56;
+    p.legL.rotation.x=-1.18;p.legR.rotation.x=-1.18;
+    p.shinL.rotation.x=1.25;p.shinR.rotation.x=1.25;
+    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
+    p.armL.rotation.x=-0.92;p.armR.rotation.x=-0.92;
+    p.body.rotation.x=0.22;
+  }else if(r.mode==="scooter"){
+    p.group.position.set(r.x-f.x*0.08,groundLift(r.x,r.z)+0.2,r.z-f.z*0.08);
+    p.group.rotation.y=r.heading;
+    p.group.rotation.z=-r.st*clamp(speed/8,0,1)*0.18;
+    posePerson(p,"idle",t,0,0);
+    p.legL.rotation.x=-0.22;
+    p.legR.rotation.x=speed>0.6?0.5:0.18;
+    p.shinL.rotation.x=0.3;p.shinR.rotation.x=0.35;
+    p.foreL.rotation.x=-0.3;p.foreR.rotation.x=-0.3;
+    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
+    p.body.rotation.x=0.1;
+  }else if(r.mode==="jet"||r.mode==="lancha"){
+    var seaOff=r.mode==="jet"?0.55:0.35;
+    p.group.position.set(r.x-f.x*seaOff,r.mode==="jet"?0.42:0.62,r.z-f.z*seaOff);
+    p.group.rotation.y=r.heading;
+    p.group.rotation.z=-r.st*clamp(speed/20,0,1)*(r.mode==="jet"?0.32:0.1);
+    posePerson(p,"idle",t,0,0);
+    p.hips.position.y=r.mode==="jet"?0.58:0.66;
+    p.legL.rotation.x=-1.0;p.legR.rotation.x=-1.0;
+    p.shinL.rotation.x=1.1;p.shinR.rotation.x=1.1;
+    p.armL.rotation.x=-0.95;p.armR.rotation.x=-0.95;
+    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
+    p.body.rotation.x=0.15;
+  }else if(r.seated){
+    p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"sit",t,0,0);
+  }else{
+    /* outro jogador entrando no mar igual: abaixa, boia, nada, mergulha */
+    var rDepth=(typeof waterDepthAt==="function")?waterDepthAt(r.x,r.z):0;
+    p.group.position.set(r.x,avatarWaterY(r.x,r.z,t,r.dv||0),r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    var moving=Math.abs(r.fs)>0.25;
+    if(p.shadow)p.shadow.visible=rDepth<0.35;
+    if(rDepth>1.38){
+      posePerson(p,moving?"swim":"float",t,r.wp,Math.abs(r.fs));
+      p.body.rotation.x=(moving?0.52:0.34)+(r.dv||0)*0.42;
+    }else if(rDepth>0.35){
+      posePerson(p,moving?"walk":"idle",t,r.wp,Math.abs(r.fs));
+      p.body.rotation.x=0.1+rDepth*0.06;
+      p.armL.rotation.z=-0.45-rDepth*0.3;
+      p.armR.rotation.z=0.45+rDepth*0.3;
+    }else{
+      posePerson(p,moving?(Math.abs(r.fs)>3.2?"run":"walk"):"idle",
+        t,r.wp,Math.abs(r.fs));
+      if(r.fs<-0.25){p.legL.rotation.x*=-1;p.legR.rotation.x*=-1;}
+    }
+  }
+}
+function mpUpdate(dt,t){
+  /* lembra onde a moto/patinete ficou ao descer, p/ o outro ver */
+  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha"||
+     (typeof isAirMode==="function"&&isAirMode(S.mode))){
+    MP.lastRide={type:S.mode,x:Math.round(S.pos.x*100)/100,
+      z:Math.round(S.pos.z*100)/100,h:Math.round(S.heading*100)/100,
+      y:Math.round((S.alt||0)*100)/100};
+  }
+  if(MP.joined&&S.started){
+    MP.sendT-=dt;
+    if(MP.sendT<=0){
+      mpSendPos(false);
+      var moving=S.speedKmh>1.5||Math.abs(S.footSpeed)>0.3;
+      MP.sendT=moving?0.1:0.45;
+    }
+  }
+  var now=performance.now();
+  if(MP.joined&&S.started&&Object.keys(MP.remotes).length){
+    if(MP.created){
+      MP.sceneT-=dt;
+      if(MP.sceneT<=0){MP.sceneT=0.2;mpBroadcast("scene",mpBuildScene());}
+    }else{
+      MP.actorT-=dt;
+      if(MP.actorT<=0){MP.actorT=0.2;mpSendActors();}
+    }
+  }
+  Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    if(now-r.lastSeen>16000&&!MP.presence[id]){
+      mpRemoveRemote(id,true);
+      return;
+    }
+    /* interpolação com um tiquinho de previsão: sem teleportar */
+    var predict=Math.min((now-r.lastSeen)/1000,0.25);
+    var gx=r.tx+r.vx*predict,gz=r.tz+r.vz*predict;
+    var k=1-Math.exp(-dt*(r.mode==="car"?7:10));
+    r.x+=(gx-r.x)*k;
+    r.z+=(gz-r.z)*k;
+    r.y=((r.y||0)+((r.ty||0)-(r.y||0))*k);
+    r.heading+=angleDiff(r.th,r.heading)*Math.min(1,dt*9);
+    if(r.mode==="foot"&&!r.seated)r.wp+=dt*Math.abs(r.fs)*3.3;
+    mpPoseRemote(r,t);
+    var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
+    var labelY=(r.y||0)+groundLift(r.x,r.z)+(r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
+      r.mode==="passenger"?2.05:(r.seated?1.8:
+      (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22)));
+    var inAirLabel=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+      S.mode==="airPassenger";
+    if(!S.started||S.paused||dist>(inAirLabel?1200:175)){
+      r.nameEl.style.display="none";
+      r.bubbleEl.style.display="none";
+    }else{
+      if(inAirLabel){
+        var rMode=isAirMode(r.mode)?AIR_SPECS[r.mode].name:r.mode;
+        r.nameEl.textContent=r.name+" · "+rMode+" · "+Math.round(dist)+" m";
+      }else if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
+      mpPlace(r.nameEl,r.x,labelY,r.z,52);
+      if(now<r.bubbleUntil)mpPlace(r.bubbleEl,r.x,labelY+0.62,r.z,80);
+      else r.bubbleEl.style.display="none";
+    }
+  });
+  if(typeof syncPassenger==="function")syncPassenger();
+  if(typeof syncAirPassenger==="function")syncAirPassenger();
+  mpUpdateGhosts(dt,t);
+}
+
+/* ---- cena sincronizada: quem cria a sala é a fonte ----
+   Pessoas da rua e trânsito perto dos jogadores, polícia e dono do
+   carro tomado viajam resumidos 5x/s e são interpolados do outro
+   lado. Quem entra com o código vê a mesma Barra; detalhe só perto.
+   Polícia/dono de quem entra também viajam de volta (atores), p/
+   quem criou ver a perseguição do outro. Leve p/ o Galaxy A32. */
+var NPC_STATE_CODES=["idle","walk","run","chat","sit","lie","swim","phone",
+  "play","cross","scooter","talk","greet","aside","toCar","ride","rideRemote",
+  "queue","work","train","domino","waitBus","board","onBus","alight",
+  "hit","getup","fleeHit","helpUnflip"];
+function npcStateCode(st){
+  var i=NPC_STATE_CODES.indexOf(st);return i<0?0:i;
+}
+function isSceneGuest(){
+  return typeof MP!=="undefined"&&!!MP&&MP.joined&&!MP.created&&
+    MP.lastSceneAt>0&&performance.now()-MP.lastSceneAt<4500;
+}
+function mpSceneEvent(ev){
+  if(!MP.joined)return;
+  ev.i=MP.id;ev.n=cfg.name||"Jogador";
+  mpBroadcast("sceneEvent",ev);
+}
+function mpActorsPayload(){
+  var r1=function(v){return Math.round(v*10)/10;};
+  return {
+    police:policeCars.map(function(p){
+      return [r1(p.x),r1(p.z),Math.round(p.heading*100)/100,r1(p.speed),
+        p.state==="officer"?1:0,r1(p.ox),r1(p.oz),
+        Math.round(p.oh*100)/100,p.officerPhase==="aim"?1:0,
+        p.kind==="rondesp"?1:0,Math.round((p.rollAngle||0)*100)/100,
+        Math.round((p.pitchAngle||0)*100)/100];
+    }),
+    owners:fleeingPeople.map(function(f){
+      return [r1(f.x),r1(f.z),Math.round(f.heading*100)/100,f.state,f.name];
+    }),
+    wanted:wanted.stars};
+}
+function mpParkedList(onlyMine){
+  return parkedCars.filter(function(c){
+    if(onlyMine)return c.id&&c.id.indexOf(MP.id+":")===0;
+    return c.id&&(c.id.indexOf("world:")===0||c.id.indexOf(MP.id+":")===0);
+  }).map(function(c){
+    return [c.id,Math.round(c.x*10)/10,Math.round(c.z*10)/10,
+      Math.round(c.heading*100)/100,c.specIdx,c.colorIdx];
+  });
+}
+function mpBuildScene(){
+  var r1=function(v){return Math.round(v*10)/10;};
+  var points=[{x:S.pos.x,z:S.pos.z}];
+  Object.keys(MP.remotes).forEach(function(id){
+    points.push({x:MP.remotes[id].x,z:MP.remotes[id].z});
+  });
+  var cand=[];
+  for(var i=0;i<npcs.length;i++){
+    var npc=npcs[i];
+    if(npc.state==="rideRemote"&&npc!==npcPassenger)continue;
+    var md=1e9;
+    points.forEach(function(pt){
+      md=Math.min(md,Math.hypot(pt.x-npc.x,pt.z-npc.z));
+    });
+    if(md<108)cand.push({i:i,npc:npc,md:md});
+  }
+  cand.sort(function(a,b){return a.md-b.md;});
+  var actors=mpActorsPayload();
+  return {i:MP.id,lt:performance.now()/1000,
+    npcs:cand.slice(0,30).map(function(c){
+      return [c.i,r1(c.npc.x),r1(c.npc.z),
+        Math.round(c.npc.heading*100)/100,npcStateCode(c.npc.state),
+        r1(c.npc.py||0),Math.round((c.npc.spin||0)*100)/100];
+    }),
+    traffic:trafficCars.filter(function(c){return c.active;}).map(function(c){
+      return [c.id,r1(c.x),r1(c.z),Math.round(c.heading*100)/100,r1(c.speed),
+        Math.round((c.rollAngle||0)*100)/100,Math.round((c.pitchAngle||0)*100)/100];
+    }),
+    parked:mpParkedList(false),
+    animals:(typeof animals!=="undefined")?animals.map(function(a,ai){
+      return [ai,r1(a.x),r1(a.z),Math.round(a.heading*100)/100,
+        Math.max(0,ANIMAL_STATES.indexOf(a.state))];
+    }):[],
+    police:actors.police,owners:actors.owners,wanted:actors.wanted,
+    living:(typeof livingBus!=="undefined"&&livingBus&&livingMoto)?[
+      r1(livingBus.x),r1(livingBus.z),Math.round(livingBus.heading*100)/100,
+      Math.round(livingBus.doorOpen*100)/100,r1(livingBus.speed),
+      r1(livingMoto.x),r1(livingMoto.z),Math.round(livingMoto.heading*100)/100,
+      r1(livingMoto.speed),livingBus.stopIdx,r1(livingBus.dwell),
+      Math.round((livingBus.rollAngle||0)*100)/100,
+      Math.round((livingBus.pitchAngle||0)*100)/100,
+      Math.round((livingMoto.rollAngle||0)*100)/100]:null};
+}
+function mpReconcileParked(sender,list,hostPacket){
+  if(!list)return;
+  var seen={};
+  list.forEach(function(e){
+    seen[e[0]]=true;
+    var found=null;
+    parkedCars.forEach(function(c){if(c.id===e[0])found=c;});
+    if(!found){
+      found=registerParkedCar(e[4],e[5],e[1],e[2],e[3],false,e[0]);
+      found.remoteOwner=sender;
+    }else if(found.remoteOwner===sender||hostPacket){
+      found.x=e[1];found.z=e[2];found.heading=e[3];
+      found.group.position.set(e[1],0,e[2]);
+      found.group.rotation.y=e[3];
+    }
+  });
+  parkedCars.slice().forEach(function(c){
+    if(seen[c.id])return;
+    var mine=c===S.ownEntry||c===S.lastParkedEntry;
+    if(mine)return;
+    var fromSender=c.remoteOwner===sender||
+      (hostPacket&&c.id&&c.id.indexOf("world:")===0);
+    if(fromSender){
+      parkedCars.splice(parkedCars.indexOf(c),1);
+      removeCollider(c.collider);scene.remove(c.group);
+    }
+  });
+}
+function mpApplyScene(d){
+  if(!d||d.i===MP.id)return;
+  MP.lastSceneAt=performance.now();
+  if(d.lt)MP.lightOffset=d.lt-performance.now()/1000;
+  var trafficSeen={};
+  (d.traffic||[]).forEach(function(e){
+    trafficSeen[e[0]]=true;
+    var car=null;
+    trafficCars.forEach(function(c){if(c.id===e[0])car=c;});
+    if(!car){
+      var built=buildCar(CARS[1],0xf4f6f8,false);
+      scene.add(built.group);
+      car={kind:"traffic",id:e[0],specIdx:1,colorIdx:1,x:e[1],z:e[2],
+        heading:e[3],speed:e[4],cruise:8.6,route:TRAFFIC_ROUTES[0],wpIndex:1,
+        group:built.group,wheels:built.wheels,tailMat:built.tailMat,
+        driverName:"Motorista",active:true,keepActive:true,blockedT:0,
+        honkCooldown:0,hitCooldown:0,braking:false};
+      trafficCars.push(car);
+    }
+    car.active=true;car.group.visible=true;
+    car.tx=e[1];car.tz=e[2];car.th=e[3];
+    car.braking=e[4]<(car.speed||0)-1.2;
+    car.speed=e[4];car.troll=e[5]||0;car.tpitch=e[6]||0;
+    if(Math.hypot(car.tx-car.x,car.tz-car.z)>30){
+      car.x=car.tx;car.z=car.tz;car.heading=car.th;
+    }
+  });
+  trafficCars.forEach(function(c){
+    if(!trafficSeen[c.id]){c.active=false;c.group.visible=false;}
+  });
+  (d.npcs||[]).forEach(function(e){
+    var npc=npcs[e[0]];if(!npc)return;
+    npc.tx=e[1];npc.tz=e[2];npc.th=e[3];
+    npc.sceneState=NPC_STATE_CODES[e[4]]||"idle";
+    npc.tpy=e[5]||0;npc.tspin=e[6]||0;
+    npc.sceneAt=performance.now();
+    if(npc.tx!=null&&Math.hypot(npc.tx-npc.x,npc.tz-npc.z)>30){
+      npc.x=npc.tx;npc.z=npc.tz;npc.heading=npc.th;
+    }
+  });
+  mpReconcileParked(d.i,d.parked,true);
+  (d.animals||[]).forEach(function(e){
+    var a=(typeof animals!=="undefined")?animals[e[0]]:null;if(!a)return;
+    a.tx2=e[1];a.tz2=e[2];a.th=e[3];
+    a.guestState=ANIMAL_STATES[e[4]]||"idle";
+    a.sceneAt=performance.now();
+    if(Math.hypot(a.tx2-a.x,a.tz2-a.z)>30){a.x=a.tx2;a.z=a.tz2;a.heading=a.th;}
+  });
+  mpApplyActors(d.i,d.police,d.owners);
+  if(d.living&&typeof livingBus!=="undefined"&&livingBus&&livingMoto){
+    livingBus.tx=d.living[0];livingBus.tz=d.living[1];livingBus.th=d.living[2];
+    livingBus.doorOpen=d.living[3];livingBus.speed=d.living[4];
+    if(d.living.length>10){livingBus.stopIdx=d.living[9];livingBus.dwell=d.living[10];}
+    livingBus.troll=d.living[11]||0;livingBus.tpitch=d.living[12]||0;
+    livingMoto.troll=d.living[13]||0;
+    if(Math.hypot(livingBus.tx-livingBus.x,livingBus.tz-livingBus.z)>42){
+      livingBus.x=livingBus.tx;livingBus.z=livingBus.tz;
+      livingBus.heading=livingBus.th;
+    }
+    livingMoto.tx=d.living[5];livingMoto.tz=d.living[6];livingMoto.th=d.living[7];
+    livingMoto.speed=d.living[8];
+    if(Math.hypot(livingMoto.tx-livingMoto.x,livingMoto.tz-livingMoto.z)>42){
+      livingMoto.x=livingMoto.tx;livingMoto.z=livingMoto.tz;
+      livingMoto.heading=livingMoto.th;
+    }
+  }
+}
+function mpSendActors(){
+  var actors=mpActorsPayload();
+  var parked=mpParkedList(true);
+  var sig=JSON.stringify([actors.police.length,actors.owners.length,
+    parked.map(function(e){return e[0];})]);
+  if(!actors.police.length&&!actors.owners.length&&sig===MP.lastActorSig)return;
+  MP.lastActorSig=sig;
+  mpBroadcast("actors",{i:MP.id,police:actors.police,owners:actors.owners,
+    wanted:actors.wanted,parked:parked});
+}
+function mpOnSceneEvent(d){
+  if(!d||d.i===MP.id)return;
+  if(d.type==="removeTraffic"){
+    for(var i=trafficCars.length-1;i>=0;i--){
+      if(trafficCars[i].id===d.id){
+        scene.remove(trafficCars[i].group);
+        trafficCars.splice(i,1);
+      }
+    }
+    if(d.driverName)toast(d.n+" tomou o carro de "+d.driverName+"!");
+  }else if(d.type==="removeParked"){
+    parkedCars.slice().forEach(function(c){
+      if(c.id===d.id){
+        parkedCars.splice(parkedCars.indexOf(c),1);
+        removeCollider(c.collider);scene.remove(c.group);
+      }
+    });
+  }else if(d.type==="busBoard"&&MP.created){
+    if(livingBus&&livingBus.dwell>0)livingBus.dwell=Math.max(livingBus.dwell,4.2);
+    toast(d.n+" entrou no ônibus e sentou na janela!");
+  }else if(d.type==="unflipHelp"){
+    toast(d.n+" tá desvirando o carro com ajuda da sala!");
+  }else if(d.type==="npcRide"&&MP.created){
+    var npc=npcs[d.index];
+    if(npc&&npc!==npcPassenger){
+      npc.state="rideRemote";npc.rideHost=d.i;
+      toast(d.n+" chamou "+npc.name.split(",")[0]+" pra carona — ela aceitou!");
+    }
+  }else if(d.type==="npcDrop"&&MP.created){
+    var npc2=npcs[d.index];
+    if(npc2&&npc2.state==="rideRemote"){
+      npc2.x=d.x;npc2.z=d.z;npc2.home={x:d.x,z:d.z};
+      npc2.state=npc2.waypoints?"walk":"idle";npc2.rideHost=null;
+    }
+  }
+}
+/* fantasmas da polícia/dono do outro jogador: mesma cena pros dois */
+var remoteGhosts={police:[],owners:[]};
+function mpClearGhosts(){
+  remoteGhosts.police.forEach(function(g){
+    scene.remove(g.car.group);scene.remove(g.car.officer.group);
+  });
+  remoteGhosts.owners.forEach(function(g){scene.remove(g.person.group);});
+  remoteGhosts={police:[],owners:[]};
+}
+function mpApplyActors(sender,police,owners){
+  if(!sender||sender===MP.id)return;
+  police=police||[];owners=owners||[];
+  while(remoteGhosts.police.length<police.length){
+    var car=buildPoliceCar();
+    remoteGhosts.police.push({car:car,x:0,z:0,heading:0,tx:0,tz:0,th:0,
+      speed:0,officer:false,ox:0,oz:0,oh:0,aim:false});
+  }
+  remoteGhosts.police.forEach(function(g,i){
+    var e=police[i];
+    if(e){ /* mesma viatura dos dois lados: cáqui ou chocolate RONDESP */
+      var kind=e[9]?"rondesp":"patrulha";
+      if(g.car.kind!==kind){
+        scene.remove(g.car.group);scene.remove(g.car.officer.group);
+        g.car=buildPoliceCar(kind);
+        g.car.group.position.set(g.x,0,g.z);
+        g.car.group.rotation.y=g.heading;
+      }
+    }

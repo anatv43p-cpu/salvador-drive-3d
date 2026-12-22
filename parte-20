@@ -1,0 +1,151 @@
+p;
+        if(b.y>-0.15||b.y<-99){
+          b.x=S.pos.x+(Math.random()-0.5)*0.7;
+          b.z=S.pos.z+(Math.random()-0.5)*0.7;
+          b.y=-0.75-(S.dive||0)*1.0;
+        }
+        posAttr.setXYZ(i,b.x+Math.sin(t*3+b.ph)*0.08,b.y,b.z);
+      });
+      posAttr.needsUpdate=true;
+    }
+  }
+  /* lanterna no fundo e água mais azul/escura com a profundidade */
+  if(diveLight){
+    var lampOn=under&&(S.dive||0)>0.45;
+    diveLight.intensity=lampOn?2.4*(S.dive||0):0;
+    diveLight.position.set(S.pos.x,-0.4-(S.dive||0)*0.9,S.pos.z);
+  }
+  if(scene&&scene.fog&&!S.airFar){
+    var q=QUALITY[cfg.quality]||QUALITY.med;
+    var dk=under?clamp((S.dive||0)/1.55,0,1):0;
+    scene.fog.near=lerp(q.fog[0],16,dk);
+    scene.fog.far=lerp(q.fog[1],118,dk);
+    scene.fog.color.setHex(0xcfe9ef).lerp(new THREE.Color(0x0a4a6e),dk*0.88);
+    if(scene.background&&scene.background.isColor)
+      scene.background.setHex(0x8ec9e6).lerp(new THREE.Color(0x0a4a6e),dk*0.92);
+  }
+  ensureDiveGearVisual();
+}
+
+/* ============ montagem progressiva da etapa 1 ============ */
+var buildSteps=[
+  ["Mar, praia e calçadão…",buildGroundAndSea],
+  ["Avenida da orla e ruas transversais…",buildRoads],
+  ["Prédios e comércio da Barra…",buildBuildings],
+  ["Farol da Barra e Forte de Santo Antônio…",buildLighthouse],
+  ["Porto da Barra, palmeiras e postes…",buildBeachAndPalms],
+  ["Carros parados e horizonte da baía…",function(){buildParkedCars();buildBackdrop();}],
+  ["Trânsito, semáforos e faixas de pedestre…",function(){buildTrafficLights();buildTraffic();}],
+  ["Comunidade do Vale atrás da Ondina…",buildCommunity],
+  ["Píer, ilhas, Aeroporto da Baía e boias do caminho…",buildSeaWorld],
+  ["Mercadinho, padaria, barzinho, feirinha, ônibus e motoboy…",buildLivingPlaces],
+  ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
+  ["Moradores do Vale, escola de mergulho e naufrágios…",function(){
+    buildCommunityNPCs();buildUnderwaterWorld();}],
+  ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
+  ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
+];
+var stepIdx=0;
+function runBuildStep(){
+  if(stepIdx>=buildSteps.length){
+    $("loadMsg").textContent="Barra, Ondina, Rio Vermelho, Comunidade do Vale, Aeroporto da Baía e fundo do mar prontos e vivos. Escolhe o carro, a roupa e dirige — ou desce, anda a pé, sobe a ladeira, pega o cilindro e mergulha nos naufrágios.";
+    $("loadFill").style.width="100%";
+    setTimeout(function(){
+      $("loadBar").classList.add("hidden");
+      $("loadMsg").classList.add("hidden");
+      $("startBody").classList.remove("hidden");
+    },250);
+    drawMinimap();
+    return;
+  }
+  var step=buildSteps[stepIdx];
+  $("loadMsg").textContent=step[0];
+  $("loadFill").style.width=Math.round(stepIdx/buildSteps.length*100)+"%";
+  requestAnimationFrame(function(){
+    step[1]();stepIdx++;
+    setTimeout(runBuildStep,30);
+  });
+}
+detectQualitySuggestion();
+applyQuality();
+resize();
+refreshOptions();
+(function(){
+  var txt="Teu aparelho parece nível "+QUALITY[qualitySuggested].label+
+    " ("+qualitySuggestReason+") — já deixei nesse nível, troca na pausa quando quiser.";
+  var a=$("qualitySuggest");if(a)a.textContent=txt;
+  var b=$("qualityHint");if(b)b.textContent=txt+
+    " Simples p/ celular fraco, Médio p/ Galaxy A32, Alto e Ultra p/ celular forte e topo de linha.";
+})();
+drawMinimap();
+requestAnimationFrame(frame);
+runBuildStep();
+/* estado exposto p/ conferência automatizada */
+window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
+  toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
+  stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
+  drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  animals:animals,dolphins:dolphins,whales:whales,buoys:buoys,
+  updateAnimals:updateAnimals,nearestAnimal:nearestAnimal,petAnimal:petAnimal,
+  groundYAt:groundYAt,waterDepthAt:waterDepthAt,avatarWaterY:avatarWaterY,
+  buildMoto:buildMoto,buildScooter:buildScooter,toggleDive:toggleDive,
+  inShoal:inShoal,ISLAND:ISLAND,FAR_ISLAND:FAR_ISLAND,
+  JET_AREA:JET_AREA,CLEAR_COVE:CLEAR_COVE,CHANNEL:CHANNEL,
+  setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
+  seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
+  enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
+  trafficCars:trafficCars,parkedCars:parkedCars,policeCars:policeCars,wanted:wanted,
+  takeCar:takeCar,lightState:lightState,gameClock:gameClock,dialog:dialog,
+  sayToNPC:sayToNPC,closeDialog:closeDialog,updateTraffic:updateTraffic,
+  updatePolice:updatePolice,wantedAdd:wantedAdd,
+  buildPoliceCar:buildPoliceCar,spawnPoliceOne:spawnPoliceOne,clearPolice:clearPolice,
+  getAvatar:function(){return avatar;},getPlayer:function(){return player;},
+  mp:MP,mpCreateRoom:mpCreateRoom,mpJoinRoom:mpJoinRoom,mpLeaveRoom:mpLeaveRoom,
+  mpSendChat:mpSendChat,mpApplyPos:mpApplyPos,mpOnChat:mpOnChat,mpUpdate:mpUpdate,
+  inviteNpcToRide:inviteNpcToRide,npcInviteDecision:npcInviteDecision,
+  dropNpcPassenger:dropNpcPassenger,
+  getNpcPassenger:function(){return npcPassenger;},
+  getNpcComing:function(){return npcComing;},
+  fleeingPeople:fleeingPeople,updateFleeingPeople:updateFleeingPeople,
+  ownerRecover:ownerRecover,enterPassenger:enterPassenger,
+  driveRemoteCar:driveRemoteCar,assumeWheel:assumeWheel,
+  exitPassenger:exitPassenger,syncPassenger:syncPassenger,
+  callAction:callAction,doCallAction:doCallAction,
+  mpBuildScene:mpBuildScene,mpApplyScene:mpApplyScene,
+  mpApplyActors:mpApplyActors,mpOnSceneEvent:mpOnSceneEvent,
+  isSceneGuest:isSceneGuest,remoteGhosts:remoteGhosts,
+  passengerSeatFree:passengerSeatFree,
+  setGender:setGender,
+  freeLook:freeLook,recenterFreeLook:recenterFreeLook,updateCamera:updateCamera,
+  livingPlaces:livingPlaces,BUS_STOPS:BUS_STOPS,PLACE_NAMES:PLACE_NAMES,
+  getLivingBus:function(){return livingBus;},
+  getLivingMoto:function(){return livingMoto;},
+  updateLivingPlaces:updateLivingPlaces,buyFrom:buyFrom,
+  getWallet:function(){return wallet;},
+  placeQueues:placeQueues,
+  getBusWaiters:function(){return busWaiters;},
+  getBusPassengers:function(){return busPassengers;},
+  aircraft:aircraft,AIRPORT:AIRPORT,AIR_SPECS:AIR_SPECS,
+  enterAircraft:enterAircraft,exitAircraft:exitAircraft,
+  stepFlight:stepFlight,aircraftLanded:aircraftLanded,
+  busBarState:busBarState,updateRideBars:updateRideBars,
+  getParkedPatrol:function(){return parkedPatrol;},
+  stealPoliceCar:stealPoliceCar,toggleSiren:toggleSiren,
+  updateRollDynamics:updateRollDynamics,
+  collideGenericVehicle:collideGenericVehicle,
+  vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
+  getLivingBus2:function(){return livingBus;},
+  perfStats:perfStats,airportGuideInfo:airportGuideInfo,
+  updateFlightMarkers:updateFlightMarkers,
+  COMM:typeof COMM!=="undefined"?COMM:null,
+  commGroundY:typeof commGroundY!=="undefined"?commGroundY:null,
+  WRECKS:typeof WRECKS!=="undefined"?WRECKS:null,
+  treasures:typeof treasures!=="undefined"?treasures:null,
+  setDiveLevel:setDiveLevel,diveToBottom:diveToBottom,surfaceDive:surfaceDive,
+  doDiveShop:doDiveShop,collectTreasure:collectTreasure,busHonk:busHonk,
+  voice:typeof VOICE!=="undefined"?VOICE:null,toggleVoice:toggleVoice,
+  updateUnderwater:typeof updateUnderwater!=="undefined"?updateUnderwater:null,
+  camera:camera,renderer:renderer};
+</script>
+</body>
+</html>
