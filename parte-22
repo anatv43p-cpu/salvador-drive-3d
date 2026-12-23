@@ -1,4 +1,155 @@
-abel");
+ew Error("auth");
+    return fetch(ACC_URL+"sd3d_recover_email",{method:"POST",
+      headers:{"apikey":MP_KEY,"Authorization":"Bearer "+ACC_RECOVERY_TOKEN,
+        "Content-Type":"application/json"},
+      body:JSON.stringify({p_new_password:pass})});
+  }).then(function(r){return r.json();})
+  .then(function(res){
+    ACCOUNT.busy=false;ACC_RECOVERY_TOKEN="";
+    try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch(e){}
+    if(res&&res.ok){
+      if(p)p.value="";
+      accEnter(res,ACCOUNT.mode!=="account");
+      accStatus("Senha trocada pelo link do e-mail — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu.");
+    }else accStatus("Senha do e-mail trocada, mas a conta do jogo não achou esse e-mail. Entra com usuário e senha nova ou usa o código de recuperação.");
+  }).catch(function(){
+    ACCOUNT.busy=false;
+    accStatus("Link vencido ou já usado. Pede outro link por e-mail ou usa o código de recuperação.");});
+}
+function accNewCode(){
+  if(ACCOUNT.mode!=="account"||!ACCOUNT.token){
+    accStatus("Entra na conta primeiro p/ gerar um código novo.");return;}
+  accRpc("sd3d_new_recovery_code",{p_token:ACCOUNT.token})
+  .then(function(res){
+    if(res&&res.ok&&res.recovery_code){
+      accShowRecoveryCode(res.recovery_code);
+      accStatus("Código novo gerado — o antigo não vale mais. Guarda esse, ele aparece uma única vez.");
+    }else accStatus("Não deu p/ gerar código novo agora. Confere a internet.");
+  }).catch(function(err){accAuthError(err,false);});
+}
+function accPingServer(){
+  /* confere se o SQL das contas já foi rodado, p/ tela dizer a verdade */
+  accRpc("sd3d_load",{p_token:"ping"}).then(function(){
+    ACCOUNT.serverReady=true;
+  }).catch(function(err){
+    ACCOUNT.serverReady=false;
+    if(ACCOUNT.mode!=="account")
+      accStatus("Conta no servidor ainda não confirmada (falta rodar o SQL das contas no Supabase, ou sem internet agora). Por enquanto joga como convidado, com o dinheiro guardado neste aparelho — assim que ativar, criar conta guarda no servidor e entra de qualquer celular.");
+  });
+}
+function accInit(){
+  var guest=null;
+  try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
+  var saved=null;
+  try{saved=JSON.parse(accStore("sd3d_account_v1")||"null");}catch(e){}
+  if(saved&&saved.token){
+    /* cache próprio da conta (dinheiro/arma/munição offline); sem
+       cache (versão antiga), o guardado do aparelho é a reserva */
+    var cache=null;
+    try{cache=JSON.parse(accStore("sd3d_account_cache_"+
+      (saved.username||"").toLowerCase())||"null");}catch(e){}
+    if(cache)accApply(cache,false);
+    else if(guest)accApply(guest,false);
+  }else if(guest)accApply(guest,false);
+  ACCOUNT.loaded=true;accRender();
+  if(saved&&saved.token){
+    ACCOUNT.mode="account";ACCOUNT.token=saved.token;
+    ACCOUNT.username=saved.username||"";ACCOUNT.display=saved.display||"";
+    accStatus("Conta de "+(ACCOUNT.display||ACCOUNT.username)+" neste aparelho — conferindo o guardado no servidor…");
+    accRender();
+    accRpc("sd3d_load",{p_token:saved.token}).then(function(res){
+      if(res&&res.ok)accEnter(res,true);
+      else{
+        ACCOUNT.mode="guest";ACCOUNT.token="";ACCOUNT.username="";
+        ACCOUNT.display="";ACCOUNT.carried=0;
+        accStore("sd3d_account_v1",null);
+        if(guest)accApply(guest,false);
+        accStatus("Sessão da conta venceu — entra de novo p/ recuperar dinheiro, arma e munição do servidor. Convidado guardado neste aparelho.");
+        accRender();
+      }
+    }).catch(function(err){
+      if(err&&err.code==="PGRST202"){
+        ACCOUNT.serverReady=false;
+        accStatus("Conta ainda não ativada no servidor (falta rodar o SQL das contas). Dinheiro guardado neste aparelho por enquanto.");
+      }else accStatus("Sem internet agora: jogando com o guardado deste aparelho; a conta sincroniza quando voltar.");
+      accRender();
+    });
+  }else{
+    accStatus("Sem conta, joga como convidado e dinheiro, arma e munição ficam guardados neste aparelho. Com conta, guarda tudo no servidor e entra de qualquer celular sem perder.");
+  }
+  [["","btnAccLogin","btnAccRegister","btnAccLogout"],
+   ["2","btnAccLogin2","btnAccRegister2","btnAccLogout2"]].forEach(function(row){
+    var suffix=row[0];
+    var bl=$(row[1]),br=$(row[2]),bo=$(row[3]);
+    if(bl)bl.addEventListener("click",function(){accLogin(suffix);});
+    if(br)br.addEventListener("click",function(){accRegister(suffix);});
+    if(bo)bo.addEventListener("click",accLogout);
+    var bf=$("btnAccForgot"+suffix);
+    if(bf)bf.addEventListener("click",function(){
+      var f=$("accForgot"+suffix);if(f)f.classList.toggle("open");});
+    var brc=$("btnAccRecover"+suffix);
+    if(brc)brc.addEventListener("click",function(){
+      if(ACC_RECOVERY_TOKEN)accRecoverByEmailLink(suffix);
+      else accRecoverWithCode(suffix);});
+    var bel=$("btnAccEmailLink"+suffix);
+    if(bel)bel.addEventListener("click",function(){accSendEmailLink(suffix);});
+    var bnc=$("btnAccNewCode"+suffix);
+    if(bnc)bnc.addEventListener("click",accNewCode);
+    var bcp=$("btnAccCopyCode"+suffix);
+    if(bcp)bcp.addEventListener("click",function(){
+      var el=$("accRecoveryCode"+suffix),code=el?el.textContent:"";
+      if(code&&navigator.clipboard&&navigator.clipboard.writeText)
+        navigator.clipboard.writeText(code).then(function(){
+          accStatus("Código copiado. Cola num lugar seguro — ele não aparece de novo.");});
+      else accStatus("Anota o código da tela: "+code);});
+    var bsv=$("btnAccSavedCode"+suffix);
+    if(bsv)bsv.addEventListener("click",accHideRecoveryCode);
+    ["accRecUser","accRecCode","accRecPass","accEmail"].forEach(function(base){
+      var el=$(base+suffix);
+      if(el)el.addEventListener("keydown",function(e){e.stopPropagation();});
+    });
+    ["accUser","accPass"].forEach(function(base){
+      var el=$(base+suffix);
+      if(el)el.addEventListener("keydown",function(e){
+        e.stopPropagation();
+        if(e.code==="Enter")accLogin(suffix);
+      });
+    });
+  });
+  accCheckEmailReturn();
+  if(ACCOUNT.mode!=="account")accPingServer();
+  window.addEventListener("pagehide",function(){accSaveNow(true);});
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden)accSaveNow(true);});
+}
+function updateAccount(dt){
+  ACCOUNT.checkT-=dt;
+  /* bolsa da fuga vira guardado quando despistar (estrela zerou) */
+  if(ACCOUNT.carried>0&&S.started&&wanted.stars===0&&!VALE.arrested){
+    var amount=ACCOUNT.carried;
+    ACCOUNT.carried=0;
+    if(typeof HEIST!=="undefined"){HEIST.loot=0;HEIST.bankAlarm=false;}
+    wallet+=amount;
+    toast("Despistou! R$ "+amount+" fictícios da bolsa entraram no guardado"+
+      (ACCOUNT.mode==="account"?" da tua conta":" neste aparelho")+
+      " — agora R$ "+wallet+".");
+    accSaveNow(true);
+  }
+  if(ACCOUNT.checkT>0)return;
+  ACCOUNT.checkT=1.4;
+  if(accSnapshot()!==ACCOUNT.lastSnap)accSaveNow();
+  else if(ACCOUNT.serverDirty&&Date.now()-ACCOUNT.lastServerSave>=5000){
+    ACCOUNT.serverDirty=false;accSaveServer();
+  }else accRender();
+}
+
+/* ---- mira telescópica ---- */
+var SCOPE={on:false,zoom:2,breath:1,holding:false,exhausted:false,
+  swayYaw:0,swayPitch:0,policeCd:0,hinted:false};
+function scopeOverlayUpdate(){
+  var ov=$("scopeOverlay");
+  if(ov)ov.style.display=SCOPE.on?"block":"none";
+  var zl=$("scopeZoomLabel");
   if(zl)zl.textContent="MIRA "+SCOPE.zoom+"x"+
     (SCOPE.holding&&SCOPE.breath>0?" · segurando o ar":"");
   var bf=$("scopeBreathFill");
@@ -171,7 +322,7 @@ function updateMiranteFloor(){
   if(y!=null)S.floorY=y;
   if(S.started&&!MIRANTE.roofHinted&&S.floorY>=MIRANTE.roofY-0.4){
     MIRANTE.roofHinted=true;
-    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. AGACHAR, DEITAR ou SENTAR apoia na mureta e mira sem a ponta do prédio na frente; dá p/ olhar p/ os lados e se mover devagar na postura. LEVANTAR sai rápido. Elevador e escadas descem.");
+    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. COLETE na loja legal, no beco ou pegável na entrada do Vale; ESCOLHA DE LADO no pause, no beco ou na base comunitária. AGACHAR, DEITAR ou SENTAR apoia na mureta e mira sem a ponta do prédio na frente; dá p/ olhar p/ os lados e se mover devagar na postura. LEVANTAR sai rápido. Elevador e escadas descem.");
   }
 }
 function buildMirante(){

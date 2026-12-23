@@ -1,4 +1,35 @@
-nGroups();
+"rapida"?"rápido":"normal, confortável")+
+    " — escolha guardada.");
+}
+var steerChosen=false; /* direção escolhida nas configurações vence o botão de começar */
+function setSteerMode(v){
+  if(v==="tilt")v="tiltInv"; /* modo normal não existe mais: só o invertido */
+  cfg.steer=v;steerChosen=true;
+  if(v!=="touch")enableTilt();
+  else toast("Direção por toque ◀ ▶.");
+}
+function setSoundOpt(v){
+  cfg.sound=v==="on";
+  $("btnSound").classList.toggle("on",!cfg.sound);
+  if(cfg.sound)initAudio();
+  toast(cfg.sound?"Som ligado":"Som desligado");
+}
+function setCameraOpt(v){
+  setCameraMode(v);
+  toast(v==="driver"?(S.mode==="car"?"Câmera do motorista":"Visão do personagem"):"Câmera externa");
+}
+function setQuality(v){
+  cfg.quality=v;
+  try{window.localStorage.setItem("sd3d_quality_v1",v);}catch(e){}
+  applyQuality();
+  toast("Qualidade "+QUALITY[v].label+": "+
+    (v==="low"?"leve p/ aparelho simples, mais FPS":
+     v==="med"?"padrão equilibrado p/ aparelho simples":
+     v==="high"?"mais resolução, sombra, gente e carros":
+     "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
+}
+function refreshOptions(){
+  buildOptionGroups();
   ["outfitOpts","outfitOpts2"].forEach(function(id){
     Array.prototype.forEach.call($(id).querySelectorAll(".opt"),function(b){
       if(b.getAttribute("data-v")==="praia")
@@ -2208,26 +2239,4 @@ function buildCommunityNPCs(){
   P("Ana Beatriz","comunidade","chat",306,-150,-2.2,L.vale,
     look(0x2ec4b6,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}),{friendly:true});
   P("Lucas","comunidade","chat",307.4,-150.8,2.4,L.vale,
-    look(0x457b9d,0x22262b,"shorts",{gender:"m"}));
-  P("Seu Antônio","comunidade","sit",297,-222.5,0,L.vale,
-    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}));
-  P("Vitória, da quadra","criança","play",296,-124,0,L.vale,
-    look(0xe63946,0x22262b,"shorts",{gender:"f",scale:0.66,hairStyle:"long"}),
-    {speed:1.7});
-  P("Enzo, da quadra","criança","play",304,-123,Math.PI,L.vale,
-    look(0x2a9d8f,0xf4f6f8,"shorts",{gender:"m",scale:0.64,cap:0xe63946}),
-    {speed:1.7});
-  P("Dona Marta","comunidade","walk",300,-190,Math.PI,L.vale,
-    look(0x7b2d8b,0xf3d9d7,"skirt",{gender:"f",hairStyle:"bun",bodyType:"soft"}),
-    {speed:0.95,waypoints:[[300,-176],[300,-208],[300,-176],[292,-160],[308,-160]]});
-  P("Rafael","comunidade","walk",284,-152,Math.PI/2,L.vale,
-    look(0xf4f6f8,0x1d3557,"shorts",{gender:"m",sunglasses:true}),
-    {speed:1.3,waypoints:[[252,-152],[348,-152],[300,-152]]});
-}
-
-function updateCommunity(dt,t){
-  if(!commGroup)return;
-  var d=Math.hypot(S.pos.x-COMM.largoX,S.pos.z-COMM.largoZ);
-  var air=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger";
-  commGroup.visible=d<620||air;
-  if(commDetail)commDetail
+    look(0x457b9d,0x22262b,"shorts"

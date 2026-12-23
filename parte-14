@@ -1,4 +1,24 @@
-;}  /* ré */
+;
+    if(Math.abs(vf)<0.35)vf=0;
+    S.rollVel+=S.steer*dt*0.16;
+  }
+  if(reverse){
+    /* botão RÉ segurado: andando p/ frente, primeiro freia; parado ou
+       quase, anda para trás. Vale no automático e no manual, sem
+       depender de segurar o freio nem de descer marcha abaixo do neutro. */
+    var revAccel=S.mode==="scooter"?3.4:7.5,revTop=S.mode==="scooter"?3:9;
+    if(vf>0.4)accel=-15*S.reverseVal;
+    else accel=-revAccel*S.reverseVal*(1-clamp(-vf/revTop,0,1)*0.8);
+    S.gear=-1;
+    if(gearboxEff==="auto")S.autoGear=1;
+  }else if(gearboxEff==="auto"){
+    if(gas){
+      if(vf<-0.4)accel=13*S.throttle;                   /* freia a ré */
+      else accel=spec.accel*S.throttle*(1-clamp(vf/spec.top,0,1)*0.82);
+      S.gear=vf<-0.4?-1:1;
+    }else if(brake){
+      if(vf>0.4){accel=-15*S.brakeVal;S.gear=1;}
+      else{accel=-7.5*S.brakeVal*(1-clamp(-vf/9,0,1)*0.8);S.gear=-1;}  /* ré */
     }else S.gear=Math.abs(vf)>0.4?(vf>0?1:-1):0;
     S.autoGear=vf<9?1:vf<16?2:vf<24?3:vf<33?4:5;
   }else{
@@ -2165,25 +2185,4 @@ function updateTraffic(dt,t){
     if(distPlayer<60){
       var fwdP=obstacle(S.pos.x,S.pos.z,S.mode==="foot"?5.6:6.2);
       /* pessoa colada no carro: motorista para e espera (dá p/ tomar) */
-      if(S.mode==="foot"&&distPlayer<5.2)desired=0;
-      if(S.mode!=="foot"&&distPlayer<4.1&&S.speedKmh>28&&car.hitCooldown<0){
-        car.hitCooldown=6;car.speed=0;
-        honk(distPlayer,true);
-        showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
-          "Você bateu no meu carro! Vou chamar a polícia!",3.4);
-        wantedAdd(1);
-      }
-      if(car.speed<0.4&&fwdP>0&&fwdP<11&&S.speedKmh<4)car.blockedT+=dt;
-      else car.blockedT=0;
-      if(car.blockedT>2.8&&car.honkCooldown<0){
-        car.honkCooldown=6;car.blockedT=0;
-        honk(distPlayer,false);
-        if(Math.random()<0.6)
-          showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
-            ["Bora, libera a pista!","O sinal já abriu, amigo!","Anda logo, tô com pressa!"]
-            [Math.floor(Math.random()*3)],2.6);
-      }
-    }
-    if(!farCar){
-      trafficCars.forEach(function(other){
-        if(other
+      if(S.mode==="foot"&

@@ -1,4 +1,22 @@
-);holder.add(blade);rotor.add(holder);
+ss);
+  canopy.scale.set(0.86,0.78,1.05);canopy.position.set(0,1.62,1.15);g.add(canopy);
+  box(2.0,0.32,2.6,mat(0xf4f6f8,0.5,0.1),0,0.78,0.25,g);
+  box(2.04,0.2,0.7,mat(0xffb703,0.5),0,1.08,-0.72,g);
+  var tail=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.13,4.4,12),bodyMat);
+  tail.rotation.x=Math.PI/2-0.06;tail.position.set(0,1.72,-2.65);
+  tail.castShadow=true;g.add(tail);
+  box(0.14,1.25,0.85,bodyMat,0,2.05,-4.72,g);
+  box(1.7,0.12,0.62,bodyMat,0,1.82,-4.45,g);
+  var tailRotor=new THREE.Group();tailRotor.position.set(0.2,2.05,-4.72);g.add(tailRotor);
+  box(0.06,1.55,0.16,dark,0,0,0,tailRotor);
+  box(0.06,0.16,1.55,dark,0,0,0,tailRotor);
+  var mast=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,0.62,10),dark);
+  mast.position.set(0,2.72,0.25);g.add(mast);
+  var rotor=new THREE.Group();rotor.position.set(0,3.02,0.25);g.add(rotor);
+  for(var i=0;i<4;i++){
+    var blade=box(0.34,0.05,5.6,dark,0,0,2.8,rotor,false);
+    var holder=new THREE.Group();holder.rotation.y=i*Math.PI/2;
+    rotor.remove(blade);holder.add(blade);rotor.add(holder);
   }
   var disc=new THREE.Mesh(new THREE.CircleGeometry(5.65,36),
     new THREE.MeshBasicMaterial({color:0x22303c,transparent:true,
@@ -2070,26 +2088,4 @@ function buildBusShelter(stop){
     circleColliders.push({x:x+off,z:z-face*0.9,r:0.3});
   });
   box(6.9,0.12,0.7,mat(0x8a6d4a,0.95),x,0.62,z-face*0.55,pl.g);
-  [-2.1,0,2.1].forEach(function(off){
-    seatSpots.push({x:x+off,z:z-face*0.55,heading:face>0?Math.PI:0,
-      hipsY:0.66,recline:0.05,sub:"no banco do ônibus"});
-  });
-  signBoard("ÔNIBUS · "+stop.name.toUpperCase(),"#ffb703","#17303c",4.4,
-    x,2.42,z-face*1.05,pl.g,face>0?Math.PI:0);
-  signBoard(stop.dir>0?"→ ONDINA · RIO VERMELHO":"← BARRA · FAROL",
-    "#14532d","#ffffff",5.6,x,1.42,z-face*0.95,pl.detail,face>0?0:Math.PI);
-  return pl;
-}
-function buildLivingPlaces(){
-  buildMercadinho();
-  buildAcademia();
-  buildDomino(-149,20.5,"Praça do Farol · dominó",0x2a9d8f);
-  buildBaianaStand(-131,21.5,"Baiana do Porto da Barra");
-  buildBarzinho(278,22,"Barzinho da Ondina","BARZINHO DA ONDINA","#0e6f8e",
-    0x0e6f8e,"na mesa do barzinho da Ondina");
-  buildPadaria();
-  buildBaianaStand(366,20.5,"Baiana do Rio Vermelho");
-  buildFeirinha();
-  buildBarzinho(434,22,"Bar do Rio Vermelho","BAR DO RIO VERMELHO","#5b2a86",
-    0x5b2a86,"na mesa do bar do Rio Vermelho");
-  buildDomino(456,20.5,"Praça do dominó · Rio Ve
+  [-2.1,0,2.1].forEa

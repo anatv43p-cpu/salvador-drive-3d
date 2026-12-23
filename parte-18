@@ -1,4 +1,26 @@
-rmelho",0xe76f51);
+ch(function(off){
+    seatSpots.push({x:x+off,z:z-face*0.55,heading:face>0?Math.PI:0,
+      hipsY:0.66,recline:0.05,sub:"no banco do ônibus"});
+  });
+  signBoard("ÔNIBUS · "+stop.name.toUpperCase(),"#ffb703","#17303c",4.4,
+    x,2.42,z-face*1.05,pl.g,face>0?Math.PI:0);
+  signBoard(stop.dir>0?"→ ONDINA · RIO VERMELHO":"← BARRA · FAROL",
+    "#14532d","#ffffff",5.6,x,1.42,z-face*0.95,pl.detail,face>0?0:Math.PI);
+  return pl;
+}
+function buildLivingPlaces(){
+  buildMercadinho();
+  buildAcademia();
+  buildDomino(-149,20.5,"Praça do Farol · dominó",0x2a9d8f);
+  buildBaianaStand(-131,21.5,"Baiana do Porto da Barra");
+  buildBarzinho(278,22,"Barzinho da Ondina","BARZINHO DA ONDINA","#0e6f8e",
+    0x0e6f8e,"na mesa do barzinho da Ondina");
+  buildPadaria();
+  buildBaianaStand(366,20.5,"Baiana do Rio Vermelho");
+  buildFeirinha();
+  buildBarzinho(434,22,"Bar do Rio Vermelho","BAR DO RIO VERMELHO","#5b2a86",
+    0x5b2a86,"na mesa do bar do Rio Vermelho");
+  buildDomino(456,20.5,"Praça do dominó · Rio Vermelho",0xe76f51);
   BUS_STOPS.forEach(function(stop,i){
     if(i===5)return; /* ponto da Barra sentido oeste já existe */
     buildBusShelter(stop);
@@ -883,7 +905,7 @@ var freeLook={yaw:0,pitch:0,targetYaw:0,targetPitch:0,dragId:null,
 /* escala recalibrada bem mais baixa (pedido do teste no A32: mesmo no
    Suave girava demais). Suave = bem lenta e precisa, Normal = padrão
    confortável, Rápida ainda é mais lenta que o Normal antigo. */
-var LOOK_SENS={suave:0.30,normal:0.52,rapida:0.85};
+var LOOK_SENS={extrasuave:0.07,suave:0.15,normal:0.38,rapida:0.68}; /* Extra Suave/Suave bem mais lentas andando e mirando */
 var LOOK_PITCH_MIN=-0.6,LOOK_PITCH_MAX=0.7;
 function wrapAngle(a){
   while(a>Math.PI)a-=Math.PI*2;
@@ -1154,7 +1176,7 @@ function updateCamera(dt,t){
        só ~20°, no Normal ~33° — preciso, sem rodopiar andando */
     var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
     var k=base*(LOOK_SENS[cfg.lookSens]||LOOK_SENS.normal);
-    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.62/SCOPE.zoom; /* luneta: mira fina */
+    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.45/SCOPE.zoom; /* luneta: mira fina */
     return k;
   }
   canvas.addEventListener("pointerdown",function(e){
@@ -2044,39 +2066,8 @@ function setSensitivity(v){
   toast("Sensibilidade da direção: "+SENS[v].label+".");
 }
 function setLookSens(v){
-  cfg.lookSens=(v==="suave"||v==="rapida")?v:"normal";
+  cfg.lookSens=(v==="extrasuave"||v==="suave"||v==="rapida")?v:"normal";
   try{window.localStorage.setItem("sd3d_look_v1",cfg.lookSens);}catch(e){}
   toast("Olhar ao deslizar na tela: "+
-    (cfg.lookSens==="suave"?"suave, bem lento e preciso":
-     cfg.lookSens==="rapida"?"rápido":"normal, confortável")+
-    " — escolha guardada.");
-}
-var steerChosen=false; /* direção escolhida nas configurações vence o botão de começar */
-function setSteerMode(v){
-  if(v==="tilt")v="tiltInv"; /* modo normal não existe mais: só o invertido */
-  cfg.steer=v;steerChosen=true;
-  if(v!=="touch")enableTilt();
-  else toast("Direção por toque ◀ ▶.");
-}
-function setSoundOpt(v){
-  cfg.sound=v==="on";
-  $("btnSound").classList.toggle("on",!cfg.sound);
-  if(cfg.sound)initAudio();
-  toast(cfg.sound?"Som ligado":"Som desligado");
-}
-function setCameraOpt(v){
-  setCameraMode(v);
-  toast(v==="driver"?(S.mode==="car"?"Câmera do motorista":"Visão do personagem"):"Câmera externa");
-}
-function setQuality(v){
-  cfg.quality=v;
-  try{window.localStorage.setItem("sd3d_quality_v1",v);}catch(e){}
-  applyQuality();
-  toast("Qualidade "+QUALITY[v].label+": "+
-    (v==="low"?"leve p/ aparelho simples, mais FPS":
-     v==="med"?"padrão equilibrado p/ aparelho simples":
-     v==="high"?"mais resolução, sombra, gente e carros":
-     "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
-}
-function refreshOptions(){
-  buildOptio
+    (cfg.lookSens==="extrasuave"?"extra suave, o mais lento p/ andar e mirar":cfg.lookSens==="suave"?"suave, bem lento e preciso":
+     cfg.lookSens===

@@ -1,4 +1,26 @@
-.visible=d<(cfg.quality==="low"?190:cfg.quality==="med"?300:430)||air;
+,{gender:"m"}));
+  P("Seu Antônio","comunidade","sit",297,-222.5,0,L.vale,
+    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}));
+  P("Vitória, da quadra","criança","play",296,-124,0,L.vale,
+    look(0xe63946,0x22262b,"shorts",{gender:"f",scale:0.66,hairStyle:"long"}),
+    {speed:1.7});
+  P("Enzo, da quadra","criança","play",304,-123,Math.PI,L.vale,
+    look(0x2a9d8f,0xf4f6f8,"shorts",{gender:"m",scale:0.64,cap:0xe63946}),
+    {speed:1.7});
+  P("Dona Marta","comunidade","walk",300,-190,Math.PI,L.vale,
+    look(0x7b2d8b,0xf3d9d7,"skirt",{gender:"f",hairStyle:"bun",bodyType:"soft"}),
+    {speed:0.95,waypoints:[[300,-176],[300,-208],[300,-176],[292,-160],[308,-160]]});
+  P("Rafael","comunidade","walk",284,-152,Math.PI/2,L.vale,
+    look(0xf4f6f8,0x1d3557,"shorts",{gender:"m",sunglasses:true}),
+    {speed:1.3,waypoints:[[252,-152],[348,-152],[300,-152]]});
+}
+
+function updateCommunity(dt,t){
+  if(!commGroup)return;
+  var d=Math.hypot(S.pos.x-COMM.largoX,S.pos.z-COMM.largoZ);
+  var air=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger";
+  commGroup.visible=d<620||air;
+  if(commDetail)commDetail.visible=d<(cfg.quality==="low"?190:cfg.quality==="med"?300:430)||air;
   if(S.started&&!commSeen&&d<42&&S.mode==="foot"){
     commSeen=true;
     toast("Comunidade do Vale: sobe a ladeira, passeia pelo largo, conversa com os moradores e compra no mercadinho, na barbearia, no bar e no tabuleiro da baiana. No alto, o mirante vê o mar da Barra.");
@@ -1202,7 +1224,7 @@ function updateUnderwater(dt,t){
 var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
   health:100,alertT:0,calmT:0,questioned:false,built:false,shutters:[],
   dropped:null,legalPending:0,legalReady:false,enteredHint:false,
-  shopHint:false,lastShotAt:0};
+  shopHint:false,lastShotAt:0,side:"neutro",repVale:0,repPolicia:0,truceT:0,vest:0,vestMesh:null,allyFireT:0,allyToast:false};
 /* has/legal/ammo = arma com ele agora; stored* = arma guardada na
    conta (ou no aparelho, convidado). Prisão apreende a arma NA MÃO
    (drawn); a guardada continua dele e pega de volta no Banco da Baía.
@@ -1610,7 +1632,60 @@ function valeSetState(state,why){
     toast("Suspeita de polícia no Vale: comércio fechando a porta de aço, morador entrando p/ casa e o grupo sumindo pelos becos primeiro.");
   if(state==="confronto"&&why)toast(why);
 }
+
+function sideLabel(){return VALE.side==="comunidade"?"Comunidade do Vale":VALE.side==="policia"?"Polícia":"Neutro";}
+function updateSideUI(){var el=$("sideStatus");if(el)el.innerHTML="<b>Agora: "+sideLabel()+"</b> · reputação comunidade "+Math.round(VALE.repVale)+" · polícia "+Math.round(VALE.repPolicia)+(VALE.truceT>0?" · trégua "+Math.ceil(VALE.truceT)+"s":"")+" · colete "+Math.round(VALE.vest)+"%";}
+function ensureVestVisual(){
+  if(!avatar||!avatar.hips)return;
+  if(VALE.vestMesh&&VALE.vestMesh.parent!==avatar.hips){VALE.vestMesh.parent.remove(VALE.vestMesh);VALE.vestMesh=null;}
+  if(!VALE.vestMesh){
+    var g=new THREE.Group();
+    box(0.52,0.58,0.08,mat(0x1c2126,0.85),0,0.34,0.19,g,false);
+    box(0.52,0.58,0.08,mat(0x232a30,0.85),0,0.34,-0.19,g,false);
+    box(0.54,0.1,0.34,mat(0xffd166,0.7),0,0.58,0,g,false);
+    avatar.hips.add(g);VALE.vestMesh=g;
+  }
+  VALE.vestMesh.visible=VALE.vest>0;
+}
+function giveVest(amount,msg){
+  VALE.vest=clamp(Math.max(VALE.vest,amount||100),0,100);ensureVestVisual();updateSideUI();
+  if(msg)toast(msg+" Colete visível no corpo: "+Math.round(VALE.vest)+"%, segura parte do tiro e gasta a cada acerto.");
+}
+function damagePlayer(amount){
+  var dmg=amount;
+  if(VALE.vest>0){
+    var absorbed=Math.min(VALE.vest,amount*0.68);
+    VALE.vest=Math.max(0,VALE.vest-absorbed*1.15);dmg=amount-absorbed;
+    ensureVestVisual();updateSideUI();
+  }
+  VALE.health-=dmg;return dmg;
+}
+function setSide(side,source){
+  var old=VALE.side;if(side===old){updateSideUI();toast("Tu já está do lado: "+sideLabel()+".");return;}
+  VALE.side=side;
+  if(side==="comunidade"){
+    VALE.repVale=Math.max(VALE.repVale,70);VALE.repPolicia=Math.min(VALE.repPolicia,-40);VALE.truceT=0;
+    VALE.suspicion=0;valeSetState("normal");
+    VALE.actors.forEach(function(a){if(!a.down)a.state="return";});
+    toast("Lado escolhido: COMUNIDADE. Os olheiros te aceitaram, não atiram em ti e atiram junto na polícia embaixo da favela."+(old==="policia"?" A polícia ficou brava com a troca!":""));
+    if(old==="policia")wantedAdd(2);
+  }else if(side==="policia"){
+    VALE.repPolicia=Math.max(VALE.repPolicia,70);VALE.repVale=Math.min(VALE.repVale,-50);VALE.truceT=240;
+    wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;clearPolice();updateWantedUI();
+    toast("Lado escolhido: POLÍCIA. Trégua de 4 minutos: ela para de te perseguir e tu pode entrar com ela contra os traficantes do Vale."+(old==="comunidade"?" O Vale ficou bravo com a troca!":""));
+    if(old==="comunidade")valeHostile("Tu trocou de lado e foi p/ polícia: o grupo do Vale ficou bravo e vem atrás!");
+  }else{
+    VALE.truceT=0;toast("Neutro de novo: nenhum lado é teu aliado. Reputação guardada: comunidade "+Math.round(VALE.repVale)+", polícia "+Math.round(VALE.repPolicia)+".");
+  }
+  updateSideUI();
+}
+["btnSideVale","btnSidePolice","btnSideNeutral"].forEach(function(id){
+  var b=$(id);if(b)b.addEventListener("click",function(){
+    setSide(id==="btnSideVale"?"comunidade":id==="btnSidePolice"?"policia":"neutro","pause");
+  });
+});
 function valeAlert(level,why){
+  if(VALE.side==="comunidade"&&level<60)return; /* aliado não vira estranho por bobagem */
   VALE.suspicion=Math.min(100,VALE.suspicion+level);
   VALE.calmT=0;
   if(VALE.suspicion>=78)valeSetState("confronto",why);
@@ -1648,6 +1723,7 @@ function valeMotoStolen(ride){
   owner.state="chase";
 }
 function valeShootAtPlayer(a,dist){
+  if(VALE.side==="comunidade")return; /* olheiro aliado não atira em ti */
   shotSound(dist);
   var gy=valeGround(a.x,a.z);
   var py=S.mode==="foot"?valeGround(S.pos.x,S.pos.z)+1.25:1.15;
@@ -1658,7 +1734,7 @@ function valeShootAtPlayer(a,dist){
   tracer(a.x+Math.sin(a.heading)*0.7,gy+1.42,a.z+Math.cos(a.heading)*0.7,
     S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
   if(hit){
-    VALE.health-=a.rifle?13:9;
+    damagePlayer(a.rifle?13:9);
     S.shake=Math.min(1,(S.shake||0)+0.55);
     toast("Acertaram em ti! Saúde "+Math.max(0,Math.round(VALE.health))+
       "% — foge, se esconde ou revida. Sem sangue, mas se cair, recomeça.");
@@ -1833,6 +1909,7 @@ function playerShoot(){
     if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
   }
   VALE.actors.forEach(function(a){if(!a.down)consider(a,"actor");});
+  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){consider({x:pc.x,z:pc.z,pc:pc},"police");});
   if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
     if(!a.down&&a.state!=="vehicle")consider(a,"guard");});
   if(scoped){
@@ -1849,6 +1926,11 @@ function playerShoot(){
       valeGround(victim.x,victim.z)+1.15,victim.z);
     if(best.kind==="guard"&&typeof heistGuardDown==="function"){
       heistGuardDown(victim);
+    }else if(best.kind==="police"){
+      toast("Acertou a viatura embaixo! A polícia vem com tudo — e os olheiros atiram junto contigo.");
+      VALE.repVale+=25;VALE.repPolicia-=60;VALE.truceT=0;
+      if(VALE.side==="policia")VALE.side="neutro";
+      wanted.stars=3;wanted.escapeT=0;updateWantedUI();updateSideUI();
     }else if(best.kind==="actor"){
       victim.down=true;victim.state="down";victim.aiming=false;
       victim.p.group.rotation.x=-Math.PI/2;
@@ -1857,6 +1939,7 @@ function playerShoot(){
       toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
         Math.round(best.dist)+" m)":"")+
         " e largou a arma no chão — sem sangue gráfico.");
+      if(VALE.side==="policia"){VALE.repPolicia+=20;VALE.truceT=Math.max(VALE.truceT,180);updateSideUI();}
       valeHostile(scoped?
         "Tiro distante no Vale: olheiro no rádio, grupo procurando cobertura e a direção do tiro.":
         "Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
@@ -1932,6 +2015,8 @@ function valeActionCandidate(){
         sub:"legal · R$ "+LEGAL_SHOP.ammoPrice+" · +"+LEGAL_SHOP.ammoQty+" balas"});
     else out.push({type:"legalBuy",dist:dShop-1.2,
       label:"COMPRAR ARMA",sub:"legal · R$ "+LEGAL_SHOP.price+" · registrada"});
+    if(VALE.vest<55)out.push({type:"legalVest",dist:dShop-1.35,
+      label:"COMPRAR COLETE",sub:"legal · R$ 25 · protege e gasta"});
   }
   var dContact=Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z);
   if(dContact<3.6){
@@ -1941,7 +2026,17 @@ function valeActionCandidate(){
         sub:"beco · R$ "+ILLEGAL_SPOT.ammoPrice+" · +"+ILLEGAL_SPOT.ammoQty+" balas · risco"});
     else out.push({type:"illegalBuy",dist:dContact-0.8,
       label:"COMPRAR NO BECO",sub:"R$ "+ILLEGAL_SPOT.price+" · sem registro · risco"});
+    if(VALE.vest<55)out.push({type:"illegalVest",dist:dContact-1.0,
+      label:"COLETE DO BECO",sub:"R$ 12 · rápido · risco"});
+    if(VALE.side!=="comunidade")out.push({type:"sideVale",dist:dContact-0.6,
+      label:"AJUDAR COMUNIDADE",sub:"virar aliado dos olheiros"});
   }
+  var dVest=Math.hypot(S.pos.x-266,S.pos.z+88);
+  if(dVest<3.4&&VALE.vest<100)out.push({type:"pickupVest",dist:dVest-1.1,
+    label:"PEGAR COLETE",sub:"na entrada do Vale · proteção"});
+  var dBase=Math.hypot(S.pos.x-252,S.pos.z+67.5);
+  if(dBase<4.2&&VALE.side!=="policia")out.push({type:"sidePolice",dist:dBase-1.1,
+    label:"AJUDAR POLÍCIA",sub:"base comunitária · trégua"});
   if(VALE.dropped){
     var dDrop=Math.hypot(S.pos.x-VALE.dropped.x,S.pos.z-VALE.dropped.z);
     if(dDrop<3.2)out.push({type:"pickupGun",dist:dDrop-0.9,
@@ -1983,140 +2078,4 @@ function valeDoAction(action){
     }
     if(typeof wallet!=="undefined")wallet-=LEGAL_SHOP.price;
     VALE.legalPending=40;
-    toast("Compra legal feita: documento, registro e papelada. Espera a liberação aqui na loja — arma cara, mas registrada e sem risco com a polícia.");
-    return true;
-  }
-  if(action.type==="legalWait"){
-    toast("Papelada andando: faltam "+Math.ceil(VALE.legalPending)+
-      " segundos p/ liberar a arma registrada.");
-    return true;
-  }
-  if(action.type==="legalPickup"){
-    VALE.legalReady=false;
-    giveWeapon(true,12,"Arma legal retirada, registrada no teu nome e guardada na tua conta, 12 balas. Fica escondida: toca SACAR quando precisar; munição compra aqui na loja.");
-    return true;
-  }
-  if(action.type==="legalAmmo"){
-    if(wallet<LEGAL_SHOP.ammoPrice){
-      toast("Munição legal: R$ "+LEGAL_SHOP.ammoPrice+" fictícios por "+
-        LEGAL_SHOP.ammoQty+" balas e tu tens R$ "+wallet+
-        ". Tesouro rende R$ 30, ou o contato do beco vende mais barato, com risco.");
-      return true;
-    }
-    wallet-=LEGAL_SHOP.ammoPrice;
-    addAmmo(LEGAL_SHOP.ammoQty,"Munição legal comprada: +"+
-      LEGAL_SHOP.ammoQty+" balas, registradas e guardadas na tua conta. "+
-      "Agora "+(WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas. Restam R$ "+wallet+".");
-    return true;
-  }
-  if(action.type==="illegalAmmo"){
-    if(wallet<ILLEGAL_SPOT.ammoPrice){
-      toast("Contato do beco: munição R$ "+ILLEGAL_SPOT.ammoPrice+
-        " fictícios, sem fiado. Tu tens R$ "+wallet+".");
-      return true;
-    }
-    wallet-=ILLEGAL_SPOT.ammoPrice;
-    addAmmo(ILLEGAL_SPOT.ammoQty,"Munição do beco: +"+ILLEGAL_SPOT.ammoQty+
-      " balas guardadas na tua conta, sem registro. Agora "+
-      (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas. Restam R$ "+wallet+".");
-    valeAlert(14);
-    return true;
-  }
-  if(action.type==="illegalBuy"){
-    if(typeof wallet!=="undefined"&&wallet<ILLEGAL_SPOT.price){
-      toast("Contato do beco: R$ "+ILLEGAL_SPOT.price+" fictícios, sem fiado. Tu tens R$ "+wallet+".");
-      return true;
-    }
-    if(typeof wallet!=="undefined")wallet-=ILLEGAL_SPOT.price;
-    giveWeapon(false,8,"Arma do beco guardada na tua conta, rápida e barata, 8 balas — sem registro. Munição compra aqui no contato; se a polícia te prender de arma na mão, ela é apreendida, mas a guardada na conta continua tua.");
-    valeAlert(14);
-    return true;
-  }
-  if(action.type==="pickupGun"){
-    var ammo=VALE.dropped.ammo;VALE.dropped=null;
-    if(WEAPON.has||WEAPON.storedHas)
-      addAmmo(ammo,"Pegou a munição da arma caída: +"+ammo+
-        " balas guardadas na tua conta. Agora "+
-        (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas.");
-    else giveWeapon(false,ammo,"Pegou a arma caída, "+ammo+
-      " balas — guardada na tua conta. Sem registro, esconde bem.");
-    return true;
-  }
-  if(action.type==="disarm"){
-    var a=action.actor;
-    a.aiming=false;a.state="flee";
-    var takeAmmo=a.rifle?10:6;
-    if(WEAPON.has||WEAPON.storedHas)
-      addAmmo(takeAmmo,"DESARMOU "+a.name+" no tempo certo e tomou a munição dele: +"+
-        takeAmmo+" balas guardadas na conta. Ele correu p/ dentro do beco.");
-    else giveWeapon(false,takeAmmo,"DESARMOU "+a.name+
-      " no tempo certo e tomou a arma dele — guardada na tua conta! Ele correu p/ dentro do beco.");
-    valeAlert(30);
-    return true;
-  }
-  if(action.type==="disarmPolice"){
-    var pc=action.police;
-    pc.disarmed=true;
-    if(pc.prop)pc.prop.visible=false;
-    if(pc===parkedPatrol){
-      if(pc.officer)pc.officer.group.visible=false;
-      wantedAdd(2);
-    }else{
-      pc.officerPhase="return";pc.aimT=0;
-      wanted.stars=3;wanted.escapeT=0;updateWantedUI();
-      if(typeof ensureRondespStrong==="function")ensureRondespStrong();
-    }
-    if(WEAPON.has||WEAPON.storedHas)
-      addAmmo(8,"DESARMOU o policial e tomou a munição: +8 balas guardadas na conta. "+
-        "Consequência: procura máxima, RONDESP atrás de ti — FOGE e despista!");
-    else giveWeapon(false,8,"DESARMOU o policial e tomou a arma dele — guardada na tua conta! "+
-      "Consequência: procura máxima, RONDESP atrás de ti — FOGE e despista!");
-    return true;
-  }
-  return false;
-}
-function actorMove(a,tx,tz,speed,dt){
-  var dx=tx-a.x,dz=tz-a.z,d=Math.hypot(dx,dz);
-  if(d<0.15)return d;
-  var desired=Math.atan2(dx,dz);
-  a.heading+=clamp(angleDiff(desired,a.heading),-4.2*dt,4.2*dt);
-  var step=Math.min(d,speed*dt);
-  a.x+=Math.sin(a.heading)*step;a.z+=Math.cos(a.heading)*step;
-  a.phase+=dt*speed*3.3;
-  return d;
-}
-function updateValeWorld(dt,t){
-  if(!VALE.built)return;
-  WEAPON.cool=Math.max(0,WEAPON.cool-dt);
-  if(VALE.legalPending>0){
-    VALE.legalPending-=dt;
-    if(VALE.legalPending<=0){
-      VALE.legalPending=0;VALE.legalReady=true;
-      toast("Loja registrada liberou: papelada pronta. Volta no balcão da ESPORTE E DEFESA e toca RETIRAR ARMA.");
-      lastActionLabel="";updateActionUI();
-    }
-  }
-  if(VALE.legalMarker){
-    VALE.legalMarker.position.y=6.4+Math.sin(t*2.2)*0.3;
-    VALE.legalMarker.rotation.y=t*1.4;
-    VALE.legalMarker.visible=Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-LEGAL_SHOP.z)<340;
-  }
-  if(VALE.contactMarker){
-    VALE.contactMarker.rotation.y=t*1.4;
-    VALE.contactMarker.visible=valeInArea(S.pos.x,S.pos.z)||
-      Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z)<120;
-  }
-  for(var ti=tracerPool.length-1;ti>=0;ti--){
-    tracerPool[ti].t-=dt;
-    tracerPool[ti].line.material.opacity=Math.max(0,tracerPool[ti].t/0.09)*0.95;
-    if(tracerPool[ti].t<=0){
-      scene.remove(tracerPool[ti].line);tracerPool.splice(ti,1);
-    }
-  }
-  if(!S.started||S.paused||VALE.arrested)return;
-  var inVale=valeInArea(S.pos.x,S.pos.z);
-  if(inVale&&!VALE.enteredHint){
-    VALE.enteredHint=true;
-    toast("Comunidade do Vale maior: becos, vielas e escadarias dos dois lados, olheiro na entrada, no topo e nos becos. Arma legal na loja registrada da Ondina; no beco do fundo tem contato — marcador rosa no mapa.");
-  }
-  if(!VALE.shopHi
+    toast("Compra legal feita: documento, registro e papelada. Espera a liberaçã

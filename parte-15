@@ -1,4 +1,25 @@
-!==car&&other.active)obstacle(other.x,other.z,6.4);
+&distPlayer<5.2)desired=0;
+      if(S.mode!=="foot"&&distPlayer<4.1&&S.speedKmh>28&&car.hitCooldown<0){
+        car.hitCooldown=6;car.speed=0;
+        honk(distPlayer,true);
+        showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
+          "Você bateu no meu carro! Vou chamar a polícia!",3.4);
+        wantedAdd(1);
+      }
+      if(car.speed<0.4&&fwdP>0&&fwdP<11&&S.speedKmh<4)car.blockedT+=dt;
+      else car.blockedT=0;
+      if(car.blockedT>2.8&&car.honkCooldown<0){
+        car.honkCooldown=6;car.blockedT=0;
+        honk(distPlayer,false);
+        if(Math.random()<0.6)
+          showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
+            ["Bora, libera a pista!","O sinal já abriu, amigo!","Anda logo, tô com pressa!"]
+            [Math.floor(Math.random()*3)],2.6);
+      }
+    }
+    if(!farCar){
+      trafficCars.forEach(function(other){
+        if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
       });
       /* ônibus da orla e motoboy também são trânsito: para atrás */
       if(typeof livingBus!=="undefined"&&livingBus)
@@ -344,6 +365,7 @@ function ensureRondespStrong(){
   return convertPoliceKind(policeCars[0],"rondesp");
 }
 function wantedAdd(n){
+  if(typeof VALE!=="undefined"&&VALE.side==="policia"&&VALE.truceT>0&&n<=1)return; /* trégua: infração leve não quebra */
   var before=wanted.stars;
   wanted.stars=clamp(wanted.stars+n,0,3);
   wanted.escapeT=0;
@@ -1927,23 +1949,4 @@ function stepFoot(dt){
     S.heading+=clamp(angleDiff(desJ,S.heading),-dt*postureTurn,dt*postureTurn);
   }else{
     var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
-    S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
-      S.waterDepth>1.38?1.85:2.45); /* steer + = direita; deitado vira devagar */
-  }
-  /* CORRER funciona sozinho, sem precisar segurar ANDAR junto;
-     arrastar longe também corre */
-  var runBtn=input.hand||(joyOn&&JOY.mag>0.74);
-  var dir=((input.gas||input.hand)?1:0)-((input.brake||input.reverse)?1:0);
-  if(joyOn&&dir===0)dir=1;
-  var depth=(typeof waterDepthAt==="function")?waterDepthAt(S.pos.x,S.pos.z):0;
-  S.waterDepth=depth;
-  var swimming=depth>1.38;               /* não dá mais pé: boia e nada */
-  /* mergulhando, só cancela se voltar p/ bem raso: encostar num banco
-     de areia ou na borda do fundo não pode apagar o MAIS FUNDO */
-  if(depth<0.8){S.diveTarget=0;S.diveLevel=0;}
-  else if(S.diveLevel>0)swimming=true;
-  S.dive=lerp(S.dive,S.diveTarget,Math.min(1,dt*2.1));
-  if(Math.abs(S.dive-S.diveTarget)<0.02)S.dive=S.diveTarget;
-  if(swimming&&!S.swimHinted){
-    S.swimHinted=true;
-    toast("Fundo! Você tá boiando: segure NADAR p/ nadar, BRAÇADA FORT
+    S.heading-=turn*dt*(S.post
