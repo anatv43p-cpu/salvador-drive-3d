@@ -1,4 +1,41 @@
-dist>-0.5&&dist<24)desired=Math.min(desired,Math.max(0,(dist-0.2)*0.6));
+ livingMoto={g:g,wheels:built.wheels,steer:built.steer,rider:rider,
+    x:-40,z:6.8,heading:Math.PI/2,speed:0,mode:"east",arc:0,
+    dwell:0,stopStep:0,tx:-40,tz:6.8,th:Math.PI/2,name:"Motoboy"};
+  g.position.set(livingMoto.x,0,livingMoto.z);
+  g.rotation.y=livingMoto.heading;
+}
+function updateLivingMoto(dt,t){
+  var m=livingMoto;if(!m)return;
+  posePerson(m.rider,"idle",t,0,0);
+  m.rider.hips.position.y=0.56;
+  m.rider.legL.rotation.x=-1.18;m.rider.legR.rotation.x=-1.18;
+  m.rider.shinL.rotation.x=1.25;m.rider.shinR.rotation.x=1.25;
+  m.rider.armL.rotation.x=-0.92;m.rider.armR.rotation.x=-0.92;
+  m.rider.foreL.rotation.x=-0.35;m.rider.foreR.rotation.x=-0.35;
+  m.rider.body.rotation.x=0.22;
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    var k=1-Math.exp(-dt*7);
+    m.x+=(m.tx-m.x)*k;m.z+=(m.tz-m.z)*k;
+    m.heading+=angleDiff(m.th,m.heading)*Math.min(1,dt*8);
+    ensureVehiclePhys(m);
+    m.rollAngle+=wrapPi((m.troll||0)-m.rollAngle)*Math.min(1,dt*7);
+    m.g.rotation.order="YXZ";
+    m.g.position.set(m.x,vehicleLift(MOTO_SPEC,m.rollAngle,0),m.z);
+    m.g.rotation.y=m.heading;m.g.rotation.z=m.rollAngle;
+    m.wheels.forEach(function(w){w.rotation.x+=m.speed/0.31*dt;});
+    return;
+  }
+  /* entregas: mercadinho da Barra e barzinho da Ondina, depois volta */
+  var stops=[{x:8,msg:"Entrega do mercadinho chegou!"},
+             {x:284,msg:"Entrega pro barzinho da Ondina!"}];
+  var desired=11;
+  if(m.dwell>0){
+    desired=0;m.dwell-=dt;
+  }else if(m.mode==="east"){
+    var st=stops[m.stopStep];
+    if(st){
+      var dist=st.x-m.x;
+      if(dist>-0.5&&dist<24)desired=Math.min(desired,Math.max(0,(dist-0.2)*0.6));
       if(Math.abs(dist)<0.6&&m.speed<0.5){
         m.speed=0;m.dwell=4.2;desired=0;m.stopStep++;
         if(Math.hypot(S.pos.x-m.x,S.pos.z-m.z)<46)
@@ -914,7 +951,9 @@ function drawMinimap(){
   g.fillStyle="#4a5058";g.fillRect(-114,12,64,17);              /* estacionamento do Porto */
   g.fillStyle="#9aa5ad";                                        /* quarteirões */
   colliders.forEach(function(b){
-    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9)
+    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&
+       Math.abs((b.minX+b.maxX)/2-S.pos.x)<240&&
+       Math.abs((b.minZ+b.maxZ)/2-S.pos.z)<240)
       g.fillRect(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
   });
   g.fillStyle="#1c2126";g.beginPath();g.arc(-208,58,6.5,0,7);g.fill();  /* farol */
@@ -1317,8 +1356,11 @@ function updateHUD(){
   else if(cfg.gearbox==="auto"){
     gearTxt=S.gear<0?"R":(S.gear===0?"N":"D"+S.autoGear);
   }else gearTxt=S.gear<0?"R":(S.gear===0?"N":String(S.gear));
-  $("gear").textContent=gearTxt;
-  $("rpmFill").style.width=Math.round(S.rpm*100)+"%";
+  if(updateHUD._gear!==gearTxt){updateHUD._gear=gearTxt;
+    $("gear").textContent=gearTxt;}
+  var rpmPct=Math.round(S.rpm*100);
+  if(updateHUD._rpm!==rpmPct){updateHUD._rpm=rpmPct;
+    $("rpmFill").style.width=rpmPct+"%";}
   if((hudTick%12)===0){
     if(S.mode==="busPassenger"&&typeof busNextStop==="function"){
       var bst2=busNextStop();
@@ -1335,7 +1377,7 @@ function updateHUD(){
   }
   var inAirHud=(typeof isAirMode==="function"&&isAirMode(S.mode))||
     S.mode==="airPassenger";
-  if((hudTick%(inAirHud?5:2))===0)drawMinimap();
+  if((hudTick%(inAirHud?5:6))===0)drawMinimap();
   hudTick++;
   if(cfg.steer!=="touch"){
     $("tiltBar").style.display="block";
@@ -1784,9 +1826,9 @@ var dynScale=1,dynT=0,shadowTick=0;
 function dynScaleFloor(){
   var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
     S.mode==="airPassenger";
-  if(inAir)return cfg.quality==="low"?0.42:cfg.quality==="med"?0.45:
+  if(inAir)return cfg.quality==="low"?0.38:cfg.quality==="med"?0.42:
     cfg.quality==="high"?0.52:0.6;
-  return cfg.quality==="low"?0.52:cfg.quality==="med"?0.55:
+  return cfg.quality==="low"?0.44:cfg.quality==="med"?0.47:
     cfg.quality==="high"?0.62:0.7;
 }
 function applyDynScale(){
@@ -1799,13 +1841,13 @@ function perfGovernor(dt){
   if(dynT>0||!S.playing||S.paused)return;
   var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
     S.mode==="airPassenger";
-  dynT=inAir?0.32:0.55;
+  dynT=inAir?0.32:0.42;
   var floor=dynScaleFloor(),next=dynScale;
   var fpsTarget=(QUALITY[cfg.quality]||QUALITY.med).fps||30;
   var lowLine=fpsTarget<=30?(inAir?24:26.5):fpsTarget*0.62;
   var midLine=fpsTarget<=30?29.5:fpsTarget*0.78;
-  if(fpsEMA<lowLine)next=Math.max(floor,dynScale-(inAir?0.13:0.09));
-  else if(fpsEMA<midLine)next=Math.max(floor,dynScale-(inAir?0.075:0.045));
+  if(fpsEMA<lowLine)next=Math.max(floor,dynScale-(inAir?0.13:0.12));
+  else if(fpsEMA<midLine)next=Math.max(floor,dynScale-(inAir?0.075:0.06));
   else if(fpsEMA>47)next=Math.min(1,dynScale+(inAir?0.025:0.05));
   else if(fpsEMA>(inAir?42:36))next=Math.min(1,dynScale+(inAir?0.012:0.02));
   if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
@@ -1910,7 +1952,7 @@ function frame(now){
     var shadowEvery=inAirFrame&&cfg.quality==="med"?(S.alt>45?6:4):
       inAirFrame&&cfg.quality==="low"?6:
       inAirFrame&&cfg.quality==="high"?2:
-      cfg.quality==="ultra"||cfg.quality==="high"?1:2;
+      cfg.quality==="ultra"||cfg.quality==="high"?1:3;
     renderer.shadowMap.needsUpdate=(shadowTick%shadowEvery===0);
     renderer.render(scene,camera);
   }catch(err){
@@ -2067,51 +2109,4 @@ function mpOnMessage(m){
     if(m.payload&&m.payload.status==="ok"&&!MP.joined)mpOnJoined();
     return;
   }
-  if(m.event==="presence_state"){mpOnPresenceState(m.payload||{});return;}
-  if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
-  if(m.event==="broadcast"&&m.payload){
-    var d=m.payload.payload||{};
-    if(d.i===MP.id)return;
-    if(m.payload.event==="pos")mpApplyPos(d);
-    else if(m.payload.event==="scene")mpApplyScene(d);
-    else if(m.payload.event==="actors"){
-      mpApplyActors(d.i,d.police,d.owners);
-      if(d.parked)mpReconcileParked(d.i,d.parked,false);
-    }
-    else if(m.payload.event==="sceneEvent")mpOnSceneEvent(d);
-    else if(m.payload.event==="bubble")
-      showBubble({name:d.name,x:d.x,z:d.z,scale:d.scale||0.95},
-        d.text,d.seconds||3,true);
-    else if(m.payload.event==="chat")mpOnChat(d);
-    else if(m.payload.event==="voice"&&typeof voiceSignal==="function")voiceSignal(d);
-    else if(m.payload.event==="hello")mpSendPos(true);
-    else if(m.payload.event==="bye")mpRemoveRemote(d.i,true);
-    return;
-  }
-  if(m.event==="system"&&m.payload&&m.payload.status==="error"){
-    mpStatus("O canal da sala avisou: "+(m.payload.message||"erro")+".");
-  }
-}
-function mpOnJoined(){
-  MP.joined=true;MP.connecting=false;MP.retries=0;
-  clearTimeout(MP.startTimer);
-  clearInterval(MP.heartbeat);
-  MP.heartbeat=setInterval(function(){
-    mpRaw("phoenix","heartbeat",{});
-  },25000);
-  mpTrackPresence();
-  mpBroadcast("hello",{i:MP.id,n:cfg.name});
-  mpSendPos(true);
-  var first=!MP.everJoined;
-  MP.everJoined=true;
-  mpUpdateChip();mpUpdateRoomInfo();
-  $("btnChat").classList.remove("hidden");
-  $("btnVoice").classList.remove("hidden");
-  if(first){
-    mpStatus(MP.created
-      ?"Sala "+MP.code+" criada! Manda o código pra outra pessoa entrar pelo link do jogo."
-      :"Você entrou na sala "+MP.code+".");
-    if(!S.started){
-      startGame(steerChosen?cfg.steer:"touch");
-    }
-    toast(MP.created
+  if(m.event==="presence_state"){mpOnPresenceState(m.paylo

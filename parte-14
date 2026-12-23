@@ -1,4 +1,38 @@
-rola, levanta e foge, sem sangue. Veículo tem massa, atrito,
+wayY+airSpec().gearY;S.vy=0;S.airSpeed=0;
+    S.vel.set(0,0,0);snapChaseCamera();
+    toast("De volta à cabeceira da pista 09 do Aeroporto da Baía.");
+    return;
+  }
+  recenterFreeLook(false);
+  if(S.mode==="jet"||S.mode==="lancha"){
+    S.pos.set(-118,0,104);S.heading=0;S.vel.set(0,0,0);S.steer=0;
+    snapChaseCamera();toast("De volta à saída do píer, entre as boias.");return;
+  }
+  if(S.mode==="foot"&&typeof ISLAND!=="undefined"&&
+     Math.hypot(S.pos.x-ISLAND.x,S.pos.z-ISLAND.z)<70){
+    S.seated=null;S.pos.set(ISLAND.x,0,ISLAND.z-24);S.heading=0;
+    S.vel.set(0,0,0);S.footSpeed=0;snapChaseCamera();
+    toast("De volta à areia da ilha, perto do píerzinho.");return;
+  }
+  var x=clamp(S.pos.x,-170,458);
+  var headingEast=Math.sin(S.heading)>0;
+  if(S.mode==="foot"){ /* a pé volta p/ o calçadão, não p/ o meio da avenida */
+    S.seated=null;
+    S.pos.set(x,0,20);S.heading=headingEast?Math.PI/2:-Math.PI/2;
+    S.vel.set(0,0,0);S.footSpeed=0;snapChaseCamera();
+    toast("De volta ao calçadão.");return;
+  }
+  S.pos.set(x,0,headingEast?4.5:-0.5);
+  S.heading=headingEast?Math.PI/2:-Math.PI/2;
+  S.rollAngle=0;S.rollVel=0;S.pitchAngle=0;S.pitchVel=0;S.physY=0;S.riderFall=0;
+  S.vel.set(0,0,0);S.steer=0;S.steerAngle=0;S.throttle=0;S.brakeVal=0;S.reverseVal=0;
+  snapChaseCamera();
+  toast("De volta à orla. Segue o jogo.");
+}
+
+/* ============ física viva restaurada e ampliada ============
+   Pedestre percebe, pula, tropeça, voa conforme velocidade/ângulo,
+   rola, levanta e foge, sem sangue. Veículo tem massa, atrito,
    impacto, rolamento e capotamento com energia: pode voltar às
    rodas, ficar de lado ou preso de cabeça p/ baixo. Nada destomba
    por mágica; desvirar pede ajuda de gente/outro jogador ou guincho. */
@@ -2155,34 +2189,3 @@ function buildPoliceCar(kind){
     new THREE.MeshBasicMaterial({map:pmbaFlatTex(kind),transparent:true,
       polygonOffset:true,polygonOffsetFactor:-2}));
   hood.position.set(0,1.06,len*0.42);
-  hood.rotation.x=-Math.PI/2+0.21;
-  g.add(hood);
-  /* traseira escrita */
-  var rear=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.41),
-    new THREE.MeshBasicMaterial({map:pmbaFlatTex(kind),transparent:true,
-      polygonOffset:true,polygonOffsetFactor:-2}));
-  rear.position.set(0,0.92,-len/2-0.075);
-  rear.rotation.y=Math.PI;
-  g.add(rear);
-  /* quebra-mato preto na frente */
-  [-0.52,0.52].forEach(function(bx){
-    box(0.09,0.62,0.09,black,bx,0.62,len/2+0.16,g,false);
-  });
-  box(1.25,0.09,0.09,black,0,0.9,len/2+0.16,g,false);
-  box(1.25,0.09,0.09,black,0,0.38,len/2+0.16,g,false);
-  /* giroflex vermelho e azul sobre base preta */
-  box(1.35,0.09,0.44,black,0,H+0.05,-0.15,g,false);
-  var redMat=new THREE.MeshStandardMaterial({color:0xe63946,emissive:0xe63946,emissiveIntensity:2});
-  var blueMat=new THREE.MeshStandardMaterial({color:0x2563eb,emissive:0x2563eb,emissiveIntensity:0.2});
-  box(0.58,0.16,0.38,redMat,-0.33,H+0.17,-0.15,g,false);
-  box(0.58,0.16,0.38,blueMat,0.33,H+0.17,-0.15,g,false);
-  scene.add(g);
-  /* policial de farda cáqui, colete e boina preta na RONDESP */
-  var female=Math.random()<0.4;
-  var officer=buildPerson({skin:SKIN[Math.floor(Math.random()*SKIN.length)],
-    top:0xa98f63,bottom:0x9a7f56,bottomType:"pants",gender:female?"f":"m",
-    hair:HAIR[Math.floor(Math.random()*HAIR.length)],
-    hairStyle:female?"bun":"short",
-    cap:kind==="rondesp"?0x1c1c1c:0x8a7350,badge:true,
-    bodyType:"strong",shoes:0x14171a,scale:0.97});
-  box(0.46,0.52,0.34

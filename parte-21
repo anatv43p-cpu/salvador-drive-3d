@@ -1,4 +1,47 @@
-om:0x2b3a46,bottomType:"pants",gender:"m",hair:HAIR[1],hairStyle:"short",bodyType:"regular",smile:true,shoes:0x1c2126},
+x(1.1,1.7,0.55,mat(0x2b3a46,0.7,0.3),off,0.85,3.55,g);
+    box(0.8,0.55,0.06,new THREE.MeshStandardMaterial({color:0x0e2a38,
+      emissive:0x1d7a8c,emissiveIntensity:0.9}),off,1.25,3.26,g,false);
+    addBoxCollider(BANK.x+off,BANK.z+3.55,1.2,0.7);
+  });
+  /* cofre redondo no fundo, porta que abre no assalto */
+  var vaultRing=new THREE.Mesh(new THREE.TorusGeometry(1.35,0.22,10,28),
+    mat(0x8a94a0,0.35,0.8));
+  vaultRing.position.set(-6.2,1.55,-3.75);g.add(vaultRing);
+  var vaultDoor=new THREE.Mesh(new THREE.CylinderGeometry(1.28,1.28,0.28,26),
+    mat(0x5b6b7a,0.4,0.75));
+  vaultDoor.rotation.x=Math.PI/2;
+  vaultDoor.position.set(-6.2,1.55,-3.72);vaultDoor.castShadow=true;g.add(vaultDoor);
+  var wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.06,8,20),
+    mat(0xffd166,0.4,0.6));
+  wheel.position.set(-6.2,1.55,-3.5);g.add(wheel);
+  HEIST.vaultDoor=vaultDoor;HEIST.vaultWheel=wheel;
+  signBoard("COFRE","#17303c","#ffd166",2.2,-6.2,3.35,-3.72,g,0);
+  /* bolsas do cofre: só aparecem com o cofre aberto */
+  HEIST.bankBags=[moneyBag(g,-7.3,0.1,-2.7),moneyBag(g,-6.1,0.1,-2.5),
+    moneyBag(g,-5,0.1,-2.8)];
+  HEIST.bankBags.forEach(function(b){b.visible=false;});
+  /* luzes do alarme */
+  HEIST.alarmLights=[];
+  [-8.2,8.2].forEach(function(off){
+    var lamp=new THREE.Mesh(new THREE.SphereGeometry(0.24,12,9),
+      new THREE.MeshStandardMaterial({color:0x7a1220,
+        emissive:0xe63946,emissiveIntensity:0.15}));
+    lamp.position.set(off,4.15,4.25);g.add(lamp);
+    HEIST.alarmLights.push(lamp);
+  });
+  /* marcador $ sobre a agência */
+  var marker=new THREE.Group();
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.09,8,26),
+    new THREE.MeshBasicMaterial({color:0x1d9e57,transparent:true,opacity:0.95}));
+  ring.rotation.x=Math.PI/2;marker.add(ring);
+  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,12),
+    new THREE.MeshBasicMaterial({color:0x1d9e57}));
+  pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
+  marker.position.set(BANK.x,7,BANK.z);scene.add(marker);
+  HEIST.bankMarker=marker;
+  /* gente do banco: gerente, caixa, clientes na fila e vigia */
+  var looks=[
+    {skin:SKIN[2],top:0x1d3557,bottom:0x2b3a46,bottomType:"pants",gender:"m",hair:HAIR[1],hairStyle:"short",bodyType:"regular",smile:true,shoes:0x1c2126},
     {skin:SKIN[4],top:0xf4f6f8,bottom:0x7b2d8b,bottomType:"skirt",gender:"f",hair:HAIR[0],hairStyle:"long",bodyType:"regular",smile:true,shoes:0x1c2126},
     {skin:SKIN[1],top:0xe76f51,bottom:0x33566b,bottomType:"pants",gender:"m",hair:HAIR[2],hairStyle:"curly",bodyType:"soft",smile:true,shoes:0xf4f6f8},
     {skin:SKIN[5],top:0xffb703,bottom:0x2a9d8f,bottomType:"skirt",gender:"f",hair:HAIR[3],hairStyle:"curlyLong",bodyType:"regular",smile:true,shoes:0xf4f6f8},

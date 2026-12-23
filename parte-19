@@ -1,3 +1,51 @@
+ad||{});return;}
+  if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
+  if(m.event==="broadcast"&&m.payload){
+    var d=m.payload.payload||{};
+    if(d.i===MP.id)return;
+    if(m.payload.event==="pos")mpApplyPos(d);
+    else if(m.payload.event==="scene")mpApplyScene(d);
+    else if(m.payload.event==="actors"){
+      mpApplyActors(d.i,d.police,d.owners);
+      if(d.parked)mpReconcileParked(d.i,d.parked,false);
+    }
+    else if(m.payload.event==="sceneEvent")mpOnSceneEvent(d);
+    else if(m.payload.event==="bubble")
+      showBubble({name:d.name,x:d.x,z:d.z,scale:d.scale||0.95},
+        d.text,d.seconds||3,true);
+    else if(m.payload.event==="chat")mpOnChat(d);
+    else if(m.payload.event==="voice"&&typeof voiceSignal==="function")voiceSignal(d);
+    else if(m.payload.event==="hello")mpSendPos(true);
+    else if(m.payload.event==="bye")mpRemoveRemote(d.i,true);
+    return;
+  }
+  if(m.event==="system"&&m.payload&&m.payload.status==="error"){
+    mpStatus("O canal da sala avisou: "+(m.payload.message||"erro")+".");
+  }
+}
+function mpOnJoined(){
+  MP.joined=true;MP.connecting=false;MP.retries=0;
+  clearTimeout(MP.startTimer);
+  clearInterval(MP.heartbeat);
+  MP.heartbeat=setInterval(function(){
+    mpRaw("phoenix","heartbeat",{});
+  },25000);
+  mpTrackPresence();
+  mpBroadcast("hello",{i:MP.id,n:cfg.name});
+  mpSendPos(true);
+  var first=!MP.everJoined;
+  MP.everJoined=true;
+  mpUpdateChip();mpUpdateRoomInfo();
+  $("btnChat").classList.remove("hidden");
+  $("btnVoice").classList.remove("hidden");
+  if(first){
+    mpStatus(MP.created
+      ?"Sala "+MP.code+" criada! Manda o código pra outra pessoa entrar pelo link do jogo."
+      :"Você entrou na sala "+MP.code+".");
+    if(!S.started){
+      startGame(steerChosen?cfg.steer:"touch");
+    }
+    toast(MP.created
       ?"Sala "+MP.code+" criada! Manda esse código pra Érica entrar pelo link. Toque no selo da sala p/ copiar."
       :"Você entrou na sala "+MP.code+". Procura o nome sobre a cabeça e o ponto rosa no minimapa.");
     if(S.paused)togglePause(false);
@@ -2126,45 +2174,4 @@ function buildSeaCreatures(){
       [-1,1].forEach(function(s){
         uwSphere(g,0.055,0x10181f,s*0.2,0.14,0.52,1,1,1,0.35);
         var horn=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.24,6),uwMat(0xd9a41f,0.55));
-        horn.position.set(s*0.18,0.38,0.42);horn.rotation.z=-s*0.4;g.add(horn);
-        for(var d=0;d<4;d++)
-          uwSphere(g,0.045,0x8a6a1f,s*0.27,(d%2?0.14:-0.14),-0.25+d*0.2,0.3,1,1,0.6);
-      });
-      heroSea.push({kind:"boxfish",group:g,
-        cx:CLEAR_COVE.x,cz:CLEAR_COVE.z,cy:-1.7,r:12+i*5,a:i*2.2,
-        sp:0.09+i*0.015,ph:i*1.7});
-    }
-  })();
-}
-function coralSite(cx,cz,radius,seed,baseY){
-  var g=new THREE.Group();scene.add(g);
-  var rnd=seededRnd(seed);
-  var floor=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius+7,0.9,30),
-    new THREE.MeshStandardMaterial({map:sandTex,color:0xe9dcb2,roughness:1}));
-  floor.position.set(cx,baseY-0.45,cz);g.add(floor);
-  /* cáustica: luz do sol dançando na areia */
-  var cTex=canvasTex(256,256,function(c,w,h){
-    c.clearRect(0,0,w,h);c.strokeStyle="rgba(255,255,230,.85)";c.lineWidth=3;
-    for(var i=0;i<26;i++){
-      c.beginPath();
-      c.ellipse(Math.random()*w,Math.random()*h,14+Math.random()*36,
-        6+Math.random()*13,Math.random()*3,0,7);c.stroke();
-    }
-  },4,4);
-  causticTexs.push(cTex);
-  var caustic=new THREE.Mesh(new THREE.CircleGeometry(radius*0.92,26),
-    new THREE.MeshBasicMaterial({map:cTex,transparent:true,opacity:0.16,
-      blending:THREE.AdditiveBlending,depthWrite:false}));
-  caustic.rotation.x=-Math.PI/2;caustic.position.set(cx,baseY+0.06,cz);
-  caustic.renderOrder=2;g.add(caustic);
-  var coralCols=[0xe76f51,0xef476f,0xffb703,0x9b5de5,0x2ec4b6,0xf78c6b];
-  var branches=[],brains=[],sponges=[],rocks=[],stars=[],shells=[],anemones=[];
-  var n=Math.round(radius*1.15);
-  for(var i=0;i<n;i++){
-    var a=rnd()*6.28,rr=2.5+Math.pow(rnd(),0.7)*(radius-3);
-    var x=cx+Math.cos(a)*rr,z=cz+Math.sin(a)*rr*0.88;
-    var kind=rnd();
-    if(kind<0.3){
-      var hgt=0.7+rnd()*1.3;
-      branches.push({x:x,y:baseY+hgt/2,z:z,sx:0.16,sy:hgt,sz:0.16,
-        rx:(
+        horn.position.set(s*0.18,0.38,0.42);horn.rotation.z

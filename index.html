@@ -952,7 +952,7 @@
       </div></div>
       <div class="optGroup"><div>QUALIDADE DO APARELHO</div><div class="opts" id="qualityOpts0">
         <button class="opt" data-v="low">Simples</button>
-        <button class="opt" data-v="med">Médio · A32</button>
+        <button class="opt" data-v="med">Padrão · A32</button>
         <button class="opt" data-v="high">Alto</button>
         <button class="opt" data-v="ultra">Ultra · topo</button>
       </div>
@@ -1082,11 +1082,11 @@
     <p class="hint">Botão, tecla e inclinação. Nervoso ao acelerar? Usa Suave.</p></div>
     <div class="optGroup"><div>QUALIDADE DO APARELHO</div><div class="opts" id="qualityOpts">
       <button class="opt" data-v="low">Simples</button>
-      <button class="opt" data-v="med">Médio · A32</button>
+      <button class="opt" data-v="med">Padrão · A32</button>
       <button class="opt" data-v="high">Alto</button>
       <button class="opt" data-v="ultra">Ultra · topo</button>
     </div>
-    <p class="hint" id="qualityHint">Simples e Médio (padrão) p/ aparelho fraco — referência Galaxy A32, otimizado sem regredir; Alto e Ultra (ultra alta) p/ celular avançado e topo de linha: resolução real do aparelho, sombras maiores e suaves, distância de desenho, gente, carros, peixes, reflexo e luz do mar sobem junto, mirando 60/120 FPS quando o aparelho aguenta. O jogo detecta a força do aparelho e já deixa no nível certo; a escolha manual sempre vence.</p></div>
+    <p class="hint" id="qualityHint">Simples e Padrão p/ aparelho fraco — referência Galaxy A32, otimizado sem regredir; Alto e Ultra (ultra alta) p/ celular avançado e topo de linha: resolução real do aparelho, sombras maiores e suaves, distância de desenho, gente, carros, peixes, reflexo e luz do mar sobem junto, mirando 60/120 FPS quando o aparelho aguenta. O jogo detecta a força do aparelho e já deixa no nível certo; a escolha manual sempre vence.</p></div>
     <div class="optGroup"><div>SOM</div><div class="opts" id="soundOpts">
       <button class="opt" data-v="on">Ligado</button>
       <button class="opt" data-v="off">Desligado</button>
@@ -1125,7 +1125,7 @@
       <b>Polícia prendendo</b>: abordagem, algema, tela de preso, perde
       a arma e a bolsa da fuga (o guardado na conta ou no aparelho fica),
       estrelas zeram e recomeça do início na Barra.</p>
-      <p><b>Qualidades que escalam</b>: Simples e Médio (padrão) otimizados
+      <p><b>Qualidades que escalam</b>: Simples e Padrão otimizados
       p/ aparelho fraco, referência Galaxy A32, sem regredir; Alto e Ultra
       (ultra alta) p/ celular avançado e topo de linha com
       resolução real do aparelho, sombras maiores e suaves, distância de
@@ -1176,7 +1176,7 @@
       andar a pé, voltar a entrar, pegar moto e patinete elétrico parados e dirigir os dois,
       pessoas passeando no calçadão rumo ao Farol, famílias e amigos conversando, banhistas no mar
       de roupa de praia, gente com rosto, cabelo variado e corpo articulado, personagem com as
-      duas roupas e óculos escuros, níveis Simples/Médio/Alto/Ultra com sugestão pelo aparelho,
+      duas roupas e óculos escuros, níveis Simples/Padrão/Alto/Ultra com sugestão pelo aparelho,
       olhar e falar ao se
       aproximar, CORRER sozinho sem segurar ANDAR, SENTAR em banco do calçadão, banco do ônibus,
       cadeira de praia e mesa do quiosque com LEVANTAR p/ sair, acelerador, freio e botão RÉ segurado (anda
@@ -1185,7 +1185,7 @@
       (o carro vira para o lado do botão, acelerando, em ré e com as rodas virando parado),
       derrapagem com freio de mão, sensibilidade Suave/Normal/Rápida, colisão com prédios, palmeiras
       e carros parados, câmera externa e do motorista/personagem com as mesmas opções e o boneco
-      centralizado em Simples, Médio, Alto e Ultra (trocando qualidade e câmera em sequência, no
+      centralizado em Simples, Padrão, Alto e Ultra (trocando qualidade e câmera em sequência, no
       carro e a pé, em pé e deitado), minimapa com as ruas novas, troca de carro,
       cor, câmbio e qualidade — conferidos no navegador de teste, em tela de computador e de celular.</p>
       <h2>Multiplayer — sala privada</h2>
@@ -1286,7 +1286,7 @@
       pedir parada e descer na calçada do ponto. Tarifa fictícia de R$ 5 da sessão;
       sem saldo, o motorista deixa ir de cortesia p/ não travar o passeio.
       Detalhe dos lugares só aparece perto e conforme a qualidade
-      (Simples/Médio/Alto/Ultra), p/ segurar o Galaxy A32. Na sala, quem cria é a fonte:
+      (Simples/Padrão/Alto/Ultra), p/ segurar o Galaxy A32. Na sala, quem cria é a fonte:
       ônibus, motoboy e gente dos lugares aparecem iguais pros dois.</p>
       <h2>Testado nesta etapa</h2>
       <p>No navegador de teste, com capturas dos lugares: entrar a pé no mercadinho
@@ -1378,7 +1378,8 @@ sun.position.set(-90,130,70);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;
 sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85;
-sun.shadow.camera.near=10;sun.shadow.camera.far=340;sun.shadow.bias=-0.0006;
+sun.shadow.camera.near=10;sun.shadow.camera.far=340;sun.shadow.bias=-0.0002;
+sun.shadow.normalBias=0.6;
 scene.add(sun);scene.add(sun.target);
 scene.add(new THREE.HemisphereLight(0xbfe3f2,0x8a7f5e,0.95));
 var fill=new THREE.DirectionalLight(0xd8ecff,0.5);fill.position.set(80,50,-90);scene.add(fill);
@@ -1412,13 +1413,13 @@ canvas.addEventListener("webglcontextrestored",function(){
 });
 
 /* Níveis bem separados por aparelho:
-   Simples = celular fraco · Médio = Galaxy A32 (nível dele, sem piorar)
+   Simples = celular fraco · Padrão = Galaxy A32 (nível dele, leve)
    Alto = celular forte · Ultra = topo de linha, gráfico no talo.
    Escala resolução, sombra, distância, gente, carros, detalhe das
    pessoas, água e textura. Troca manual sempre vence a sugestão. */
 var QUALITY={
- low:{label:"Simples",pr:0.92,shadow:0,far:300,fog:[110,300],aniso:2,seaDetail:0.45,fps:30,shadowBox:70},
- med:{label:"Médio",pr:1.12,shadow:1024,far:520,fog:[180,520],aniso:4,seaDetail:1,fps:30,shadowBox:85},
+ low:{label:"Simples",pr:0.8,shadow:0,far:280,fog:[100,280],aniso:2,seaDetail:0.45,fps:30,shadowBox:64},
+ med:{label:"Padrão",pr:1.0,shadow:768,far:440,fog:[150,440],aniso:2,seaDetail:0.85,fps:30,shadowBox:72},
  high:{label:"Alto",pr:1.75,shadow:2048,far:900,fog:[300,900],aniso:8,seaDetail:1.6,soft:true,fps:60,shadowBox:120,rich:true},
  ultra:{label:"Ultra",pr:2.5,shadow:4096,far:1250,fog:[420,1250],aniso:16,seaDetail:2.3,soft:true,fps:120,shadowBox:165,rich:true}
 };
@@ -1441,7 +1442,7 @@ function detectQualitySuggestion(){
     level="ultra";reason="celular topo de linha";
   }else if(/adreno[^0-9]*6[5-9][0-9]|mali-g[56][7-9]|apple a1[2-4]/.test(gpu)||mem>=8){
     level="high";reason="celular forte";
-  }else if((mem&&mem<=2)||cores<=4||/mali-t|adreno[^0-9]*[0-5][0-9][0-9]|powervr sgx/.test(gpu)){
+  }else if((mem&&mem<=3)||cores<=4||/mali-t|adreno[^0-9]*[0-5][0-9][0-9]|powervr sgx/.test(gpu)){
     level="low";reason="aparelho mais simples";
   }
   qualitySuggested=level;qualitySuggestReason=reason;
@@ -1480,10 +1481,13 @@ function applyQuality(){
   }
   var maxAniso=renderer.capabilities.getMaxAnisotropy();
   scene.traverse(function(o){
-    if(o.material&&!Array.isArray(o.material)){
-      o.material.needsUpdate=true;
-      if(o.material.map)o.material.map.anisotropy=Math.min(maxAniso,q.aniso||4);
-    }
+    if(!o.material)return;
+    var mats=Array.isArray(o.material)?o.material:[o.material];
+    mats.forEach(function(m){
+      m.needsUpdate=true;
+      if(m.map)m.map.anisotropy=Math.min(maxAniso,q.aniso||4);
+      if(m.emissiveMap)m.emissiveMap.anisotropy=Math.min(maxAniso,q.aniso||4);
+    });
   });
   if(typeof seaUniforms!=="undefined"&&seaUniforms&&seaUniforms.uDetail)
     seaUniforms.uDetail.value=q.seaDetail||1;
@@ -1570,7 +1574,10 @@ var seaTex=canvasTex(256,256,function(g,w,h){
   for(var k=0;k<130;k++)g.fillRect(Math.random()*w,Math.random()*h,3,1.6);
 },30,18);
 function facadeTex(base,win,cols,rows){
-  return canvasTex(256,384,function(g,w,h){
+  /* 256x512 potencia de 2: a antiga 256x384 com repeticao e mipmap
+     amostava preto em GPU fraca (Mali do A32) — predio sem janela */
+  return canvasTex(256,512,function(g,w,h){
+    g.scale(1,512/384);h=384;
     g.fillStyle=base;g.fillRect(0,0,w,h);
     for(var i=0;i<1500;i++){g.fillStyle=Math.random()<0.5?"rgba(0,0,0,.05)":"rgba(255,255,255,.12)";
       g.fillRect(Math.random()*w,Math.random()*h,2,2);}
@@ -1613,7 +1620,8 @@ var FACADES=[
  facadeTex("#fdf6e3","#2c4a63",10,18),facadeTex("#e8b4a0","#3a5a70",7,11)
 ];
 function signTex(text,bg,fg){
-  return canvasTex(512,112,function(g,w,h){
+  return canvasTex(512,128,function(g,w,h){
+    g.scale(1,128/112);h=112;
     g.fillStyle=bg;g.fillRect(0,0,w,h);
     g.fillStyle=fg;g.textAlign="center";g.textBaseline="middle";
     var fs=54;g.font="800 "+fs+"px Arial";
@@ -1726,7 +1734,7 @@ var barkTex=canvasTex(128,256,function(g,w,h){
     g.beginPath();g.ellipse(kx,ky,4.5,7,0,0,7);g.stroke();
   }
 },2,2);
-var palmTrunkTex=canvasTex(96,256,function(g,w,h){
+var palmTrunkTex=canvasTex(128,256,function(g,w,h){
   g.fillStyle="#9a7c55";g.fillRect(0,0,w,h);
   for(var y=0;y<h;y+=17){ /* anéis do coqueiro */
     g.fillStyle="rgba(70,50,30,.55)";g.fillRect(0,y,w,4);
@@ -2313,14 +2321,34 @@ function buildBuildings(){
     if(!facadeCache[key]){
       var tex=FACADES[fi%FACADES.length].clone();tex.needsUpdate=true;
       tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);
-      facadeCache[key]=new THREE.MeshStandardMaterial({map:tex,roughness:0.92});
+      /* Lambert (barato no A32) + emissiveMap da mesma fachada: a cor e
+         as janelas aparecem em TODA qualidade, mesmo se a sombra ou a
+         luz falharem na GPU fraca — predio preto nunca mais. O topo
+         vira laje cinza no shader, entao o predio inteiro usa UM
+         material (antes eram 6 chamadas de desenho por predio). */
+      var fm=new THREE.MeshLambertMaterial({map:tex,
+        emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.38});
+      fm.onBeforeCompile=function(sh){
+        sh.vertexShader=sh.vertexShader
+          .replace("#include <common>","#include <common>\nvarying vec3 vObjN;")
+          .replace("#include <beginnormal_vertex>",
+            "#include <beginnormal_vertex>\nvObjN=normal;");
+        sh.fragmentShader=sh.fragmentShader
+          .replace("#include <common>","#include <common>\nvarying vec3 vObjN;")
+          .replace("#include <map_fragment>",
+            "#include <map_fragment>\nif(abs(vObjN.y)>0.6)diffuseColor.rgb=vec3(0.52,0.53,0.55);")
+          .replace("#include <emissivemap_fragment>",
+            "#include <emissivemap_fragment>\nif(abs(vObjN.y)>0.6)totalEmissiveRadiance=vec3(0.0);");
+      };
+      fm.customProgramCacheKey=function(){return "facadeRoof";};
+      facadeCache[key]=fm;
     }
     return facadeCache[key];
   }
   var roofParts=[];
   function building(cx,cz,w,d,h,fi,rotY){
     var side=facadeMat(fi%FACADES.length,w,h);
-    var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),[side,side,roofMat,roofMat,side,side]);
+    var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),side);
     b.position.set(cx,h/2,cz);b.rotation.y=rotY||0;
     b.castShadow=true;b.receiveShadow=true;scene.add(b);
     roofParts.push({cx:cx,cz:cz,w:w,d:d,h:h}); /* platibanda/máquinas/caixa d'água instanciados no fim */
@@ -5934,7 +5962,7 @@ function takeCar(v){
 /* ---- NPCs: gente da Barra, com vínculo e rotina ---- */
 var npcs=[],npcActive=24,npcRadius=100;
 var npcPassenger=null,npcComing=null;
-var NPC_QUALITY={low:{count:14,radius:75},med:{count:24,radius:100},
+var NPC_QUALITY={low:{count:12,radius:70},med:{count:20,radius:92},
   high:{count:48,radius:155},ultra:{count:72,radius:200}};
 function setNpcQuality(){
   var q=NPC_QUALITY[cfg.quality]||NPC_QUALITY.med;
@@ -8953,7 +8981,9 @@ function buildEastCoast(){
   for(var i=0;i<16;i++){ /* prédios grandes da orla leste */
     var bx=285+i*19+rnd()*6,bh=20+rnd()*30;
     var bld=new THREE.Mesh(new THREE.BoxGeometry(14+rnd()*7,bh,14),
-      new THREE.MeshStandardMaterial({map:FACADES[i%FACADES.length],roughness:0.92}));
+      new THREE.MeshLambertMaterial({map:FACADES[i%FACADES.length],
+        emissive:0xffffff,emissiveMap:FACADES[i%FACADES.length],
+        emissiveIntensity:0.38}));
     bld.position.set(bx,bh/2,-24-rnd()*22);bld.castShadow=true;g.add(bld);
     addBoxCollider(bx,bld.position.z,16,15);
   }
@@ -12475,7 +12505,9 @@ function drawMinimap(){
   g.fillStyle="#4a5058";g.fillRect(-114,12,64,17);              /* estacionamento do Porto */
   g.fillStyle="#9aa5ad";                                        /* quarteirões */
   colliders.forEach(function(b){
-    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9)
+    if(b.maxX-b.minX>9&&b.maxZ-b.minZ>9&&
+       Math.abs((b.minX+b.maxX)/2-S.pos.x)<240&&
+       Math.abs((b.minZ+b.maxZ)/2-S.pos.z)<240)
       g.fillRect(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
   });
   g.fillStyle="#1c2126";g.beginPath();g.arc(-208,58,6.5,0,7);g.fill();  /* farol */
@@ -12878,8 +12910,11 @@ function updateHUD(){
   else if(cfg.gearbox==="auto"){
     gearTxt=S.gear<0?"R":(S.gear===0?"N":"D"+S.autoGear);
   }else gearTxt=S.gear<0?"R":(S.gear===0?"N":String(S.gear));
-  $("gear").textContent=gearTxt;
-  $("rpmFill").style.width=Math.round(S.rpm*100)+"%";
+  if(updateHUD._gear!==gearTxt){updateHUD._gear=gearTxt;
+    $("gear").textContent=gearTxt;}
+  var rpmPct=Math.round(S.rpm*100);
+  if(updateHUD._rpm!==rpmPct){updateHUD._rpm=rpmPct;
+    $("rpmFill").style.width=rpmPct+"%";}
   if((hudTick%12)===0){
     if(S.mode==="busPassenger"&&typeof busNextStop==="function"){
       var bst2=busNextStop();
@@ -12896,7 +12931,7 @@ function updateHUD(){
   }
   var inAirHud=(typeof isAirMode==="function"&&isAirMode(S.mode))||
     S.mode==="airPassenger";
-  if((hudTick%(inAirHud?5:2))===0)drawMinimap();
+  if((hudTick%(inAirHud?5:6))===0)drawMinimap();
   hudTick++;
   if(cfg.steer!=="touch"){
     $("tiltBar").style.display="block";
@@ -13345,9 +13380,9 @@ var dynScale=1,dynT=0,shadowTick=0;
 function dynScaleFloor(){
   var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
     S.mode==="airPassenger";
-  if(inAir)return cfg.quality==="low"?0.42:cfg.quality==="med"?0.45:
+  if(inAir)return cfg.quality==="low"?0.38:cfg.quality==="med"?0.42:
     cfg.quality==="high"?0.52:0.6;
-  return cfg.quality==="low"?0.52:cfg.quality==="med"?0.55:
+  return cfg.quality==="low"?0.44:cfg.quality==="med"?0.47:
     cfg.quality==="high"?0.62:0.7;
 }
 function applyDynScale(){
@@ -13360,13 +13395,13 @@ function perfGovernor(dt){
   if(dynT>0||!S.playing||S.paused)return;
   var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
     S.mode==="airPassenger";
-  dynT=inAir?0.32:0.55;
+  dynT=inAir?0.32:0.42;
   var floor=dynScaleFloor(),next=dynScale;
   var fpsTarget=(QUALITY[cfg.quality]||QUALITY.med).fps||30;
   var lowLine=fpsTarget<=30?(inAir?24:26.5):fpsTarget*0.62;
   var midLine=fpsTarget<=30?29.5:fpsTarget*0.78;
-  if(fpsEMA<lowLine)next=Math.max(floor,dynScale-(inAir?0.13:0.09));
-  else if(fpsEMA<midLine)next=Math.max(floor,dynScale-(inAir?0.075:0.045));
+  if(fpsEMA<lowLine)next=Math.max(floor,dynScale-(inAir?0.13:0.12));
+  else if(fpsEMA<midLine)next=Math.max(floor,dynScale-(inAir?0.075:0.06));
   else if(fpsEMA>47)next=Math.min(1,dynScale+(inAir?0.025:0.05));
   else if(fpsEMA>(inAir?42:36))next=Math.min(1,dynScale+(inAir?0.012:0.02));
   if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
@@ -13471,7 +13506,7 @@ function frame(now){
     var shadowEvery=inAirFrame&&cfg.quality==="med"?(S.alt>45?6:4):
       inAirFrame&&cfg.quality==="low"?6:
       inAirFrame&&cfg.quality==="high"?2:
-      cfg.quality==="ultra"||cfg.quality==="high"?1:2;
+      cfg.quality==="ultra"||cfg.quality==="high"?1:3;
     renderer.shadowMap.needsUpdate=(shadowTick%shadowEvery===0);
     renderer.render(scene,camera);
   }catch(err){
@@ -16445,6 +16480,11 @@ function updateUnderwater(dt,t){
   var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
     v=new THREE.Vector3(),sc=new THREE.Vector3();
   fishSchools.forEach(function(school){
+    /* cardume longe: nem matriz nem desenho — volta animando ao chegar */
+    var schoolNear=school.list.length&&
+      Math.hypot(S.pos.x-school.list[0].cx,S.pos.z-school.list[0].cz)<190;
+    school.mesh.visible=!!schoolNear;
+    if(!schoolNear)return;
     var visibleCount=Math.max(3,Math.round(school.list.length*qualityCount));
     school.mesh.count=visibleCount;
     var anyNear=false;
@@ -16516,6 +16556,8 @@ function updateUnderwater(dt,t){
   });
   /* alga balançando, raio de sol e cáustica só perto / mergulhando */
   algaeBlades.forEach(function(al){
+    if(!diving&&Math.hypot(S.pos.x-al.mesh.position.x,
+       S.pos.z-al.mesh.position.z)>190)return;
     al.mesh.rotation.z=Math.sin(t*1.25+al.ph)*0.17;
     al.mesh.rotation.x=Math.cos(t*0.95+al.ph)*0.1;
   });

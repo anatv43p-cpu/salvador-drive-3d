@@ -1,4 +1,35 @@
-.6,0.4),AIRPORT.pierX+6.5,2.4,AIRPORT.pierZ1+3,
+h.PI/2;
+    tank.position.set(fuelX+off,AIRPORT.runwayY+3.4,fuelZ);
+    tank.castShadow=true;airportDetail.add(tank);
+    box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off-2.4,AIRPORT.runwayY+1.1,fuelZ,
+      airportDetail);
+    box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off+2.4,AIRPORT.runwayY+1.1,fuelZ,
+      airportDetail);
+  });
+  airSign("COMBUSTÍVEL","#b3541e","#ffffff",15,fuelX,AIRPORT.runwayY+7.6,fuelZ-3,
+    airportDetail,Math.PI);
+  addBoxCollider(fuelX,fuelZ,17,8);
+  airObstacles.push({x:fuelX,z:fuelZ,r:10,h:AIRPORT.runwayY+8,label:"os tanques"});
+  /* biruta */
+  var sockX=AIRPORT.x-88,sockZ=AIRPORT.z-24;
+  box(0.22,7.5,0.22,mat(0x555c63,0.6,0.4),sockX,AIRPORT.runwayY+3.75,sockZ,
+    airportDetail);
+  windsock=new THREE.Group();
+  windsock.position.set(sockX,AIRPORT.runwayY+7.4,sockZ);
+  var sock=new THREE.Mesh(new THREE.ConeGeometry(0.75,3.6,12),
+    mat(0xe76f51,0.8));
+  sock.rotation.z=Math.PI/2;sock.position.x=1.9;windsock.add(sock);
+  var sockBand=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.72,0.8,12),
+    mat(0xffffff,0.8));
+  sockBand.rotation.z=Math.PI/2;sockBand.position.x=0.75;windsock.add(sockBand);
+  airportDetail.add(windsock);
+  /* píer norte + caminho de boias vindo da área de jet/Ondina */
+  pierDeck(AIRPORT.pierX,AIRPORT.pierZ0,AIRPORT.pierZ1,"AEROPORTO · PÍER");
+  airSign("AEROPORTO DA BAÍA →","#ffb703","#17303c",17,AIRPORT.pierX,
+    4.4,AIRPORT.pierZ1+3,airportDetail,0);
+  box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX-6.5,2.4,AIRPORT.pierZ1+3,
+    airportDetail);
+  box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX+6.5,2.4,AIRPORT.pierZ1+3,
     airportDetail);
   for(var ri=0;ri<AIR_ROUTE.length-1;ri++){
     var A=AIR_ROUTE[ri],B=AIR_ROUTE[ri+1];
@@ -2084,41 +2115,4 @@ function buildLivingMoto(){
     mat(0xffb703,0.45,0.1));
   helmet.position.set(0,0.24,0);rider.headG.add(helmet);
   var visor=box(0.3,0.11,0.05,mat(0x10151c,0.25,0.3),0,0.14,0.17,rider.headG,false);
-  livingMoto={g:g,wheels:built.wheels,steer:built.steer,rider:rider,
-    x:-40,z:6.8,heading:Math.PI/2,speed:0,mode:"east",arc:0,
-    dwell:0,stopStep:0,tx:-40,tz:6.8,th:Math.PI/2,name:"Motoboy"};
-  g.position.set(livingMoto.x,0,livingMoto.z);
-  g.rotation.y=livingMoto.heading;
-}
-function updateLivingMoto(dt,t){
-  var m=livingMoto;if(!m)return;
-  posePerson(m.rider,"idle",t,0,0);
-  m.rider.hips.position.y=0.56;
-  m.rider.legL.rotation.x=-1.18;m.rider.legR.rotation.x=-1.18;
-  m.rider.shinL.rotation.x=1.25;m.rider.shinR.rotation.x=1.25;
-  m.rider.armL.rotation.x=-0.92;m.rider.armR.rotation.x=-0.92;
-  m.rider.foreL.rotation.x=-0.35;m.rider.foreR.rotation.x=-0.35;
-  m.rider.body.rotation.x=0.22;
-  if(typeof isSceneGuest==="function"&&isSceneGuest()){
-    var k=1-Math.exp(-dt*7);
-    m.x+=(m.tx-m.x)*k;m.z+=(m.tz-m.z)*k;
-    m.heading+=angleDiff(m.th,m.heading)*Math.min(1,dt*8);
-    ensureVehiclePhys(m);
-    m.rollAngle+=wrapPi((m.troll||0)-m.rollAngle)*Math.min(1,dt*7);
-    m.g.rotation.order="YXZ";
-    m.g.position.set(m.x,vehicleLift(MOTO_SPEC,m.rollAngle,0),m.z);
-    m.g.rotation.y=m.heading;m.g.rotation.z=m.rollAngle;
-    m.wheels.forEach(function(w){w.rotation.x+=m.speed/0.31*dt;});
-    return;
-  }
-  /* entregas: mercadinho da Barra e barzinho da Ondina, depois volta */
-  var stops=[{x:8,msg:"Entrega do mercadinho chegou!"},
-             {x:284,msg:"Entrega pro barzinho da Ondina!"}];
-  var desired=11;
-  if(m.dwell>0){
-    desired=0;m.dwell-=dt;
-  }else if(m.mode==="east"){
-    var st=stops[m.stopStep];
-    if(st){
-      var dist=st.x-m.x;
-      if(
+ 

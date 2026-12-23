@@ -1,3 +1,33 @@
+erto das pessoas p/ FALAR e dos bancos p/ SENTAR.");
+  }else if(S.ride){
+    var wasSea=S.ride.type==="jet"||S.ride.type==="lancha";
+    S.ride.x=S.pos.x;S.ride.z=S.pos.z;S.ride.heading=S.heading;
+    S.ride.rollAngle=S.rollAngle;S.ride.pitchAngle=S.pitchAngle;
+    placeBeside(S.pos.x,S.pos.z,S.heading,wasSea?1.9:1.15);
+    toast(wasSea?
+      "Desceu do "+S.ride.name+". Encosta no píer ou na areia p/ explorar a pé — ele fica aí esperando.":
+      "Desceu do "+S.ride.name+". Ele fica aí esperando.");
+    S.ride=null;
+  }
+  S.mode="foot";S.gear=0;S.rpm=0.12;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncRideables(0);syncAvatar(0,performance.now()/1000);
+}
+function enterCar(){
+  S.mode="car";S.ride=null;S.seated=null;S.stolenPolice=null;S.sirenOn=false;
+  S.pos.set(S.parkedCar.x,0,S.parkedCar.z);
+  S.heading=S.parkedCar.heading;
+  S.rollAngle=S.parkedCar.roll||0;S.pitchAngle=S.parkedCar.pitch||0;
+  S.rollVel=0;S.pitchVel=0;S.physY=vehicleLift(CARS[cfg.car],S.rollAngle,S.pitchAngle);
+  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  toast(isOverturned(S)?"Você entrou no carro virado. Toque TENTAR DESVIRAR com ajuda ou guincho, ou DESCER p/ sair.":
+    "De volta ao carro. Verde acelera, RÉ anda para trás.");
+}
+function enterRide(ride){
+  S.dive=0;S.diveTarget=0;S.diveLevel=0;
+  if(ride&&ride.valeOwner&&typeof valeMotoStolen==="function")
     setTimeout(function(){valeMotoStolen(ride);},350);
   S.mode=ride.type;S.ride=ride;S.seated=null;
   S.pos.set(ride.x,0,ride.z);S.heading=ride.heading;
@@ -1616,7 +1646,9 @@ function buildEastCoast(){
   for(var i=0;i<16;i++){ /* prédios grandes da orla leste */
     var bx=285+i*19+rnd()*6,bh=20+rnd()*30;
     var bld=new THREE.Mesh(new THREE.BoxGeometry(14+rnd()*7,bh,14),
-      new THREE.MeshStandardMaterial({map:FACADES[i%FACADES.length],roughness:0.92}));
+      new THREE.MeshLambertMaterial({map:FACADES[i%FACADES.length],
+        emissive:0xffffff,emissiveMap:FACADES[i%FACADES.length],
+        emissiveIntensity:0.38}));
     bld.position.set(bx,bh/2,-24-rnd()*22);bld.castShadow=true;g.add(bld);
     addBoxCollider(bx,bld.position.z,16,15);
   }
@@ -2068,35 +2100,4 @@ function buildAirport(){
   [-4.5,4.5].forEach(function(off){
     var tank=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.1,7.5,18),
       mat(0xf4f6f8,0.5,0.25));
-    tank.rotation.z=Math.PI/2;
-    tank.position.set(fuelX+off,AIRPORT.runwayY+3.4,fuelZ);
-    tank.castShadow=true;airportDetail.add(tank);
-    box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off-2.4,AIRPORT.runwayY+1.1,fuelZ,
-      airportDetail);
-    box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off+2.4,AIRPORT.runwayY+1.1,fuelZ,
-      airportDetail);
-  });
-  airSign("COMBUSTÍVEL","#b3541e","#ffffff",15,fuelX,AIRPORT.runwayY+7.6,fuelZ-3,
-    airportDetail,Math.PI);
-  addBoxCollider(fuelX,fuelZ,17,8);
-  airObstacles.push({x:fuelX,z:fuelZ,r:10,h:AIRPORT.runwayY+8,label:"os tanques"});
-  /* biruta */
-  var sockX=AIRPORT.x-88,sockZ=AIRPORT.z-24;
-  box(0.22,7.5,0.22,mat(0x555c63,0.6,0.4),sockX,AIRPORT.runwayY+3.75,sockZ,
-    airportDetail);
-  windsock=new THREE.Group();
-  windsock.position.set(sockX,AIRPORT.runwayY+7.4,sockZ);
-  var sock=new THREE.Mesh(new THREE.ConeGeometry(0.75,3.6,12),
-    mat(0xe76f51,0.8));
-  sock.rotation.z=Math.PI/2;sock.position.x=1.9;windsock.add(sock);
-  var sockBand=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.72,0.8,12),
-    mat(0xffffff,0.8));
-  sockBand.rotation.z=Math.PI/2;sockBand.position.x=0.75;windsock.add(sockBand);
-  airportDetail.add(windsock);
-  /* píer norte + caminho de boias vindo da área de jet/Ondina */
-  pierDeck(AIRPORT.pierX,AIRPORT.pierZ0,AIRPORT.pierZ1,"AEROPORTO · PÍER");
-  airSign("AEROPORTO DA BAÍA →","#ffb703","#17303c",17,AIRPORT.pierX,
-    4.4,AIRPORT.pierZ1+3,airportDetail,0);
-  box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX-6.5,2.4,AIRPORT.pierZ1+3,
-    airportDetail);
-  box(0.24,3.6,0.24,mat(0x555c63,0
+    tank.rotation.z=Mat

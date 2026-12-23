@@ -1,4 +1,45 @@
-rnd()-0.5)*0.7,rz:(rnd()-0.5)*0.7,
+=-s*0.4;g.add(horn);
+        for(var d=0;d<4;d++)
+          uwSphere(g,0.045,0x8a6a1f,s*0.27,(d%2?0.14:-0.14),-0.25+d*0.2,0.3,1,1,0.6);
+      });
+      heroSea.push({kind:"boxfish",group:g,
+        cx:CLEAR_COVE.x,cz:CLEAR_COVE.z,cy:-1.7,r:12+i*5,a:i*2.2,
+        sp:0.09+i*0.015,ph:i*1.7});
+    }
+  })();
+}
+function coralSite(cx,cz,radius,seed,baseY){
+  var g=new THREE.Group();scene.add(g);
+  var rnd=seededRnd(seed);
+  var floor=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius+7,0.9,30),
+    new THREE.MeshStandardMaterial({map:sandTex,color:0xe9dcb2,roughness:1}));
+  floor.position.set(cx,baseY-0.45,cz);g.add(floor);
+  /* cáustica: luz do sol dançando na areia */
+  var cTex=canvasTex(256,256,function(c,w,h){
+    c.clearRect(0,0,w,h);c.strokeStyle="rgba(255,255,230,.85)";c.lineWidth=3;
+    for(var i=0;i<26;i++){
+      c.beginPath();
+      c.ellipse(Math.random()*w,Math.random()*h,14+Math.random()*36,
+        6+Math.random()*13,Math.random()*3,0,7);c.stroke();
+    }
+  },4,4);
+  causticTexs.push(cTex);
+  var caustic=new THREE.Mesh(new THREE.CircleGeometry(radius*0.92,26),
+    new THREE.MeshBasicMaterial({map:cTex,transparent:true,opacity:0.16,
+      blending:THREE.AdditiveBlending,depthWrite:false}));
+  caustic.rotation.x=-Math.PI/2;caustic.position.set(cx,baseY+0.06,cz);
+  caustic.renderOrder=2;g.add(caustic);
+  var coralCols=[0xe76f51,0xef476f,0xffb703,0x9b5de5,0x2ec4b6,0xf78c6b];
+  var branches=[],brains=[],sponges=[],rocks=[],stars=[],shells=[],anemones=[];
+  var n=Math.round(radius*1.15);
+  for(var i=0;i<n;i++){
+    var a=rnd()*6.28,rr=2.5+Math.pow(rnd(),0.7)*(radius-3);
+    var x=cx+Math.cos(a)*rr,z=cz+Math.sin(a)*rr*0.88;
+    var kind=rnd();
+    if(kind<0.3){
+      var hgt=0.7+rnd()*1.3;
+      branches.push({x:x,y:baseY+hgt/2,z:z,sx:0.16,sy:hgt,sz:0.16,
+        rx:(rnd()-0.5)*0.7,rz:(rnd()-0.5)*0.7,
         c:coralCols[Math.floor(rnd()*coralCols.length)]});
       branches.push({x:x+0.3,y:baseY+hgt*0.72,z:z+0.15,sx:0.11,sy:hgt*0.62,sz:0.11,
         rx:0.55,rz:-0.6,c:coralCols[Math.floor(rnd()*coralCols.length)]});
@@ -598,6 +639,11 @@ function updateUnderwater(dt,t){
   var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
     v=new THREE.Vector3(),sc=new THREE.Vector3();
   fishSchools.forEach(function(school){
+    /* cardume longe: nem matriz nem desenho — volta animando ao chegar */
+    var schoolNear=school.list.length&&
+      Math.hypot(S.pos.x-school.list[0].cx,S.pos.z-school.list[0].cz)<190;
+    school.mesh.visible=!!schoolNear;
+    if(!schoolNear)return;
     var visibleCount=Math.max(3,Math.round(school.list.length*qualityCount));
     school.mesh.count=visibleCount;
     var anyNear=false;
@@ -669,6 +715,8 @@ function updateUnderwater(dt,t){
   });
   /* alga balançando, raio de sol e cáustica só perto / mergulhando */
   algaeBlades.forEach(function(al){
+    if(!diving&&Math.hypot(S.pos.x-al.mesh.position.x,
+       S.pos.z-al.mesh.position.z)>190)return;
     al.mesh.rotation.z=Math.sin(t*1.25+al.ph)*0.17;
     al.mesh.rotation.x=Math.cos(t*0.95+al.ph)*0.1;
   });
@@ -2111,47 +2159,4 @@ function buildBank(){
   addBoxCollider(BANK.x+3.2,BANK.z-0.8,10.5,1);
   /* caixas eletrônicos na parede */
   [-6.5,-4.8].forEach(function(off){
-    box(1.1,1.7,0.55,mat(0x2b3a46,0.7,0.3),off,0.85,3.55,g);
-    box(0.8,0.55,0.06,new THREE.MeshStandardMaterial({color:0x0e2a38,
-      emissive:0x1d7a8c,emissiveIntensity:0.9}),off,1.25,3.26,g,false);
-    addBoxCollider(BANK.x+off,BANK.z+3.55,1.2,0.7);
-  });
-  /* cofre redondo no fundo, porta que abre no assalto */
-  var vaultRing=new THREE.Mesh(new THREE.TorusGeometry(1.35,0.22,10,28),
-    mat(0x8a94a0,0.35,0.8));
-  vaultRing.position.set(-6.2,1.55,-3.75);g.add(vaultRing);
-  var vaultDoor=new THREE.Mesh(new THREE.CylinderGeometry(1.28,1.28,0.28,26),
-    mat(0x5b6b7a,0.4,0.75));
-  vaultDoor.rotation.x=Math.PI/2;
-  vaultDoor.position.set(-6.2,1.55,-3.72);vaultDoor.castShadow=true;g.add(vaultDoor);
-  var wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.06,8,20),
-    mat(0xffd166,0.4,0.6));
-  wheel.position.set(-6.2,1.55,-3.5);g.add(wheel);
-  HEIST.vaultDoor=vaultDoor;HEIST.vaultWheel=wheel;
-  signBoard("COFRE","#17303c","#ffd166",2.2,-6.2,3.35,-3.72,g,0);
-  /* bolsas do cofre: só aparecem com o cofre aberto */
-  HEIST.bankBags=[moneyBag(g,-7.3,0.1,-2.7),moneyBag(g,-6.1,0.1,-2.5),
-    moneyBag(g,-5,0.1,-2.8)];
-  HEIST.bankBags.forEach(function(b){b.visible=false;});
-  /* luzes do alarme */
-  HEIST.alarmLights=[];
-  [-8.2,8.2].forEach(function(off){
-    var lamp=new THREE.Mesh(new THREE.SphereGeometry(0.24,12,9),
-      new THREE.MeshStandardMaterial({color:0x7a1220,
-        emissive:0xe63946,emissiveIntensity:0.15}));
-    lamp.position.set(off,4.15,4.25);g.add(lamp);
-    HEIST.alarmLights.push(lamp);
-  });
-  /* marcador $ sobre a agência */
-  var marker=new THREE.Group();
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.09,8,26),
-    new THREE.MeshBasicMaterial({color:0x1d9e57,transparent:true,opacity:0.95}));
-  ring.rotation.x=Math.PI/2;marker.add(ring);
-  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,12),
-    new THREE.MeshBasicMaterial({color:0x1d9e57}));
-  pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
-  marker.position.set(BANK.x,7,BANK.z);scene.add(marker);
-  HEIST.bankMarker=marker;
-  /* gente do banco: gerente, caixa, clientes na fila e vigia */
-  var looks=[
-    {skin:SKIN[2],top:0x1d3557,bott
+    bo
