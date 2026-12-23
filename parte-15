@@ -1,4 +1,6 @@
-&distPlayer<5.2)desired=0;
+os.x,S.pos.z,S.mode==="foot"?5.6:6.2);
+      /* pessoa colada no carro: motorista para e espera (dá p/ tomar) */
+      if(S.mode==="foot"&&distPlayer<5.2)desired=0;
       if(S.mode!=="foot"&&distPlayer<4.1&&S.speedKmh>28&&car.hitCooldown<0){
         car.hitCooldown=6;car.speed=0;
         honk(distPlayer,true);
@@ -1946,7 +1948,4 @@ function stepFoot(dt){
     var invJ=1/Math.max(0.001,Math.hypot(JOY.dx,JOY.dy));
     var desJ=Math.atan2(fJ.x*(-JOY.dy*invJ)+rJ.x*(JOY.dx*invJ),
       fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
-    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*postureTurn,dt*postureTurn);
-  }else{
-    var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
-    S.heading-=turn*dt*(S.post
+    S.heading+=clamp(angleDiff(desJ,S.heading),-d

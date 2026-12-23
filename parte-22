@@ -1,4 +1,101 @@
-h.indexOf("type=recovery")<0)return;
+(falta rodar o SQL das contas no Supabase). Jogando como convidado: dinheiro guardado neste aparelho por enquanto.");
+    toast("Servidor da conta ainda não ativado — convidado guardado neste aparelho por enquanto.");
+  }else{
+    accStatus(register?"Não deu p/ criar a conta agora. Confere a internet e tenta de novo."
+      :"Não deu p/ entrar agora. Confere usuário, senha e internet.");
+  }
+}
+function accRegister(suffix){
+  if(ACCOUNT.busy)return;
+  var inp=accReadInputs(suffix),bad=accValidate(inp.user,inp.pass);
+  if(bad){accStatus(bad);return;}
+  if(inp.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(inp.email)){
+    accStatus("E-mail inválido — confere ou deixa em branco (é opcional).");return;}
+  ACCOUNT.busy=true;accStatus("Criando tua conta…");
+  var p=accProfile();
+  accRpc("sd3d_register",{p_username:inp.user,p_password:inp.pass,
+    p_wallet:p.wallet,p_treasures:p.treasures,p_weapon_has:p.weapon_has,
+    p_weapon_legal:p.weapon_legal,p_weapon_ammo:p.weapon_ammo,
+    p_email:inp.email||null})
+  .then(function(res){
+    ACCOUNT.busy=false;
+    if(res&&res.ok){accEnter(res,true);accEmailSignup(inp.email,inp.pass,inp.user);}
+    else if(res&&res.error==="usuario_existe")
+      accStatus("Esse usuário já existe. Escolhe outro nome ou entra com a senha dele.");
+    else if(res&&res.error==="email_existe")
+      accStatus("Esse e-mail já está numa conta. Usa outro e-mail ou deixa em branco.");
+    else accStatus("Não deu p/ criar a conta: confere usuário e senha.");
+  }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,true);});
+}
+function accLogin(suffix){
+  if(ACCOUNT.busy)return;
+  var inp=accReadInputs(suffix),bad=accValidate(inp.user,inp.pass);
+  if(bad){accStatus(bad);return;}
+  ACCOUNT.busy=true;accStatus("Entrando na tua conta…");
+  accRpc("sd3d_login",{p_username:inp.user,p_password:inp.pass})
+  .then(function(res){
+    ACCOUNT.busy=false;
+    if(res&&res.ok)accEnter(res,ACCOUNT.mode!=="account");
+    else accStatus("Usuário ou senha não conferem. Confere e tenta de novo.");
+  }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,false);});
+}
+function accLogout(){
+  var token=ACCOUNT.token;
+  accSaveGuest(); /* cache da conta, separado do convidado */
+  if(ACCOUNT.mode==="account")accSaveServer();
+  ACCOUNT.mode="guest";ACCOUNT.username="";ACCOUNT.display="";ACCOUNT.token="";
+  ACCOUNT.carried=0;
+  accStore("sd3d_account_v1",null);
+  if(token)accRpc("sd3d_logout",{p_token:token}).catch(function(){});
+  var guest=null;
+  try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
+  if(guest)accApply(guest,false);
+  else accApply({wallet:60,treasures:0,weapon_has:false,
+    weapon_legal:false,weapon_ammo:0,current_has:false},false);
+  accStatus("Saiu da conta. Agora é convidado neste aparelho, com o guardado do convidado; dinheiro, arma e munição da conta continuam no servidor p/ quando entrar de novo.");
+  accRender();
+}
+function accRecoverWithCode(suffix){
+  if(ACCOUNT.busy)return;
+  var u=$("accRecUser"+suffix),c=$("accRecCode"+suffix),p=$("accRecPass"+suffix);
+  var user=u?u.value.trim():"",code=c?c.value.trim():"",pass=p?p.value:"";
+  if(!user||!code){accStatus("Escreve teu usuário e o código de recuperação que tu guardou.");return;}
+  if(!pass||pass.length<6){accStatus("Senha nova com pelo menos 6 caracteres.");return;}
+  ACCOUNT.busy=true;accStatus("Conferindo o código e trocando a senha…");
+  accRpc("sd3d_recover",{p_username:user,p_recovery_code:code,p_new_password:pass})
+  .then(function(res){
+    ACCOUNT.busy=false;
+    if(res&&res.ok){
+      if(p)p.value="";if(c)c.value="";
+      accEnter(res,ACCOUNT.mode!=="account");
+      accStatus("Senha trocada com o código — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu: o antigo não vale mais.");
+    }else if(res&&res.error==="bloqueado")
+      accStatus("Muitas tentativas com código errado: espera um pouco e tenta de novo com o código certo.");
+    else accStatus("Usuário ou código de recuperação não conferem. Confere o código guardado (com ou sem hífen).");
+  }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,false);});
+}
+function accSendEmailLink(suffix){
+  var inp=accReadInputs(suffix);
+  var email=inp.email;
+  if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+    accStatus("Preenche o e-mail que tu cadastrou na conta, aí toca em “Receber link por e-mail”.");return;}
+  accStatus("Pedindo o link de recuperação pro Supabase…");
+  var body={email:email};
+  fetch(accAuthBase()+"recover",{method:"POST",
+    headers:{"apikey":MP_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify(body)})
+  .then(function(r){
+    accStatus(r.ok?
+      "Se esse e-mail estiver cadastrado, o link de recuperação chega nele em instantes. Abre o link, volta pra cá e escreve a senha nova em “Esqueci minha senha”.":
+      "Não deu p/ pedir o link agora. Confere o e-mail e a internet, ou usa o código de recuperação.");
+  }).catch(function(){
+    accStatus("Sem internet p/ pedir o link agora. Usa o código de recuperação ou tenta de novo.");});
+}
+var ACC_RECOVERY_TOKEN="";
+function accCheckEmailReturn(){
+  try{
+    var h=window.location.hash||"";
+    if(h.indexOf("type=recovery")<0)return;
     var m=h.match(/access_token=([^&]+)/);
     if(!m)return;
     ACC_RECOVERY_TOKEN=decodeURIComponent(m[1]);

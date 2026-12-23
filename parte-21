@@ -1,4 +1,53 @@
-  dist:dpp-1.7,label:"DESARMAR",sub:"policial · risco máximo!"});
+bel:"RETIRAR ARMA",sub:"registrada · papelada pronta"});
+    else if(VALE.legalPending>0)out.push({type:"legalWait",dist:dShop-1.2,
+      label:"PAPELADA",sub:Math.ceil(VALE.legalPending)+"s p/ liberar"});
+    else if(WEAPON.has||WEAPON.storedHas)
+      out.push({type:"legalAmmo",dist:dShop-1.2,
+        label:"COMPRAR MUNIÇÃO",
+        sub:"legal · R$ "+LEGAL_SHOP.ammoPrice+" · +"+LEGAL_SHOP.ammoQty+" balas"});
+    else out.push({type:"legalBuy",dist:dShop-1.2,
+      label:"COMPRAR ARMA",sub:"legal · R$ "+LEGAL_SHOP.price+" · registrada"});
+    if(VALE.vest<55)out.push({type:"legalVest",dist:dShop-1.35,
+      label:"COMPRAR COLETE",sub:"legal · R$ 25 · protege e gasta"});
+  }
+  var dContact=Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z);
+  if(dContact<3.6){
+    if(WEAPON.has||WEAPON.storedHas)
+      out.push({type:"illegalAmmo",dist:dContact-0.8,
+        label:"COMPRAR MUNIÇÃO",
+        sub:"beco · R$ "+ILLEGAL_SPOT.ammoPrice+" · +"+ILLEGAL_SPOT.ammoQty+" balas · risco"});
+    else out.push({type:"illegalBuy",dist:dContact-0.8,
+      label:"COMPRAR NO BECO",sub:"R$ "+ILLEGAL_SPOT.price+" · sem registro · risco"});
+    if(VALE.vest<55)out.push({type:"illegalVest",dist:dContact-1.0,
+      label:"COLETE DO BECO",sub:"R$ 12 · rápido · risco"});
+    if(VALE.side!=="comunidade")out.push({type:"sideVale",dist:dContact-0.6,
+      label:"AJUDAR COMUNIDADE",sub:"virar aliado dos olheiros"});
+  }
+  var dVest=Math.hypot(S.pos.x-266,S.pos.z+88);
+  if(dVest<3.4&&VALE.vest<100)out.push({type:"pickupVest",dist:dVest-1.1,
+    label:"PEGAR COLETE",sub:"na entrada do Vale · proteção"});
+  var dBase=Math.hypot(S.pos.x-252,S.pos.z+67.5);
+  if(dBase<4.2&&VALE.side!=="policia")out.push({type:"sidePolice",dist:dBase-1.1,
+    label:"AJUDAR POLÍCIA",sub:"base comunitária · trégua"});
+  if(VALE.dropped){
+    var dDrop=Math.hypot(S.pos.x-VALE.dropped.x,S.pos.z-VALE.dropped.z);
+    if(dDrop<3.2)out.push({type:"pickupGun",dist:dDrop-0.9,
+      label:(WEAPON.has||WEAPON.storedHas)?"PEGAR MUNIÇÃO":"PEGAR ARMA",
+      sub:"caída no chão · +"+VALE.dropped.ammo+" balas"});
+  }
+  /* DESARMAR policial a pé na abordagem (ou parado na orla):
+     toma a arma/munição, mas a procura vai p/ o máximo */
+  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
+    if(pc.state!=="officer"||pc.disarmed)return;
+    var dp=Math.hypot(S.pos.x-pc.ox,S.pos.z-pc.oz);
+    if(dp<3.4)out.push({type:"disarmPolice",police:pc,dist:dp-1.7,
+      label:"DESARMAR",sub:"policial · risco máximo!"});
+  });
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     !parkedPatrol.disarmed&&S.stolenPolice!==parkedPatrol){
+    var dpp=Math.hypot(S.pos.x-parkedPatrol.ox,S.pos.z-parkedPatrol.oz);
+    if(dpp<3.2)out.push({type:"disarmPolice",police:parkedPatrol,
+      dist:dpp-1.7,label:"DESARMAR",sub:"policial · risco máximo!"});
   }
   /* DESARMAR no tempo certo: armado mirando de perto */
   VALE.actors.forEach(function(a){
@@ -416,6 +465,7 @@ function armoredPosAt(s){
   return {x:ARMORED_ROUTE[0][0],z:ARMORED_ROUTE[0][1],heading:Math.PI/2};
 }
 var WAYPOINT=null,bigMapOpen=false,bigMapWasPaused=false,bigMapRedrawT=0;
+var BIGMAP_ZOOM=1,BIGMAP_CX=80,BIGMAP_CZ=85; /* zoom do mapa grande */
 function mapPOIs(){
   return [
     {name:"Farol da Barra",short:"FAROL",x:-202,z:40,icon:"★",c:"#ffb703",lx:0,ly:-16},
@@ -427,6 +477,10 @@ function mapPOIs(){
     {name:"Edifício Mirante do Vale (elevador e escadas p/ laje)",short:"MIRANTE",x:292,z:-74,icon:"▲",c:"#0e6f8e",lx:0,ly:-17},
     {name:"Loja de arma legal",short:"ARMA LEGAL",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,icon:"A",c:"#ffd166",lx:-6,ly:19},
     {name:"Arma no beco",short:"ARMA NO BECO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"A",c:"#ef476f",lx:0,ly:-17},
+    {name:"Beco / contato da comunidade (arma, munição, colete e ajudar a comunidade)",short:"BECO / CONTATO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"◆",c:"#ef476f",lx:0,ly:20},
+    {name:"Colete grátis na entrada do Vale",short:"COLETE",x:266,z:-88,icon:"🛡",c:"#17303c",lx:0,ly:-17},
+    {name:"Base Comunitária (ajudar a polícia / escolha de lado)",short:"BASE / POLÍCIA",x:252,z:-72,icon:"⬢",c:"#2563eb",lx:0,ly:20},
+    {name:"Escolha de lado: comunidade no beco, polícia na base",short:"ESCOLHA DE LADO",x:290,z:-128,icon:"⚖",c:"#7b2d8b",lx:0,ly:-17},
     {name:"Carro-forte",short:"CARRO-FORTE $",x:ARMORED.x,z:ARMORED.z,icon:"$",c:"#17303c",follow:"armored",lx:0,ly:-17},
     {name:"Aeroporto da Baía",short:"AEROPORTO",x:238,z:352,icon:"✈",c:"#1d3557",lx:0,ly:-18},
     {name:"Ilha da Baía",short:"ILHA",x:-30,z:232,icon:"★",c:"#2a9d8f",lx:0,ly:-16},
@@ -475,8 +529,8 @@ function bigMapInfo(){
 var BIGMAP_BOUNDS={minX:-440,maxX:600,minZ:-280,maxZ:450};
 function bigMapProj(W,H){
   var b=BIGMAP_BOUNDS,pad=14;
-  var s=Math.min((W-pad*2)/(b.maxX-b.minX),(H-pad*2)/(b.maxZ-b.minZ));
-  var ox=(W-(b.maxX-b.minX)*s)/2,oy=(H-(b.maxZ-b.minZ)*s)/2;
+  var s=Math.min((W-pad*2)/(b.maxX-b.minX),(H-pad*2)/(b.maxZ-b.minZ))*BIGMAP_ZOOM;
+  var ox=W/2-(BIGMAP_CX-b.minX)*s,oy=H/2-(BIGMAP_CZ-b.minZ)*s;
   return {s:s,ox:ox,oy:oy,
     px:function(x){return ox+(x-b.minX)*s;},
     py:function(z){return oy+(z-b.minZ)*s;},
@@ -564,7 +618,7 @@ function drawBigMap(){
     var major=["FAROL","BANCO $","VALE","MIRANTE","CARRO-FORTE $","AEROPORTO",
       "ILHA","GALEÃO","FERRY RECIFE","PRAIA DA MATA","RIO VERMELHO"]
       .indexOf(poi.short)>=0;
-    if(rect.width>=560||major){
+    if(rect.width>=560||major||BIGMAP_ZOOM>=1.8){
       g.font="800 "+Math.round(fs)+"px Arial";
       g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
       g.strokeText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
@@ -1334,8 +1388,39 @@ function updateHeistWorld(dt,t){
 }
 (function(){
   var cv=$("bigMap");
-  if(cv)cv.addEventListener("pointerdown",function(e){
-    e.preventDefault();bigMapTap(e);});
+  function setZoom(z,cx,cz){BIGMAP_ZOOM=clamp(z,1,6);
+    if(cx!=null){BIGMAP_CX=clamp(cx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
+      BIGMAP_CZ=clamp(cz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);}
+    if(BIGMAP_ZOOM<=1.01){BIGMAP_CX=80;BIGMAP_CZ=85;}
+    drawBigMap();}
+  var zi=$("bigMapZoomIn"),zo=$("bigMapZoomOut");
+  if(zi)zi.addEventListener("click",function(){setZoom(BIGMAP_ZOOM*1.6,S.pos.x,S.pos.z);});
+  if(zo)zo.addEventListener("click",function(){setZoom(BIGMAP_ZOOM/1.6);});
+  if(cv){
+    var drag=null,pinch=null;
+    cv.addEventListener("wheel",function(e){e.preventDefault();
+      setZoom(BIGMAP_ZOOM*(e.deltaY<0?1.25:0.8),S.pos.x,S.pos.z);},{passive:false});
+    cv.addEventListener("pointerdown",function(e){e.preventDefault();
+      drag={x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};});
+    cv.addEventListener("pointermove",function(e){
+      if(!drag||e.pointerId!==drag.id)return;
+      var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(Math.abs(dx)+Math.abs(dy)>8)drag.moved=true;
+      if(drag.moved&&BIGMAP_ZOOM>1){
+        var r=cv.getBoundingClientRect(),pr=bigMapProj(r.width,r.height);
+        BIGMAP_CX=clamp(BIGMAP_CX-dx/pr.s,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
+        BIGMAP_CZ=clamp(BIGMAP_CZ-dy/pr.s,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);
+        drag.x=e.clientX;drag.y=e.clientY;drawBigMap();}});
+    cv.addEventListener("pointerup",function(e){
+      if(drag&&!drag.moved)bigMapTap(e);drag=null;});
+    cv.addEventListener("touchmove",function(e){
+      if(e.touches.length===2){e.preventDefault();
+        var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+          e.touches[0].clientY-e.touches[1].clientY);
+        if(pinch)setZoom(BIGMAP_ZOOM*d/pinch,S.pos.x,S.pos.z);
+        pinch=d;}},{passive:false});
+    cv.addEventListener("touchend",function(){pinch=null;});
+  }
   var closeBtn=$("bigMapClose");
   if(closeBtn)closeBtn.addEventListener("click",closeBigMap);
   var closeBtn2=$("bigMapClose2");
@@ -2154,101 +2239,4 @@ function accEnter(res,guestProgress){
 function accAuthError(err,register){
   if(err&&err.code==="PGRST202"){
     ACCOUNT.serverReady=false;
-    accStatus("Conta ainda não ativada no servidor do jogo (falta rodar o SQL das contas no Supabase). Jogando como convidado: dinheiro guardado neste aparelho por enquanto.");
-    toast("Servidor da conta ainda não ativado — convidado guardado neste aparelho por enquanto.");
-  }else{
-    accStatus(register?"Não deu p/ criar a conta agora. Confere a internet e tenta de novo."
-      :"Não deu p/ entrar agora. Confere usuário, senha e internet.");
-  }
-}
-function accRegister(suffix){
-  if(ACCOUNT.busy)return;
-  var inp=accReadInputs(suffix),bad=accValidate(inp.user,inp.pass);
-  if(bad){accStatus(bad);return;}
-  if(inp.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(inp.email)){
-    accStatus("E-mail inválido — confere ou deixa em branco (é opcional).");return;}
-  ACCOUNT.busy=true;accStatus("Criando tua conta…");
-  var p=accProfile();
-  accRpc("sd3d_register",{p_username:inp.user,p_password:inp.pass,
-    p_wallet:p.wallet,p_treasures:p.treasures,p_weapon_has:p.weapon_has,
-    p_weapon_legal:p.weapon_legal,p_weapon_ammo:p.weapon_ammo,
-    p_email:inp.email||null})
-  .then(function(res){
-    ACCOUNT.busy=false;
-    if(res&&res.ok){accEnter(res,true);accEmailSignup(inp.email,inp.pass,inp.user);}
-    else if(res&&res.error==="usuario_existe")
-      accStatus("Esse usuário já existe. Escolhe outro nome ou entra com a senha dele.");
-    else if(res&&res.error==="email_existe")
-      accStatus("Esse e-mail já está numa conta. Usa outro e-mail ou deixa em branco.");
-    else accStatus("Não deu p/ criar a conta: confere usuário e senha.");
-  }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,true);});
-}
-function accLogin(suffix){
-  if(ACCOUNT.busy)return;
-  var inp=accReadInputs(suffix),bad=accValidate(inp.user,inp.pass);
-  if(bad){accStatus(bad);return;}
-  ACCOUNT.busy=true;accStatus("Entrando na tua conta…");
-  accRpc("sd3d_login",{p_username:inp.user,p_password:inp.pass})
-  .then(function(res){
-    ACCOUNT.busy=false;
-    if(res&&res.ok)accEnter(res,ACCOUNT.mode!=="account");
-    else accStatus("Usuário ou senha não conferem. Confere e tenta de novo.");
-  }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,false);});
-}
-function accLogout(){
-  var token=ACCOUNT.token;
-  accSaveGuest(); /* cache da conta, separado do convidado */
-  if(ACCOUNT.mode==="account")accSaveServer();
-  ACCOUNT.mode="guest";ACCOUNT.username="";ACCOUNT.display="";ACCOUNT.token="";
-  ACCOUNT.carried=0;
-  accStore("sd3d_account_v1",null);
-  if(token)accRpc("sd3d_logout",{p_token:token}).catch(function(){});
-  var guest=null;
-  try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
-  if(guest)accApply(guest,false);
-  else accApply({wallet:60,treasures:0,weapon_has:false,
-    weapon_legal:false,weapon_ammo:0,current_has:false},false);
-  accStatus("Saiu da conta. Agora é convidado neste aparelho, com o guardado do convidado; dinheiro, arma e munição da conta continuam no servidor p/ quando entrar de novo.");
-  accRender();
-}
-function accRecoverWithCode(suffix){
-  if(ACCOUNT.busy)return;
-  var u=$("accRecUser"+suffix),c=$("accRecCode"+suffix),p=$("accRecPass"+suffix);
-  var user=u?u.value.trim():"",code=c?c.value.trim():"",pass=p?p.value:"";
-  if(!user||!code){accStatus("Escreve teu usuário e o código de recuperação que tu guardou.");return;}
-  if(!pass||pass.length<6){accStatus("Senha nova com pelo menos 6 caracteres.");return;}
-  ACCOUNT.busy=true;accStatus("Conferindo o código e trocando a senha…");
-  accRpc("sd3d_recover",{p_username:user,p_recovery_code:code,p_new_password:pass})
-  .then(function(res){
-    ACCOUNT.busy=false;
-    if(res&&res.ok){
-      if(p)p.value="";if(c)c.value="";
-      accEnter(res,ACCOUNT.mode!=="account");
-      accStatus("Senha trocada com o código — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu: o antigo não vale mais.");
-    }else if(res&&res.error==="bloqueado")
-      accStatus("Muitas tentativas com código errado: espera um pouco e tenta de novo com o código certo.");
-    else accStatus("Usuário ou código de recuperação não conferem. Confere o código guardado (com ou sem hífen).");
-  }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,false);});
-}
-function accSendEmailLink(suffix){
-  var inp=accReadInputs(suffix);
-  var email=inp.email;
-  if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
-    accStatus("Preenche o e-mail que tu cadastrou na conta, aí toca em “Receber link por e-mail”.");return;}
-  accStatus("Pedindo o link de recuperação pro Supabase…");
-  var body={email:email};
-  fetch(accAuthBase()+"recover",{method:"POST",
-    headers:{"apikey":MP_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify(body)})
-  .then(function(r){
-    accStatus(r.ok?
-      "Se esse e-mail estiver cadastrado, o link de recuperação chega nele em instantes. Abre o link, volta pra cá e escreve a senha nova em “Esqueci minha senha”.":
-      "Não deu p/ pedir o link agora. Confere o e-mail e a internet, ou usa o código de recuperação.");
-  }).catch(function(){
-    accStatus("Sem internet p/ pedir o link agora. Usa o código de recuperação ou tenta de novo.");});
-}
-var ACC_RECOVERY_TOKEN="";
-function accCheckEmailReturn(){
-  try{
-    var h=window.location.hash||"";
-    if(
+    accStatus("Conta ainda não ativada no servidor do jogo 

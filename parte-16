@@ -1,4 +1,7 @@
-ure==="prone"?1.15:S.posture?1.55:
+t*postureTurn,dt*postureTurn);
+  }else{
+    var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
+    S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
       S.waterDepth>1.38?1.85:2.45); /* steer + = direita; deitado vira devagar */
   }
   /* CORRER funciona sozinho, sem precisar segurar ANDAR junto;
@@ -2089,7 +2092,4 @@ function airportSeaBlock(boatRad){
   S.pos.x=AIRPORT.x+dx/d;S.pos.z=AIRPORT.z+dz/d;
   var vn=S.vel.x*nx+S.vel.z*nz;
   if(vn<0){
-    S.vel.x-=vn*nx*1.06;S.vel.z-=vn*nz*1.06;
-    S.vel.x*=0.86;S.vel.z*=0.86;
-    if(typeof seaToast==="function")
-      seaToast("Areia do Aeroporto da Baía! Encosta no pí
+    S.vel.x-=vn*nx*1.06;S.vel.z-=vn

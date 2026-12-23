@@ -1,4 +1,7 @@
-er norte, entre as boias.");
+*nz*1.06;
+    S.vel.x*=0.86;S.vel.z*=0.86;
+    if(typeof seaToast==="function")
+      seaToast("Areia do Aeroporto da Baía! Encosta no píer norte, entre as boias.");
   }
 }
 function ellipsePoints(cx,cz,rx,rz,n){
@@ -2090,7 +2093,4 @@ function buildBaianaStand(x,z,name){
   for(var i=0;i<9;i++)balls.push({x:x-0.55+Math.cos(i*2.4)*0.34,y:1.38,
     z:z+Math.sin(i*2.4)*0.34,sx:0.24,sy:0.2,sz:0.24,c:0xd97c26});
   instSpheres(pl.detail,balls);
-  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.34,0.55,14),
-    mat(0xb9bcbe,0.35,0.7));
-  pot.position.set(x+0.72,1.32,z+0.1);pot.castShadow=true;pl.g.add(pot);
-  var umb=new THREE.
+  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.

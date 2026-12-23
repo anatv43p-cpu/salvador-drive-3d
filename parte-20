@@ -1,4 +1,5 @@
-lk",328,-180,0,L.vale,
+ {speed:1.05,waypoints:[[272,-108],[272,-152],[300,-152],[328,-152],[328,-196],[328,-152],[272,-152]]});
+  P("João Pedro","comunidade","walk",328,-180,0,L.vale,
     look(0x2a9d8f,0x33566b,"shorts",{gender:"m",cap:0xffb703}),
     {speed:1.25,waypoints:[[328,-208],[328,-152],[300,-152],[272,-152],[272,-112],[272,-152],[328,-152]]});
   P("Dona Rosa","comunidade","walk",290,-132,0.6,L.vale,
@@ -1239,7 +1240,7 @@ function updateUnderwater(dt,t){
 var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
   health:100,alertT:0,calmT:0,questioned:false,built:false,shutters:[],
   dropped:null,legalPending:0,legalReady:false,enteredHint:false,
-  shopHint:false,lastShotAt:0,side:"neutro",repVale:0,repPolicia:0,truceT:0,vest:0,vestMesh:null,allyFireT:0,allyToast:false};
+  shopHint:false,lastShotAt:0,side:"neutro",repVale:0,repPolicia:0,truceT:0,vest:0,prizeTraficantes:0,prizePoliciais:0,prizeTotal:0,prizeStreak:0,prizeStreakKind:"",prizeStreakT:0,vestMesh:null,allyFireT:0,allyToast:false};
 /* has/legal/ammo = arma com ele agora; stored* = arma guardada na
    conta (ou no aparelho, convidado). Prisão apreende a arma NA MÃO
    (drawn); a guardada continua dele e pega de volta no Banco da Baía.
@@ -1649,7 +1650,34 @@ function valeSetState(state,why){
 }
 
 function sideLabel(){return VALE.side==="comunidade"?"Comunidade do Vale":VALE.side==="policia"?"Polícia":"Neutro";}
-function updateSideUI(){var el=$("sideStatus");if(el)el.innerHTML="<b>Agora: "+sideLabel()+"</b> · reputação comunidade "+Math.round(VALE.repVale)+" · polícia "+Math.round(VALE.repPolicia)+(VALE.truceT>0?" · trégua "+Math.ceil(VALE.truceT)+"s":"")+" · colete "+Math.round(VALE.vest)+"%";}
+function updateSideUI(){var el=$("sideStatus");if(el)el.innerHTML="<b>Agora: "+sideLabel()+"</b> · reputação comunidade "+Math.round(VALE.repVale)+" · polícia "+Math.round(VALE.repPolicia)+(VALE.truceT>0?" · trégua "+Math.ceil(VALE.truceT)+"s":"")+" · colete "+Math.round(VALE.vest)+"% · prêmios: "+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is), total R$ "+VALE.prizeTotal+" fictícios";}
+function awardPrize(kind){
+  /* Prêmio por derrubar: traficante/olheiro -> polícia; policial -> comunidade.
+     Dinheiro fictício direto na conta (wallet), reputação, e às vezes
+     munição/colete. Sequência em até 45s aumenta o prêmio. */
+  var now=(typeof performance!=="undefined"?performance.now():Date.now())/1000;
+  if(VALE.prizeStreakKind===kind&&now-VALE.prizeStreakT<45)VALE.prizeStreak++;
+  else VALE.prizeStreak=1;
+  VALE.prizeStreakKind=kind;VALE.prizeStreakT=now;
+  var streak=VALE.prizeStreak;
+  var base=kind==="traficante"?25:30;
+  var money=base+(streak-1)*10;
+  var rep=10+(streak-1)*5;
+  if(typeof wallet!=="undefined")wallet+=money;
+  VALE.prizeTotal+=money;
+  if(kind==="traficante"){VALE.prizeTraficantes++;VALE.repPolicia+=rep;VALE.repVale-=5;}
+  else{VALE.prizePoliciais++;VALE.repVale+=rep;VALE.repPolicia-=5;}
+  var extra="";
+  var roll=Math.random();
+  if(roll<0.35){var ammo=4+streak*2;if(typeof addAmmo==="function")addAmmo(ammo,null);extra=" +"+ammo+" balas";}
+  else if(roll<0.55&&VALE.vest<100){giveVest(Math.min(100,VALE.vest+40),null);extra=" +colete reforçado ("+Math.round(VALE.vest)+"%)";}
+  var label=kind==="traficante"?"Traficante/olheiro derrubado":"Policial derrubado";
+  var repLabel=kind==="traficante"?"reputação polícia +"+rep:"reputação comunidade +"+rep;
+  toast("🏆 PRÊMIO: "+label+"! +R$ "+money+" fictícios na conta"+extra+" · "+repLabel+(streak>1?" · sequência x"+streak:"")+" · Total de prêmios: R$ "+VALE.prizeTotal+" ("+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is)) · Saldo guardado: R$ "+wallet+".");
+  updateSideUI();
+  if(typeof accSaveNow==="function")accSaveNow();
+  return money;
+}
 function ensureVestVisual(){
   if(!avatar||!avatar.hips)return;
   if(VALE.vestMesh&&VALE.vestMesh.parent!==avatar.hips){VALE.vestMesh.parent.remove(VALE.vestMesh);VALE.vestMesh=null;}
@@ -1924,7 +1952,9 @@ function playerShoot(){
     if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
   }
   VALE.actors.forEach(function(a){if(!a.down)consider(a,"actor");});
-  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){consider({x:pc.x,z:pc.z,pc:pc},"police");});
+  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
+    if(pc.state==="officer"&&!pc.officerDown)consider({x:pc.ox,z:pc.oz,pc:pc},"officer");
+    else consider({x:pc.x,z:pc.z,pc:pc},"police");});
   if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
     if(!a.down&&a.state!=="vehicle")consider(a,"guard");});
   if(scoped){
@@ -1941,6 +1971,16 @@ function playerShoot(){
       valeGround(victim.x,victim.z)+1.15,victim.z);
     if(best.kind==="guard"&&typeof heistGuardDown==="function"){
       heistGuardDown(victim);
+    }else if(best.kind==="officer"){
+      var opc=victim.pc;opc.officerDown=true;
+      if(opc.officer){opc.officer.group.rotation.x=-Math.PI/2;}
+      if(opc.prop)opc.prop.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:8};
+      toast("Policial caiu e largou a arma no chão — sem sangue gráfico. A polícia vem com tudo!");
+      awardPrize("policial");
+      VALE.truceT=0;if(VALE.side==="policia")VALE.side="neutro";
+      wanted.stars=Math.max(wanted.stars,3);wanted.escapeT=0;updateWantedUI();updateSideUI();
+      setTimeout(function(){opc.officerDown=false;if(opc.officer)opc.officer.group.rotation.x=0;},20000);
     }else if(best.kind==="police"){
       toast("Acertou a viatura embaixo! A polícia vem com tudo — e os olheiros atiram junto contigo.");
       VALE.repVale+=25;VALE.repPolicia-=60;VALE.truceT=0;
@@ -1954,7 +1994,8 @@ function playerShoot(){
       toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
         Math.round(best.dist)+" m)":"")+
         " e largou a arma no chão — sem sangue gráfico.");
-      if(VALE.side==="policia"){VALE.repPolicia+=20;VALE.truceT=Math.max(VALE.truceT,180);updateSideUI();}
+      if(VALE.side==="policia"){VALE.truceT=Math.max(VALE.truceT,180);}
+      awardPrize("traficante");
       valeHostile(scoped?
         "Tiro distante no Vale: olheiro no rádio, grupo procurando cobertura e a direção do tiro.":
         "Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
@@ -2021,53 +2062,4 @@ function valeActionCandidate(){
   var dShop=Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-(LEGAL_SHOP.z+2.6));
   if(dShop<4.6){
     if(VALE.legalReady)out.push({type:"legalPickup",dist:dShop-1.2,
-      label:"RETIRAR ARMA",sub:"registrada · papelada pronta"});
-    else if(VALE.legalPending>0)out.push({type:"legalWait",dist:dShop-1.2,
-      label:"PAPELADA",sub:Math.ceil(VALE.legalPending)+"s p/ liberar"});
-    else if(WEAPON.has||WEAPON.storedHas)
-      out.push({type:"legalAmmo",dist:dShop-1.2,
-        label:"COMPRAR MUNIÇÃO",
-        sub:"legal · R$ "+LEGAL_SHOP.ammoPrice+" · +"+LEGAL_SHOP.ammoQty+" balas"});
-    else out.push({type:"legalBuy",dist:dShop-1.2,
-      label:"COMPRAR ARMA",sub:"legal · R$ "+LEGAL_SHOP.price+" · registrada"});
-    if(VALE.vest<55)out.push({type:"legalVest",dist:dShop-1.35,
-      label:"COMPRAR COLETE",sub:"legal · R$ 25 · protege e gasta"});
-  }
-  var dContact=Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z);
-  if(dContact<3.6){
-    if(WEAPON.has||WEAPON.storedHas)
-      out.push({type:"illegalAmmo",dist:dContact-0.8,
-        label:"COMPRAR MUNIÇÃO",
-        sub:"beco · R$ "+ILLEGAL_SPOT.ammoPrice+" · +"+ILLEGAL_SPOT.ammoQty+" balas · risco"});
-    else out.push({type:"illegalBuy",dist:dContact-0.8,
-      label:"COMPRAR NO BECO",sub:"R$ "+ILLEGAL_SPOT.price+" · sem registro · risco"});
-    if(VALE.vest<55)out.push({type:"illegalVest",dist:dContact-1.0,
-      label:"COLETE DO BECO",sub:"R$ 12 · rápido · risco"});
-    if(VALE.side!=="comunidade")out.push({type:"sideVale",dist:dContact-0.6,
-      label:"AJUDAR COMUNIDADE",sub:"virar aliado dos olheiros"});
-  }
-  var dVest=Math.hypot(S.pos.x-266,S.pos.z+88);
-  if(dVest<3.4&&VALE.vest<100)out.push({type:"pickupVest",dist:dVest-1.1,
-    label:"PEGAR COLETE",sub:"na entrada do Vale · proteção"});
-  var dBase=Math.hypot(S.pos.x-252,S.pos.z+67.5);
-  if(dBase<4.2&&VALE.side!=="policia")out.push({type:"sidePolice",dist:dBase-1.1,
-    label:"AJUDAR POLÍCIA",sub:"base comunitária · trégua"});
-  if(VALE.dropped){
-    var dDrop=Math.hypot(S.pos.x-VALE.dropped.x,S.pos.z-VALE.dropped.z);
-    if(dDrop<3.2)out.push({type:"pickupGun",dist:dDrop-0.9,
-      label:(WEAPON.has||WEAPON.storedHas)?"PEGAR MUNIÇÃO":"PEGAR ARMA",
-      sub:"caída no chão · +"+VALE.dropped.ammo+" balas"});
-  }
-  /* DESARMAR policial a pé na abordagem (ou parado na orla):
-     toma a arma/munição, mas a procura vai p/ o máximo */
-  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
-    if(pc.state!=="officer"||pc.disarmed)return;
-    var dp=Math.hypot(S.pos.x-pc.ox,S.pos.z-pc.oz);
-    if(dp<3.4)out.push({type:"disarmPolice",police:pc,dist:dp-1.7,
-      label:"DESARMAR",sub:"policial · risco máximo!"});
-  });
-  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
-     !parkedPatrol.disarmed&&S.stolenPolice!==parkedPatrol){
-    var dpp=Math.hypot(S.pos.x-parkedPatrol.ox,S.pos.z-parkedPatrol.oz);
-    if(dpp<3.2)out.push({type:"disarmPolice",police:parkedPatrol,
-    
+      la

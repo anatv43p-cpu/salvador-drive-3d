@@ -1,4 +1,7 @@
-);
+      b.addEventListener("click",function(){
+        cfg.color=i;
+        if(player)player.paint.color.setHex(hex);
+        refreshOptions();
       });
       wrap.appendChild(b);
     });
@@ -2250,5 +2253,4 @@ function buildCommunityNPCs(){
   /* moradores na rotina: ladeira, becos, largo, quadra e mirante */
   P("Maria Clara","comunidade","walk",272,-120,Math.PI,L.vale,
     look(0xe76f51,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
-    {speed:1.05,waypoints:[[272,-108],[272,-152],[300,-152],[328,-152],[328,-196],[328,-152],[272,-152]]});
-  P("João Pedro","comunidade","wa
+   

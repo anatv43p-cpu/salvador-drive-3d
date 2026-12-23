@@ -786,7 +786,7 @@
     <div id="bigMapChips"></div>
   </div>
   <div id="bigMapBtns">
-    <button id="bigMapClear">Limpar marcação</button>
+    <button id="bigMapZoomOut" aria-label="Afastar mapa">− Zoom</button><button id="bigMapZoomIn" aria-label="Aproximar mapa">+ Zoom</button><button id="bigMapClear">Limpar marcação</button>
     <button id="bigMapClose2">Fechar e seguir a seta</button>
   </div>
 </div>
@@ -17017,7 +17017,7 @@ function updateUnderwater(dt,t){
 var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
   health:100,alertT:0,calmT:0,questioned:false,built:false,shutters:[],
   dropped:null,legalPending:0,legalReady:false,enteredHint:false,
-  shopHint:false,lastShotAt:0,side:"neutro",repVale:0,repPolicia:0,truceT:0,vest:0,vestMesh:null,allyFireT:0,allyToast:false};
+  shopHint:false,lastShotAt:0,side:"neutro",repVale:0,repPolicia:0,truceT:0,vest:0,prizeTraficantes:0,prizePoliciais:0,prizeTotal:0,prizeStreak:0,prizeStreakKind:"",prizeStreakT:0,vestMesh:null,allyFireT:0,allyToast:false};
 /* has/legal/ammo = arma com ele agora; stored* = arma guardada na
    conta (ou no aparelho, convidado). Prisão apreende a arma NA MÃO
    (drawn); a guardada continua dele e pega de volta no Banco da Baía.
@@ -17427,7 +17427,34 @@ function valeSetState(state,why){
 }
 
 function sideLabel(){return VALE.side==="comunidade"?"Comunidade do Vale":VALE.side==="policia"?"Polícia":"Neutro";}
-function updateSideUI(){var el=$("sideStatus");if(el)el.innerHTML="<b>Agora: "+sideLabel()+"</b> · reputação comunidade "+Math.round(VALE.repVale)+" · polícia "+Math.round(VALE.repPolicia)+(VALE.truceT>0?" · trégua "+Math.ceil(VALE.truceT)+"s":"")+" · colete "+Math.round(VALE.vest)+"%";}
+function updateSideUI(){var el=$("sideStatus");if(el)el.innerHTML="<b>Agora: "+sideLabel()+"</b> · reputação comunidade "+Math.round(VALE.repVale)+" · polícia "+Math.round(VALE.repPolicia)+(VALE.truceT>0?" · trégua "+Math.ceil(VALE.truceT)+"s":"")+" · colete "+Math.round(VALE.vest)+"% · prêmios: "+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is), total R$ "+VALE.prizeTotal+" fictícios";}
+function awardPrize(kind){
+  /* Prêmio por derrubar: traficante/olheiro -> polícia; policial -> comunidade.
+     Dinheiro fictício direto na conta (wallet), reputação, e às vezes
+     munição/colete. Sequência em até 45s aumenta o prêmio. */
+  var now=(typeof performance!=="undefined"?performance.now():Date.now())/1000;
+  if(VALE.prizeStreakKind===kind&&now-VALE.prizeStreakT<45)VALE.prizeStreak++;
+  else VALE.prizeStreak=1;
+  VALE.prizeStreakKind=kind;VALE.prizeStreakT=now;
+  var streak=VALE.prizeStreak;
+  var base=kind==="traficante"?25:30;
+  var money=base+(streak-1)*10;
+  var rep=10+(streak-1)*5;
+  if(typeof wallet!=="undefined")wallet+=money;
+  VALE.prizeTotal+=money;
+  if(kind==="traficante"){VALE.prizeTraficantes++;VALE.repPolicia+=rep;VALE.repVale-=5;}
+  else{VALE.prizePoliciais++;VALE.repVale+=rep;VALE.repPolicia-=5;}
+  var extra="";
+  var roll=Math.random();
+  if(roll<0.35){var ammo=4+streak*2;if(typeof addAmmo==="function")addAmmo(ammo,null);extra=" +"+ammo+" balas";}
+  else if(roll<0.55&&VALE.vest<100){giveVest(Math.min(100,VALE.vest+40),null);extra=" +colete reforçado ("+Math.round(VALE.vest)+"%)";}
+  var label=kind==="traficante"?"Traficante/olheiro derrubado":"Policial derrubado";
+  var repLabel=kind==="traficante"?"reputação polícia +"+rep:"reputação comunidade +"+rep;
+  toast("🏆 PRÊMIO: "+label+"! +R$ "+money+" fictícios na conta"+extra+" · "+repLabel+(streak>1?" · sequência x"+streak:"")+" · Total de prêmios: R$ "+VALE.prizeTotal+" ("+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is)) · Saldo guardado: R$ "+wallet+".");
+  updateSideUI();
+  if(typeof accSaveNow==="function")accSaveNow();
+  return money;
+}
 function ensureVestVisual(){
   if(!avatar||!avatar.hips)return;
   if(VALE.vestMesh&&VALE.vestMesh.parent!==avatar.hips){VALE.vestMesh.parent.remove(VALE.vestMesh);VALE.vestMesh=null;}
@@ -17702,7 +17729,9 @@ function playerShoot(){
     if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
   }
   VALE.actors.forEach(function(a){if(!a.down)consider(a,"actor");});
-  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){consider({x:pc.x,z:pc.z,pc:pc},"police");});
+  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
+    if(pc.state==="officer"&&!pc.officerDown)consider({x:pc.ox,z:pc.oz,pc:pc},"officer");
+    else consider({x:pc.x,z:pc.z,pc:pc},"police");});
   if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
     if(!a.down&&a.state!=="vehicle")consider(a,"guard");});
   if(scoped){
@@ -17719,6 +17748,16 @@ function playerShoot(){
       valeGround(victim.x,victim.z)+1.15,victim.z);
     if(best.kind==="guard"&&typeof heistGuardDown==="function"){
       heistGuardDown(victim);
+    }else if(best.kind==="officer"){
+      var opc=victim.pc;opc.officerDown=true;
+      if(opc.officer){opc.officer.group.rotation.x=-Math.PI/2;}
+      if(opc.prop)opc.prop.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:8};
+      toast("Policial caiu e largou a arma no chão — sem sangue gráfico. A polícia vem com tudo!");
+      awardPrize("policial");
+      VALE.truceT=0;if(VALE.side==="policia")VALE.side="neutro";
+      wanted.stars=Math.max(wanted.stars,3);wanted.escapeT=0;updateWantedUI();updateSideUI();
+      setTimeout(function(){opc.officerDown=false;if(opc.officer)opc.officer.group.rotation.x=0;},20000);
     }else if(best.kind==="police"){
       toast("Acertou a viatura embaixo! A polícia vem com tudo — e os olheiros atiram junto contigo.");
       VALE.repVale+=25;VALE.repPolicia-=60;VALE.truceT=0;
@@ -17732,7 +17771,8 @@ function playerShoot(){
       toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
         Math.round(best.dist)+" m)":"")+
         " e largou a arma no chão — sem sangue gráfico.");
-      if(VALE.side==="policia"){VALE.repPolicia+=20;VALE.truceT=Math.max(VALE.truceT,180);updateSideUI();}
+      if(VALE.side==="policia"){VALE.truceT=Math.max(VALE.truceT,180);}
+      awardPrize("traficante");
       valeHostile(scoped?
         "Tiro distante no Vale: olheiro no rádio, grupo procurando cobertura e a direção do tiro.":
         "Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
@@ -18266,6 +18306,7 @@ function armoredPosAt(s){
   return {x:ARMORED_ROUTE[0][0],z:ARMORED_ROUTE[0][1],heading:Math.PI/2};
 }
 var WAYPOINT=null,bigMapOpen=false,bigMapWasPaused=false,bigMapRedrawT=0;
+var BIGMAP_ZOOM=1,BIGMAP_CX=80,BIGMAP_CZ=85; /* zoom do mapa grande */
 function mapPOIs(){
   return [
     {name:"Farol da Barra",short:"FAROL",x:-202,z:40,icon:"★",c:"#ffb703",lx:0,ly:-16},
@@ -18277,6 +18318,10 @@ function mapPOIs(){
     {name:"Edifício Mirante do Vale (elevador e escadas p/ laje)",short:"MIRANTE",x:292,z:-74,icon:"▲",c:"#0e6f8e",lx:0,ly:-17},
     {name:"Loja de arma legal",short:"ARMA LEGAL",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,icon:"A",c:"#ffd166",lx:-6,ly:19},
     {name:"Arma no beco",short:"ARMA NO BECO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"A",c:"#ef476f",lx:0,ly:-17},
+    {name:"Beco / contato da comunidade (arma, munição, colete e ajudar a comunidade)",short:"BECO / CONTATO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"◆",c:"#ef476f",lx:0,ly:20},
+    {name:"Colete grátis na entrada do Vale",short:"COLETE",x:266,z:-88,icon:"🛡",c:"#17303c",lx:0,ly:-17},
+    {name:"Base Comunitária (ajudar a polícia / escolha de lado)",short:"BASE / POLÍCIA",x:252,z:-72,icon:"⬢",c:"#2563eb",lx:0,ly:20},
+    {name:"Escolha de lado: comunidade no beco, polícia na base",short:"ESCOLHA DE LADO",x:290,z:-128,icon:"⚖",c:"#7b2d8b",lx:0,ly:-17},
     {name:"Carro-forte",short:"CARRO-FORTE $",x:ARMORED.x,z:ARMORED.z,icon:"$",c:"#17303c",follow:"armored",lx:0,ly:-17},
     {name:"Aeroporto da Baía",short:"AEROPORTO",x:238,z:352,icon:"✈",c:"#1d3557",lx:0,ly:-18},
     {name:"Ilha da Baía",short:"ILHA",x:-30,z:232,icon:"★",c:"#2a9d8f",lx:0,ly:-16},
@@ -18325,8 +18370,8 @@ function bigMapInfo(){
 var BIGMAP_BOUNDS={minX:-440,maxX:600,minZ:-280,maxZ:450};
 function bigMapProj(W,H){
   var b=BIGMAP_BOUNDS,pad=14;
-  var s=Math.min((W-pad*2)/(b.maxX-b.minX),(H-pad*2)/(b.maxZ-b.minZ));
-  var ox=(W-(b.maxX-b.minX)*s)/2,oy=(H-(b.maxZ-b.minZ)*s)/2;
+  var s=Math.min((W-pad*2)/(b.maxX-b.minX),(H-pad*2)/(b.maxZ-b.minZ))*BIGMAP_ZOOM;
+  var ox=W/2-(BIGMAP_CX-b.minX)*s,oy=H/2-(BIGMAP_CZ-b.minZ)*s;
   return {s:s,ox:ox,oy:oy,
     px:function(x){return ox+(x-b.minX)*s;},
     py:function(z){return oy+(z-b.minZ)*s;},
@@ -18414,7 +18459,7 @@ function drawBigMap(){
     var major=["FAROL","BANCO $","VALE","MIRANTE","CARRO-FORTE $","AEROPORTO",
       "ILHA","GALEÃO","FERRY RECIFE","PRAIA DA MATA","RIO VERMELHO"]
       .indexOf(poi.short)>=0;
-    if(rect.width>=560||major){
+    if(rect.width>=560||major||BIGMAP_ZOOM>=1.8){
       g.font="800 "+Math.round(fs)+"px Arial";
       g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
       g.strokeText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
@@ -19184,8 +19229,39 @@ function updateHeistWorld(dt,t){
 }
 (function(){
   var cv=$("bigMap");
-  if(cv)cv.addEventListener("pointerdown",function(e){
-    e.preventDefault();bigMapTap(e);});
+  function setZoom(z,cx,cz){BIGMAP_ZOOM=clamp(z,1,6);
+    if(cx!=null){BIGMAP_CX=clamp(cx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
+      BIGMAP_CZ=clamp(cz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);}
+    if(BIGMAP_ZOOM<=1.01){BIGMAP_CX=80;BIGMAP_CZ=85;}
+    drawBigMap();}
+  var zi=$("bigMapZoomIn"),zo=$("bigMapZoomOut");
+  if(zi)zi.addEventListener("click",function(){setZoom(BIGMAP_ZOOM*1.6,S.pos.x,S.pos.z);});
+  if(zo)zo.addEventListener("click",function(){setZoom(BIGMAP_ZOOM/1.6);});
+  if(cv){
+    var drag=null,pinch=null;
+    cv.addEventListener("wheel",function(e){e.preventDefault();
+      setZoom(BIGMAP_ZOOM*(e.deltaY<0?1.25:0.8),S.pos.x,S.pos.z);},{passive:false});
+    cv.addEventListener("pointerdown",function(e){e.preventDefault();
+      drag={x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};});
+    cv.addEventListener("pointermove",function(e){
+      if(!drag||e.pointerId!==drag.id)return;
+      var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(Math.abs(dx)+Math.abs(dy)>8)drag.moved=true;
+      if(drag.moved&&BIGMAP_ZOOM>1){
+        var r=cv.getBoundingClientRect(),pr=bigMapProj(r.width,r.height);
+        BIGMAP_CX=clamp(BIGMAP_CX-dx/pr.s,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
+        BIGMAP_CZ=clamp(BIGMAP_CZ-dy/pr.s,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);
+        drag.x=e.clientX;drag.y=e.clientY;drawBigMap();}});
+    cv.addEventListener("pointerup",function(e){
+      if(drag&&!drag.moved)bigMapTap(e);drag=null;});
+    cv.addEventListener("touchmove",function(e){
+      if(e.touches.length===2){e.preventDefault();
+        var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+          e.touches[0].clientY-e.touches[1].clientY);
+        if(pinch)setZoom(BIGMAP_ZOOM*d/pinch,S.pos.x,S.pos.z);
+        pinch=d;}},{passive:false});
+    cv.addEventListener("touchend",function(){pinch=null;});
+  }
   var closeBtn=$("bigMapClose");
   if(closeBtn)closeBtn.addEventListener("click",closeBigMap);
   var closeBtn2=$("bigMapClose2");

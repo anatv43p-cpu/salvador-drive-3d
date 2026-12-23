@@ -1,4 +1,6 @@
-;
+ atrito do teto/lateral segura, pedal só faz barulho.
+       Direção balança um pouco, mas não destomba sozinho. */
+    accel=-vf*2.35;
     if(Math.abs(vf)<0.35)vf=0;
     S.rollVel+=S.steer*dt*0.16;
   }
@@ -2183,6 +2185,4 @@ function updateTraffic(dt,t){
     }
     var farCar=distPlayer>95;
     if(distPlayer<60){
-      var fwdP=obstacle(S.pos.x,S.pos.z,S.mode==="foot"?5.6:6.2);
-      /* pessoa colada no carro: motorista para e espera (dá p/ tomar) */
-      if(S.mode==="foot"&
+      var fwdP=obstacle(S.p
