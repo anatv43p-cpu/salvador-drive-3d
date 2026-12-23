@@ -1,4 +1,315 @@
-xffd166,0.4,0,
+rnd()-0.5)*0.7,rz:(rnd()-0.5)*0.7,
+        c:coralCols[Math.floor(rnd()*coralCols.length)]});
+      branches.push({x:x+0.3,y:baseY+hgt*0.72,z:z+0.15,sx:0.11,sy:hgt*0.62,sz:0.11,
+        rx:0.55,rz:-0.6,c:coralCols[Math.floor(rnd()*coralCols.length)]});
+      branches.push({x:x-0.28,y:baseY+hgt*0.66,z:z-0.1,sx:0.1,sy:hgt*0.55,sz:0.1,
+        rx:-0.5,rz:0.65,c:coralCols[Math.floor(rnd()*coralCols.length)]});
+    }else if(kind<0.48){
+      brains.push({x:x,y:baseY+0.24,z:z,sx:0.9+rnd()*1.1,sy:0.55+rnd()*0.5,
+        sz:0.9+rnd()*1.1,c:[0xc9a86a,0x9ab86a,0xd98a6a][Math.floor(rnd()*3)]});
+    }else if(kind<0.62){
+      sponges.push({x:x,y:baseY+0.42,z:z,sx:0.42,sy:0.85+rnd()*0.7,sz:0.42,
+        rx:(rnd()-0.5)*0.35,rz:(rnd()-0.5)*0.35,
+        c:[0xffb703,0x9b5de5,0xe76f51][Math.floor(rnd()*3)]});
+    }else if(kind<0.78){
+      rocks.push({x:x,y:baseY+0.3,z:z,sx:0.8+rnd()*1.7,sy:0.6+rnd()*1.1,
+        sz:0.8+rnd()*1.7,ry:rnd()*3,c:0x6e7a72});
+    }else if(kind<0.88){
+      stars.push({x:x,y:baseY+0.1,z:z,sx:0.75,sy:0.75,sz:0.75,ry:rnd()*3,
+        c:[0xe76f51,0xf78c6b,0xef476f][Math.floor(rnd()*3)]});
+    }else if(kind<0.95){
+      shells.push({x:x,y:baseY+0.09,z:z,sx:0.5,sy:0.22,sz:0.62,ry:rnd()*3,
+        c:[0xf2e3d5,0xf3c6c6,0xe8d8b8][Math.floor(rnd()*3)]});
+    }else{
+      for(var an=0;an<7;an++)
+        anemones.push({x:x+(rnd()-0.5)*0.6,y:baseY+0.28,z:z+(rnd()-0.5)*0.6,
+          sx:0.09,sy:0.55,sz:0.09,rx:(rnd()-0.5)*0.8,rz:(rnd()-0.5)*0.8,
+          c:0x2ec4b6});
+    }
+  }
+  function inst(geo,list,rough){
+    if(!list.length)return;
+    var m=new THREE.InstancedMesh(geo,
+      new THREE.MeshStandardMaterial({roughness:rough==null?0.8:rough}),
+      list.length);
+    var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+    list.forEach(function(it,i){
+      e.set(it.rx||0,it.ry||0,it.rz||0);q.setFromEuler(e);
+      mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
+        new THREE.Vector3(it.sx,it.sy,it.sz));
+      m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
+    });
+    g.add(m);return m;
+  }
+  inst(new THREE.CylinderGeometry(0.5,0.85,1,7),branches,0.75);
+  inst(new THREE.SphereGeometry(0.62,12,9),brains,0.9);
+  inst(new THREE.CylinderGeometry(0.55,0.38,1,10,1,true),sponges,0.85);
+  inst(new THREE.DodecahedronGeometry(0.72,0),rocks,1);
+  var starParts=[];
+  for(var sp2=0;sp2<5;sp2++){
+    var sa=sp2/5*Math.PI*2;
+    starParts.push({geo:new THREE.ConeGeometry(0.16,0.62,6),color:0xffffff,
+      x:Math.cos(sa)*0.3,y:0,z:Math.sin(sa)*0.3,
+      rx:0,ry:-sa,rz:-Math.PI/2,sx:0.35,sy:1,sz:1});
+  }
+  /* estrela-do-mar deitada: gira o conjunto no plano da areia */
+  var starGeo=mergeGeoParts(starParts);
+  inst(starGeo,stars,0.85);
+  inst(new THREE.SphereGeometry(0.5,10,8),shells,0.6);
+  inst(new THREE.ConeGeometry(0.5,1,6),anemones,0.7);
+  /* leque de coral e alga balançando */
+  for(var f=0;f<5;f++){
+    var fa=rnd()*6.28,fr=4+rnd()*(radius-6);
+    var fan=new THREE.Mesh(new THREE.CircleGeometry(0.85+rnd()*0.6,12,0,Math.PI),
+      new THREE.MeshStandardMaterial({color:coralCols[f%coralCols.length],
+        transparent:true,opacity:0.82,side:THREE.DoubleSide,roughness:0.8}));
+    fan.position.set(cx+Math.cos(fa)*fr,baseY+0.75,cz+Math.sin(fa)*fr*0.88);
+    fan.rotation.y=rnd()*3;g.add(fan);
+  }
+  for(var al=0;al<Math.round(radius*0.7);al++){
+    var aa=rnd()*6.28,ar=3+rnd()*(radius-4);
+    var blade=new THREE.Mesh(new THREE.PlaneGeometry(0.34,1.5+rnd(),1,3),
+      new THREE.MeshStandardMaterial({color:al%3?0x2a9d5f:0x57b86a,
+        transparent:true,opacity:0.88,side:THREE.DoubleSide,roughness:0.8}));
+    blade.geometry.translate(0,0.75,0);
+    blade.position.set(cx+Math.cos(aa)*ar,baseY,
+      cz+Math.sin(aa)*ar*0.88);
+    blade.rotation.y=rnd()*3;g.add(blade);
+    algaeBlades.push({mesh:blade,ph:rnd()*6.28});
+  }
+  uwGroups.push({g:g,x:cx,z:cz,dist:340});
+  return g;
+}
+function lightRaysAt(cx,cz){
+  var tex=canvasTex(64,256,function(c,w,h){
+    var grad=c.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,"rgba(255,255,220,.9)");
+    grad.addColorStop(1,"rgba(255,255,220,0)");
+    c.fillStyle=grad;c.fillRect(0,0,w,h);
+    var side=c.createLinearGradient(0,0,w,0);
+    side.addColorStop(0,"rgba(0,0,0,1)");side.addColorStop(0.5,"rgba(0,0,0,0)");
+    side.addColorStop(1,"rgba(0,0,0,1)");
+    c.globalCompositeOperation="destination-out";
+    c.fillStyle=side;c.fillRect(0,0,w,h);
+  });
+  for(var i=0;i<5;i++){
+    var ray=new THREE.Mesh(new THREE.PlaneGeometry(3.2+i,15),
+      new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.13,
+        blending:THREE.AdditiveBlending,depthWrite:false,
+        side:THREE.DoubleSide}));
+    ray.position.set(cx+(i-2)*7,-2.2,cz+(i%2?5:-5));
+    ray.rotation.set(0,i*0.7,0.32);
+    ray.renderOrder=3;ray.visible=false;scene.add(ray);
+    lightRays.push({mesh:ray,x:cx,z:cz,ph:i*1.3});
+  }
+}
+
+function addTreasure(wreckId,name,lx,ly,lz,kind){
+  var w=WRECKS.filter(function(x){return x.id===wreckId;})[0];
+  var p=wreckPoint(w,lx,ly,lz);
+  var g=new THREE.Group();g.position.set(p.x,p.y,p.z);scene.add(g);
+  var gold=uwMat(0xf2c230,0.3,0.75,{emissive:0x8a5a00,emissiveIntensity:0.55});
+  if(kind==="chest"){
+    uwBox(g,1.15,0.62,0.78,0x5a3a22,0,0,0,0,0,0,0.8);
+    uwBox(g,1.2,0.16,0.82,0x6b4a2f,0,0.42,-0.3,-0.85,0,0,0.8);
+    for(var i=0;i<9;i++){
+      var coin=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.045,12),gold);
+      coin.position.set((i%3-1)*0.3,0.36,((i/3)|0-1)*0.2);
+      coin.rotation.set(0.4,i,0.2);g.add(coin);
+    }
+    uwBox(g,0.22,0.3,0.08,gold.color.getHex(),0,0.05,0.42,0,0,0,0.3,0.7);
+  }else if(kind==="bottle"){
+    var glass=uwMat(0x2a7a5f,0.2,0.1,{transparent:true,opacity:0.82});
+    var bottle=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.2,0.85,10),glass);
+    bottle.rotation.z=1.25;g.add(bottle);
+    var neck=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.12,0.34,8),glass);
+    neck.position.set(0.48,0.22,0);neck.rotation.z=1.25;g.add(neck);
+    uwCyl(g,0.09,0.09,0.62,0xf2e3b3,0,0,0,0,0,1.25,8,0.9);
+  }else if(kind==="compass"){
+    var disc=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.1,18),gold);
+    disc.rotation.x=0.5;g.add(disc);
+    uwCyl(g,0.27,0.27,0.11,0xf7f3e8,0,0.03,0.02,0.5,0,0,18,0.5);
+    uwBox(g,0.05,0.05,0.44,0xd7263d,0,0.1,0.02,0.5,0.7,0,0.5);
+  }else if(kind==="key"){
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.055,8,18),gold);
+    g.add(ring);
+    uwBox(g,0.09,0.09,0.72,gold.color.getHex(),0,0,0.55,0,0,0,0.3,0.7);
+    uwBox(g,0.09,0.3,0.09,gold.color.getHex(),0,-0.12,0.82,0,0,0,0.3,0.7);
+    uwBox(g,0.09,0.22,0.09,gold.color.getHex(),0,-0.08,0.64,0,0,0,0.3,0.7);
+  }else if(kind==="plaque"){
+    uwBox(g,0.95,0.62,0.09,0x8a6a3a,0,0,0,-0.25,0,0,0.45,0.5);
+    signBoard("FERRY DA BAÍA","#5a3a22","#ffd166",0.9,0,0,0.08,g,0);
+  }else{ /* moeda antiga / cálice */
+    if(kind==="chalice"){
+      uwCyl(g,0.3,0.13,0.42,gold.color.getHex(),0,0.22,0,0,0,0,14,0.3,0.75);
+      uwCyl(g,0.05,0.05,0.34,gold.color.getHex(),0,-0.12,0,0,0,0,8,0.3,0.75);
+      uwCyl(g,0.22,0.26,0.07,gold.color.getHex(),0,-0.32,0,0,0,0,14,0.3,0.75);
+    }else{
+      var coin2=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.07,18),gold);
+      coin2.rotation.x=1.1;g.add(coin2);
+      signBoard("1668","#8a5a00","#ffe9a8",0.42,0,0.05,0.16,g,0);
+    }
+  }
+  var glow=new THREE.Mesh(new THREE.TorusGeometry(0.62,0.035,8,24),
+    new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.85}));
+  glow.rotation.x=Math.PI/2;glow.position.y=-0.42;g.add(glow);
+  treasures.push({wreckId:wreckId,name:name,kind:kind,group:g,glow:glow,
+    x:p.x,y:p.y,z:p.z,taken:false,ph:treasures.length*1.37});
+}
+function wreckBuoy(w){
+  var g=new THREE.Group();g.position.set(w.x,0,w.z);scene.add(g);
+  uwSphere(g,0.85,0xff7b24,0,0.12,0,1,0.62,1,0.6);
+  uwCyl(g,0.07,0.07,2.3,0xf4f6f8,0,1.25,0,0,0,0,7,0.6);
+  var flag=uwBox(g,1.25,0.62,0.05,0xffb703,0.66,2.05,0,0,0,0,0.8);
+  signBoard(w.short,"#0b3b4f","#ffd166",2.6,0,1.05,0.72,g,0);
+  signBoard(w.short,"#0b3b4f","#ffd166",2.6,0,1.05,-0.72,g,Math.PI);
+  uwGroups.push({g:g,x:w.x,z:w.z,dist:520,buoy:true,wreckId:w.id});
+  return g;
+}
+function buildGaleao(w){
+  var g=new THREE.Group();g.position.set(w.x,w.y,w.z);
+  g.rotation.y=w.heading;g.rotation.z=0.06;scene.add(g);
+  var wood=0x5a4030,wood2=0x6b4a34,dark=0x3d2c20;
+  /* casco quebrado: fundo, laterais com abertura p/ entrar nadando */
+  uwBox(g,6.4,0.5,24,wood,0,0.25,0,0,0,0,0.95);
+  [-1,1].forEach(function(s){
+    uwBox(g,0.45,3.4,9,wood2,s*3.15,1.9,-7.5,0,0,s*0.16,0.95);
+    uwBox(g,0.45,3.0,7.5,wood,s*3.0,1.7,7.8,0,0,s*0.22,0.95);
+    uwBox(g,0.5,0.5,24,dark,s*3.35,3.65,0,0,0,s*0.1,0.95);
+    for(var p=0;p<6;p++)
+      uwBox(g,0.16,0.34,3.4,dark,s*3.42,0.9+p*0.48,-9+p*3.6,0,0,s*0.14,0.95);
+  });
+  /* proa levantada e castelo de popa com janelas */
+  uwBox(g,4.6,2.6,5.5,wood2,0,1.7,12.2,-0.32,0,0,0.95);
+  var prow=uwCyl(g,0.16,0.34,6.5,dark,0,3.6,14.6,1.05,0,0,8,0.9);
+  uwBox(g,6.2,4.6,5,wood,0,2.8,-10.8,0,0,0,0.95);
+  uwBox(g,6.8,0.45,5.6,dark,0,5.25,-10.8,0,0,0,0.95);
+  [-1.8,0,1.8].forEach(function(x){
+    var win=uwBox(g,0.95,1.15,0.14,0xffd166,x,3.5,-13.36,0,0,0,0.4);
+    win.material=uwMat(0xffd166,0.4,0,{emissive:0xcc8800,emissiveIntensity:0.5});
+  });
+  signBoard("GALEÃO · 1668","#3d2c20","#ffd166",5.4,0,4.65,-13.4,g,Math.PI);
+  /* mastros quebrados, vergas e vela rasgada */
+  [[0,7.5,3.5,0.16],[0,6.4,-4.5,-0.24]].forEach(function(m){
+    uwCyl(g,0.14,0.24,m[1],dark,m[0],m[1]/2+0.4,m[2],m[3],0,m[3]*0.6,8,0.9);
+    uwCyl(g,0.07,0.07,7.5,dark,m[0],m[1]-0.7,m[2],0,0,Math.PI/2,7,0.9);
+  });
+  var sailGeo=new THREE.BufferGeometry();
+  sailGeo.setAttribute("position",new THREE.Float32BufferAttribute([
+    -3.4,6.6,3.2, 3.2,6.9,3.8, 0.4,3.4,4.6,
+    -3.4,6.6,3.2, 0.4,3.4,4.6, -1.8,4.1,3.9],3));
+  sailGeo.computeVertexNormals();
+  var sail=new THREE.Mesh(sailGeo,new THREE.MeshStandardMaterial({
+    color:0xe8dcc2,transparent:true,opacity:0.78,side:THREE.DoubleSide,
+    roughness:0.95}));
+  g.add(sail);
+  /* canhões, âncora gigante, lastro, barris e ânforas */
+  [[-2.2,4.5,0.5],[2.2,0.5,-0.5],[-2.2,-3.5,0.5]].forEach(function(c){
+    uwBox(g,0.85,0.55,1.35,wood,c[0],0.85,c[1],0,c[2],0,0.9);
+    uwCyl(g,0.17,0.24,2.1,0x2b2f36,c[0]+Math.sign(c[0])*0.75,1.25,c[1],
+      0,0,Math.PI/2,10,0.45,0.65);
+    [-0.45,0.45].forEach(function(off){
+      uwCyl(g,0.3,0.3,0.14,dark,c[0]+off,0.55,c[1]+0.55,0,0,Math.PI/2,10,0.9);});
+  });
+  var anchor=new THREE.Group();anchor.position.set(6.8,0.5,7);
+  anchor.rotation.set(1.25,0.4,0.2);g.add(anchor);
+  uwCyl(anchor,0.17,0.17,5.6,0x2b2f36,0,0,0,0,0,0,9,0.45,0.65);
+  var aRing=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.11,8,18),
+    uwMat(0x2b2f36,0.45,0.65));
+  aRing.position.y=3.1;anchor.add(aRing);
+  uwBox(anchor,3.4,0.3,0.3,0x2b2f36,0,2.35,0,0,0,0,0.45,0.65);
+  [-1,1].forEach(function(s){
+    uwCyl(anchor,0.13,0.2,2.2,0x2b2f36,s*1.05,-2.45,0,0,0,s*0.85,8,0.45,0.65);
+    var fluke=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.05,4),
+      uwMat(0x2b2f36,0.45,0.65));
+    fluke.scale.z=0.35;fluke.position.set(s*1.85,-1.75,0);
+    fluke.rotation.z=-s*0.7;anchor.add(fluke);
+  });
+  var rnd=seededRnd(1668);
+  for(var i=0;i<26;i++)
+    uwSphere(g,0.42+rnd()*0.5,0x7a7f7a,(rnd()-0.5)*4.6,0.62,
+      -7+rnd()*15,1,0.72,1,1);
+  [[-1.8,8.6],[1.7,9.4],[-2.3,-7.8]].forEach(function(b){
+    uwCyl(g,0.52,0.52,1.15,wood2,b[0],1.05,b[1],0,0,0.12,12,0.9);
+    uwCyl(g,0.55,0.55,0.1,dark,b[0],1.35,b[1],0,0,0.12,12,0.9);
+  });
+  [[1.9,6.2],[-1.6,2.2],[2.1,-5.8]].forEach(function(b){
+    uwSphere(g,0.42,0xb86a42,b[0],0.95,b[1],0.82,1.25,0.82,0.8);
+    uwCyl(g,0.13,0.2,0.45,0xa85a36,b[0],1.62,b[1],0,0,0,9,0.8);
+  });
+  uwGroups.push({g:g,x:w.x,z:w.z,dist:430});
+  addTreasure("galeao","Baú de moedas antigas",0,1.15,-9.2,"chest");
+  addTreasure("galeao","Cálice do galeão",-1.9,1.0,5.8,"chalice");
+  addTreasure("galeao","Moeda de 1668",2.0,0.95,-1.8,"coin");
+  addTreasure("galeao","Mapa rasgado na garrafa",0.6,0.9,10.6,"bottle");
+}
+function buildNavioFerro(w){
+  var g=new THREE.Group();g.position.set(w.x,w.y,w.z);
+  g.rotation.y=w.heading;g.rotation.z=-0.045;scene.add(g);
+  var hull=0x4a4f52,rust=0x8a5a3a,deck=0x6a6f72;
+  /* casco partido em dois: entrar pelo meio, sair pelo outro lado */
+  [[-9.5,15,0.03],[10.5,13,-0.09]].forEach(function(part){
+    var cz=part[0],len=part[1];
+    uwBox(g,6.8,0.5,len,hull,0,0.25,cz,0,part[2],0,0.7,0.35);
+    [-1,1].forEach(function(s){
+      uwBox(g,0.42,3.6,len,hull,s*3.25,2.0,cz,0,part[2],s*0.07,0.7,0.35);
+      uwBox(g,0.5,0.42,len,rust,s*3.42,3.9,cz,0,part[2],0,0.85,0.2);
+      for(var p=0;p<Math.floor(len/2.6);p++){
+        var port=uwCyl(g,0.34,0.34,0.14,p%3?0x1a3442:0xffd166,
+          s*3.5,2.55,cz-len/2+1.8+p*2.6,0,0,Math.PI/2,14,0.4,0.3);
+        if(p%3===0)port.material=uwMat(0xffd166,0.4,0,
+          {emissive:0xcc8800,emissiveIntensity:0.45});
+      }
+    });
+    uwBox(g,6.2,0.32,len*0.92,deck,0,3.95,cz,0,part[2],0,0.8,0.25);
+  });
+  /* proa afiada, popa com hélice e leme */
+  var bow=new THREE.Mesh(new THREE.ConeGeometry(3.1,7.5,4),uwMat(hull,0.7,0.35));
+  bow.scale.set(1.08,1,0.58);bow.rotation.set(Math.PI/2,Math.PI/4,0);
+  bow.position.set(0,2.0,20.2);g.add(bow);
+  uwCyl(g,0.16,0.16,2.6,0x8a6a3a,0,1.15,-18.2,Math.PI/2,0,0,8,0.45,0.65);
+  for(var b=0;b<4;b++){
+    var blade=uwSphere(g,0.85,0xa9823a,Math.cos(b*Math.PI/2)*0.85,
+      1.15+Math.sin(b*Math.PI/2)*0.85,-19.4,0.55,1.05,0.14,0.45);
+    blade.rotation.z=b*Math.PI/2+0.5;
+  }
+  uwBox(g,0.28,2.7,1.5,rust,0,1.7,-18.7,0,0,0,0.85,0.2);
+  /* superestrutura, chaminé tombada e mastro com sino */
+  uwBox(g,5.2,3.1,6.5,0xd8d2c2,0,5.5,-10.5,0,0,0,0.85);
+  uwBox(g,5.7,0.4,7.1,rust,0,7.25,-10.5,0,0,0,0.85);
+  [-1.6,0,1.6].forEach(function(x){
+    uwBox(g,0.95,0.95,0.14,0x1a3442,x,5.9,-7.18,0,0,0,0.4);});
+  signBoard("NAVIO DE FERRO · 1875","#2b2f36","#ffd166",6.4,0,6.75,-7.1,g,0);
+  uwCyl(g,1.05,1.2,5.2,0x2b2f36,2.8,4.6,-14.5,0,0,1.05,14,0.7,0.3);
+  uwCyl(g,1.08,1.08,0.7,0xe63946,4.9,6.15,-14.5,0,0,1.05,14,0.7);
+  uwCyl(g,0.12,0.2,8.5,0x5a4a36,0,7.6,12.5,0.22,0,0.1,8,0.9);
+  uwCyl(g,0.06,0.06,6.4,0x5a4a36,0,10.6,11.6,0,0,Math.PI/2,7,0.9);
+  var bell=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.62,12),
+    uwMat(0xf2c230,0.35,0.7,{emissive:0x8a5a00,emissiveIntensity:0.35}));
+  bell.position.set(0,4.65,-6.4);g.add(bell);
+  uwBox(g,1.5,0.18,0.18,0x5a4a36,0,5.05,-6.4,0,0,0,0.9);
+  /* carga espalhada e coral no casco */
+  var rnd=seededRnd(1875);
+  for(var i=0;i<14;i++)
+    uwBox(g,0.9+rnd()*0.7,0.7+rnd()*0.6,0.9+rnd()*0.7,
+      i%2?0x7a5a38:0x5f7a6a,(rnd()-0.5)*4.4,0.85,-13+rnd()*27,
+      rnd()*0.4,rnd()*3,rnd()*0.3,0.9);
+  uwGroups.push({g:g,x:w.x,z:w.z,dist:430});
+  addTreasure("ferro","Bússola do navio de ferro",0,1.05,-11.5,"compass");
+  addTreasure("ferro","Moeda do naufrágio do Farol",1.8,0.95,8.5,"coin");
+}
+function buildFerry(w){
+  var g=new THREE.Group();g.position.set(w.x,w.y,w.z);
+  g.rotation.y=w.heading;g.rotation.z=0.035;scene.add(g);
+  var hull=0x2a6f8e,white=0xf2f0e6,trim=0xffb703;
+  uwBox(g,9.6,0.55,36,hull,0,0.28,0,0,0,0,0.65,0.25);
+  [-1,1].forEach(function(s){
+    uwBox(g,0.5,3.8,30,hull,s*4.65,2.1,-2,0,0,s*0.05,0.65,0.25);
+    uwBox(g,0.55,0.55,36,trim,s*4.85,4.15,0,0,0,0,0.7);
+    for(var p=0;p<9;p++){
+      var win=uwBox(g,0.14,0.85,1.25,p%3?0x1a3442:0xffd166,
+        s*4.95,2.85,-13+p*3.1,0,0,0,0.4);
+      if(p%3===0)win.material=uwMat(0xffd166,0.4,0,
         {emissive:0xcc8800,emissiveIntensity:0.45});
     }
     var ring=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.16,8,18),
@@ -231,14 +542,17 @@ function collectTreasure(tr){
   if(!tr||tr.taken)return;
   tr.taken=true;tr.group.visible=false;
   S.treasures=(S.treasures||0)+1;
-  if(typeof wallet!=="undefined")wallet+=30;
+  var treasureCarried=typeof wanted!=="undefined"&&wanted.stars>0&&
+    typeof ACCOUNT!=="undefined";
+  if(treasureCarried)ACCOUNT.carried+=30;
+  else if(typeof wallet!=="undefined")wallet+=30;
   coinSound();
   var total=treasures.length;
   if(tr.kind==="bottle"){
     mapFound=true;
     toast("Mapa rasgado na garrafa! Ele marca um ferry afundado longe da costa, virando recife — procura a boia laranja FERRY RECIFE no minimapa. Tesouros: "+S.treasures+"/"+total+".");
   }else{
-    toast("Tesouro colecionado: "+tr.name+". Coleção da sessão: "+S.treasures+"/"+total+" e +R$ 30 fictícios na carteira (agora R$ "+wallet+").");
+    toast("Tesouro colecionado: "+tr.name+". Coleção: "+S.treasures+"/"+total+" e +R$ 30 fictícios "+(treasureCarried?"na bolsa da fuga — despista p/ guardar.":"guardados (agora R$ "+wallet+")."));
   }
   var left=treasures.filter(function(x){
     return x.wreckId===tr.wreckId&&!x.taken;}).length;
@@ -668,7 +982,7 @@ function buildValeExpansion(){
     if(rnd()<0.6)for(var cl=0;cl<4;cl++)clothes.push({
       x:jx-w*0.3+cl*w*0.2,y:gy+hh+0.8,z:jz+d*0.22,sx:0.68,sy:0.8,sz:0.06,
       c:palette[Math.floor(rnd()*palette.length)]});
-    addBoxCollider(jx,jz,w,d);
+    addBoxCollider(jx,jz,w,d,gy+hh);
   }
   [-140,-156,-172,-188,-204,-220].forEach(function(rowZ){
     for(var hx=158;hx<=208;hx+=6.8){
@@ -967,7 +1281,7 @@ function valeShootAtPlayer(a,dist){
   }
 }
 function playerDown(title){
-  showArrest(title,"O confronto te derrubou. A arma e o dinheiro fictício da sessão ficaram no caminho, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+  showArrest(title,"O confronto te derrubou. A arma e a bolsa da fuga ficaram no caminho; o dinheiro guardado na conta (ou neste aparelho) ficou, as estrelas zeraram e o jogo recomeça do início, na Barra.");
 }
 function showArrest(title,text){
   if(VALE.arrested)return;
@@ -996,7 +1310,9 @@ function restartFromArrest(){
     VALE.ownerMoto.x=VALE.ownerMoto.homeX;VALE.ownerMoto.z=VALE.ownerMoto.homeZ;
     VALE.ownerMoto.heading=VALE.ownerMoto.homeHeading;
   }
-  if(typeof wallet!=="undefined")wallet=0;
+  if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
+  S.floorY=0;
+  if(typeof toggleScope==="function")toggleScope(false);
   if(typeof heistReset==="function")heistReset();
   if(typeof fightReset==="function")fightReset();
   clearPolice();
@@ -1011,7 +1327,7 @@ function restartFromArrest(){
   S.playing=true;S.paused=false;
   snapChaseCamera();syncCarMesh(0);syncAvatar(0,performance.now()/1000);
   updateWeaponUI();
-  toast("Recomeço na Barra, do início: sem arma, sem dinheiro da sessão e sem estrela. Tesouro de naufrágio rende R$ 30 fictícios p/ levantar de novo.");
+  toast("Recomeço na Barra, do início: sem arma, sem bolsa da fuga e sem estrela. O guardado ficou: R$ "+wallet+" fictícios.");
   lastActionLabel="";updateActionUI();
   if(typeof mpSendPos==="function")mpSendPos(true);
 }
@@ -1023,14 +1339,25 @@ function updateWeaponUI(){
   $("btnWeapon").innerHTML=(WEAPON.drawn?"GUARDAR":"SACAR")+
     "<small>"+WEAPON.ammo+" balas</small>";
   $("btnShoot").classList.toggle("hidden",!WEAPON.drawn);
-  $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"?"block":"none";
+  var scopeOn=typeof SCOPE!=="undefined"&&SCOPE.on;
+  var bs=$("btnScope");
+  if(bs){bs.classList.toggle("hidden",!WEAPON.drawn||S.mode!=="foot");
+    bs.innerHTML=scopeOn?"SAIR MIRA<small>luneta "+SCOPE.zoom+"x</small>"
+      :"MIRA<small>luneta</small>";}
+  var bz=$("btnZoom");
+  if(bz){bz.classList.toggle("hidden",!scopeOn);
+    bz.innerHTML="ZOOM<small>"+(scopeOn?SCOPE.zoom:2)+"x</small>";}
+  var bb=$("btnBreath");
+  if(bb)bb.classList.toggle("hidden",!scopeOn);
+  $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"&&!scopeOn?"block":"none";
 }
 function toggleWeapon(){
   if(!WEAPON.has)return;
+  if(WEAPON.drawn&&typeof toggleScope==="function")toggleScope(false);
   WEAPON.drawn=!WEAPON.drawn;
   updateWeaponUI();
   if(WEAPON.drawn){
-    toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR. Sacar em lugar normal assusta o povo e chama a polícia.");
+    toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar em lugar normal assusta o povo e chama a polícia.");
     if(valeInArea(S.pos.x,S.pos.z))valeAlert(26);
     else if(S.mode==="foot"){wantedAdd(1);}
   }else toast("Arma guardada, escondida de novo.");
@@ -1041,52 +1368,96 @@ function playerShoot(){
     toast("Só dá p/ atirar a pé ou de moto.");return;
   }
   if(WEAPON.ammo<=0){toast("Sem munição. Compra outra arma ou toma uma no confronto.");return;}
-  WEAPON.ammo--;WEAPON.cool=0.34;updateWeaponUI();
-  shotSound(0);S.shake=Math.min(1,(S.shake||0)+0.22);
-  var aim=S.heading+freeLook.yaw;
+  var scoped=typeof SCOPE!=="undefined"&&SCOPE.on&&S.mode==="foot";
+  WEAPON.ammo--;WEAPON.cool=scoped?0.55:0.34;updateWeaponUI();
+  shotSound(0);S.shake=Math.min(1,(S.shake||0)+(scoped?0.3:0.22));
+  var aim=S.heading+freeLook.yaw+(scoped?SCOPE.swayYaw:0);
+  var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0);
   var fx=Math.sin(aim),fz=Math.cos(aim);
-  var py=valeGround(S.pos.x,S.pos.z)+1.42;
+  var py=groundLift(S.pos.x,S.pos.z)+(scoped?1.55:1.42);
+  var range=scoped?260:75;
   var best=null,bestScore=1e9;
-  VALE.actors.forEach(function(a){
-    if(a.down)return;
+  function consider(a,kind){
     var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
-    if(d>75)return;
-    var dot=(dx*fx+dz*fz)/(d||1);
-    if(dot<0.965)return;
-    var score=d*(2-dot);
-    if(score<bestScore){bestScore=score;best=a;}
-  });
-  if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
-    if(a.down||a.state==="vehicle")return;
-    var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
-    if(d>75)return;
-    var dot=(dx*fx+dz*fz)/(d||1);
-    if(dot<0.965)return;
-    var score=d*(2-dot);
-    if(score<bestScore){bestScore=score;best=a;}
-  });
-  if(best){
-    tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,best.x,
-      valeGround(best.x,best.z)+1.15,best.z);
-    if(best.isGuard&&typeof heistGuardDown==="function"){
-      heistGuardDown(best);
+    if(d>range||d<0.5)return;
+    var dot=(dx*fx+dz*fz)/d;
+    var score;
+    if(scoped){
+      if(dot<0.9)return;
+      var perp=Math.abs(dx*fz-dz*fx);
+      var tol=SCOPE.holding&&SCOPE.breath>0?0.6:1.0;
+      if(perp>tol)return;
+      var ty=valeGround(a.x,a.z)+1.15;
+      var targetPitch=Math.atan2(ty-py,d);
+      var pitchTol=Math.atan(tol/d)+0.0025;
+      if(Math.abs(pitch-targetPitch)>pitchTol)return;
+      if(typeof scopeLineClear==="function"&&
+         !scopeLineClear(S.pos.x,py,S.pos.z,a.x,ty,a.z))return;
+      score=perp+Math.abs(pitch-targetPitch)*d;
     }else{
-      best.down=true;best.state="down";best.aiming=false;
-      best.p.group.rotation.x=-Math.PI/2;
-      best.gun.visible=false;
-      VALE.dropped={x:best.x,z:best.z,ammo:best.rifle?10:6};
-      toast(best.name+" caiu e largou a arma no chão — chega perto e pega, sem sangue gráfico.");
-      valeHostile("Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
+      if(dot<0.965)return;
+      score=d*(2-dot);
     }
+    if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
+  }
+  VALE.actors.forEach(function(a){if(!a.down)consider(a,"actor");});
+  if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
+    if(!a.down&&a.state!=="vehicle")consider(a,"guard");});
+  if(scoped){
+    /* tiro distante alcança gente da rua e morador — criança nunca */
+    npcs.forEach(function(n){
+      if(typeof fightEligible==="function"&&fightEligible(n)&&
+         !(n.fight&&n.fight.mode==="down"))consider(n,"npc");});
+    if(VALE.residents)VALE.residents.forEach(function(r){
+      if(!(r.fight&&r.fight.mode==="down"))consider(r,"resident");});
+  }
+  if(best){
+    var victim=best.a;
+    tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,victim.x,
+      valeGround(victim.x,victim.z)+1.15,victim.z);
+    if(best.kind==="guard"&&typeof heistGuardDown==="function"){
+      heistGuardDown(victim);
+    }else if(best.kind==="actor"){
+      victim.down=true;victim.state="down";victim.aiming=false;
+      victim.p.group.rotation.x=-Math.PI/2;
+      victim.gun.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
+      toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
+        Math.round(best.dist)+" m)":"")+
+        " e largou a arma no chão — sem sangue gráfico.");
+      valeHostile(scoped?
+        "Tiro distante no Vale: olheiro no rádio, grupo procurando cobertura e a direção do tiro.":
+        "Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
+    }else{
+      if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
+        victim.fight={mode:"confront",t:10,hp:45,cool:0.8,hits:0,
+          returnState:victim.returnState||victim.homeState||victim.state};
+      victim.fight.mode="down";victim.fight.t=5+Math.random()*2.5;
+      victim.fight.hp=0;
+      if(best.kind==="npc")victim.state="fightReact";
+      victim.p.group.rotation.x=-Math.PI/2;
+      showBubble({name:victim.name.split(",")[0],x:victim.x,z:victim.z,scale:0.95},
+        "Ai! Tiro de longe! Socorro, chama a polícia!",3.4);
+      toast(victim.name.split(",")[0]+" caiu com o tiro distante ("+
+        Math.round(best.dist)+" m), sem sangue: daqui a pouco levanta e foge.");
+      if(typeof fightWitnessCall==="function")fightWitnessCall(victim,0.8);
+      if(valeInArea(victim.x,victim.z))valeAlert(34);
+    }
+    if(scoped&&typeof scopePerception==="function")
+      scopePerception(best.dist,true);
   }else{
+    var missD=scoped?240:46;
     tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,
-      S.pos.x+fx*46,py-0.4,S.pos.z+fz*46);
-    if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
+      S.pos.x+fx*missD,py+Math.tan(pitch)*missD-0.4,S.pos.z+fz*missD);
+    if(scoped&&typeof scopePerception==="function")
+      scopePerception(range,false);
+    else if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
     else wantedAdd(1);
   }
   if(!WEAPON.legal&&Math.random()<0.4&&!valeInArea(S.pos.x,S.pos.z))
     toast("Arma sem registro chamou atenção: testemunha ligou p/ polícia.");
 }
+
 function giveWeapon(legal,ammo,msg){
   WEAPON.has=true;WEAPON.legal=legal;WEAPON.ammo=ammo;WEAPON.drawn=false;
   updateWeaponUI();toast(msg);
@@ -1390,7 +1761,7 @@ function updateValeWorld(dt,t){
     VALE.playerGun.visible=!!showPlayerGun;
     if(showPlayerGun){
       var aim2=S.heading+freeLook.yaw;
-      var gy2=S.mode==="foot"?valeGround(S.pos.x,S.pos.z):groundLift(S.pos.x,S.pos.z);
+      var gy2=groundLift(S.pos.x,S.pos.z);
       VALE.playerGun.position.set(S.pos.x+Math.sin(aim2)*0.55+
         Math.cos(aim2)*0.2,gy2+1.38,
         S.pos.z+Math.cos(aim2)*0.55-Math.sin(aim2)*0.2);
@@ -1408,9 +1779,9 @@ function updateValeWorld(dt,t){
    ilhas, três naufrágios, loja de arma, banco e carro-forte), tocar
    num lugar marca o destino e uma seta com distância guia até lá.
    Banco na orla com cofre e carro-forte circulando com escolta p/
-   assaltar no jogo: dinheiro fictício na carteira da sessão, alarme,
-   estrela subindo, polícia atrás, fugir e despistar ou ser preso e
-   recomeçar perdendo tudo. Sem sangue gráfico. Adicional sobre a
+   assaltar no jogo: dinheiro fictício na bolsa da fuga, alarme,
+   estrela subindo, polícia atrás, fugir e despistar p/ guardar na conta ou ser preso e
+   recomeçar perdendo só a bolsa e a arma. Sem sangue gráfico. Adicional sobre a
    base oficial: nada removido, qualidades e A32 intactos (mapa
    grande só desenha aberto; banco/carro-forte são poucos objetos). */
 var BANK={x:112,z:-11,name:"Banco da Baía · agência da orla"};
@@ -1452,6 +1823,7 @@ function mapPOIs(){
     {name:"Ondina",short:"ONDINA",x:296,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
     {name:"Rio Vermelho",short:"RIO VERMELHO",x:424,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
     {name:"Comunidade do Vale",short:"VALE",x:300,z:-152,icon:"★",c:"#e76f51",lx:0,ly:-17},
+    {name:"Edifício Mirante do Vale (subir até a laje)",short:"MIRANTE",x:292,z:-74,icon:"▲",c:"#0e6f8e",lx:0,ly:-17},
     {name:"Loja de arma legal",short:"ARMA LEGAL",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,icon:"A",c:"#ffd166",lx:-6,ly:19},
     {name:"Arma no beco",short:"ARMA NO BECO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"A",c:"#ef476f",lx:0,ly:-17},
     {name:"Carro-forte",short:"CARRO-FORTE $",x:ARMORED.x,z:ARMORED.z,icon:"$",c:"#17303c",follow:"armored",lx:0,ly:-17},
@@ -1588,7 +1960,7 @@ function drawBigMap(){
     g.beginPath();g.arc(px,py,r,0,7);g.fill();g.stroke();
     g.fillStyle="#ffffff";g.font="900 "+Math.round(r*1.05)+"px Arial";
     g.fillText(poi.icon,px,py+0.5);
-    var major=["FAROL","BANCO $","VALE","CARRO-FORTE $","AEROPORTO",
+    var major=["FAROL","BANCO $","VALE","MIRANTE","CARRO-FORTE $","AEROPORTO",
       "ILHA","GALEÃO","FERRY RECIFE","PRAIA DA MATA","RIO VERMELHO"]
       .indexOf(poi.short)>=0;
     if(rect.width>=560||major){
@@ -1782,429 +2154,4 @@ function buildBank(){
   HEIST.bankMarker=marker;
   /* gente do banco: gerente, caixa, clientes na fila e vigia */
   var looks=[
-    {skin:SKIN[2],top:0x1d3557,bottom:0x2b3a46,bottomType:"pants",gender:"m",hair:HAIR[1],hairStyle:"short",bodyType:"regular",smile:true,shoes:0x1c2126},
-    {skin:SKIN[4],top:0xf4f6f8,bottom:0x7b2d8b,bottomType:"skirt",gender:"f",hair:HAIR[0],hairStyle:"long",bodyType:"regular",smile:true,shoes:0x1c2126},
-    {skin:SKIN[1],top:0xe76f51,bottom:0x33566b,bottomType:"pants",gender:"m",hair:HAIR[2],hairStyle:"curly",bodyType:"soft",smile:true,shoes:0xf4f6f8},
-    {skin:SKIN[5],top:0xffb703,bottom:0x2a9d8f,bottomType:"skirt",gender:"f",hair:HAIR[3],hairStyle:"curlyLong",bodyType:"regular",smile:true,shoes:0xf4f6f8},
-    {skin:SKIN[3],top:0x457b9d,bottom:0x1c2126,bottomType:"pants",gender:"m",hair:HAIR[0],hairStyle:"buzz",bodyType:"slim",smile:false,shoes:0xf4f6f8}];
-  HEIST.bankPeople.push(heistPerson(BANK.x-3.6,BANK.z-2.2,0.6,looks[0],
-    "Gerente do banco","gerente"));
-  HEIST.bankPeople.push(heistPerson(BANK.x+3,BANK.z-1.9,0,looks[1],
-    "Caixa do banco","caixa"));
-  HEIST.bankPeople.push(heistPerson(BANK.x+3,BANK.z+0.6,Math.PI,looks[2],
-    "Cliente do banco","cliente"));
-  HEIST.bankPeople.push(heistPerson(BANK.x+4.6,BANK.z+1.8,Math.PI,looks[3],
-    "Cliente do banco","cliente"));
-  HEIST.bankPeople.push(heistPerson(BANK.x+6.2,BANK.z+0.9,Math.PI,looks[4],
-    "Cliente do banco","cliente"));
-  HEIST.bankGuard=heistGuard(BANK.x+7.6,BANK.z+2.8,-0.5,
-    "Vigia do banco","banco");
-  PLACE_NAMES.push({name:"Banco da Baía · agência da orla",
-    x:BANK.x,z:BANK.z,r:20});
-}
-function buildArmoredTruck(){
-  var g=new THREE.Group();g.rotation.order="YXZ";scene.add(g);
-  var bodyMat=mat(0x2b3a46,0.55,0.35),dark=mat(0x1c2126,0.8),
-      stripe=mat(0xffd166,0.6);
-  /* baú blindado + cabine, frente p/ +z local */
-  box(2.55,2.5,4.7,bodyMat,0,1.75,-0.85,g);
-  box(2.6,0.34,4.75,stripe,0,2.35,-0.85,g,false);
-  box(2.35,1.55,1.7,bodyMat,0,1.25,2.3,g);
-  box(2.1,0.75,0.12,new THREE.MeshStandardMaterial({color:0x1a3442,
-    roughness:0.15,metalness:0.4}),0,1.62,3.16,g,false);
-  box(2.4,0.4,0.25,dark,0,0.55,3.2,g);
-  [-1,1].forEach(function(s){
-    box(0.5,0.22,0.1,new THREE.MeshStandardMaterial({color:0xfff6d8,
-      emissive:0xffe9a8,emissiveIntensity:0.9}),s*0.82,0.95,3.18,g,false);
-    box(0.16,0.5,0.7,dark,s*1.28,1.55,2.75,g,false);   /* espelhos */
-    signBoard("VALORES DA BAÍA","#17303c","#ffd166",3.6,
-      s*1.3,1.75,-0.85,g,s>0?Math.PI/2:-Math.PI/2);
-  });
-  signBoard("$","#ffd166","#17303c",0.9,0,2.6,1.56,g,0);
-  /* portas de trás com dobradiça: abrem no assalto */
-  ARMORED.doors=[];
-  [-1,1].forEach(function(s){
-    var hinge=new THREE.Group();
-    hinge.position.set(s*1.24,1.75,-3.2);g.add(hinge);
-    var door=box(1.2,2.3,0.14,bodyMat,-s*0.6,0,0,hinge);
-    box(0.5,0.5,0.06,dark,-s*0.6,0.55,-0.1,hinge,false);
-    ARMORED.doors.push({hinge:hinge,side:s});
-  });
-  box(2.3,2.2,0.2,dark,0,1.7,-3.05,g,false);           /* fundo escuro */
-  HEIST.truckBags=[moneyBag(g,-0.55,0.55,-2.85),
-    moneyBag(g,0.55,0.55,-2.85)];
-  HEIST.truckBags.forEach(function(b){b.visible=false;});
-  var beacon=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),
-    new THREE.MeshStandardMaterial({color:0x7a4a00,
-      emissive:0xffb703,emissiveIntensity:0.25}));
-  beacon.position.set(0,3.2,0.6);g.add(beacon);
-  ARMORED.beacon=beacon;
-  var wheelGeo=new THREE.CylinderGeometry(0.5,0.5,0.34,16);
-  wheelGeo.rotateZ(Math.PI/2);
-  ARMORED.wheels=[];
-  [[-1,2.35],[1,2.35],[-1,-2.2],[1,-2.2]].forEach(function(p){
-    var w=new THREE.Mesh(wheelGeo,mat(0x14171a,0.95));
-    w.position.set(p[0]*1.12,0.5,p[1]);w.castShadow=true;g.add(w);
-    ARMORED.wheels.push(w);
-  });
-  ARMORED.group=g;
-  var marker=new THREE.Group();
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.95,0.08,8,24),
-    new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.95}));
-  ring.rotation.x=Math.PI/2;marker.add(ring);
-  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.38,0.95,12),
-    new THREE.MeshBasicMaterial({color:0xffd166}));
-  pin.rotation.x=Math.PI;pin.position.y=0.78;marker.add(pin);
-  scene.add(marker);ARMORED.marker=marker;
-  /* escolta: SUV escuro atrás + dois vigias dentro */
-  var escort=buildCar(CARS[2],0x1c2126,false);
-  scene.add(escort.group);
-  ARMORED.escort=escort.group;ARMORED.escortWheels=escort.wheels;
-  ARMORED.escortX=ARMORED.x-16;ARMORED.escortZ=ARMORED.z;
-  ARMORED.escortHeading=ARMORED.heading;
-  HEIST.escortGuards=[
-    heistGuard(0,-60,0,"Vigia da escolta","escolta"),
-    heistGuard(0,-62,0,"Vigia da escolta","escolta")];
-  HEIST.escortGuards.forEach(function(gr){
-    gr.p.group.visible=false;gr.state="vehicle";});
-  var start=armoredPosAt(ARMORED.s);
-  ARMORED.x=start.x;ARMORED.z=start.z;ARMORED.heading=start.heading;
-  syncArmoredMesh(0);
-}
-function syncArmoredMesh(dt){
-  if(!ARMORED.group)return;
-  ARMORED.group.position.set(ARMORED.x,0,ARMORED.z);
-  ARMORED.group.rotation.y=ARMORED.heading;
-  ARMORED.wheels.forEach(function(w){
-    w.rotation.x+=ARMORED.speed/0.5*dt;});
-  if(ARMORED.marker){
-    var md=Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z);
-    ARMORED.marker.visible=md<340;
-    ARMORED.marker.position.set(ARMORED.x,
-      5.2+Math.sin(performance.now()/450)*0.3,ARMORED.z);
-    ARMORED.marker.rotation.y=performance.now()/700;
-  }
-  var ep=armoredPosAt(ARMORED.s-16);
-  var stopped=HEIST.truckState!=="route";
-  if(!stopped){
-    ARMORED.escortX=ep.x;ARMORED.escortZ=ep.z;
-    ARMORED.escortHeading=ep.heading;
-  }
-  if(ARMORED.escort){
-    ARMORED.escort.position.set(ARMORED.escortX,0,ARMORED.escortZ);
-    ARMORED.escort.rotation.y=ARMORED.escortHeading;
-    ARMORED.escortWheels.forEach(function(w){
-      w.rotation.x+=ARMORED.speed/0.34*dt;});
-  }
-}
-function buildHeistWorld(){
-  if(HEIST.built)return;
-  HEIST.built=true;
-  buildBank();buildArmoredTruck();
-}
-function alarmBeep(){
-  if(!AC||!cfg.sound)return;
-  try{
-    [880,660].forEach(function(fr,i){
-      var o=AC.createOscillator(),g=AC.createGain();
-      var t0=AC.currentTime+i*0.16;
-      o.type="square";o.frequency.value=fr;
-      g.gain.setValueAtTime(0.035,t0);
-      g.gain.exponentialRampToValueAtTime(0.001,t0+0.14);
-      o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+0.16);
-    });
-  }catch(e){}
-}
-function heistChip(txt){
-  var chip=$("heistChip");if(!chip)return;
-  if(!txt){chip.classList.add("hidden");HEIST.chipText="";return;}
-  chip.classList.remove("hidden");
-  if(HEIST.chipText!==txt){HEIST.chipText=txt;chip.textContent=txt;}
-}
-function inBank(x,z){
-  return x>BANK.x-9.2&&x<BANK.x+9.2&&z>BANK.z-4.2&&z<BANK.z+4.6;
-}
-function startBankRobbery(why){
-  if(HEIST.bankState!=="normal")return;
-  if(HEIST.bankBagsLeft<=0){
-    toast("Cofre vazio: o banco já foi assaltado e ainda não repôs o dinheiro. Volta mais tarde.");
-    return;
-  }
-  HEIST.bankState="opening";HEIST.bankVaultT=7;HEIST.bankAlarm=true;
-  wantedAdd(Math.max(0,2-wanted.stars));
-  toast("ASSALTO AO BANCO! Alarme disparado, gerente abrindo o cofre — pega as bolsas e foge, a polícia vem atrás!");
-  showBubble({name:"Gerente do banco",x:BANK.x-3.6,z:BANK.z-2.2,scale:1},
-    "Calma! Tô abrindo o cofre, ninguém se machuca!",3.6);
-  alarmBeep();lastActionLabel="";updateActionUI();
-}
-function startTruckRobbery(why){
-  if(HEIST.truckState!=="route")return;
-  if(HEIST.truckBagsLeft<=0){
-    toast("Carro-forte vazio: já levaram as bolsas e ele ainda não recarregou.");
-    return;
-  }
-  HEIST.truckState="opening";HEIST.truckOpenT=5;
-  wantedAdd(Math.max(0,2-wanted.stars));
-  /* escolta para atrás e os vigias descem */
-  var ep=armoredPosAt(ARMORED.s-13);
-  ARMORED.escortX=ep.x;ARMORED.escortZ=ep.z;ARMORED.escortHeading=ep.heading;
-  HEIST.escortGuards.forEach(function(gr,i){
-    var rx=-Math.cos(ARMORED.heading),rz=Math.sin(ARMORED.heading);
-    gr.x=ARMORED.x+rx*(i===0?2.6:-2.6)-Math.sin(ARMORED.heading)*2;
-    gr.z=ARMORED.z+rz*(i===0?2.6:-2.6)-Math.cos(ARMORED.heading)*2;
-    gr.heading=Math.atan2(S.pos.x-gr.x,S.pos.z-gr.z);
-    gr.state="aim";gr.down=false;gr.p.group.visible=true;
-    gr.p.group.rotation.x=0;
-  });
-  toast("CARRO-FORTE PARADO! Escolta desceu armada e o cofre de trás tá abrindo — pega as bolsas e foge!");
-  alarmBeep();lastActionLabel="";updateActionUI();
-}
-function heistGuardDown(gr){
-  gr.down=true;gr.state="down";gr.aiming=false;
-  gr.p.group.rotation.x=-Math.PI/2;
-  if(gr.gun)gr.gun.visible=false;
-  toast(gr.name+" caiu e largou a arma, sem sangue gráfico.");
-  if(gr.role==="banco")startBankRobbery("tiro");
-  else startTruckRobbery("tiro");
-}
-function guardShoot(gr,dist){
-  shotSound(dist);
-  var gy=1.42,py=S.mode==="foot"?1.25:1.15;
-  var spread=(Math.random()-0.5)*(4+dist*0.14);
-  var speed=Math.hypot(S.vel.x,S.vel.z);
-  var hit=Math.random()<clamp(0.4-dist*0.006-speed*0.014,0.04,0.4);
-  tracer(gr.x+Math.sin(gr.heading)*0.7,gy,gr.z+Math.cos(gr.heading)*0.7,
-    S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
-  if(hit){
-    VALE.health-=8;S.shake=Math.min(1,(S.shake||0)+0.5);
-    toast("A escolta acertou em ti! Saúde "+
-      Math.max(0,Math.round(VALE.health))+"% — foge, se esconde ou revida.");
-    if(VALE.health<=0)playerDown("Você caiu no assalto");
-  }
-}
-function heistActionCandidate(){
-  if(!HEIST.built||S.mode!=="foot")return null;
-  var out=[];
-  /* banco: balcão, cofre abrindo e bolsas */
-  var dCounter=Math.hypot(S.pos.x-(BANK.x+3),S.pos.z-(BANK.z+0.4));
-  if(dCounter<3.4&&HEIST.bankState==="normal")
-    out.push({type:"bankInfo",dist:dCounter-0.8,label:"BANCO",
-      sub:"saldo fictício R$ "+wallet});
-  var dVault=Math.hypot(S.pos.x-(BANK.x-6.2),S.pos.z-(BANK.z-2.4));
-  if(dVault<3.6){
-    if(HEIST.bankState==="opening")
-      out.push({type:"bankWait",dist:dVault-1,label:"AGUARDAR COFRE",
-        sub:"gerente abrindo · "+Math.ceil(HEIST.bankVaultT)+"s"});
-    else if(HEIST.bankState==="open"&&HEIST.bankBagsLeft>0)
-      out.push({type:"bankLoot",dist:dVault-1.2,label:"PEGAR DINHEIRO",
-        sub:"bolsa R$ 150 · restam "+HEIST.bankBagsLeft});
-  }
-  /* carro-forte: cofre de trás */
-  var fx=Math.sin(ARMORED.heading),fz=Math.cos(ARMORED.heading);
-  var rearX=ARMORED.x-fx*3.7,rearZ=ARMORED.z-fz*3.7;
-  var dRear=Math.hypot(S.pos.x-rearX,S.pos.z-rearZ);
-  if(dRear<3.8&&Math.abs(ARMORED.speed)<1.4){
-    if(HEIST.truckState==="opening")
-      out.push({type:"truckWait",dist:dRear-1,label:"AGUARDAR",
-        sub:"cofre de trás abrindo · "+Math.ceil(HEIST.truckOpenT)+"s"});
-    else if(HEIST.truckState==="open"&&HEIST.truckBagsLeft>0)
-      out.push({type:"truckLoot",dist:dRear-1.2,label:"PEGAR BOLSA",
-        sub:"R$ 150 · restam "+HEIST.truckBagsLeft});
-    else if(HEIST.truckState==="route")
-      out.push({type:"truckOpen",dist:dRear-1,label:"ABRIR COFRE",
-        sub:WEAPON.has?(WEAPON.drawn?"carro-forte · agora!":
-          "carro-forte · saque a arma"):"carro-forte · precisa de arma"});
-  }
-  out.sort(function(a,b){return a.dist-b.dist;});
-  return out[0]||null;
-}
-function heistDoAction(action){
-  if(!action)return false;
-  if(action.type==="bankInfo"){
-    toast("Banco da Baía: teu saldo fictício é R$ "+wallet+
-      ". Entrar armado e sacar a arma aqui dentro é assalto: alarme, estrela e polícia atrás.");
-    return true;
-  }
-  if(action.type==="bankWait"){
-    toast("Gerente abrindo o cofre: faltam "+
-      Math.ceil(HEIST.bankVaultT)+" segundos. Alarme tocando e a polícia vindo!");
-    return true;
-  }
-  if(action.type==="bankLoot"){
-    HEIST.bankBagsLeft--;HEIST.loot+=150;wallet+=150;
-    var bag=HEIST.bankBags[HEIST.bankBagsLeft];
-    if(bag)bag.visible=false;
-    if(wanted.stars<3)wantedAdd(1);
-    toast("Pegou R$ 150 fictícios do cofre! Carteira R$ "+wallet+
-      (HEIST.bankBagsLeft>0?". Restam "+HEIST.bankBagsLeft+" bolsas.":
-       ". Cofre vazio — FOGE e despista a polícia!"));
-    if(HEIST.bankBagsLeft<=0){
-      HEIST.bankState="done";HEIST.bankCooldown=240;
-    }
-    lastActionLabel="";updateActionUI();
-    return true;
-  }
-  if(action.type==="truckWait"){
-    toast("Cofre de trás abrindo: faltam "+
-      Math.ceil(HEIST.truckOpenT)+" segundos. Escolta armada e polícia vindo!");
-    return true;
-  }
-  if(action.type==="truckOpen"){
-    if(!WEAPON.has){
-      toast("Sem arma a escolta não abre. Arma tem na loja legal da Ondina (marcador amarelo) e no beco do Vale (rosa) — abre o mapa grande no minimapa.");
-      return true;
-    }
-    if(!WEAPON.drawn){
-      toast("Saque a arma primeiro (botão SACAR) e chega no cofre de trás p/ parar o carro-forte.");
-      return true;
-    }
-    startTruckRobbery("cofre");
-    return true;
-  }
-  if(action.type==="truckLoot"){
-    HEIST.truckBagsLeft--;HEIST.loot+=150;wallet+=150;
-    var tbag=HEIST.truckBags[HEIST.truckBagsLeft];
-    if(tbag)tbag.visible=false;
-    if(wanted.stars<3)wantedAdd(1);
-    toast("Pegou a bolsa: R$ 150 fictícios! Carteira R$ "+wallet+
-      (HEIST.truckBagsLeft>0?". Resta "+HEIST.truckBagsLeft+" bolsa.":
-       ". Carro-forte vazio — FOGE e despista a polícia!"));
-    if(HEIST.truckBagsLeft<=0){
-      HEIST.truckState="done";HEIST.truckCooldown=300;
-    }
-    lastActionLabel="";updateActionUI();
-    return true;
-  }
-  return false;
-}
-function heistReset(){
-  HEIST.bankState="normal";HEIST.bankAlarm=false;HEIST.bankBagsLeft=3;
-  HEIST.bankCooldown=0;HEIST.truckState="route";HEIST.truckBagsLeft=2;
-  HEIST.truckCooldown=0;HEIST.loot=0;
-  HEIST.bankBags.forEach(function(b){b.visible=false;});
-  HEIST.truckBags.forEach(function(b){b.visible=false;});
-  if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=BANK.x-6.2-BANK.x;
-  ARMORED.doors.forEach(function(d){d.hinge.rotation.y=0;});
-  HEIST.guards.forEach(function(gr){
-    gr.down=false;gr.aiming=false;gr.p.group.rotation.x=0;
-    if(gr.role==="escolta"){gr.state="vehicle";gr.p.group.visible=false;}
-    else{gr.state="post";gr.x=gr.home.x;gr.z=gr.home.z;
-      gr.heading=gr.home.heading;gr.p.group.visible=true;}
-    if(gr.gun)gr.gun.visible=false;
-  });
-  heistChip("");
-}
-function updateHeistWorld(dt,t){
-  /* marcação: seta, distância e chegada */
-  if(WAYPOINT){
-    updateNavChip(false);
-    var arriveR=WAYPOINT.follow==="armored"?16:13;
-    if(S.started&&waypointDist()<arriveR){
-      var arrivedName=WAYPOINT.name;
-      clearWaypoint(null);
-      radioBeep();
-      toast("Chegou: "+arrivedName+".");
-    }
-  }
-  if(bigMapOpen){
-    bigMapRedrawT-=dt;
-    if(bigMapRedrawT<=0){bigMapRedrawT=0.4;drawBigMap();bigMapInfo();}
-  }
-  if(!HEIST.built)return;
-  var dBank=Math.hypot(S.pos.x-BANK.x,S.pos.z-BANK.z);
-  var dTruck=Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z);
-  /* despistou depois do assalto: fica com o dinheiro */
-  if(HEIST.loot>0&&HEIST.prevStars>0&&wanted.stars===0&&S.started){
-    toast("Despistou a polícia! Ficou com R$ "+HEIST.loot+
-      " fictícios do assalto. Carteira R$ "+wallet+".");
-    HEIST.loot=0;HEIST.bankAlarm=false;
-  }
-  HEIST.prevStars=wanted.stars;
-  /* ---- banco ---- */
-  if(HEIST.bankMarker){
-    HEIST.bankMarker.visible=dBank<340;
-    HEIST.bankMarker.position.y=7+Math.sin(t*2.2)*0.3;
-    HEIST.bankMarker.rotation.y=t*1.4;
-  }
-  if(S.started&&S.playing&&!HEIST.hintBank&&dBank<26){
-    HEIST.hintBank=true;
-    toast("Banco da Baía na orla, marcador $ verde. Entra a pé p/ ver o saldo — armado e de arma na mão vira assalto, com alarme e polícia.");
-  }
-  if(S.mode==="foot"&&inBank(S.pos.x,S.pos.z)&&WEAPON.has&&WEAPON.drawn)
-    startBankRobbery("arma na mão");
-  if(HEIST.bankState==="opening"){
-    HEIST.bankVaultT-=dt;
-    heistChip("ASSALTO AO BANCO · cofre abrindo em "+
-      Math.ceil(Math.max(0,HEIST.bankVaultT))+"s · alarme tocando");
-    if(HEIST.bankVaultT<=0){
-      HEIST.bankState="open";
-      HEIST.bankBags.forEach(function(b,i){
-        b.visible=i<HEIST.bankBagsLeft;});
-      if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=-8.1;
-      toast("Cofre aberto! Chega nas bolsas e toca PEGAR DINHEIRO — depois foge!");
-      lastActionLabel="";updateActionUI();
-    }
-  }else if(HEIST.bankState==="open"&&HEIST.bankBagsLeft>0){
-    heistChip("COFRE ABERTO · "+HEIST.bankBagsLeft+
-      " bolsas de R$ 150 · pega e foge");
-  }else if(HEIST.truckState==="opening"){
-    heistChip("CARRO-FORTE PARADO · cofre de trás abrindo em "+
-      Math.ceil(Math.max(0,HEIST.truckOpenT))+"s");
-  }else if(HEIST.truckState==="open"&&HEIST.truckBagsLeft>0){
-    heistChip("COFRE DO CARRO-FORTE ABERTO · "+
-      HEIST.truckBagsLeft+" bolsas de R$ 150 · pega e foge");
-  }else heistChip("");
-  if(HEIST.bankState==="done"||HEIST.bankBagsLeft<=0){
-    HEIST.bankCooldown-=dt;
-    if(HEIST.bankCooldown<=0&&HEIST.bankState!=="normal"){
-      HEIST.bankState="normal";HEIST.bankBagsLeft=3;HEIST.bankAlarm=false;
-      if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=-6.2;
-      HEIST.guards.forEach(function(gr){
-        if(gr.role==="banco"&&gr.down){
-          gr.down=false;gr.state="post";gr.p.group.rotation.x=0;
-          gr.x=gr.home.x;gr.z=gr.home.z;}});
-    }
-  }
-  if(HEIST.bankAlarm){
-    HEIST.alarmT-=dt;
-    var flash=Math.sin(t*9)>0;
-    HEIST.alarmLights.forEach(function(l){
-      l.material.emissiveIntensity=flash?2.6:0.15;});
-    if(HEIST.alarmT<=0){HEIST.alarmT=1.1;if(dBank<80)alarmBeep();}
-    if(dBank>70&&HEIST.bankState!=="opening")HEIST.bankAlarm=false;
-  }else HEIST.alarmLights.forEach(function(l){
-    l.material.emissiveIntensity=0.15;});
-  /* gente do banco: rotina ou mãos p/ cima no assalto */
-  var bankVisible=dBank<190;
-  HEIST.bankPeople.forEach(function(person){
-    person.p.group.visible=bankVisible;
-    if(!bankVisible)return;
-    person.p.group.position.set(person.x,0,person.z);
-    person.p.group.rotation.y=person.heading;
-    var robbing=HEIST.bankState==="opening"||HEIST.bankState==="open";
-    posePerson(person.p,robbing?"idle":"chat",t,person.phase,0);
-    if(robbing){
-      person.p.armL.rotation.z=-2.65;person.p.armR.rotation.z=2.65;
-      person.p.armL.rotation.x=0;person.p.armR.rotation.x=0;
-    }
-  });
-  /* ---- carro-forte em rota, com escolta ---- */
-  if(S.started&&S.playing&&!HEIST.hintTruck&&dTruck<60){
-    HEIST.hintTruck=true;
-    toast("Carro-forte circulando pela orla com escolta, marcador $ dourado. P/ assaltar: arma na mão na frente dele ou no cofre de trás — alarme, escolta e polícia reagem.");
-  }
-  if(S.mode==="foot"&&WEAPON.has&&WEAPON.drawn&&dTruck<23&&
-     HEIST.truckState==="route")
-    startTruckRobbery("arma na mão");
-  var desired=0;
-  if(HEIST.truckState==="route"){
-    desired=7.4;
-    var fx=Math.sin(ARMORED.heading),fz=Math.cos(ARMORED.heading);
-    var rx=-Math.cos(ARMORED.heading),rz=Math.sin(ARMORED.heading);
-    function truckObstacle(ox,oz,stopDist){
-      var relx=ox-ARMORED.x,relz=oz-ARMORED.z;
-      var fwd=relx*fx+relz*fz,lat=relx*rx+relz*rz;
-      if(fwd>0&&fwd<17&&Math.abs(lat)<2.7)
-        desired=Math.min(desired,clamp((fwd-stopDist)*0.85,0,7.4));
-    }
-    if(d
+    {skin:SKIN[2],top:0x1d3557,bott

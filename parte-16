@@ -1,4 +1,258 @@
-   toast(host.name+" desceu do carro. Você pode assumir o volante ou descer da carona.",
+    setTimeout(function(){valeMotoStolen(ride);},350);
+  S.mode=ride.type;S.ride=ride;S.seated=null;
+  S.pos.set(ride.x,0,ride.z);S.heading=ride.heading;
+  ensureVehiclePhys(ride);
+  S.rollAngle=ride.rollAngle||0;S.pitchAngle=ride.pitchAngle||0;
+  S.rollVel=0;S.pitchVel=0;S.riderFall=Math.abs(wrapPi(S.rollAngle))>1.02?2:0;
+  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncRideables(0);syncAvatar(0,performance.now()/1000);
+  toast(ride.type==="moto"?"Pegou a moto! Verde acelera, RÉ manobra para trás.":
+    ride.type==="jet"?"Pegou o jet ski! Verde acelera e curva. Saindo, verde à direita e vermelho à esquerda; voltando do mar, inverte. Segue as boias até a ilha ou acelera na área de jet.":
+    ride.type==="lancha"?"Pegou a lancha! Verde acelera devagar e firme. Saindo, verde à direita e vermelho à esquerda; voltando do mar, inverte. Dá pra ir à ilha, ao Rio Vermelho e à praia da mata.":
+    "Pegou o patinete elétrico! Verde anda, RÉ volta devagarinho.");
+}
+function sitDown(seat){
+  S.seated=seat;
+  S.pos.set(seat.x,0,seat.z);S.heading=seat.heading;
+  S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
+  clearAllInput();snapChaseCamera();
+  syncAvatar(0,performance.now()/1000);
+  toast("Sentado "+seat.sub+". Toque LEVANTAR pra sair.");
+  lastActionLabel="";updateActionUI();
+}
+function standUp(){
+  if(!S.seated)return;
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  S.pos.x+=f.x*0.9;S.pos.z+=f.z*0.9; /* levanta p/ frente do assento */
+  S.seated=null;S.vel.set(0,0,0);S.footSpeed=0;
+  clearAllInput();snapChaseCamera();
+  syncAvatar(0,performance.now()/1000);
+  toast("De pé de novo. ANDAR anda, CORRER corre sozinho.");
+  lastActionLabel="";updateActionUI();
+}
+
+/* ---- passageiro do ônibus da orla ---- */
+function busNextStop(){
+  if(typeof livingBus==="undefined"||!livingBus||typeof BUS_STOPS==="undefined")return null;
+  return BUS_STOPS[livingBus.stopIdx%BUS_STOPS.length];
+}
+function busStoppedAtStop(){
+  return !!(typeof livingBus!=="undefined"&&livingBus&&livingBus.dwell>0&&
+    livingBus.speed<0.5&&livingBus.doorOpen>0.35);
+}
+function syncBusPassenger(){
+  if(S.mode!=="busPassenger"||typeof livingBus==="undefined"||!livingBus)return;
+  var b=livingBus,rx=-Math.cos(b.heading),rz=Math.sin(b.heading);
+  var fx=Math.sin(b.heading),fz=Math.cos(b.heading);
+  /* janela do lado direito, atrás da porta: paisagem da orla sem
+     ficar no colo do passageiro NPC nem do motorista */
+  S.pos.set(b.x+rx*0.78+fx*(-0.65),0,b.z+rz*0.78+fz*(-0.65));
+  S.heading=b.heading;
+  S.vel.set(fx*b.speed,0,fz*b.speed);
+  S.speedKmh=Math.abs(b.speed)*3.6;S.gear=b.speed>0.4?1:0;
+  S.rpm=clamp(0.2+Math.abs(b.speed)/34,0.2,0.72);S.footSpeed=0;
+  if(S.busStopRequested&&busStoppedAtStop()&&!S.busArrivedToast){
+    S.busArrivedToast=true;
+    var stop=busNextStop();
+    toast("Chegou no ponto de "+(stop?stop.name:"")+". Toque DESCER p/ sair na calçada.");
+    lastActionLabel="";updateActionUI();
+  }
+}
+function enterBus(){
+  if(typeof livingBus==="undefined"||!livingBus||!busStoppedAtStop()){
+    toast("Espera o ônibus parar no ponto e abrir a porta p/ entrar.");return;
+  }
+  var door=busDoorPos(),stop=busNextStop();
+  var nearDoor=Math.hypot(S.pos.x-door.x,S.pos.z-door.z)<8;
+  var nearStop=stop&&Math.hypot(S.pos.x-stop.waitX,S.pos.z-stop.waitZ)<7;
+  if(!nearDoor&&!nearStop){toast("Chega perto da porta do ônibus no ponto p/ entrar.");return;}
+  if(typeof closeDialog==="function")closeDialog();
+  var fare=5,paid=false;
+  if(typeof wallet!=="undefined"&&wallet>=fare){wallet-=fare;paid=true;}
+  S.mode="busPassenger";S.ride=null;S.seated=null;
+  S.busStopRequested=false;S.busArrivedToast=false;S.busBoardStop=livingBus.stopIdx;
+  livingBus.dwell=Math.max(livingBus.dwell,4.2);
+  clearAllInput();updateModeUI();
+  freeLook.yaw=-0.82;freeLook.pitch=0.02;freeLook.holdUntil=performance.now()+6000;
+  syncBusPassenger();camHeading=S.heading;camPos.copy(chaseDesired(0,0).pos);
+  syncAvatar(0,performance.now()/1000);
+  var next=BUS_STOPS[(livingBus.stopIdx+1)%BUS_STOPS.length];
+  toast("Você entrou no ônibus e sentou na janela. "+
+    (paid?"Tarifa fictícia R$ 5 · restam R$ "+wallet+". ":"Sem saldo: motorista deixou ir de cortesia. ")+
+    "Desliza o dedo p/ olhar a paisagem. Próximo ponto: "+next.name+
+    ". Toque PEDIR PARADA quando quiser descer.");
+  showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+    "Bem-vindo! Senta na janela e aproveita a orla.",3.4);
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  if(typeof mpSceneEvent==="function"&&typeof MP!=="undefined"&&MP.joined)
+    mpSceneEvent({type:"busBoard"});
+  lastActionLabel="";updateActionUI();
+}
+function requestBusStop(){
+  if(S.mode!=="busPassenger")return;
+  if(busStoppedAtStop()){exitBus();return;}
+  if(S.busStopRequested){
+    var st=busNextStop();
+    toast("Parada já pedida: desce em "+(st?st.name:"próximo ponto")+".");return;
+  }
+  S.busStopRequested=true;S.busArrivedToast=false;
+  var stop=busNextStop();
+  toast("Parada pedida! O ônibus para em "+(stop?stop.name:"próximo ponto")+
+    " e aí aparece DESCER.");
+  if(typeof livingBus!=="undefined"&&livingBus)
+    showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+      "Parada pedida, pode deixar que eu paro no ponto.",3);
+  lastActionLabel="";updateActionUI();
+}
+function exitBus(){
+  if(S.mode!=="busPassenger")return;
+  if(!busStoppedAtStop()){requestBusStop();return;}
+  var stop=busNextStop(),door=busDoorPos();
+  S.mode="foot";S.busStopRequested=false;S.busArrivedToast=false;
+  S.pos.set(stop?stop.waitX:door.x,0,stop?stop.waitZ:door.z);
+  S.heading=livingBus.heading;S.vel.set(0,0,0);S.speedKmh=0;S.gear=0;S.rpm=0.12;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncAvatar(0,performance.now()/1000);
+  toast("Você desceu no ponto de "+(stop?stop.name:"")+", na calçada. Teu carro continua onde você deixou.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function talkOnBus(){
+  if(S.mode!=="busPassenger"||typeof livingBus==="undefined"||!livingBus)return;
+  var npc=(typeof busPassengers!=="undefined"&&busPassengers.length)?busPassengers[0]:null;
+  if(npc){
+    var lines=["Essa vista da Barra pela janela é boa demais, né?",
+      "Vou descer mais pra frente, passeando sem pressa.",
+      "O ônibus da orla é o melhor jeito de olhar a paisagem."];
+    showBubble(npc,lines[Math.floor(Math.random()*lines.length)],3.6);
+    toast("Você conversou com "+npc.name.split(",")[0]+" no ônibus.");
+  }else{
+    var next=BUS_STOPS[(livingBus.stopIdx+1)%BUS_STOPS.length];
+    showBubble({name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+      "Próximo ponto é "+next.name+". Aproveita a vista da janela!",3.6);
+    toast("Motorista: próximo ponto, "+next.name+".");
+  }
+}
+
+/* ---- carona entre jogadores: primeiro que entra dirige ---- */
+function myCarTakenByRemote(){
+  if(typeof MP==="undefined"||!MP||!MP.remotes)return null;
+  var found=null;
+  Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    if(r.mode==="car"&&r.sharedHost===MP.id)found=r;
+  });
+  return found;
+}
+function enterPassenger(r){
+  if(!r||r.mode!=="car")return;
+  var hostSpeed=Math.hypot(r.vx||0,r.vz||0);
+  if(hostSpeed>4.5){toast("O carro de "+r.name+" tá andando — espera parar pra entrar de carona.");return;}
+  if(r.occ){toast("O banco do carona de "+r.name+" já tá ocupado.");return;}
+  if(typeof closeDialog==="function")closeDialog();
+  S.mode="passenger";S.ride=null;S.seated=null;
+  S.passengerHost=r.id;S.passengerName=r.name;
+  S.passengerOffer=false;
+  S.passengerCarSpec=r.car||0;S.passengerCarColor=r.col||0;
+  S.sharedHost=null;S.sharedName="";
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncPassenger();
+  syncAvatar(0,performance.now()/1000);
+  toast(r.mode==="car"?"Você entrou no banco do carona de "+r.name+". Quem entrou primeiro dirige — você pode descer quando parar.":"Você subiu na garupa de "+r.name+". Segura firme — desce quando parar!");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function driveRemoteCar(r){
+  if(!r)return;
+  if(typeof closeDialog==="function")closeDialog();
+  var oldEntry=registerParkedCar(cfg.car,cfg.color,
+    S.parkedCar.x,S.parkedCar.z,S.parkedCar.heading,S.carIsOwn!==false);
+  S.lastParkedEntry=oldEntry;
+  if(S.carIsOwn!==false)S.ownEntry=oldEntry;
+  cfg.car=r.car||0;cfg.color=r.col||0;
+  spawnPlayer();refreshOptions();applyCameraVisibility();
+  S.mode="car";S.ride=null;S.seated=null;
+  S.pos.set(r.px,0,r.pz);S.heading=r.ph;
+  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
+  S.parkedCar={x:r.px,z:r.pz,heading:r.ph};
+  S.carIsOwn=false;S.currentStolen=false;
+  S.sharedHost=r.id;S.sharedName=r.name;
+  S.passengerHost=null;S.passengerOffer=false;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  toast("Você entrou primeiro e vai dirigindo o carro de "+r.name+". Se "+r.name+" chegar perto, entra no banco do carona.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function assumeWheel(){
+  if(S.mode!=="passenger")return;
+  var host=(typeof MP!=="undefined"&&MP&&MP.remotes)
+    ?MP.remotes[S.passengerHost]:null;
+  var carX=host?host.px:S.pos.x,carZ=host?host.pz:S.pos.z;
+  var carH=host?host.ph:S.heading;
+  var hostId=S.passengerHost,hostName=S.passengerName;
+  var oldEntry=registerParkedCar(cfg.car,cfg.color,
+    S.parkedCar.x,S.parkedCar.z,S.parkedCar.heading,S.carIsOwn!==false);
+  S.lastParkedEntry=oldEntry;
+  if(S.carIsOwn!==false)S.ownEntry=oldEntry;
+  cfg.car=S.passengerCarSpec||0;cfg.color=S.passengerCarColor||0;
+  spawnPlayer();refreshOptions();applyCameraVisibility();
+  S.mode="car";S.ride=null;S.seated=null;
+  S.pos.set(carX,0,carZ);S.heading=carH;
+  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
+  S.parkedCar={x:carX,z:carZ,heading:carH};
+  S.carIsOwn=false;S.currentStolen=false;
+  S.sharedHost=hostId;S.sharedName=hostName;
+  S.passengerHost=null;S.passengerOffer=false;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  toast("Você assumiu o volante. "+(hostName?hostName+" pode entrar de carona quando chegar perto.":""));
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function exitPassenger(){
+  if(S.speedKmh>12&&!S.passengerOffer){
+    toast("Espera o carro parar pra descer da carona com segurança.");return;
+  }
+  var name=S.passengerName;
+  placeBeside(S.pos.x,S.pos.z,S.heading,2.3);
+  S.mode="foot";S.passengerHost=null;S.passengerOffer=false;S.gear=0;
+  clearAllInput();updateModeUI();snapChaseCamera();
+  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  toast("Você desceu da carona"+(name?" de "+name:"")+". Teu carro continua onde você deixou.");
+  if(typeof mpSendPos==="function")mpSendPos(true);
+  lastActionLabel="";updateActionUI();
+}
+function syncPassenger(){
+  if(S.mode!=="passenger")return;
+  var host=(typeof MP!=="undefined"&&MP&&MP.remotes)
+    ?MP.remotes[S.passengerHost]:null;
+  if(!host)return; /* saída do motorista é tratada em mpRemoveRemote */
+  S.passengerName=host.name;
+  S.passengerCarSpec=host.car||0;S.passengerCarColor=host.col||0;
+  if(host.mode==="car"||host.mode==="moto"||host.mode==="jet"||
+     host.mode==="lancha"){
+    S.passengerVehicle=host.mode;
+    if(S.passengerOffer){
+      S.passengerOffer=false;
+      toast(host.name+" voltou a pilotar. Segue a garupa!");
+    }
+    S.pos.set(host.x,0,host.z);S.heading=host.heading;
+    S.rollAngle=host.troll||0;S.pitchAngle=host.tpitch||0;
+    S.vel.set(host.vx||0,0,host.vz||0);
+    S.speedKmh=Math.hypot(S.vel.x,S.vel.z)*3.6;
+    S.gear=S.speedKmh>1?1:0;
+    S.rpm=clamp(0.22+S.speedKmh/160,0.22,0.95);
+  }else{
+    S.pos.set(host.px,0,host.pz);S.heading=host.ph;
+    S.vel.set(0,0,0);S.speedKmh=0;S.gear=0;S.rpm=0.14;
+    if(!S.passengerOffer){
+      S.passengerOffer=true;
+      if(S.passengerVehicle&&S.passengerVehicle!=="car"){
+        toast(host.name+" desceu. Desce também pra pegar o veículo ou espera ele voltar.");
+      }else{
+        toast(host.name+" desceu do carro. Você pode assumir o volante ou descer da carona.",
           "Assumir o volante",function(){assumeWheel();});
       }
       lastActionLabel="";updateActionUI();
@@ -721,6 +975,9 @@ function groundLift(x,z){
   var y=groundYAt(x,z);return y>0?y:0;
 }
 function groundYAt(x,z){
+  if(typeof miranteGroundY==="function"){
+    var my=miranteGroundY(x,z);if(my!=null)return my;
+  }
   if(typeof commGroundY==="function"){
     var cy=commGroundY(x,z);if(cy!=null)return cy;
   }
@@ -1842,245 +2099,4 @@ function buildAirport(){
     4.4,AIRPORT.pierZ1+3,airportDetail,0);
   box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX-6.5,2.4,AIRPORT.pierZ1+3,
     airportDetail);
-  box(0.24,3.6,0.24,mat(0x555c63,0.6,0.4),AIRPORT.pierX+6.5,2.4,AIRPORT.pierZ1+3,
-    airportDetail);
-  for(var ri=0;ri<AIR_ROUTE.length-1;ri++){
-    var A=AIR_ROUTE[ri],B=AIR_ROUTE[ri+1];
-    var mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;
-    var dl=Math.hypot(B[0]-A[0],B[1]-A[1]);
-    channelPair(mx,mz,(B[0]-A[0])/dl,(B[1]-A[1])/dl);
-  }
-  /* mata e coqueiros nas bordas, longe da pista */
-  var rnd=seededRnd(123);
-  for(var ti=0;ti<26;ti++){
-    var ta=rnd()*6.28;
-    var tx=AIRPORT.x+Math.cos(ta)*(AIRPORT.rx*0.86+rnd()*10);
-    var tz=AIRPORT.z+Math.sin(ta)*(AIRPORT.rz*0.84+rnd()*7);
-    if(Math.abs(tz-AIRPORT.z)<17)continue;
-    if(Math.abs(tx-AIRPORT.pierX)<8&&tz<AIRPORT.z)continue;
-    addTreeSpot(tx,tz,0.95+rnd()*0.5,0.55);
-  }
-  for(var pi=0;pi<14;pi++){
-    var pa=pi/14*6.28+0.22;
-    var px=AIRPORT.x+Math.cos(pa)*(AIRPORT.rx*0.94);
-    var pz=AIRPORT.z+Math.sin(pa)*(AIRPORT.rz*0.94);
-    if(Math.abs(px-AIRPORT.pierX)<9&&pz<AIRPORT.z)continue;
-    addPalmSpot(px,pz,5.6+rnd()*1.8);
-  }
-  /* aeronaves esperando: helicóptero, avião pequeno e jatinho */
-  registerAircraft("heli",AIRPORT.x-58,AIRPORT.z-31,Math.PI/2,0x2ec4b6);
-  registerAircraft("plane",AIRPORT.x+30,AIRPORT.z+29,Math.PI/2,0x2a9d8f);
-  registerAircraft("jetplane",AIRPORT.x+66,AIRPORT.z+29,Math.PI/2,0xf4f6f8);
-  /* gente do aeroporto: piloto, mecânico, atendente e passageiros */
-  if(typeof addNPC==="function"){
-    var looks=[
-      {skin:0x7d4e2d,top:0x1d3557,bottom:0x334155,bottomType:"pants",hair:0x14100d,scale:1.0},
-      {skin:0xb87a4a,top:0xe76f51,bottom:0x334155,bottomType:"pants",hair:0x2e1d12,scale:0.98},
-      {skin:0x5c3a21,top:0x0e6f8e,bottom:0xf2f0e6,bottomType:"pants",hair:0x14100d,scale:0.95,female:true},
-      {skin:0xa9713f,top:0xffb703,bottom:0x2a9d8f,bottomType:"shorts",hair:0x3d2716,scale:0.96},
-      {skin:0x8d5524,top:0xef476f,bottom:0x1d3557,bottomType:"pants",hair:0x14100d,scale:0.94,female:true}
-    ];
-    addNPC({name:"Capitão Rui, piloto do helicóptero",role:"piloto",
-      x:AIRPORT.x-50,z:AIRPORT.z-24,heading:-2.2,state:"idle",onGround:true,
-      look:looks[0],lines:["O helicóptero tá pronto. Sobe devagar, olha a Barra de cima e pousa no H.",
-        "De cima a baía é outra coisa: Farol, Porto, Ondina e Rio Vermelho numa olhada só."]});
-    addNPC({name:"Mecânico Tonho",role:"mecânico",
-      x:AIRPORT.x+52,z:AIRPORT.z+34,heading:2.8,state:"idle",onGround:true,
-      look:looks[1],lines:["Avião e jatinho revisados, tanque cheio. Pista 09 pra leste, 27 pra oeste.",
-        "Se o combustível baixar, pousa aqui que eu completo de graça."]});
-    addNPC({name:"Lara, do terminal",role:"terminal",
-      x:termX+6,z:termZ-10,heading:Math.PI,state:"idle",onGround:true,
-      look:looks[2],lines:["Bem-vindo ao Aeroporto da Baía! Chegou de lancha pelo píer norte, né?",
-        "Tem helicóptero, avião pequeno e jatinho esperando no pátio."]});
-    addNPC({name:"Passageiro Caio",role:"passageiro",
-      x:termX-8,z:termZ-11,heading:Math.PI+0.4,state:"idle",onGround:true,
-      look:looks[3],lines:["Tô esperando um voo panorâmico sobre a Barra. Dizem que é lindo demais.",
-        "Vim de jet ski seguindo as boias. O caminho é bem sinalizado."]});
-    addNPC({name:"Passageira Marina",role:"passageiro",
-      x:termX-13,z:termZ-10,heading:Math.PI-0.3,state:"idle",onGround:true,
-      look:looks[4],lines:["Quero ver o Farol e o Porto lá de cima, bem de pertinho.",
-        "O jatinho é rápido, mas o helicóptero paira e deixa olhar com calma."]});
-  }
-}
-function nearestAircraft(maxDist){
-  var best=null,bestD=maxDist||7;
-  aircraft.forEach(function(ac){
-    if(S.aircraft===ac)return;
-    var d=Math.hypot(S.pos.x-ac.x,S.pos.z-ac.z);
-    if(d<bestD){bestD=d;best=ac;}
-  });
-  return best?{aircraft:best,dist:bestD}:null;
-}
-function enterAircraft(ac){
-  if(!ac)return;
-  if(typeof closeDialog==="function")closeDialog();
-  S.mode=ac.type;S.aircraft=ac;S.ride=null;S.seated=null;
-  S.pos.set(ac.x,ac.y,ac.z);S.heading=ac.heading;
-  S.alt=ac.y;S.vy=0;S.airSpeed=0;S.spool=0;S.airPitch=0;S.airRoll=0;
-  S.vel.set(0,0,0);S.gear=0;S.rpm=0.18;S.rollAngle=0;S.pitchAngle=0;
-  if(ac.fuel<35){ac.fuel=100;
-    if(typeof toast==="function")toast("Tanque completado no aeroporto, de graça.");}
-  if(typeof clearAllInput==="function")clearAllInput();
-  if(typeof updateModeUI==="function")updateModeUI();
-  if(typeof snapChaseCamera==="function")snapChaseCamera();
-  syncAircraft(0,performance.now()/1000);
-  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
-  if(typeof toast==="function")toast(
-    ac.type==="heli"
-      ?"Você entrou no helicóptero! Segura SUBIR p/ decolar, ACELERAR p/ ir p/ frente, ◀ ▶ gira, DESCER pousa no H. Desliza o dedo p/ olhar a cidade."
-      :ac.type==="plane"
-      ?"Você entrou no avião pequeno! Acelera pela pista até passar de 60 km/h e segura SUBIR p/ decolar. FREIO segura no pouso."
-      :"Você entrou no jatinho particular! Acelera forte pela pista, depois de 95 km/h segura SUBIR. Ele é rápido: pousa com calma, FREIO até parar.");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
-}
-function aircraftLanded(){
-  if(!isAirMode(S.mode)||!S.aircraft)return false;
-  var spec=airSpec(),surf=surfaceHeightAt(S.pos.x,S.pos.z);
-  return S.alt<=surf+spec.gearY+0.3&&Math.abs(S.airSpeed)<(S.mode==="heli"?3.5:6.5)&&
-    Math.abs(S.vy)<1.2;
-}
-function exitAircraft(){
-  if(!isAirMode(S.mode)||!S.aircraft)return;
-  if(!aircraftLanded()){
-    if(typeof toast==="function")toast(surfaceIsWater(S.pos.x,S.pos.z)
-      ?"Espera o "+S.aircraft.name+" parar flutuando p/ descer e sair nadando."
-      :"Pousa e para primeiro p/ descer com segurança. SUBIR/DESCER na barra de voo.");
-    return;
-  }
-  var ac=S.aircraft;
-  ac.x=S.pos.x;ac.y=S.alt;ac.z=S.pos.z;ac.heading=S.heading;
-  ac.airSpeed=0;ac.vy=0;ac.spool=0;
-  var inWater=surfaceIsWater(S.pos.x,S.pos.z);
-  S.aircraft=null;S.mode="foot";S.gear=0;S.rpm=0.12;S.airSpeed=0;S.vy=0;
-  if(typeof placeBeside==="function")
-    placeBeside(ac.x,ac.z,ac.heading,ac.type==="heli"?3.4:4.4);
-  else{S.pos.x=ac.x+3;S.pos.z=ac.z;}
-  S.alt=surfaceHeightAt(S.pos.x,S.pos.z);
-  if(typeof clearAllInput==="function")clearAllInput();
-  if(typeof updateModeUI==="function")updateModeUI();
-  if(typeof snapChaseCamera==="function")snapChaseCamera();
-  syncAircraft(0,performance.now()/1000);
-  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
-  if(typeof toast==="function")toast(inWater
-    ?"Você desceu do "+ac.name+" na água. Nada até a areia ou o píer — ele fica flutuando aí."
-    :"Você desceu do "+ac.name+". Ele fica aí esperando, tanque com "+Math.round(ac.fuel)+"%.");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
-}
-function enterAirPassenger(r){
-  if(!r||!isAirMode(r.mode))return;
-  var hostSpeed=Math.hypot(r.vx||0,r.vz||0);
-  var hostAlt=(r.y||0)-surfaceHeightAt(r.x,r.z);
-  if(hostAlt>4||hostSpeed>6){
-    if(typeof toast==="function")
-      toast("Espera o "+AIR_SPECS[r.mode].name+" de "+r.name+" pousar e parar p/ entrar de passageiro.");
-    return;
-  }
-  if(typeof closeDialog==="function")closeDialog();
-  S.mode="airPassenger";S.ride=null;S.seated=null;S.aircraft=null;
-  S.passengerHost=r.id;S.passengerName=r.name;S.passengerVehicle=r.mode;
-  S.pos.set(r.x,r.y||0,r.z);S.heading=r.heading;S.alt=r.y||0;
-  S.airSpeed=hostSpeed;S.vy=0;
-  if(typeof clearAllInput==="function")clearAllInput();
-  if(typeof updateModeUI==="function")updateModeUI();
-  if(typeof snapChaseCamera==="function")snapChaseCamera();
-  if(typeof toast==="function")
-    toast("Você entrou de passageiro no "+AIR_SPECS[r.mode].name+" de "+r.name+
-      ". Desliza o dedo p/ olhar a cidade de cima; SAIR só depois do pouso.");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
-}
-function exitAirPassenger(forced){
-  if(S.mode!=="airPassenger")return;
-  var host=(typeof MP!=="undefined"&&MP.remotes)?MP.remotes[S.passengerHost]:null;
-  var hostAlt=S.alt-surfaceHeightAt(S.pos.x,S.pos.z);
-  if(!forced&&host&&(hostAlt>4||Math.abs(S.airSpeed)>6.5)){
-    if(typeof toast==="function")
-      toast("Espera pousar e parar p/ descer do "+AIR_SPECS[S.passengerVehicle].name+".");
-    return;
-  }
-  var wasType=S.passengerVehicle;
-  S.mode="foot";S.passengerHost=null;S.passengerName="";S.passengerVehicle=null;
-  S.gear=0;S.rpm=0.12;S.airSpeed=0;S.vy=0;
-  if(typeof placeBeside==="function")placeBeside(S.pos.x,S.pos.z,S.heading,4.2);
-  S.alt=surfaceHeightAt(S.pos.x,S.pos.z);
-  if(typeof clearAllInput==="function")clearAllInput();
-  if(typeof updateModeUI==="function")updateModeUI();
-  if(typeof snapChaseCamera==="function")snapChaseCamera();
-  if(typeof toast==="function")
-    toast(forced?"Você desceu em segurança.":"Você desceu do "+AIR_SPECS[wasType].name+". Bom voo!");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
-}
-function syncAirPassenger(){
-  if(S.mode!=="airPassenger")return;
-  var r=(typeof MP!=="undefined"&&MP.remotes)?MP.remotes[S.passengerHost]:null;
-  if(!r)return;
-  S.pos.set(r.x,r.y||0,r.z);S.heading=r.heading;S.alt=r.y||0;
-  S.vel.set(r.vx||0,0,r.vz||0);
-  S.airSpeed=Math.hypot(r.vx||0,r.vz||0);
-  S.speedKmh=S.airSpeed*3.6;S.gear=S.airSpeed>1?1:0;
-  S.rpm=clamp(0.35+S.airSpeed/70,0.35,0.9);
-  S.airRoll=r.troll||0;S.airPitch=r.tpitch||0;
-}
-function flightHeadingDeg(){
-  var deg=Math.atan2(Math.sin(S.heading),Math.cos(S.heading))*180/Math.PI;
-  /* rumo da bússola do jogo: leste (pista 09) = 090, norte = 000 */
-  var compass=(90-deg+360)%360;
-  return Math.round(compass);
-}
-function stepFlight(dt){
-  var ac=S.aircraft;if(!ac)return 0;
-  var spec=airSpec();
-  var surf=surfaceHeightAt(S.pos.x,S.pos.z);
-  var groundY=surf+spec.gearY;
-  var agl=Math.max(0,S.alt-groundY);
-  var airborne=agl>0.35;
-  S.spool=clamp((S.spool||0)+dt*(input.gas||input.up||airborne?0.55:-0.3),0,1);
-  var power=ac.fuel>0?1:0.28;
-  if(airborne||input.gas||input.up)
-    ac.fuel=Math.max(0,ac.fuel-dt*(S.mode==="jetplane"?0.11:S.mode==="plane"?0.07:0.085));
-  if(ac.fuel<=0&&!S.fuelWarned){
-    S.fuelWarned=true;
-    if(typeof toast==="function")
-      toast("Combustível acabou! Desce em segurança — no aeroporto o Tonho completa de graça.");
-  }
-  if(ac.fuel>5)S.fuelWarned=false;
-  /* direção: steer +1 = direita; no ar inclina e gira p/ direita */
-  var steerTarget=(input.right?1:0)-(input.left?1:0);
-  S.steer=lerp(S.steer||0,steerTarget,Math.min(1,dt*7));
-  S.throttle=input.gas?1:0;
-  var steer=S.steer||0;
-  if(S.mode==="heli"){
-    var yawRate=steer*spec.yaw*(airborne?1:0.35);
-    S.heading-=yawRate*dt;
-    var targetSpeed=0;
-    if(input.gas)targetSpeed=spec.top;
-    else if(input.reverse||input.brake)targetSpeed=-9;
-    if(input.hand)targetSpeed=0;
-    var accelRate=input.hand?13:(targetSpeed>S.airSpeed?spec.accel:9);
-    S.airSpeed+=clamp(targetSpeed-S.airSpeed,-accelRate*dt,accelRate*dt)*power;
-    if(!airborne&&!input.up)S.airSpeed*=Math.exp(-dt*2.2);
-    var vyTarget=0;
-    if(input.up)vyTarget=spec.climb*power;
-    else if(input.down)vyTarget=-spec.descend;
-    else if(airborne)vyTarget=clamp((2.2-agl)*0.4,-1.2,0); /* paira sozinho */
-    S.vy=lerp(S.vy,vyTarget,Math.min(1,dt*2.4));
-    S.airPitch=lerp(S.airPitch||0,clamp(S.airSpeed/spec.top,0,1)*0.3+
-      (input.gas?0.08:input.brake||input.reverse?-0.1:0),Math.min(1,dt*3));
-    S.airRoll=lerp(S.airRoll||0,steer*0.34,Math.min(1,dt*3.2));
-  }else{
-    /* avião/jatinho: táxi no chão, sustenta com velocidade no ar */
-    var thrust=0;
-    if(input.gas)thrust=spec.accel*power*(1-clamp(S.airSpeed/spec.top,0,1)*0.72);
-    if(input.brake||input.reverse)
-      thrust-=airborne?4.5:13;
-    if(input.hand)thrust-=airborne?6:16;
-    thrust-=S.airSpeed*0.016*Math.abs(S.airSpeed)*0.12;
-    if(!airborne)thrust-=S.airSpeed*0.32; /* atrito das rodas */
-    S.airSpeed=clamp(S.airSpeed+thrust*dt,0,spec.top+6);
-    var turnAuthority=airborne?clamp(S.airSpeed/spec.rotate,0.25,1):
-      clamp(S.airSpeed/7,0,1)*0.55;
-    S.heading-=steer*spec.yaw*turnAuthority*dt;
-    var lift=clamp((S.airSpeed-spec.rotate*0.82)/(spec.rotate*0.55),
+  box(0.24,3.6,0.24,mat(0x555c63,0

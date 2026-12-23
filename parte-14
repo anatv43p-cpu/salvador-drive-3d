@@ -1,4 +1,262 @@
-c,
+rola, levanta e foge, sem sangue. Veículo tem massa, atrito,
+   impacto, rolamento e capotamento com energia: pode voltar às
+   rodas, ficar de lado ou preso de cabeça p/ baixo. Nada destomba
+   por mágica; desvirar pede ajuda de gente/outro jogador ou guincho. */
+var physHitWantedCd=0,physScrapeCd=0,towTruck=null;
+function wrapPi(a){
+  while(a>Math.PI)a-=Math.PI*2;
+  while(a<-Math.PI)a+=Math.PI*2;
+  return a;
+}
+function ensureVehiclePhys(o){
+  if(o.rollAngle==null)o.rollAngle=0;
+  if(o.rollVel==null)o.rollVel=0;
+  if(o.pitchAngle==null)o.pitchAngle=0;
+  if(o.pitchVel==null)o.pitchVel=0;
+  if(o.physY==null)o.physY=0;
+  if(o.physVy==null)o.physVy=0;
+  if(o.damage==null)o.damage=0;
+  if(o.overturnT==null)o.overturnT=0;
+  if(o.unflipT==null)o.unflipT=0;
+  if(o.blockedPhysT==null)o.blockedPhysT=0;
+  if(o.impactCd==null)o.impactCd=0;
+  return o;
+}
+function vehicleMass(spec){
+  if(!spec)return 1200;
+  if(spec.id==="moto")return 210;
+  if(spec.id==="scooter")return 28;
+  if(spec.id==="jet")return 380;
+  if(spec.id==="lancha")return 1450;
+  if(spec.id==="bus")return 11500;
+  return spec.id==="suv"?2050:spec.id==="sedan"?1520:1180;
+}
+function vehicleLift(spec,roll,pitch){
+  if(!spec)return 0;
+  var halfW=(spec.wid||1.8)/2,halfH=(spec.h||1.5)/2,halfL=(spec.len||4.4)/2;
+  var liftRoll=halfW*Math.abs(Math.sin(roll))+halfH*Math.abs(Math.cos(roll))-halfH;
+  var liftPitch=halfL*Math.abs(Math.sin(pitch))*0.42+
+    halfH*Math.abs(Math.cos(pitch))-halfH;
+  return Math.max(0,liftRoll)+Math.max(0,liftPitch);
+}
+function isOverturned(o){
+  ensureVehiclePhys(o);
+  return Math.abs(wrapPi(o.rollAngle))>1.02||
+    Math.abs(wrapPi(o.pitchAngle))>1.02;
+}
+function isRoofRest(o){
+  ensureVehiclePhys(o);
+  return Math.abs(Math.abs(wrapPi(o.rollAngle))-Math.PI)<0.42||
+    Math.abs(Math.abs(wrapPi(o.pitchAngle))-Math.PI)<0.42;
+}
+function scrapeSound(intensity){
+  if(!AC||!cfg.sound||physScrapeCd>0)return;
+  physScrapeCd=0.14;
+  var t=AC.currentTime,len=Math.floor(AC.sampleRate*0.16);
+  var buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=AC.createBufferSource();src.buffer=buf;
+  var f=AC.createBiquadFilter();f.type="lowpass";
+  f.frequency.value=420+clamp(intensity,0,10)*55; /* grave, sem agudo */
+  var g=AC.createGain();
+  g.gain.setValueAtTime(clamp(0.025+intensity*0.012,0.025,0.13),t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.17);
+  src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t);
+}
+function addVehicleImpulse(o,rollImp,pitchImp,vy){
+  ensureVehiclePhys(o);
+  o.rollVel+=rollImp||0;o.pitchVel+=pitchImp||0;
+  if(vy)o.physVy=Math.max(o.physVy,vy);
+}
+/* Dinâmica de tombo por energia. Abaixo do limiar, suspensão e pneus
+   trazem de volta. Passando do limiar, a gravidade puxa p/ o lado ou
+   p/ o teto; com energia de sobra continua rolando até as rodas.
+   Atrito do teto/lateral segura o veículo virado quando a energia acaba. */
+function updateRollDynamics(o,dt,spec,speedAbs,steerInput){
+  ensureVehiclePhys(o);
+  physScrapeCd=Math.max(0,physScrapeCd-dt);
+  if(o.unflipT>0){
+    o.unflipT-=dt;
+    var target=o.unflipTarget||0;
+    var cur=o.rollAngle;
+    /* caminho curto até as rodas, puxado pela ajuda/guincho */
+    var diff=wrapPi(target-cur);
+    o.rollVel=clamp(diff*2.4,-1.65,1.65);
+    o.rollAngle+=o.rollVel*dt;
+    o.pitchAngle+=wrapPi(-o.pitchAngle)*Math.min(1,dt*2.2);
+    o.pitchVel*=Math.exp(-3*dt);
+    if(Math.abs(wrapPi(o.rollAngle))<0.035&&o.unflipT<=0.25){
+      o.rollAngle=0;o.rollVel=0;o.pitchAngle=0;o.pitchVel=0;o.unflipT=0;
+      o.overturnT=0;
+      if(o===S)toast("Carro desvirado e de volta nas rodas. Confere o estrago e segue devagar.");
+    }
+  }else{
+    var roll=wrapPi(o.rollAngle),aRoll=Math.abs(roll);
+    var isMoto=spec&&(spec.id==="moto"||spec.id==="scooter");
+    var isBus=spec&&spec.id==="bus";
+    /* Suspensão estável de verdade. A fórmula antiga aplicava torque
+       constante ±5,4·meia-largura mesmo com roll=0 (bang-bang): a
+       carroceria oscilava sem parar, o lift subia e descia e o
+       ônibus/viatura ficavam pulando. Agora: abaixo do ângulo de
+       tombo a suspensão é mola amortecida p/ as rodas (equilíbrio em
+       0); passando do tombo a gravidade puxa p/ o lado/teto; perto
+       de lado (90°) e de teto (180°) há equilíbrio com atrito.
+       Capotar continua exigindo energia real de impacto/curva. */
+    var halfW2=(spec.wid||1.8)/2,halfH2=(spec.h||1.5)/2;
+    var tipRoll=Math.atan2(halfW2,halfH2);
+    var spring=isMoto?7.5:isBus?6.5:10.5;
+    var dampRoll=isMoto?2.4:isBus?3.4:(speedAbs>5?2.6:3.2);
+    var accel;
+    if(aRoll<tipRoll){
+      accel=-spring*roll-o.rollVel*dampRoll;
+    }else if(aRoll<Math.PI-tipRoll){
+      var sideTarget=Math.sign(roll||1)*Math.PI/2;
+      var gravPull=Math.sign(roll||1)*5.2*Math.sin(aRoll-tipRoll);
+      var sideSpring=(sideTarget-roll)*(speedAbs<3?3.2:0.7);
+      accel=gravPull+sideSpring-o.rollVel*(speedAbs<3?3.8:1.15);
+    }else{
+      var roofTarget=Math.sign(roll||1)*Math.PI;
+      accel=(roofTarget-roll)*4.2-o.rollVel*3.6;
+    }
+    if(aRoll<0.5&&speedAbs>13&&steerInput)
+      accel+=steerInput*clamp((speedAbs-13)/24,0,1)*(isMoto?1.7:0.62);
+    o.rollVel=clamp(o.rollVel+accel*dt,isBus?-2.2:-4.4,isBus?2.2:4.4);
+    if(aRoll<0.012&&Math.abs(o.rollVel)<0.05){o.rollAngle=0;o.rollVel=0;}
+    else o.rollAngle=wrapPi(o.rollAngle+o.rollVel*dt);
+    var pitch=wrapPi(o.pitchAngle),aPitch=Math.abs(pitch);
+    var halfL2=(spec.len||4.4)/2;
+    var tipPitch=Math.atan2(halfL2*0.62,halfH2);
+    var pAccel;
+    if(aPitch<tipPitch){
+      pAccel=-(isBus?6:9)*pitch-o.pitchVel*(isBus?3.4:3.1);
+    }else if(aPitch<Math.PI-tipPitch){
+      pAccel=Math.sign(pitch||1)*4.4*Math.sin(aPitch-tipPitch)-o.pitchVel*1.3;
+    }else{
+      pAccel=(Math.sign(pitch||1)*Math.PI-pitch)*4-o.pitchVel*3.4;
+    }
+    o.pitchVel=clamp(o.pitchVel+pAccel*dt,-3.2,3.2);
+    if(aPitch<0.012&&Math.abs(o.pitchVel)<0.05){o.pitchAngle=0;o.pitchVel=0;}
+    else o.pitchAngle=wrapPi(o.pitchAngle+o.pitchVel*dt);
+  }
+  /* altura do centro conforme lado/teto + salto de impacto */
+  var restY=vehicleLift(spec,o.rollAngle,o.pitchAngle);
+  o.impactCd=Math.max(0,(o.impactCd||0)-dt);
+  if(o.physY>restY+0.02||o.physVy>0.25){
+    o.physVy-=19.5*dt;o.physY+=o.physVy*dt;
+    if(o.physY<=restY){
+      if(o.physVy<-3){scrapeSound(-o.physVy);if(o===S)S.shake=Math.min(0.6,-o.physVy*0.07);}
+      o.physY=restY;o.physVy=o.physVy<-4.6?-o.physVy*0.12:0;
+    }
+  }else{
+    /* rodas no chão: altura acompanha o lift suave, sem quicar */
+    o.physY+=(restY-o.physY)*Math.min(1,dt*14);
+    if(Math.abs(o.physY-restY)<0.004)o.physY=restY;
+    o.physVy=0;
+  }
+  if(isOverturned(o)){
+    o.overturnT+=dt;
+    if(speedAbs>2.5&&Math.abs(o.rollVel)>0.35)scrapeSound(speedAbs*0.45);
+  }else o.overturnT=0;
+  return o;
+}
+function physImpactFromNormal(o,spec,nx,nz,impact,centerSign,otherMass){
+  ensureVehiclePhys(o);
+  if(impact<2.1)return;
+  if(o.impactCd>0&&impact<9)return; /* contato repetido não empilha impulso */
+  o.impactCd=0.22;
+  var f={x:Math.sin(o.heading),z:Math.cos(o.heading)};
+  var r={x:-Math.cos(o.heading),z:Math.sin(o.heading)};
+  var lat=nx*r.x+nz*r.z,fwd=nx*f.x+nz*f.z;
+  var massRatio=clamp((otherMass||vehicleMass(spec))/vehicleMass(spec),0.25,4);
+  /* batida lateral levanta o lado oposto; batida na frente/traseira
+     mergulha o nariz/rabo. Centro deslocado aumenta o giro. */
+  /* inércia: ônibus/viatura pesada quase não gira com encostão;
+     capotar pede impacto lateral forte de verdade */
+  var inertia=clamp(1250/vehicleMass(spec),0.1,1);
+  var rollImp=-lat*clamp(impact-2.4,0,17)*0.15*Math.sqrt(massRatio)*inertia;
+  if(Math.abs(lat)>0.5&&impact>9.5)
+    rollImp+=Math.sign(rollImp||-lat)*(impact-9.5)*0.09*inertia;
+  if(Math.abs(lat)>0.65&&impact>12.5)
+    rollImp+=Math.sign(rollImp||-lat)*(impact-12.5)*0.17*inertia;
+  var pitchImp=fwd*clamp(impact-3,0,15)*0.03*(centerSign||1)*inertia;
+  addVehicleImpulse(o,rollImp,pitchImp,
+    impact>13?clamp((impact-13)*0.07,0,0.7)*inertia:0);
+  o.damage=clamp(o.damage+impact*impact*0.0016,0,1);
+  if(impact>3.4)scrapeSound(impact*0.55);
+}
+/* Colisão genérica p/ viatura/trânsito/ônibus: prédio, poste, árvore,
+   carro parado e obstáculos dinâmicos empurram de volta, tiram
+   velocidade e giram a carroceria. Ninguém atravessa parede. */
+function collideGenericVehicle(o,spec,dt,dynamics){
+  ensureVehiclePhys(o);
+  var f={x:Math.sin(o.heading),z:Math.cos(o.heading)};
+  var centers=[{x:o.x+f.x*spec.len*0.30,z:o.z+f.z*spec.len*0.30,s:1},
+               {x:o.x-f.x*spec.len*0.30,z:o.z-f.z*spec.len*0.30,s:-1}];
+  var rad=spec.wid*0.54,hit=0,hitNx=0,hitNz=0;
+  function push(px,pz,depth,centerSign,otherMass){
+    o.x+=px*depth;o.z+=pz*depth;
+    var vx=Math.sin(o.heading)*o.speed,vz=Math.cos(o.heading)*o.speed;
+    var vn=vx*px+vz*pz;
+    if(vn<0){
+      var impact=-vn;
+      if(impact>hit){hit=impact;hitNx=px;hitNz=pz;}
+      var heavy=clamp(1250/vehicleMass(spec),0.12,1);
+      var keep=clamp(1-impact*0.05*heavy,0.3,0.97);
+      o.speed*=keep;
+      if(impact>6)o.speed*=0.72;
+      if(o.impactCd<=0||impact>9)
+        o.heading+=clamp((px*(-Math.cos(o.heading))+pz*Math.sin(o.heading))*
+          impact*0.014*centerSign*heavy,-0.22,0.22);
+      physImpactFromNormal(o,spec,px,pz,impact,centerSign,otherMass);
+    }
+  }
+  for(var pass=0;pass<2;pass++){
+    centers.forEach(function(c){
+      nearBoxColliders(c.x,c.z,function(b){
+        var nx=clamp(c.x,b.minX,b.maxX),nz=clamp(c.z,b.minZ,b.maxZ);
+        var dx=c.x-nx,dz=c.z-nz,d2=dx*dx+dz*dz;
+        if(d2<rad*rad){
+          var d=Math.sqrt(d2);
+          if(d<0.001){
+            var dl=c.x-b.minX,dr=b.maxX-c.x,dn=c.z-b.minZ,ds=b.maxZ-c.z;
+            var m=Math.min(dl,dr,dn,ds);
+            if(m===dl)push(-1,0,rad,c.s,9000);
+            else if(m===dr)push(1,0,rad,c.s,9000);
+            else if(m===dn)push(0,-1,rad,c.s,9000);
+            else push(0,1,rad,c.s,9000);
+          }else push(dx/d,dz/d,rad-d,c.s,9000);
+        }
+      });
+      nearCircleColliders(c.x,c.z,function(cc){
+        var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
+        if(d2<rr*rr&&d2>0.0001){
+          var d=Math.sqrt(d2);push(dx/d,dz/d,rr-d,c.s,2600);
+        }
+      });
+      (dynamics||[]).forEach(function(cc){
+        if(!cc||cc.ref===o)return;
+        var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
+        if(d2<rr*rr&&d2>0.0001){
+          var d=Math.sqrt(d2);push(dx/d,dz/d,rr-d,c.s,cc.mass||1400);
+          if(cc.ref&&cc.ref.speed!=null&&hit>3.2){
+            cc.ref.speed*=clamp(1-hit*0.035,0.35,0.96);
+            if(cc.spec)physImpactFromNormal(cc.ref,cc.spec,-dx/d,-dz/d,hit,1,vehicleMass(spec));
+          }
+        }
+      });
+    });
+    f={x:Math.sin(o.heading),z:Math.cos(o.heading)};
+    centers=[{x:o.x+f.x*spec.len*0.30,z:o.z+f.z*spec.len*0.30,s:1},
+             {x:o.x-f.x*spec.len*0.30,z:o.z-f.z*spec.len*0.30,s:-1}];
+  }
+  o.lastImpact=hit;
+  if(hit>1.2)o.blockedPhysT+=dt;else o.blockedPhysT=Math.max(0,o.blockedPhysT-dt*1.6);
+  return hit;
+}
+function vehicleObstacles(except){
+  var out=[];
+  trafficCars.forEach(function(c){
+    if(c.active&&c!==except)out.push({x:c.x,z:c.z,r:2.05,ref:c,
       spec:CARS[c.specIdx],mass:vehicleMass(CARS[c.specIdx])});
   });
   policeCars.forEach(function(p){
@@ -1927,261 +2185,4 @@ function buildPoliceCar(kind){
     hairStyle:female?"bun":"short",
     cap:kind==="rondesp"?0x1c1c1c:0x8a7350,badge:true,
     bodyType:"strong",shoes:0x14171a,scale:0.97});
-  box(0.46,0.52,0.34,mat(kind==="rondesp"?0x2e2a24:0x6b5b40,0.92),
-    0,0.36,0.02,officer.hips,false); /* colete tático */
-  officer.group.visible=false;
-  scene.add(officer.group);
-  var prop=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.1,0.24),mat(0x14171a,0.7));
-  prop.position.set(0,-0.37,0.07);prop.visible=false;
-  officer.foreR.add(prop);
-  return {group:g,wheels:built.wheels,redMat:redMat,blueMat:blueMat,
-    kind:kind,label:L.label,
-    officer:officer,prop:prop,x:0,z:0,heading:0,speed:0,stuckT:0,
-    state:"chase",nudgeCd:2+Math.random()*3,nudgeT:0,nudgeSide:1,
-    ox:0,oz:0,oh:0,ophase:0,officerPhase:"in",aimT:0,warned:false,
-    lane:Math.random()<0.5?-2.5:2.5};
-}
-function spawnPoliceOne(offsetSide){
-  /* 1 estrela: patrulha cáqui. Perseguição forte (2+ estrelas):
-     a segunda viatura é a marrom chocolate da RONDESP; no Simples,
-     que só tem uma viatura, ela já vem chocolate. */
-  var kind=(policeCars.length>=1||(cfg.quality==="low"&&wanted.stars>=2))
-    ?"rondesp":"patrulha";
-  var p=buildPoliceCar(kind);
-  var back=54+Math.random()*14;
-  p.x=clamp(S.pos.x-Math.sin(S.heading)*back+offsetSide,-225,235);
-  p.z=clamp(S.pos.z-Math.cos(S.heading)*back,-90,10);
-  if(p.z>-8&&p.z<12&&Math.abs(Math.sin(S.heading))>0.3)
-    p.z=Math.sin(S.heading)>0?5.5:-1.5; /* nasce atrás, na mesma mão */
-  p.heading=Math.atan2(S.pos.x-p.x,S.pos.z-p.z);
-  p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
-  policeCars.push(p);
-  return p;
-}
-function clearPolice(){
-  policeCars.forEach(function(p){
-    scene.remove(p.group);
-    if(p.officer)scene.remove(p.officer.group);
-  });
-  policeCars.length=0;
-  wanted.nearestDist=999;wanted.phase="";wanted.stopT=0;
-}
-/* No Simples só cabe uma viatura: quando a perseguição fica forte,
-   a patrulha cáqui que já está atrás vira a marrom chocolate da
-   RONDESP no lugar, sem perder posição, estado nem o policial. */
-function convertPoliceKind(p,kind){
-  if(!p||p.kind===kind)return false;
-  var fresh=buildPoliceCar(kind);
-  scene.remove(p.group);scene.remove(p.officer.group);
-  p.group=fresh.group;p.wheels=fresh.wheels;
-  p.redMat=fresh.redMat;p.blueMat=fresh.blueMat;
-  p.officer=fresh.officer;p.prop=fresh.prop;
-  p.kind=fresh.kind;p.label=fresh.label;
-  p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
-  p.officer.group.visible=p.state==="officer";
-  if(p.state==="officer"){
-    p.officer.group.position.set(p.ox,0,p.oz);
-    p.officer.group.rotation.y=p.oh;
-    p.prop.visible=p.officerPhase==="aim"||p.officerPhase==="approach";
-  }
-  return true;
-}
-var parkedPatrol=null;
-function buildParkedPatrol(){
-  if(parkedPatrol)return parkedPatrol;
-  var p=buildPoliceCar("patrulha");
-  p.x=-150;p.z=15.5;p.heading=Math.PI/2;p.speed=0;p.state="parked";
-  ensureVehiclePhys(p);
-  p.group.position.set(p.x,0,p.z);p.group.rotation.y=p.heading;
-  p.redMat.emissiveIntensity=0.25;p.blueMat.emissiveIntensity=0.25;
-  /* policial do lado da viatura, de olho na orla */
-  p.ox=p.x+2.6;p.oz=p.z+1.4;p.oh=-Math.PI/2;
-  p.officer.group.visible=true;
-  p.officer.group.position.set(p.ox,0,p.oz);
-  p.officer.group.rotation.y=p.oh;
-  parkedPatrol=p;
-  return p;
-}
-function syncParkedPatrol(dt,t){
-  var p=parkedPatrol;if(!p)return;
-  if(S.stolenPolice===p)return; /* quem sincroniza é o jogador dirigindo */
-  ensureVehiclePhys(p);
-  updateRollDynamics(p,dt,CARS[2],0,0);
-  p.group.rotation.order="YXZ";
-  p.group.position.set(p.x,groundLift(p.x,p.z)+p.physY,p.z);
-  p.group.rotation.y=p.heading;
-  p.group.rotation.z=p.rollAngle;p.group.rotation.x=p.pitchAngle;
-  var stolenAway=Math.hypot(p.x-(-150),p.z-15.5)>6;
-  if(p.officer&&!stolenAway){
-    p.officer.group.visible=true;
-    p.officer.group.position.set(p.ox,0,p.oz);
-    p.officer.group.rotation.y=p.oh+Math.sin(t*0.5)*0.25;
-    posePerson(p.officer,"idle",t,0,0);
-  }else if(p.officer)p.officer.group.visible=false;
-}
-function stealPoliceCar(p){
-  if(!p)return;
-  if(S.mode!=="foot"){toast("Desce primeiro p/ entrar na viatura.");return;}
-  if(Math.abs(p.speed||0)>3){toast("A viatura tá andando — espera ela parar.");return;}
-  if(typeof closeDialog==="function")closeDialog();
-  var idx=policeCars.indexOf(p);
-  var wasPursuing=idx>=0;
-  if(idx>=0)policeCars.splice(idx,1);
-  if(p.officer)p.officer.group.visible=p===parkedPatrol;
-  S.mode="car";S.ride=null;S.seated=null;
-  S.stolenPolice=p;S.currentStolen=true;S.sirenOn=false;
-  S.pos.set(p.x,0,p.z);S.heading=p.heading;
-  ensureVehiclePhys(p);
-  S.rollAngle=p.rollAngle;S.pitchAngle=p.pitchAngle;
-  S.rollVel=0;S.pitchVel=0;S.physY=p.physY||0;
-  S.vel.set(0,0,0);S.gear=1;S.autoGear=1;
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  policeBubble(p,"Ei! Sai da viatura! Isso é roubo de viatura!",3.6);
-  toast("Você pegou a viatura da PMBA! ACELERAR foge, botão SIRENE liga/desliga giroflex e sirene. As outras viaturas vão atrás — despista ou estaciona e desce.");
-  S.radioT=4;
-  /* polícia percebe na hora: procura sobe e outras viaturas perseguem */
-  wanted.stars=Math.max(wanted.stars,2);
-  wanted.escapeT=0;updateWantedUI();
-  var maxPolice=cfg.quality==="low"?1:2;
-  while(policeCars.length<maxPolice)
-    spawnPoliceOne(policeCars.length===0?10:-14);
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastActionLabel="";updateActionUI();
-}
-function toggleSiren(){
-  if(!(S.mode==="car"&&S.stolenPolice)){
-    toast("Sirene só na viatura que você pegou.");return;
-  }
-  S.sirenOn=!S.sirenOn;
-  toast(S.sirenOn
-    ?"Sirene e giroflex ligados! Rádio: \"Viatura tomada circulando pela orla, atenção às guarnições!\""
-    :"Sirene desligada. Rádio baixinho: \"Procurando a viatura tomada…\"");
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastCallLabel="";updateCallUI();
-}
-function ensureRondespStrong(){
-  if(cfg.quality!=="low"||wanted.stars<2||!policeCars.length)return false;
-  return convertPoliceKind(policeCars[0],"rondesp");
-}
-function wantedAdd(n){
-  var before=wanted.stars;
-  wanted.stars=clamp(wanted.stars+n,0,3);
-  wanted.escapeT=0;
-  var maxPolice=cfg.quality==="low"?1:2;
-  var want=Math.min(maxPolice,wanted.stars>=2?2:1);
-  var rondespArrived=false;
-  while(policeCars.length<want){
-    var spawned=spawnPoliceOne(policeCars.length===0?0:(Math.random()<0.5?-14:14));
-    if(spawned.kind==="rondesp")rondespArrived=true;
-  }
-  if(ensureRondespStrong())rondespArrived=true;
-  if(rondespArrived&&before<2)
-    toast("A RONDESP chegou: a viatura marrom chocolate da PMBA vem atrás de você!");
-  else if(before===0&&wanted.stars>0)
-    toast("A Polícia Militar da Bahia foi acionada e vem atrás para recuperar o carro!");
-  updateWantedUI();
-}
-function updateWantedUI(){
-  var w=$("wanted");
-  if(wanted.stars<=0){w.style.display="none";return;}
-  var stars="";
-  for(var i=0;i<3;i++)stars+=i<wanted.stars?"★":"☆";
-  var label={chase:"POLÍCIA ATRÁS DE VOCÊ",nudge:"VIATURA TENTANDO ENCOSTAR",
-    stop:"VIATURA PARANDO PERTO",officer:"POLICIAL DESCENDO DA VIATURA",
-    aim:"POLICIAL MANDANDO DESCER",return:"ELE VOLTOU PRA VIATURA — FOGE!"}
-    [wanted.phase]||"POLÍCIA ATRÁS DE VOCÊ";
-  w.innerHTML=stars+" <small>"+label+"</small>";
-  w.style.display="block";
-}
-function setWantedPhase(ph){
-  if(wanted.phase!==ph){wanted.phase=ph;updateWantedUI();}
-}
-function policeCapture(){
-  /* abordagem completa: ordem de parar, algema, viatura — e preso.
-     Perde arma e dinheiro fictício da sessão, estrelas zeram e
-     recomeça do início, como quem perdeu. */
-  if(typeof showArrest==="function"){
-    showArrest("Você foi preso",
-      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A arma e o dinheiro fictício da sessão ficaram apreendidos, as estrelas zeraram e o jogo recomeça do início, na Barra.");
-    return;
-  }
-}
-function policeBubble(p,text,seconds){
-  showBubble({name:p.label||"Polícia Militar",x:p.ox||p.x,z:p.oz||p.z,scale:1},text,seconds||3);
-}
-function updatePolice(dt,t){
-  if(wanted.stars<=0)return;
-  ensureRondespStrong(); /* estrela subiu fugindo da abordagem: troca também */
-  wanted.approachCd-=dt;wanted.pushToastT-=dt;
-  var playerSpeed=S.vel?Math.hypot(S.vel.x,S.vel.z):0;
-  var inVehicle=S.mode==="car"||S.mode==="moto"||S.mode==="scooter";
-  var pf={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  var pr={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
-  var nearest=999,primary=null;
-  policeCars.forEach(function(p){
-    var d=Math.hypot(S.pos.x-p.x,S.pos.z-p.z);
-    if(d<nearest){nearest=d;primary=p;}
-  });
-  wanted.nearestDist=nearest;
-  if(playerSpeed<2.6&&nearest<32)wanted.stopT+=dt;
-  else wanted.stopT=Math.max(0,wanted.stopT-dt*1.8);
-  var officerOut=policeCars.some(function(p){return p.state==="officer";});
-  var phaseNow="chase";
-  policeCars.forEach(function(p,pi){
-    p.nudgeCd-=dt;
-    var dxP=S.pos.x-p.x,dzP=S.pos.z-p.z;
-    var dist=Math.hypot(dxP,dzP);
-    var flash=Math.sin(t*11+pi*2)>0;
-    p.redMat.emissiveIntensity=flash?2.6:0.15;
-    p.blueMat.emissiveIntensity=flash?0.15:2.6;
-    /* ---------- policial a pé ---------- */
-    if(p.state==="officer"){
-      p.speed=Math.max(0,p.speed-10*dt);
-      ensureVehiclePhys(p);updateRollDynamics(p,dt,CARS[2],Math.abs(p.speed),0);
-      p.group.rotation.order="YXZ";
-      p.group.position.set(p.x,groundLift(p.x,p.z)+p.physY,p.z);p.group.rotation.y=p.heading;
-      p.group.rotation.z=p.rollAngle;p.group.rotation.x=p.pitchAngle;
-      var doorX=S.pos.x+Math.cos(S.heading)*1.5-pf.x*0.1;
-      var doorZ=S.pos.z-Math.sin(S.heading)*1.5-pf.z*0.1;
-      var aimX,aimZ;
-      if(inVehicle||S.mode==="passenger"){
-        aimX=doorX+Math.cos(S.heading)*2.1;
-        aimZ=doorZ-Math.sin(S.heading)*2.1;
-      }else{
-        var od=Math.hypot(p.ox-S.pos.x,p.oz-S.pos.z)||1;
-        aimX=S.pos.x+(p.ox-S.pos.x)/od*2.7;
-        aimZ=S.pos.z+(p.oz-S.pos.z)/od*2.7;
-      }
-      var distOfficer=Math.hypot(S.pos.x-p.ox,S.pos.z-p.oz);
-      var poseName="idle",oSpeed=0;
-      function officerMove(tx,tz,speed){
-        var dx=tx-p.ox,dz=tz-p.oz,d=Math.hypot(dx,dz);
-        if(d<0.08)return d;
-        var desired=Math.atan2(dx,dz);
-        p.oh+=clamp(angleDiff(desired,p.oh),-4*dt,4*dt);
-        var step=Math.min(d,speed*dt);
-        p.ox+=Math.sin(p.oh)*step;p.oz+=Math.cos(p.oh)*step;
-        p.ophase+=dt*speed*3.4;oSpeed=speed;
-        return d;
-      }
-      function officerAbort(){
-        if(p.officerPhase==="return")return;
-        p.officerPhase="return";p.aimT=0;
-        policeBubble(p,"Ele acelerou! Voltando pra viatura!",2.6);
-        toast("Você escapou da abordagem! O policial voltou pra viatura e a perseguição continua.");
-        wanted.escapeAttempts++;
-        if(wanted.escapeAttempts===2&&wanted.stars<3){
-          wanted.stars++;updateWantedUI();
-          toast("Fugir da abordagem aumentou a procura: mais uma estrela.");
-        }
-      }
-      if(p.officerPhase==="approach"){
-        phaseNow="officer";
-        var da=officerMove(aimX,aimZ,3.7);poseName="run";
-        if((inVehicle&&playerSpeed>5.2)||
-           (S.mode==="foot"&&playerSpeed>4.6&&distOfficer>6))officerAbort();
-        else if(da<0.55){
-          p.officerPhase="aim";p.aimT=0;p.warned=false;
-          policeBubble(p,inVehicle
-            ?"P
+  box(0.46,0.52,0.34

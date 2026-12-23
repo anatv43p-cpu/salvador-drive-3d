@@ -525,6 +525,64 @@
     #fightPad{left:8px;bottom:calc(126px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #btnPunch,#btnPush{height:54px}}
 
+
+  /* arrastar p/ andar: alavanca invisível onde o dedo esquerdo tocar */
+  #joyBase{position:fixed;z-index:6;width:116px;height:116px;border-radius:50%;
+    transform:translate(-50%,-50%);pointer-events:none;display:none;
+    border:2px solid rgba(255,255,255,.55);background:rgba(8,38,52,.22)}
+  #joyKnob{position:fixed;z-index:6;width:52px;height:52px;border-radius:50%;
+    transform:translate(-50%,-50%);pointer-events:none;display:none;
+    border:2px solid rgba(255,255,255,.9);background:rgba(46,196,182,.72);
+    box-shadow:0 4px 16px rgba(0,0,0,.35)}
+  #joyKnob.run{background:rgba(255,183,3,.88)}
+  #moneyLine{font-size:12.5px;font-weight:800;color:#7bf1c8;margin-top:2px;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  #moneyLine.carried{color:#ffd166}
+  /* mira telescópica: círculo da luneta, cruz e respiração; botões livres */
+  #scopeOverlay{position:fixed;inset:0;z-index:4;pointer-events:none;display:none;
+    background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 31vmin,
+      rgba(2,10,16,.88) 32.5vmin,rgba(2,10,16,.97) 46vmin)}
+  #scopeOverlay:before,#scopeOverlay:after{content:"";position:absolute;
+    background:rgba(10,18,24,.88)}
+  #scopeOverlay:before{left:50%;top:calc(50% - 31vmin);width:2px;height:62vmin;
+    transform:translateX(-50%)}
+  #scopeOverlay:after{top:50%;left:calc(50% - 31vmin);height:2px;width:62vmin;
+    transform:translateY(-50%)}
+  #scopeRing{position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;
+    transform:translate(-50%,-50%);border:3px solid rgba(10,18,24,.95);
+    border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+  #scopeRing i{position:absolute;left:50%;top:50%;width:7px;height:7px;
+    transform:translate(-50%,-50%);border-radius:50%;
+    background:rgba(239,71,111,.95)}
+  #scopeZoomLabel{position:absolute;left:50%;top:calc(50% + 33vmin);
+    transform:translateX(-50%);color:#ffd166;font-weight:900;font-size:14px;
+    letter-spacing:1.2px;text-shadow:0 2px 6px #000;white-space:nowrap}
+  #scopeBreath{position:absolute;left:50%;top:calc(50% + 37vmin);
+    transform:translateX(-50%);width:min(46vw,220px);height:8px;border-radius:99px;
+    background:rgba(255,255,255,.22);overflow:hidden}
+  #scopeBreathFill{height:100%;width:100%;background:#2ec4b6;border-radius:99px}
+  #scopeBreathFill.low{background:#ef476f}
+  #weaponPad{flex-wrap:wrap;justify-content:flex-end;max-width:52vw}
+  #btnScope{background:rgba(11,59,79,.95);color:#7bf1c8;border-color:#2ec4b6;
+    font-size:11px;line-height:1.15;text-shadow:none;width:68px}
+  #btnZoom,#btnBreath{background:rgba(23,48,60,.94);color:#fff;
+    border-color:rgba(255,255,255,.75);font-size:10px;line-height:1.15;
+    text-shadow:none;width:62px}
+  #btnBreath:active,#btnBreath.active{background:rgba(46,196,182,.95);color:#07303a}
+  .accBox{margin-top:12px;text-align:left;background:rgba(255,255,255,.07);
+    border:1.5px solid rgba(46,196,182,.55);border-radius:16px;padding:12px}
+  .accTitle{font-size:13px;font-weight:900;letter-spacing:1px;color:#7bf1c8}
+  .accBox p{font-size:13.5px}
+
+  .accRecovery{display:none;margin-top:10px;background:rgba(255,209,102,.14);
+    border:1.5px dashed #ffd166;border-radius:14px;padding:11px;text-align:center}
+  .accRecovery .code{font-size:24px;font-weight:900;letter-spacing:2.5px;
+    color:#ffd166;font-variant-numeric:tabular-nums;word-break:break-all}
+  .accForgot{display:none;margin-top:10px;background:rgba(255,255,255,.06);
+    border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:11px}
+  .accForgot.open{display:block}
+  .accLink{background:none;border:0;color:#7bf1c8;font-weight:800;
+    font-size:14px;cursor:pointer;padding:8px 2px;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -535,6 +593,7 @@
   <div id="speed">0 <small>km/h</small></div>
   <div id="gearRow"><span id="gear">D</span><span id="fps">— FPS</span></div>
   <div id="rpmBar"><div id="rpmFill"></div></div>
+  <div id="moneyLine">R$ 60 guardado</div>
 </div>
 
 <div class="hud plate" id="place"><small id="clockLabel">BARRA · 10:00</small><span id="placeName">Orla da Barra</span></div>
@@ -566,61 +625,4 @@
 
 <div class="hud" id="pedalPad">
   <div id="gearBtns">
-    <button class="ctl gearBtn" id="btnGearUp" aria-label="Subir marcha">+</button>
-    <button class="ctl gearBtn" id="btnGearDown" aria-label="Descer marcha">−</button>
-  </div>
-  <div id="sideBtns">
-    <button class="ctl smallCtl" id="btnAction" aria-label="Descer, entrar, pegar ou falar">DESCER<br>do carro</button>
-    <button class="ctl smallCtl hidden" id="btnCall" aria-label="Chamar para carona">CHAMAR<br>carona</button>
-    <div id="diveStack">
-      <button class="ctl smallCtl hidden" id="btnDive" aria-label="Mergulhar, e tocar de novo ou segurar para mergulhar mais fundo">MERGULHAR<small>ver peixes</small></button>
-      <button class="ctl smallCtl hidden" id="btnSurface" aria-label="Subir para boiar na superfície">SUBIR<small>boiar</small></button>
-    </div>
-    <button class="ctl smallCtl" id="btnHand" aria-label="Freio de mão">FREIO<br>DE MÃO</button>
-    <button class="ctl smallCtl" id="btnReset" aria-label="Voltar para a rua">VOLTAR<br>À RUA</button>
-  </div>
-  <div id="brakeCol">
-    <button class="ctl" id="btnReverse" aria-label="Ré: segure para andar para trás">RÉ<small>segure</small></button>
-    <button class="ctl" id="btnBrake">FREIO<small>para o carro</small></button>
-  </div>
-  <button class="ctl" id="btnGas">ACELERAR<small>pedal</small></button>
-</div>
-
-<div id="voicePanel" role="dialog" aria-label="Voz na sala">
-  <h3>Voz na sala</h3>
-  <div id="voiceStatus">Entra numa sala primeiro p/ usar a voz.</div>
-  <div id="voiceList"></div>
-  <div class="voiceBtns">
-    <button id="btnVoiceToggle">LIGAR VOZ</button>
-    <button id="btnVoiceOwn" disabled>MUTAR MEU MIC</button>
-    <button id="btnVoiceClose">FECHAR</button>
-  </div>
-</div>
-<div class="hud plate" id="airHud" role="status"><div id="airLabel">FÔLEGO 100%</div><div id="airBar"><div id="airFill"></div></div></div>
-<div class="hud plate hidden" id="rideHud" role="status"></div>
-<div class="hud hidden" id="busBar">
-  <button class="ctl rideBtn" id="btnBusStop" aria-label="Pedir parada do ônibus">PEDIR PARADA<small>próximo ponto</small></button>
-  <button class="ctl rideBtn" id="btnBusHonk" aria-label="Buzina do ônibus">BUZINA<small>chamar atenção</small></button>
-  <button class="ctl rideBtn dim" id="btnBusExit" aria-label="Descer do ônibus">DESCER<small>no próximo ponto</small></button>
-  <button class="ctl rideBtn" id="btnBusTalk" aria-label="Conversar no ônibus">CONVERSAR<small>passageiro/motorista</small></button>
-</div>
-<div class="hud hidden" id="flightBar">
-  <button class="ctl rideBtn" id="btnFlyUp" aria-label="Subir: segure">SUBIR<small>segure</small></button>
-  <button class="ctl rideBtn" id="btnFlyDown" aria-label="Descer altitude: segure">DESCER<small>segure · pousar</small></button>
-  <button class="ctl rideBtn" id="btnAirportGuide" aria-label="Rota de volta ao aeroporto"><span class="guideArrow">↑</span> AEROPORTO<small>rota e distância</small></button>
-  <button class="ctl rideBtn dim" id="btnFlyExit" aria-label="Sair da aeronave">SAIR<small>pousa primeiro</small></button>
-</div>
-<div id="flightMarkers" aria-hidden="true"></div>
-
-<div id="underwater"></div>
-<div class="hud hidden" id="weaponPad">
-  <button class="ctl smallCtl" id="btnWeapon" aria-label="Sacar ou guardar a arma">SACAR<small>arma</small></button>
-  <button class="ctl smallCtl hidden" id="btnShoot" aria-label="Atirar">ATIRAR<small>mira</small></button>
-</div>
-<div id="crosshair" aria-hidden="true"><i></i></div>
-<div class="hud plate" id="valeChip" role="status"></div>
-<div class="overlay hidden" id="arrestOverlay" role="dialog" aria-label="Você foi preso">
-  <div class="sheet">
-    <span class="stageTag">POLÍCIA MILITAR DA BAHIA</span>
-    <h1>Você foi preso</h1>
-    <p class="desc" id="arrestText">Abordagem concluída, algema e viatura. A arma e o dinheiro fictício da
+    <button class="ctl gearBtn" id="btnGearUp" aria-label="Subir marcha">
