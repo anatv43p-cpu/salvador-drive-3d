@@ -1,4 +1,109 @@
-h.PI/2;
+.set(AIRPORT.x+8,AIRPORT.runwayY-0.015,AIRPORT.z+29);
+  apron.receiveShadow=true;g.add(apron);
+  var taxi=new THREE.Mesh(new THREE.PlaneGeometry(9,22),asphalt);
+  taxi.rotation.x=-Math.PI/2;
+  taxi.position.set(AIRPORT.x+52,AIRPORT.runwayY-0.01,AIRPORT.z+18);
+  taxi.receiveShadow=true;g.add(taxi);
+  var taxi2=taxi.clone();taxi2.position.x=AIRPORT.x-52;g.add(taxi2);
+  var white=mat(0xffffff,0.7),yellow=mat(0xffb703,0.7);
+  for(var dx=-88;dx<=88;dx+=11)
+    box(5.5,0.045,0.55,white,AIRPORT.x+dx,AIRPORT.runwayY+0.035,AIRPORT.z,g,false);
+  [-1,1].forEach(function(side){
+    box(AIRPORT.runwayLen-4,0.04,0.42,white,AIRPORT.x,
+      AIRPORT.runwayY+0.03,AIRPORT.z+side*(AIRPORT.runwayWid/2-0.8),g,false);
+    for(var ti=0;ti<6;ti++)
+      box(7,0.045,0.9,white,AIRPORT.x+side*(AIRPORT.runwayLen/2-7),
+        AIRPORT.runwayY+0.035,AIRPORT.z-6.2+ti*2.5,g,false);
+  });
+  box(120,0.04,0.4,yellow,AIRPORT.x+8,AIRPORT.runwayY+0.03,AIRPORT.z+18.5,g,false);
+  var num09=new THREE.Mesh(new THREE.PlaneGeometry(11,4.4),
+    new THREE.MeshBasicMaterial({map:signTex("09","#343a40","#ffffff"),
+      transparent:false}));
+  num09.rotation.x=-Math.PI/2;num09.rotation.z=Math.PI/2;
+  num09.position.set(AIRPORT.x-AIRPORT.runwayLen/2+17,AIRPORT.runwayY+0.05,AIRPORT.z);
+  g.add(num09);
+  var num27=num09.clone();
+  num27.material=new THREE.MeshBasicMaterial({map:signTex("27","#343a40","#ffffff")});
+  num27.rotation.z=-Math.PI/2;
+  num27.position.x=AIRPORT.x+AIRPORT.runwayLen/2-17;g.add(num27);
+  /* luzes de borda da pista, instanciadas */
+  var lightGeo=new THREE.SphereGeometry(0.24,8,6);
+  var edgeLights=new THREE.InstancedMesh(lightGeo,
+    new THREE.MeshBasicMaterial({color:0xffe9a8}),42);
+  var mtx=new THREE.Matrix4();var li=0;
+  for(var lx=-96;lx<=96;lx+=9.6){
+    [-1,1].forEach(function(side){
+      if(li>=42)return;
+      mtx.makeTranslation(AIRPORT.x+lx,AIRPORT.runwayY+0.32,
+        AIRPORT.z+side*(AIRPORT.runwayWid/2+0.7));
+      edgeLights.setMatrixAt(li++,mtx);
+    });
+  }
+  edgeLights.count=li;edgeLights.frustumCulled=false;g.add(edgeLights);
+  /* helipontos */
+  [[-58,-31],[-36,-31]].forEach(function(hp){
+    var pad=new THREE.Mesh(new THREE.CylinderGeometry(7.2,7.2,0.22,30),
+      new THREE.MeshStandardMaterial({color:0x4a5058,roughness:0.95}));
+    pad.position.set(AIRPORT.x+hp[0],AIRPORT.runwayY+0.02,AIRPORT.z+hp[1]);
+    pad.receiveShadow=true;g.add(pad);
+    var ring=new THREE.Mesh(new THREE.RingGeometry(5.7,6.25,36),
+      new THREE.MeshBasicMaterial({color:0xffb703,side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;
+    ring.position.set(AIRPORT.x+hp[0],AIRPORT.runwayY+0.16,AIRPORT.z+hp[1]);
+    g.add(ring);
+    var hSign=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),
+      new THREE.MeshBasicMaterial({map:signTex("H","#4a5058","#ffffff")}));
+    hSign.rotation.x=-Math.PI/2;
+    hSign.position.set(AIRPORT.x+hp[0],AIRPORT.runwayY+0.17,AIRPORT.z+hp[1]);
+    g.add(hSign);
+  });
+  /* terminal pequeno, hangar, torre e combustível */
+  var termX=AIRPORT.x-42,termZ=AIRPORT.z+43;
+  box(34,6.5,13,mat(0xf2ead8,0.85),termX,AIRPORT.runwayY+3.25,termZ,airportDetail);
+  box(36,0.7,15,mat(0x0e6f8e,0.7),termX,AIRPORT.runwayY+6.8,termZ,airportDetail);
+  box(30,3.6,0.35,new THREE.MeshStandardMaterial({color:0x8fc9e4,
+    roughness:0.15,metalness:0.3,transparent:true,opacity:0.85}),
+    termX,AIRPORT.runwayY+2.7,termZ-6.7,airportDetail);
+  airSign("AEROPORTO DA BAÍA","#0b3b4f","#ffd166",24,termX,
+    AIRPORT.runwayY+8.2,termZ-4,airportDetail,Math.PI);
+  addBoxCollider(termX,termZ,34,13);
+  airObstacles.push({x:termX,z:termZ,r:19,h:AIRPORT.runwayY+8,label:"o terminal"});
+  var hangX=AIRPORT.x+62,hangZ=AIRPORT.z+44;
+  box(38,8,16,mat(0xdfe6ea,0.8,0.15),hangX,AIRPORT.runwayY+4,hangZ,airportDetail);
+  var roof=new THREE.Mesh(new THREE.CylinderGeometry(9.2,9.2,38,18,1,false,0,Math.PI),
+    mat(0x457b9d,0.65,0.2));
+  roof.rotation.z=Math.PI/2;roof.rotation.y=Math.PI/2;
+  roof.position.set(hangX,AIRPORT.runwayY+8,hangZ);roof.castShadow=true;
+  airportDetail.add(roof);
+  box(30,6.4,0.35,mat(0x33566b,0.6,0.25),hangX,AIRPORT.runwayY+3.2,hangZ-8.2,
+    airportDetail);
+  for(var hd=-12;hd<=12;hd+=6)
+    box(0.28,6.4,0.42,mat(0xdfe6ea,0.7),hangX+hd,AIRPORT.runwayY+3.2,hangZ-8.25,
+      airportDetail);
+  airSign("HANGAR","#17303c","#ffffff",13,hangX,AIRPORT.runwayY+9.4,hangZ-6,
+    airportDetail,Math.PI);
+  addBoxCollider(hangX,hangZ,38,16);
+  airObstacles.push({x:hangX,z:hangZ,r:21,h:AIRPORT.runwayY+12,label:"o hangar"});
+  var towerX=AIRPORT.x+18,towerZ=AIRPORT.z-34;
+  var shaft=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.8,17,14),
+    mat(0xf2ead8,0.85));
+  shaft.position.set(towerX,AIRPORT.runwayY+8.5,towerZ);shaft.castShadow=true;
+  airportDetail.add(shaft);
+  var cab=new THREE.Mesh(new THREE.CylinderGeometry(4.1,3.4,3.4,14),
+    new THREE.MeshStandardMaterial({color:0x8fc9e4,roughness:0.15,
+      metalness:0.3,transparent:true,opacity:0.9}));
+  cab.position.set(towerX,AIRPORT.runwayY+18.6,towerZ);airportDetail.add(cab);
+  var cabRoof=new THREE.Mesh(new THREE.ConeGeometry(4.8,1.7,14),mat(0x0e6f8e,0.7));
+  cabRoof.position.set(towerX,AIRPORT.runwayY+21.1,towerZ);airportDetail.add(cabRoof);
+  airSign("TORRE","#0b3b4f","#ffffff",8,towerX,AIRPORT.runwayY+13.5,towerZ-2.6,
+    airportDetail,Math.PI);
+  circleColliders.push({x:towerX,z:towerZ,r:3.1});
+  airObstacles.push({x:towerX,z:towerZ,r:4.6,h:AIRPORT.runwayY+22,label:"a torre"});
+  var fuelX=AIRPORT.x+92,fuelZ=AIRPORT.z+38;
+  [-4.5,4.5].forEach(function(off){
+    var tank=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.1,7.5,18),
+      mat(0xf4f6f8,0.5,0.25));
+    tank.rotation.z=Math.PI/2;
     tank.position.set(fuelX+off,AIRPORT.runwayY+3.4,fuelZ);
     tank.castShadow=true;airportDetail.add(tank);
     box(0.4,2.2,4.6,mat(0x555c63,0.7,0.3),fuelX+off-2.4,AIRPORT.runwayY+1.1,fuelZ,
@@ -1447,7 +1552,7 @@ function placeGroup(name,x,z){
 function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
   var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
     new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
-  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=true;
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
   (parent||scene).add(s);return s;
 }
 var stripeTexCache={};
@@ -1990,129 +2095,4 @@ function updateLivingBus(dt,t){
     b.x+=(b.tx-b.x)*k;b.z+=(b.tz-b.z)*k;
     b.heading+=angleDiff(b.th,b.heading)*Math.min(1,dt*7);
     ensureVehiclePhys(b);
-    b.rollAngle+=wrapPi(clamp(b.troll||0,-0.6,0.6)-b.rollAngle)*Math.min(1,dt*6);
-    b.pitchAngle+=wrapPi(clamp(b.tpitch||0,-0.6,0.6)-b.pitchAngle)*Math.min(1,dt*6);
-    b.g.rotation.order="YXZ";
-    b.g.position.set(b.x,vehicleLift({id:"bus",len:10.8,wid:2.55,h:3.1},b.rollAngle,b.pitchAngle),b.z);
-    b.g.rotation.y=b.heading;b.g.rotation.z=b.rollAngle;b.g.rotation.x=b.pitchAngle;
-    b.door.position.z=3.55-b.doorOpen*1.05;
-    b.wheels.forEach(function(w){w.rotation.x+=b.speed/0.52*dt;});
-    busPassengers.forEach(function(npc,i){
-      var seat=busSeatPos(i%2);npc.x=seat.x;npc.z=seat.z;npc.heading=b.heading;
-    });
-    if(typeof syncBusPassenger==="function")syncBusPassenger();
-    return;
-  }
-  var desired=9.5,stop=BUS_STOPS[b.stopIdx];
-  if(b.dwell>0){
-    desired=0;b.dwell-=dt;
-    b.doorOpen=clamp(b.doorOpen+dt*1.6,0,1);
-    if(!b.served&&b.doorOpen>0.75){b.served=true;busServeStop(b.stopIdx);}
-    if(b.dwell<=0){
-      b.stopIdx=(b.stopIdx+1)%BUS_STOPS.length;b.served=false;
-    }
-  }else{
-    b.doorOpen=clamp(b.doorOpen-dt*1.8,0,1);
-    if(b.mode==="east"||b.mode==="west"){
-      var dir=b.mode==="east"?1:-1;
-      var distStop=(stop.x-b.x)*dir;
-      var atEnd=dir>0?b.x>=452:b.x<=-186;
-      if(stop.dir===dir&&distStop>-0.5&&distStop<30)
-        desired=Math.min(desired,Math.max(0,(distStop-0.25)*0.5));
-      if(stop.dir===dir&&Math.abs(distStop)<0.55&&b.speed<0.45&&b.doorOpen<0.05){
-        b.speed=0;b.dwell=5.6;desired=0;
-      }else if(atEnd){
-        b.mode=dir>0?"arcE":"arcW";b.arc=0;
-      }
-    }else{
-      desired=4.4;
-    }
-    /* não atropela: veículo ou pessoa na frente segura o ônibus */
-    var fx=Math.sin(b.heading),fz=Math.cos(b.heading);
-    var rx=-Math.cos(b.heading),rz=Math.sin(b.heading);
-    function ahead(ox,oz,stopDist){
-      var relx=ox-b.x,relz=oz-b.z;
-      var fwd=relx*fx+relz*fz,lat=relx*rx+relz*rz;
-      if(fwd>4&&fwd<19&&Math.abs(lat)<2.1)
-        desired=Math.min(desired,clamp((fwd-stopDist)*0.55,0,9.5));
-    }
-    if(S.started&&S.mode!=="busPassenger")
-      ahead(S.pos.x,S.pos.z,S.mode==="foot"?8.5:10.5);
-    trafficCars.forEach(function(c){if(c.active)ahead(c.x,c.z,11);});
-    if(livingMoto)ahead(livingMoto.x,livingMoto.z,8.5);
-    npcs.forEach(function(npc){
-      if(npc.state==="onBus"||npc.state==="ride"||npc.state==="swim")return;
-      if(Math.hypot(npc.x-b.x,npc.z-b.z)<26)ahead(npc.x,npc.z,9.2);
-    });
-    fleeingPeople.forEach(function(fp){ahead(fp.x,fp.z,9.2);});
-    ensureVehiclePhys(b);
-    if(isOverturned(b))desired=0;
-  }
-  b.speed+=clamp(desired-b.speed,-6.5*dt,2.4*dt);
-  if(b.speed<0.02&&desired===0)b.speed=0;
-  if(b.mode==="east"){b.x+=b.speed*dt;b.z=8.2;b.heading=Math.PI/2;}
-  else if(b.mode==="west"){b.x-=b.speed*dt;b.z=-0.5;b.heading=-Math.PI/2;}
-  else if(b.mode==="arcE"||b.mode==="arcW"){
-    var east=b.mode==="arcE",R=4.35;
-    b.arc+=b.speed/R*dt;
-    var a=Math.min(b.arc,Math.PI);
-    if(east){
-      b.x=452+Math.sin(a)*R;b.z=3.85+Math.cos(a)*R;
-      b.heading=Math.atan2(Math.cos(a),-Math.sin(a));
-    }else{
-      b.x=-186-Math.sin(a)*R;b.z=3.85-Math.cos(a)*R;
-      b.heading=Math.atan2(-Math.cos(a),Math.sin(a));
-    }
-    if(b.arc>=Math.PI){
-      b.mode=east?"west":"east";b.arc=0;
-      b.x=east?452:-186;b.z=east?-0.5:8.2;
-      b.heading=east?-Math.PI/2:Math.PI/2;
-    }
-  }
-  ensureVehiclePhys(b);
-  collideGenericVehicle(b,{id:"bus",len:10.8,wid:2.55,h:3.1},dt,
-    vehicleObstacles(b).filter(function(o){return o.kind!=="traffic"||Math.abs(o.z-b.z)<7;}));
-  updateRollDynamics(b,dt,{id:"bus",len:10.8,wid:2.55,h:3.1},Math.abs(b.speed),0);
-  if(isOverturned(b)&&b.speed<0.6&&!b.towCalled){
-    b.towCalled=true;
-    showBubble({name:"Motorista do ônibus",x:b.x,z:b.z,scale:1},
-      "Ônibus virou! Todo mundo desce com calma, guincho a caminho!",4);
-    if(S.mode==="busPassenger")setTimeout(function(){if(S.mode==="busPassenger"){
-      S.mode="foot";S.pos.set(b.x+3,0,b.z+3);S.vel.set(0,0,0);
-      updateModeUI();snapChaseCamera();
-      toast("Você desceu do ônibus virado com calma. Ninguém se machucou no jogo.");
-    }},900);
-  }
-  if(b.overturnT>18){
-    b.rollAngle=0;b.rollVel=0;b.pitchAngle=0;b.pitchVel=0;b.physY=0;
-    b.towCalled=false;b.overturnT=0;b.dwell=5;
-  }
-  b.g.rotation.order="YXZ";
-  b.g.position.set(b.x,b.physY,b.z);b.g.rotation.y=b.heading;
-  b.g.rotation.z=b.rollAngle;b.g.rotation.x=b.pitchAngle;
-  b.door.position.z=3.55-b.doorOpen*1.05;
-  b.wheels.forEach(function(w){w.rotation.x+=b.speed/0.52*dt;});
-  b.tailMat.emissiveIntensity=desired<b.speed-0.5||b.dwell>0?2.4:0.7;
-  /* passageiro sentado acompanha o ônibus */
-  busPassengers.forEach(function(npc,i){
-    var seat=busSeatPos(i%2);npc.x=seat.x;npc.z=seat.z;npc.heading=b.heading;
-  });
-  if(typeof syncBusPassenger==="function")syncBusPassenger();
-}
-/* ---- motoboy de entrega circulando pela orla ---- */
-function buildLivingMoto(){
-  var built=buildMoto(0x2a9d8f);
-  var g=new THREE.Group();scene.add(g);g.add(built.group);
-  /* baú de entrega atrás do banco */
-  box(0.62,0.62,0.72,mat(0xffb703,0.8),0,1.12,-0.92,g);
-  signBoard("ENTREGA","#17303c","#ffb703",0.62,0,1.12,-1.3,g,Math.PI);
-  var rider=buildPerson({skin:0x8d5524,top:0x2a9d8f,bottom:0x22262b,
-    bottomType:"pants",gender:"m",hair:0x14100d,hairStyle:"buzz",
-    shoes:0x22262b,scale:0.95});
-  rider.group.position.set(0,0.3,-0.22);g.add(rider.group);
-  /* capacete */
-  var helmet=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10,0,Math.PI*2,0,Math.PI*0.62),
-    mat(0xffb703,0.45,0.1));
-  helmet.position.set(0,0.24,0);rider.headG.add(helmet);
-  var visor=box(0.3,0.11,0.05,mat(0x10151c,0.25,0.3),0,0.14,0.17,rider.headG,false);
- 
+    b.rollAngle+=wrapPi(cl

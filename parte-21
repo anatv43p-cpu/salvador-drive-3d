@@ -1,4 +1,159 @@
-x(1.1,1.7,0.55,mat(0x2b3a46,0.7,0.3),off,0.85,3.55,g);
+el?3.4*dpr:2*dpr;
+    g.beginPath();g.arc(px,py,r,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 "+Math.round(r*1.05)+"px Arial";
+    g.fillText(poi.icon,px,py+0.5);
+    var major=["FAROL","BANCO $","VALE","MIRANTE","CARRO-FORTE $","AEROPORTO",
+      "ILHA","GALEÃO","FERRY RECIFE","PRAIA DA MATA","RIO VERMELHO"]
+      .indexOf(poi.short)>=0;
+    if(rect.width>=560||major){
+      g.font="800 "+Math.round(fs)+"px Arial";
+      g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
+      g.strokeText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
+      g.fillStyle="#0b3b4f";
+      g.fillText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
+    }
+  });
+  if(WAYPOINT){
+    var wx=X(WAYPOINT.x),wy=Y(WAYPOINT.z);
+    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2*dpr;
+    g.beginPath();g.moveTo(wx,wy);g.lineTo(wx-8*dpr,wy-20*dpr);
+    g.lineTo(wx+8*dpr,wy-20*dpr);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.arc(wx,wy-23*dpr,7*dpr,0,7);g.fill();g.stroke();
+  }
+  policeCars.forEach(function(pc){
+    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.strokeStyle="#ffffff";g.lineWidth=1.6*dpr;
+    g.beginPath();g.arc(X(pc.x),Y(pc.z),5*dpr,0,7);g.fill();g.stroke();
+  });
+  /* você: seta na direção que está indo (norte p/ cima) */
+  var ux=X(S.pos.x),uy=Y(S.pos.z),a=11*dpr;
+  g.save();g.translate(ux,uy);g.rotate(-S.heading);
+  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.4*dpr;
+  g.lineJoin="round";g.beginPath();
+  g.moveTo(0,a*1.5);g.lineTo(a*0.85,-a);g.lineTo(0,-a*0.4);
+  g.lineTo(-a*0.85,-a);g.closePath();g.fill();g.stroke();g.restore();
+  g.font="800 "+Math.round(fs)+"px Arial";
+  g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
+  g.strokeText("VOCÊ",ux,uy+18*dpr);
+  g.fillStyle="#0b3b4f";g.fillText("VOCÊ",ux,uy+18*dpr);
+  /* norte */
+  g.fillStyle="rgba(7,34,46,.75)";g.beginPath();
+  g.arc(W-24*dpr,24*dpr,16*dpr,0,7);g.fill();
+  g.fillStyle="#ffffff";g.font="900 "+Math.round(14*dpr)+"px Arial";
+  g.fillText("N ↑",W-24*dpr,24*dpr);
+}
+function openBigMap(){
+  if(bigMapOpen)return;
+  bigMapOpen=true;
+  bigMapWasPaused=S.paused;
+  if(S.started&&S.playing&&!S.paused)S.paused=true; /* marca com calma */
+  $("bigMapOverlay").classList.remove("hidden");
+  buildBigMapChips();bigMapInfo();
+  requestAnimationFrame(drawBigMap);
+}
+function closeBigMap(){
+  if(!bigMapOpen)return;
+  bigMapOpen=false;
+  $("bigMapOverlay").classList.add("hidden");
+  if(!bigMapWasPaused&&$("pauseOverlay").classList.contains("hidden"))
+    S.paused=false;
+  drawMinimap();
+}
+function buildBigMapChips(){
+  var box=$("bigMapChips");if(!box||box._built)return;
+  box._built=true;
+  mapPOIs().forEach(function(poi){
+    var b=document.createElement("button");
+    b.className="mapChip";b.textContent=poi.icon+" "+poi.name;
+    b.addEventListener("click",function(){
+      var p=poi.follow==="armored"?
+        {x:ARMORED.x,z:ARMORED.z}:poi;
+      setWaypoint(p.x,p.z,poi.name,poi.follow);
+      toast("Destino marcado: "+poi.name+". Fecha o mapa e segue a seta.");
+    });
+    box.appendChild(b);
+  });
+}
+function bigMapTap(e){
+  var cv=$("bigMap"),rect=cv.getBoundingClientRect();
+  var cx=(e.clientX-rect.left),cy=(e.clientY-rect.top);
+  var p=bigMapProj(rect.width,rect.height);
+  var wx=p.wx(cx),wz=p.wz(cy);
+  var best=null,bestPx=44;
+  mapPOIs().forEach(function(poi){
+    var d=Math.hypot(p.px(poi.x)-cx,p.py(poi.z)-cy);
+    if(d<bestPx){bestPx=d;best=poi;}
+  });
+  if(best){
+    var q=best.follow==="armored"?{x:ARMORED.x,z:ARMORED.z}:best;
+    setWaypoint(q.x,q.z,best.name,best.follow);
+    toast("Destino marcado: "+best.name+". Fecha o mapa e segue a seta.");
+  }else{
+    setWaypoint(clamp(wx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX),
+      clamp(wz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ),"Destino marcado",null);
+    toast("Destino marcado no mapa. Fecha e segue a seta.");
+  }
+}
+/* ---- banco e carro-forte ---- */
+function heistPerson(x,z,heading,look,name,role){
+  var person=buildPerson(look);
+  person.group.position.set(x,0,z);person.group.rotation.y=heading;
+  scene.add(person.group);
+  return {p:person,name:name,role:role,x:x,z:z,heading:heading,
+    home:{x:x,z:z,heading:heading},phase:Math.random()*6.28,
+    down:false,state:"post",cool:1.4+Math.random(),aiming:false,
+    gun:null,rifle:false,isGuard:false};
+}
+function heistGuard(x,z,heading,name,role){
+  var a=heistPerson(x,z,heading,
+    {skin:SKIN[Math.floor(Math.random()*SKIN.length)],top:0x1d3557,
+     bottom:0x1c2126,bottomType:"pants",gender:"m",
+     hair:HAIR[0],hairStyle:"buzz",bodyType:"strong",smile:false,
+     shoes:0x1c2126,cap:0x1d3557,sunglasses:true},name,role);
+  a.isGuard=true;
+  a.gun=gunMesh(false,false);a.gun.visible=false;scene.add(a.gun);
+  HEIST.guards.push(a);return a;
+}
+function moneyBag(parent,x,y,z){
+  var g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+  var sack=new THREE.Mesh(new THREE.SphereGeometry(0.42,12,9),
+    mat(0x2a7a4b,0.9));
+  sack.scale.set(1,0.78,1);sack.position.y=0.3;sack.castShadow=true;g.add(sack);
+  var knot=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.2,0.24,9),
+    mat(0x1d5c38,0.9));
+  knot.position.y=0.68;g.add(knot);
+  signBoard("$","#14532d","#ffd166",0.5,0,0.34,0.4,g,0);
+  return g;
+}
+function buildBank(){
+  var g=new THREE.Group();g.position.set(BANK.x,0,BANK.z);scene.add(g);
+  var wall=mat(0xe8eef2,0.85),trim=mat(0x14532d,0.8),
+      glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.2,
+        metalness:0.3,transparent:true,opacity:0.55});
+  var floor=box(18,0.14,8,mat(0xd8cfb8,0.95),0,0.07,0,g,false);
+  floor.receiveShadow=true;
+  box(18,4.6,0.4,wall,0,2.3,-4,g);                       /* fundo */
+  box(0.4,4.6,8,wall,-9,2.3,0,g);box(0.4,4.6,8,wall,9,2.3,0,g);
+  /* frente de vidro com porta aberta no meio */
+  box(7.4,4.6,0.35,glass,-5.3,2.3,4,g,false);
+  box(7.4,4.6,0.35,glass,5.3,2.3,4,g,false);
+  box(3.4,1.1,0.4,trim,0,4.05,4,g);
+  box(18.6,0.35,8.8,trim,0,4.8,0,g);
+  signBoard("BANCO DA BAÍA · AGÊNCIA DA ORLA","#14532d","#ffd166",
+    13,0,4.05,4.28,g,0);
+  signBoard("$","#ffd166","#14532d",1.4,-8,3.4,4.28,g,0);
+  addBoxCollider(BANK.x,BANK.z-4,18,0.8);
+  addBoxCollider(BANK.x-9,BANK.z,0.8,8);
+  addBoxCollider(BANK.x+9,BANK.z,0.8,8);
+  addBoxCollider(BANK.x-5.3,BANK.z+4,7.4,0.8);
+  addBoxCollider(BANK.x+5.3,BANK.z+4,7.4,0.8);
+  /* balcão com passagem no lado do cofre */
+  box(10.5,1.1,0.8,mat(0x5b4632,0.85),3.2,0.55,-0.8,g);
+  box(10.5,0.12,1.05,mat(0xf4f6f8,0.6),3.2,1.16,-0.8,g,false);
+  addBoxCollider(BANK.x+3.2,BANK.z-0.8,10.5,1);
+  /* caixas eletrônicos na parede */
+  [-6.5,-4.8].forEach(function(off){
+    box(1.1,1.7,0.55,mat(0x2b3a46,0.7,0.3),off,0.85,3.55,g);
     box(0.8,0.55,0.06,new THREE.MeshStandardMaterial({color:0x0e2a38,
       emissive:0x1d7a8c,emissiveIntensity:0.9}),off,1.25,3.26,g,false);
     addBoxCollider(BANK.x+off,BANK.z+3.55,1.2,0.7);
@@ -1129,7 +1284,7 @@ function joyVisual(){
   knob.classList.toggle("run",JOY.mag>0.74);
 }
 function joyTryStart(e){
-  if(JOY.id!=null||S.mode!=="foot"||S.seated)return false;
+  if(JOY.id!=null||S.mode!=="foot"||S.seated||S.posture)return false;
   if(typeof SCOPE!=="undefined"&&SCOPE.on)return false; /* na mira, arrastar mira */
   if(e.clientX>window.innerWidth*0.46)return false;     /* metade esquerda anda */
   JOY.id=e.pointerId;JOY.ox=e.clientX;JOY.oy=e.clientY;
@@ -1162,7 +1317,8 @@ function joyClear(){
 
 /* ---- conta p/ guardar dinheiro (Supabase do jogo + convidado local) ---- */
 var ACCOUNT={mode:"guest",username:"",display:"",token:"",carried:0,
-  busy:false,serverReady:null,lastSnap:"",saveT:0,checkT:0,loaded:false};
+  busy:false,serverReady:null,lastSnap:"",saveT:0,checkT:0,loaded:false,
+  saving:false,serverDirty:false,lastServerSave:0};
 var ACC_URL="https://jfupfbhtfjjrygnifzoe.supabase.co/rest/v1/rpc/";
 function accStore(k,v){
   try{
@@ -1207,16 +1363,20 @@ function accStatus(msg){
     var el=$(id);if(el)el.textContent=msg||"";});
 }
 function accRender(){
+  /* só escreve no DOM quando o texto muda: conta logada não pode
+     custar quadro nenhum durante o jogo (auditoria convidado x logado) */
   var info=ACCOUNT.mode==="account"
     ?"Conta de "+(ACCOUNT.display||ACCOUNT.username)+" · guardado R$ "+wallet+
       " fictícios · tesouros "+(S.treasures||0)+
       (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"")
     :"Convidado neste aparelho · guardado R$ "+wallet+" fictícios · tesouros "+
       (S.treasures||0)+(ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
-  ["accInfo","accInfo2"].forEach(function(id){
-    var el=$(id);if(el)el.textContent=info;});
-  ["btnAccLogout","btnAccLogout2","btnAccNewCode","btnAccNewCode2"].forEach(function(id){
-    var el=$(id);if(el)el.classList.toggle("hidden",ACCOUNT.mode!=="account");});
+  if(accRender._info!==info){accRender._info=info;
+    ["accInfo","accInfo2"].forEach(function(id){
+      var el=$(id);if(el)el.textContent=info;});}
+  if(accRender._mode!==ACCOUNT.mode){accRender._mode=ACCOUNT.mode;
+    ["btnAccLogout","btnAccLogout2","btnAccNewCode","btnAccNewCode2"].forEach(function(id){
+      var el=$(id);if(el)el.classList.toggle("hidden",ACCOUNT.mode!=="account");});}
   var ml=$("moneyLine");
   if(ml){
     var txt="R$ "+wallet+" guardado"+
@@ -1251,14 +1411,19 @@ function accRpc(fn,body){
 }
 function accSaveServer(){
   if(ACCOUNT.mode!=="account"||!ACCOUNT.token)return;
+  if(ACCOUNT.saving){ACCOUNT.serverDirty=true;return;}
+  ACCOUNT.saving=true;ACCOUNT.lastServerSave=Date.now();
   var p=accProfile();
   accRpc("sd3d_save",{p_token:ACCOUNT.token,p_wallet:p.wallet,
     p_treasures:p.treasures,p_weapon_has:p.weapon_has,
     p_weapon_legal:p.weapon_legal,p_weapon_ammo:p.weapon_ammo})
   .then(function(res){
+    ACCOUNT.saving=false;
     if(res&&res.ok===false)accStatus("Sessão da conta venceu — entra de novo p/ guardar no servidor. Neste aparelho continua guardado.");
     else ACCOUNT.serverReady=true;
+    if(ACCOUNT.serverDirty){ACCOUNT.serverDirty=false;accSaveServer();}
   }).catch(function(err){
+    ACCOUNT.saving=false;
     if(err&&err.code==="PGRST202"){
       ACCOUNT.serverReady=false;
       accStatus("Conta ainda não ativada no servidor (falta rodar o SQL das contas). Por enquanto o dinheiro fica guardado neste aparelho.");
@@ -1266,9 +1431,14 @@ function accSaveServer(){
   });
   ACCOUNT.lastSnap=accSnapshot();accRender();
 }
-function accSaveNow(){
-  if(ACCOUNT.mode==="account"){accSaveGuest();accSaveServer();}
-  else accSaveGuest();
+function accSaveNow(force){
+  /* aparelho guarda na hora; servidor no máximo a cada 5 s durante o
+     jogo (atirou/gastou em rajada não vira rajada de rede) e sempre
+     ao despistar, entrar na conta e fechar/esconder a página */
+  accSaveGuest();
+  if(ACCOUNT.mode!=="account")return;
+  if(force||Date.now()-ACCOUNT.lastServerSave>=5000)accSaveServer();
+  else ACCOUNT.serverDirty=true;
 }
 function accReadInputs(suffix){
   var u=$("accUser"+suffix),p=$("accPass"+suffix),em=$("accEmail"+suffix);
@@ -1322,7 +1492,7 @@ function accEnter(res,guestProgress){
   ["accPass","accPass2"].forEach(function(id){var el=$(id);if(el)el.value="";});
   accStatus("Entrou na conta de "+ACCOUNT.display+". Carteira, tesouros e arma guardados no servidor — entra de qualquer celular com o mesmo usuário e senha.");
   toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados. Tesouro, banco, carro-forte e passageiro somam aqui; prisão só perde a bolsa da fuga.");
-  accSaveNow();
+  accSaveNow(true);
   if(typeof mpSendPos==="function"&&typeof MP!=="undefined"&&MP.joined)
     mpSendPos(true);
 }
@@ -1551,9 +1721,9 @@ function accInit(){
   });
   accCheckEmailReturn();
   if(ACCOUNT.mode!=="account")accPingServer();
-  window.addEventListener("pagehide",function(){accSaveNow();});
+  window.addEventListener("pagehide",function(){accSaveNow(true);});
   document.addEventListener("visibilitychange",function(){
-    if(document.hidden)accSaveNow();});
+    if(document.hidden)accSaveNow(true);});
 }
 function updateAccount(dt){
   ACCOUNT.checkT-=dt;
@@ -1566,12 +1736,14 @@ function updateAccount(dt){
     toast("Despistou! R$ "+amount+" fictícios da bolsa entraram no guardado"+
       (ACCOUNT.mode==="account"?" da tua conta":" neste aparelho")+
       " — agora R$ "+wallet+".");
-    accSaveNow();
+    accSaveNow(true);
   }
   if(ACCOUNT.checkT>0)return;
   ACCOUNT.checkT=1.4;
   if(accSnapshot()!==ACCOUNT.lastSnap)accSaveNow();
-  else accRender();
+  else if(ACCOUNT.serverDirty&&Date.now()-ACCOUNT.lastServerSave>=5000){
+    ACCOUNT.serverDirty=false;accSaveServer();
+  }else accRender();
 }
 
 /* ---- mira telescópica ---- */
@@ -1596,12 +1768,16 @@ function toggleScope(force){
       toast("Mira telescópica é a pé — escondido atrás de muro, laje ou beco.");return false;}
     S.heading+=freeLook.yaw;freeLook.yaw=0; /* personagem encara a mira */
     SCOPE.on=true;SCOPE.breath=Math.max(SCOPE.breath,0.55);
+    camera.far=Math.max((QUALITY[cfg.quality]||QUALITY.med).far,720);
+    camera.updateProjectionMatrix(); /* tiro distante vê longe de verdade */
     if(!SCOPE.hinted){
       SCOPE.hinted=true;
       toast("Luneta na vista: arrasta o dedo p/ mirar longe, ZOOM aproxima 2x/4x/6x, segura SEGURAR AR p/ firmar, ATIRAR atira e SAIR MIRA volta na hora.");
     }
   }else{
     SCOPE.on=false;SCOPE.holding=false;
+    camera.far=(QUALITY[cfg.quality]||QUALITY.med).far;
+    camera.updateProjectionMatrix();
   }
   scopeOverlayUpdate();
   if(typeof updateWeaponUI==="function")updateWeaponUI();
@@ -1619,13 +1795,14 @@ function updateScope(dt,t){
   if(SCOPE.on&&(!WEAPON.has||!WEAPON.drawn||S.mode!=="foot"||VALE.arrested)){
     toggleScope(false);return;
   }
-  if(SCOPE.on&&(input.gas||input.hand)&&Math.abs(S.footSpeed)>3.4){
+  if(SCOPE.on&&!S.posture&&(input.gas||input.hand)&&Math.abs(S.footSpeed)>3.4){
     toggleScope(false);
     toast("Saiu da mira correndo — luneta é p/ ficar escondido e firme.");
     return;
   }
+  if(S.posture)freeLook.yaw=clamp(freeLook.yaw,-1.15,1.15);
   if(SCOPE.holding&&SCOPE.breath>0){
-    SCOPE.breath=Math.max(0,SCOPE.breath-dt/4.2);
+    SCOPE.breath=Math.max(0,SCOPE.breath-dt/(S.posture==="prone"?6.8:4.2));
     if(SCOPE.breath<=0){SCOPE.exhausted=true;SCOPE.holding=false;
       toast("Acabou o ar: a mira treme até respirar de novo.");}
   }else{
@@ -1633,7 +1810,8 @@ function updateScope(dt,t){
     if(SCOPE.breath>0.35)SCOPE.exhausted=false;
   }
   var amp=(SCOPE.holding&&SCOPE.breath>0?0.00055:
-    SCOPE.exhausted?0.0085:0.0036)*(SCOPE.zoom/2);
+    SCOPE.exhausted?0.0085:0.0036)*(SCOPE.zoom/2)*
+    (S.posture==="prone"?0.32:S.posture?0.55:1); /* arma apoiada firma */
   SCOPE.swayYaw=Math.sin(t*1.35)*amp;
   SCOPE.swayPitch=Math.sin(t*1.72+1.3)*amp*0.72;
   if(SCOPE.on)scopeOverlayUpdate();
@@ -1688,7 +1866,7 @@ function scopePerception(hitDist,wasHit){
       SCOPE.policeCd=30;
       wantedAdd(1);
       toast(fromRoof?
-        "A polícia ouviu o tiro distante e procura na direção do Edifício Mirante do Vale. Sai da laje ou despista pelas escadas.":
+        "A polícia ouviu o tiro distante e procura na direção do Edifício Mirante do Vale. Levanta e sai da laje de elevador ou pelas escadas.":
         "A polícia ouviu o tiro e procura na direção aproximada de onde veio. Estrela subiu — foge e despista.");
     }
   }
@@ -1729,6 +1907,7 @@ function miranteCandidates(x,z){
 function miranteGroundY(x,z){
   if(typeof S==="undefined"||S.mode!=="foot"||!miranteInside(x,z,0))
     return null;
+  if(MIRANTE.elev&&MIRANTE.elev.inside)return MIRANTE.elev.y;
   var cur=S.floorY||0,best=null,bestD=1e9;
   miranteCandidates(x,z).forEach(function(y){
     var d=Math.abs(y-cur);
@@ -1745,7 +1924,7 @@ function updateMiranteFloor(){
   if(y!=null)S.floorY=y;
   if(S.started&&!MIRANTE.roofHinted&&S.floorY>=MIRANTE.roofY-0.4){
     MIRANTE.roofHinted=true;
-    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. Mureta p/ se esconder, caixa d'água no canto — saca a arma e toca MIRA p/ ver longe.");
+    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. Toca DEITAR ou SENTAR p/ apoiar na mureta e mirar sem a ponta do prédio na frente; LEVANTAR sai rápido. Elevador e escadas descem.");
   }
 }
 function buildMirante(){
@@ -1768,7 +1947,7 @@ function buildMirante(){
     13.5,0,H-1.15,D/2+0.32,g,0);
   signBoard("EDIFÍCIO MIRANTE DO VALE","#0b3b4f","#ffffff",
     13.5,0,H-1.15,-D/2-0.32,g,Math.PI);
-  signBoard("ENTRADA · ESCADAS ATÉ A LAJE","#14532d","#ffffff",
+  signBoard("ENTRADA · ELEVADOR E ESCADAS P/ LAJE","#14532d","#ffffff",
     6.8,0,2.72,D/2+0.3,g,0);
   /* paredes: norte com porta aberta, sul/east/oeste fechadas */
   box(8.6,H,0.45,wall,-5.7,H/2,D/2,g);
@@ -1785,14 +1964,17 @@ function buildMirante(){
     bands.push({x:0,y:f*3+2.92,z:-D/2-0.26,sx:W+0.15,sy:0.22,sz:0.1,
       c:f%2?0x2ec4b6:0xe76f51});
   }
-  instBoxes(g,bands);
+  var bandsMesh=instBoxes(g,bands);if(bandsMesh)bandsMesh.castShadow=false;
   /* divisória saguão/escada com abertura no patamar oeste */
   box(15,18,0.4,mat(0xe4d8c2,0.95),2.5,9,-2,g);
   box(1.8,18,0.4,mat(0xe4d8c2,0.95),-9.1,9,-2,g);
-  /* lajes dos andares (saguão) e laje do topo norte */
+  /* lajes dos andares (saguão) e laje do topo norte, com o vão do
+     elevador aberto no canto leste (x 7.4..9.8, z -1.9..0) */
   for(var lf=1;lf<=MIRANTE.floors;lf++){
-    var slab=box(W-0.4,0.28,9.8,concrete,0,lf*3-0.14,3,g,false);
+    var slab=box(17.2,0.28,9.8,concrete,-1.2,lf*3-0.14,3,g,false);
     slab.receiveShadow=true;
+    var slabE=box(2.4,0.28,7.9,concrete,8.6,lf*3-0.14,3.95,g,false);
+    slabE.receiveShadow=true;
   }
   /* patamares oeste/leste em cada meia altura */
   var landings=[],steps=[],rails=[],windows=[],doors=[],balconies=[],
@@ -1856,22 +2038,21 @@ function buildMirante(){
     signBoard((f+1)+"º ANDAR","#0b3b4f","#ffd166",2.4,-7.5,y0+2.35,-1.7,g,0);
   }
   landings.push({x:-7.5,y:H-0.13,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
-  instBoxes(g,landings);instBoxes(g,steps);instBoxes(g,rails);
-  instBoxes(g,windows);instBoxes(g,doors);instBoxes(g,balconies);
-  instBoxes(g,acs);instBoxes(g,laundry);
+  /* detalhe interno/fino fora do mapa de sombra: desenho a menos no A32 */
+  [landings,steps,rails,windows,doors,balconies,acs,laundry].forEach(function(list){
+    var mm=instBoxes(g,list);if(mm)mm.castShadow=false;});
   /* saguão térreo vivo: caixas de correio, banco, planta, elevador fechado */
   box(3.6,1.5,0.35,mat(0x8a94a0,0.5,0.5),-7.6,1.25,7.55,g);
   signBoard("CORREIO","#2b3138","#ffffff",2.2,-7.6,2.35,7.32,g,Math.PI);
   box(2.4,0.5,0.7,mat(0x5b4632,0.9),7.8,0.45,6.8,g);
-  box(1.7,2.5,0.25,mat(0xb9bcbe,0.35,0.7),8.7,1.25,-1.7,g);
-  signBoard("ELEVADOR","#2b3138","#ffd166",2.4,8.7,2.85,-1.52,g,0);
+  buildMiranteElevator(g); /* cabine de verdade: chama, entra, sobe */
   var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.34,0.6,10),
     mat(0xa34a32,0.9));
   pot.position.set(-8.8,0.3,5.6);pot.castShadow=true;g.add(pot);
   var plant=new THREE.Mesh(new THREE.SphereGeometry(0.72,10,8),
     mat(0x3f8f4f,0.95));
   plant.position.set(-8.8,1.25,5.6);plant.castShadow=true;g.add(plant);
-  signBoard("MORADORES · SUBA PELAS ESCADAS","#14532d","#ffffff",
+  signBoard("ELEVADOR OU ESCADAS P/ LAJE","#14532d","#ffffff",
     6.4,2.8,2.6,-1.7,g,0);
   /* laje: mureta, grade do vão da escada, caixa d'água, casa de máquinas */
   box(W,1.05,0.35,wall,0,H+0.52,D/2-0.18,g);
@@ -1890,7 +2071,19 @@ function buildMirante(){
   tankLid.position.set(7.4,H+2.58,5.2);g.add(tankLid);
   box(4.2,2.3,3.4,mat(0xe4d8c2,0.95),-7.2,H+1.15,5.6,g);
   box(4.6,0.25,3.8,trim,-7.2,H+2.42,5.6,g);
-  signBoard("LAJE","#0b3b4f","#ffd166",2.6,-7.2,H+1.15,3.75,g,Math.PI);
+  signBoard("LAJE · DEITAR E SENTAR NA MURETA","#0b3b4f","#ffd166",5.2,-7.2,H+1.15,3.75,g,Math.PI);
+  /* apoio de mira na mureta: sacos de areia e tapete p/ deitar/sentar */
+  var sandbags=[],mats=[];
+  [[0,-7.82,0],[0,7.82,0],[-9.82,0,1],[9.82,0,1]].forEach(function(sp){
+    for(var sb=0;sb<3;sb++)
+      sandbags.push({x:sp[0]+(sp[2]?0:(sb-1)*0.62),y:H+0.62+(sb===1?0.24:0),
+        z:sp[1]+(sp[2]?(sb-1)*0.62:0),sx:sp[2]?0.42:0.6,sy:0.3,
+        sz:sp[2]?0.6:0.42,c:sb%2?0xb8a888:0xcabfa0});
+    mats.push({x:sp[0]*(sp[2]?0.94:1),y:H+0.04,z:sp[1]*(sp[2]?1:0.9),
+      sx:sp[2]?1.5:2.3,sy:0.07,sz:sp[2]?2.3:1.5,c:0x2a9d8f});
+  });
+  var sbMesh=instBoxes(g,sandbags);if(sbMesh)sbMesh.castShadow=false;
+  var matMesh=instBoxes(g,mats);if(matMesh)matMesh.castShadow=false;
   /* colisores: paredes e divisória; porta e patamar abertos, moto não sobe */
   addBoxCollider(MIRANTE.x-5.7,MIRANTE.z+D/2,8.6,0.9,H);
   addBoxCollider(MIRANTE.x+5.7,MIRANTE.z+D/2,8.6,0.9,H);
@@ -1919,210 +2112,163 @@ function buildMirante(){
     MIRANTE.people.push({p:person,phase:i*2.1,off:i*0.37,
       dir:i%2?1:-1,speed:1.15+i*0.14,name:["Dona Rita","Seu Jorge","Camila"][i]});
   });
+  /* Seu Orlando mora no prédio e usa o elevador de verdade */
+  var orlando=buildPerson({skin:SKIN[4],top:0x457b9d,bottom:0x5b4632,
+    bottomType:"pants",gender:"m",hair:HAIR[2],hairStyle:"buzz",
+    shoes:0x3c454d});
+  scene.add(orlando.group);
+  MIRANTE.elevResident={p:orlando,name:"Seu Orlando",state:"wait",t:16,
+    x:MIRANTE.x+6.1,z:MIRANTE.z+2.6,y:0,tx:MIRANTE.x+6.1,tz:MIRANTE.z+2.6,
+    ty:0,heading:Math.PI,phase:0,trip:0};
+  /* prédio parado não recalcula matriz todo quadro (cabine/portas sim) */
+  g.traverse(function(o){
+    if(o!==g&&o!==MIRANTE.cab&&
+       !(MIRANTE.cab&&MIRANTE.cab.children.indexOf(o)>=0)){
+      o.matrixAutoUpdate=false;o.updateMatrix();
+    }
+  });
   if(typeof PLACE_NAMES!=="undefined")
     PLACE_NAMES.push({name:"Edifício Mirante do Vale",x:MIRANTE.x,z:MIRANTE.z,r:19});
 }
-function updateMirantePeople(dt,t){
-  if(!MIRANTE.built)return;
-  var dP=Math.hypot(S.pos.x-MIRANTE.x,S.pos.z-MIRANTE.z);
-  if(S.started&&!MIRANTE.hinted&&dP<30&&S.mode==="foot"){
-    MIRANTE.hinted=true;
-    toast("Edifício Mirante do Vale, pertinho da entrada da comunidade: entra pela porta aberta, sobe as escadas andar por andar e chega na laje vendo favela, orla e mar. De moto não sobe.");
+/* ---- elevador do Mirante + deitar/sentar na laje p/ mirar ----
+   Elevador de verdade no canto leste do saguão: chama, porta abre,
+   entra, painel TÉRREO/LAJE, cabine sobe/desce com porta fechando e
+   abrindo, escada continua do mesmo jeito. Morador usa às vezes.
+   Na laje, DEITAR/SENTAR encosta na mureta mais perto, arma apoiada
+   nos sacos de areia, olho e tiro além da ponta do prédio. */
+MIRANTE.elev={y:0,door:0,state:"idle",target:0,pending:null,
+  inside:false,residentInside:false,holdT:0,arrived:false,hinted:false};
+function elevDing(){
+  try{
+    if(typeof AC==="undefined"||!AC||!cfg.sound)return;
+    var t0=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();
+    o.type="sine";o.frequency.setValueAtTime(880,t0);
+    o.frequency.setValueAtTime(1174,t0+0.14);
+    gn.gain.setValueAtTime(0.0001,t0);
+    gn.gain.exponentialRampToValueAtTime(0.05,t0+0.03);
+    gn.gain.exponentialRampToValueAtTime(0.0001,t0+0.42);
+    o.connect(gn);gn.connect(AC.destination);o.start(t0);o.stop(t0+0.45);
+  }catch(e){}
+}
+function buildMiranteElevator(g){
+  var steel=mat(0xb9bcbe,0.35,0.7),darkM=mat(0x2b3138,0.5,0.55),
+      cabWall=mat(0xd8dee2,0.45,0.35),cabTrim=mat(0x0e6f8e,0.6,0.2),
+      glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,
+        transparent:true,opacity:0.16,roughness:0.15,metalness:0.1,
+        side:THREE.DoubleSide});
+  /* poço: laterais da porta, verga em cada andar e na laje, vidro oeste */
+  var shaft=[
+    {x:7.78,y:10.4,z:-0.08,sx:0.55,sy:20.8,sz:0.28,c:0xe4d8c2},
+    {x:9.62,y:10.4,z:-0.08,sx:0.55,sy:20.8,sz:0.28,c:0xe4d8c2},
+    {x:7.52,y:10.4,z:-1.95,sx:0.18,sy:20.8,sz:0.18,c:0x2b3138},
+    {x:7.52,y:10.4,z:-0.12,sx:0.18,sy:20.8,sz:0.18,c:0x2b3138}];
+  for(var f=0;f<=MIRANTE.floors;f++)
+    shaft.push({x:8.7,y:f*3+2.72,z:-0.08,sx:2.4,sy:0.55,sz:0.28,
+      c:f%2?0x0e6f8e:0xe76f51});
+  var shaftMesh=instBoxes(g,shaft);if(shaftMesh)shaftMesh.castShadow=false;
+  var glassW=box(0.06,20.8,1.8,glass,7.52,10.4,-1.05,g,false);
+  glassW.castShadow=false;glassW.receiveShadow=false;
+  box(2.75,0.32,2.35,cabTrim,8.7,21.08,-1.05,g); /* casa de máquinas */
+  signBoard("ELEVADOR","#2b3138","#ffd166",2.2,8.7,2.72,0.1,g,0);
+  signBoard("ELEVADOR · LAJE","#14532d","#ffffff",2.6,8.7,20.72,0.1,g,0);
+  /* luz de chamada em cada andar, acende onde a cabine está/vai */
+  MIRANTE.elevLightMats={
+    on:new THREE.MeshStandardMaterial({color:0x2ec4b6,
+      emissive:0x2ec4b6,emissiveIntensity:1.6,roughness:0.4}),
+    off:mat(0x3c454d,0.5,0.4)};
+  MIRANTE.elevLights=[];
+  for(f=0;f<=MIRANTE.floors;f++){
+    var lamp=box(0.2,0.2,0.1,MIRANTE.elevLightMats.off,9.62,f*3+1.55,0.1,g,false);
+    lamp.castShadow=false;MIRANTE.elevLights.push(lamp);
   }
-  MIRANTE.people.forEach(function(r){
-    r.p.group.visible=dP<230;
-    if(!r.p.group.visible)return;
-    /* ciclo: sai do saguão, anda na calçada, volta e entra */
-    var cyc=((t*0.028*r.speed+r.off)%1+1)%1;
-    var x,z,heading,pose="walk";
-    if(cyc<0.16){ /* saindo */
-      var u=cyc/0.16;x=MIRANTE.x+(r.dir*0.75);z=lerp(MIRANTE.z+5,MIRANTE.z+11.5,u);
-      heading=0;
-    }else if(cyc<0.46){ /* calçada p/ um lado */
-      var u2=(cyc-0.16)/0.3;
-      x=lerp(MIRANTE.x+r.dir*0.75,MIRANTE.x+r.dir*17,u2);
-      z=MIRANTE.z+11.5;heading=r.dir>0?Math.PI/2:-Math.PI/2;
-    }else if(cyc<0.56){ /* pausa olhando a rua */
-      x=MIRANTE.x+r.dir*17;z=MIRANTE.z+11.5;heading=Math.PI;pose="idle";
-    }else if(cyc<0.86){ /* volta */
-      var u3=(cyc-0.56)/0.3;
-      x=lerp(MIRANTE.x+r.dir*17,MIRANTE.x-r.dir*0.75,u3);
-      z=MIRANTE.z+11.5;heading=r.dir>0?-Math.PI/2:Math.PI/2;
-    }else{ /* entrando */
-      var u4=(cyc-0.86)/0.14;
-      x=MIRANTE.x-r.dir*0.75;z=lerp(MIRANTE.z+11.5,MIRANTE.z+4.6,u4);
-      heading=Math.PI;
-    }
-    r.phase+=dt*(pose==="walk"?4.1:0.4);
-    r.p.group.position.set(x,0.14,z);
-    r.p.group.rotation.y=heading;
-    posePerson(r.p,pose,t,r.phase,pose==="walk"?1.2:0);
-  });
+  /* cabine: piso, teto com luz, paredes, corrimão, painel e portas */
+  var cab=new THREE.Group();cab.position.set(8.7,0,-1.05);g.add(cab);
+  MIRANTE.cab=cab;
+  box(2.3,0.14,1.9,darkM,0,0.07,0,cab);
+  box(2.3,0.16,1.9,steel,0,2.62,0,cab);
+  var lightStrip=box(1.5,0.06,0.5,
+    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,
+      emissiveIntensity:1.8,roughness:0.4}),0,2.52,0,cab,false);
+  lightStrip.castShadow=false;
+  box(2.3,2.5,0.12,cabWall,0,1.32,-0.9,cab);
+  box(1.7,1.1,0.06,cabTrim,0,1.55,-0.82,cab,false); /* painel do fundo */
+  box(0.12,2.5,1.9,cabWall,-1.1,1.32,0,cab);
+  box(0.12,2.5,1.9,cabWall,1.1,1.32,0,cab);
+  box(2.3,0.42,0.12,steel,0,2.36,0.9,cab);
+  var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.8,8),steel);
+  rail.rotation.z=Math.PI/2;rail.position.set(0,0.95,-0.74);cab.add(rail);
+  box(0.34,0.85,0.08,darkM,0.92,1.35,0.82,cab,false); /* botoeira */
+  var btns=[];
+  for(var b=0;b<4;b++)
+    btns.push({x:0.92,y:1.62-b*0.18,z:0.88,sx:0.11,sy:0.11,sz:0.04,
+      c:b===0?0x2ec4b6:b===3?0xffd166:0xf4f6f8});
+  var btnMesh=instBoxes(cab,btns);if(btnMesh)btnMesh.castShadow=false;
+  MIRANTE.cabDoorL=box(0.64,2.16,0.09,steel,-0.32,1.16,0.92,cab);
+  MIRANTE.cabDoorR=box(0.64,2.16,0.09,steel,0.32,1.16,0.92,cab);
+  box(0.08,2.16,0.11,cabTrim,-0.62,1.16,0.92,cab,false);
+  box(0.08,2.16,0.11,cabTrim,0.62,1.16,0.92,cab,false);
 }
-function updateNewSystems(dt,t){
-  updateScope(dt,t);
-  updateAccount(dt);
-  updateMirantePeople(dt,t);
-  if(!miranteInside(S.pos.x,S.pos.z,1.2)&&S.floorY)S.floorY=0;
+function elevFloorName(y){
+  if(y>=17.6)return "LAJE";
+  var f=Math.round(y/3);
+  return f<=0?"TÉRREO":f+"º ANDAR";
 }
-accInit();
-scopeOverlayUpdate();
-
-/* ============ montagem progressiva da etapa 1 ============ */
-var buildSteps=[
-  ["Mar, praia e calçadão…",buildGroundAndSea],
-  ["Avenida da orla e ruas transversais…",buildRoads],
-  ["Prédios e comércio da Barra…",buildBuildings],
-  ["Farol da Barra e Forte de Santo Antônio…",buildLighthouse],
-  ["Porto da Barra, palmeiras e postes…",buildBeachAndPalms],
-  ["Carros parados e horizonte da baía…",function(){buildParkedCars();buildBackdrop();}],
-  ["Trânsito, semáforos e faixas de pedestre…",function(){buildTrafficLights();buildTraffic();}],
-  ["Comunidade do Vale atrás da Ondina…",buildCommunity],
-  ["Píer, ilhas, Aeroporto da Baía e boias do caminho…",buildSeaWorld],
-  ["Mercadinho, padaria, barzinho, feirinha, ônibus e motoboy…",buildLivingPlaces],
-  ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
-  ["Moradores do Vale, becos, olheiros, armas e naufrágios…",function(){
-    buildCommunityNPCs();buildValeExpansion();buildUnderwaterWorld();}],
-  ["Mapa grande, Banco da Baía e carro-forte com escolta…",function(){buildHeistWorld();}],
-  ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
-  ["Edifício Mirante do Vale, escadas e laje…",function(){buildMirante();}],
-  ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
-];
-var stepIdx=0;
-function runBuildStep(){
-  if(stepIdx>=buildSteps.length){
-    $("loadMsg").textContent="Barra, Ondina, Rio Vermelho, Comunidade do Vale, Aeroporto da Baía e fundo do mar prontos e vivos. Escolhe o carro, a roupa e dirige — ou desce, anda a pé, sobe a ladeira, pega o cilindro e mergulha nos naufrágios.";
-    $("loadFill").style.width="100%";
-    setTimeout(function(){
-      $("loadBar").classList.add("hidden");
-      $("loadMsg").classList.add("hidden");
-      $("startBody").classList.remove("hidden");
-    },250);
-    drawMinimap();
+function callElevator(floor,who){
+  var E=MIRANTE.elev;
+  floor=clamp(Math.round(floor/3)*3,0,MIRANTE.roofY);
+  if(E.state==="moving"||E.state==="closing"||E.state==="opening"){
+    E.pending=floor;
+    if(who==="player")
+      toast(E.residentInside?
+        "Morador usando o elevador — ele vem p/ ti em seguida.":
+        "Elevador a caminho: espera a porta abrir.");
     return;
   }
-  var step=buildSteps[stepIdx];
-  $("loadMsg").textContent=step[0];
-  $("loadFill").style.width=Math.round(stepIdx/buildSteps.length*100)+"%";
-  requestAnimationFrame(function(){
-    step[1]();stepIdx++;
-    setTimeout(runBuildStep,30);
-  });
+  if(Math.abs(E.y-floor)<0.05){E.state="opening";E.holdT=6;}
+  else{E.target=floor;E.state="closing";
+    if(who==="player")toast("Elevador chamado: vem p/ "+elevFloorName(floor)+".");}
 }
-detectQualitySuggestion();
-applyQuality();
-resize();
-refreshOptions();
-(function(){
-  var txt="Teu aparelho parece nível "+QUALITY[qualitySuggested].label+
-    " ("+qualitySuggestReason+") — já deixei nesse nível, troca na pausa quando quiser.";
-  var a=$("qualitySuggest");if(a)a.textContent=txt;
-  var b=$("qualityHint");if(b)b.textContent=txt+
-    " Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra p/ celular avançado.";
-})();
-drawMinimap();
-requestAnimationFrame(frame);
-runBuildStep();
-/* estado exposto p/ conferência automatizada */
-window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
-  toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
-  stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
-  drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
-  animals:animals,dolphins:dolphins,whales:whales,buoys:buoys,
-  updateAnimals:updateAnimals,nearestAnimal:nearestAnimal,petAnimal:petAnimal,
-  groundYAt:groundYAt,waterDepthAt:waterDepthAt,avatarWaterY:avatarWaterY,
-  buildMoto:buildMoto,buildScooter:buildScooter,toggleDive:toggleDive,
-  inShoal:inShoal,ISLAND:ISLAND,FAR_ISLAND:FAR_ISLAND,
-  JET_AREA:JET_AREA,CLEAR_COVE:CLEAR_COVE,CHANNEL:CHANNEL,
-  setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
-  seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
-  enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
-  trafficCars:trafficCars,parkedCars:parkedCars,policeCars:policeCars,wanted:wanted,
-  takeCar:takeCar,lightState:lightState,gameClock:gameClock,dialog:dialog,
-  sayToNPC:sayToNPC,closeDialog:closeDialog,updateTraffic:updateTraffic,
-  updatePolice:updatePolice,wantedAdd:wantedAdd,
-  buildPoliceCar:buildPoliceCar,spawnPoliceOne:spawnPoliceOne,clearPolice:clearPolice,
-  getAvatar:function(){return avatar;},getPlayer:function(){return player;},
-  mp:MP,mpCreateRoom:mpCreateRoom,mpJoinRoom:mpJoinRoom,mpLeaveRoom:mpLeaveRoom,
-  mpSendChat:mpSendChat,mpApplyPos:mpApplyPos,mpOnChat:mpOnChat,mpUpdate:mpUpdate,
-  inviteNpcToRide:inviteNpcToRide,npcInviteDecision:npcInviteDecision,
-  dropNpcPassenger:dropNpcPassenger,
-  getNpcPassenger:function(){return npcPassenger;},
-  getNpcComing:function(){return npcComing;},
-  fleeingPeople:fleeingPeople,updateFleeingPeople:updateFleeingPeople,
-  ownerRecover:ownerRecover,enterPassenger:enterPassenger,
-  driveRemoteCar:driveRemoteCar,assumeWheel:assumeWheel,
-  exitPassenger:exitPassenger,syncPassenger:syncPassenger,
-  callAction:callAction,doCallAction:doCallAction,
-  mpBuildScene:mpBuildScene,mpApplyScene:mpApplyScene,
-  mpApplyActors:mpApplyActors,mpOnSceneEvent:mpOnSceneEvent,
-  isSceneGuest:isSceneGuest,remoteGhosts:remoteGhosts,
-  passengerSeatFree:passengerSeatFree,
-  setGender:setGender,
-  freeLook:freeLook,recenterFreeLook:recenterFreeLook,updateCamera:updateCamera,
-  livingPlaces:livingPlaces,BUS_STOPS:BUS_STOPS,PLACE_NAMES:PLACE_NAMES,
-  getLivingBus:function(){return livingBus;},
-  getLivingMoto:function(){return livingMoto;},
-  updateLivingPlaces:updateLivingPlaces,buyFrom:buyFrom,
-  getWallet:function(){return wallet;},
-  placeQueues:placeQueues,
-  getBusWaiters:function(){return busWaiters;},
-  getBusPassengers:function(){return busPassengers;},
-  aircraft:aircraft,AIRPORT:AIRPORT,AIR_SPECS:AIR_SPECS,
-  enterAircraft:enterAircraft,exitAircraft:exitAircraft,
-  stepFlight:stepFlight,aircraftLanded:aircraftLanded,
-  busBarState:busBarState,updateRideBars:updateRideBars,
-  getParkedPatrol:function(){return parkedPatrol;},
-  stealPoliceCar:stealPoliceCar,toggleSiren:toggleSiren,
-  updateRollDynamics:updateRollDynamics,
-  collideGenericVehicle:collideGenericVehicle,
-  vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
-  getLivingBus2:function(){return livingBus;},
-  perfStats:perfStats,airportGuideInfo:airportGuideInfo,
-  updateFlightMarkers:updateFlightMarkers,
-  COMM:typeof COMM!=="undefined"?COMM:null,
-  commGroundY:typeof commGroundY!=="undefined"?commGroundY:null,
-  WRECKS:typeof WRECKS!=="undefined"?WRECKS:null,
-  treasures:typeof treasures!=="undefined"?treasures:null,
-  setDiveLevel:setDiveLevel,diveToBottom:diveToBottom,surfaceDive:surfaceDive,
-  doDiveShop:doDiveShop,collectTreasure:collectTreasure,busHonk:busHonk,
-  voice:typeof VOICE!=="undefined"?VOICE:null,toggleVoice:toggleVoice,
-  updateUnderwater:typeof updateUnderwater!=="undefined"?updateUnderwater:null,
-  VALE:typeof VALE!=="undefined"?VALE:null,
-  WEAPON:typeof WEAPON!=="undefined"?WEAPON:null,
-  valeHostile:typeof valeHostile!=="undefined"?valeHostile:null,
-  playerShoot:typeof playerShoot!=="undefined"?playerShoot:null,
-  toggleWeapon:typeof toggleWeapon!=="undefined"?toggleWeapon:null,
-  restartFromArrest:typeof restartFromArrest!=="undefined"?restartFromArrest:null,
-  BANK:typeof BANK!=="undefined"?BANK:null,
-  HEIST:typeof HEIST!=="undefined"?HEIST:null,
-  ARMORED:typeof ARMORED!=="undefined"?ARMORED:null,
-  openBigMap:typeof openBigMap!=="undefined"?openBigMap:null,
-  closeBigMap:typeof closeBigMap!=="undefined"?closeBigMap:null,
-  setWaypoint:typeof setWaypoint!=="undefined"?setWaypoint:null,
-  clearWaypoint:typeof clearWaypoint!=="undefined"?clearWaypoint:null,
-  getWaypoint:function(){return typeof WAYPOINT!=="undefined"?WAYPOINT:null;},
-  startBankRobbery:typeof startBankRobbery!=="undefined"?startBankRobbery:null,
-  startTruckRobbery:typeof startTruckRobbery!=="undefined"?startTruckRobbery:null,
-  updateHeistWorld:typeof updateHeistWorld!=="undefined"?updateHeistWorld:null,
-  FIGHT:typeof FIGHT!=="undefined"?FIGHT:null,
-  playerPunch:typeof playerPunch!=="undefined"?playerPunch:null,
-  fightTargetNear:typeof fightTargetNear!=="undefined"?fightTargetNear:null,
-  updateStreetFight:typeof updateStreetFight!=="undefined"?updateStreetFight:null,
-  JOY:typeof JOY!=="undefined"?JOY:null,
-  ACCOUNT:typeof ACCOUNT!=="undefined"?ACCOUNT:null,
-  accLogin:typeof accLogin!=="undefined"?accLogin:null,
-  accRegister:typeof accRegister!=="undefined"?accRegister:null,
-  accLogout:typeof accLogout!=="undefined"?accLogout:null,
-  accRecoverWithCode:typeof accRecoverWithCode!=="undefined"?accRecoverWithCode:null,
-  getCarried:function(){return typeof ACCOUNT!=="undefined"?ACCOUNT.carried:0;},
-  SCOPE:typeof SCOPE!=="undefined"?SCOPE:null,
-  toggleScope:typeof toggleScope!=="undefined"?toggleScope:null,
-  cycleScopeZoom:typeof cycleScopeZoom!=="undefined"?cycleScopeZoom:null,
-  MIRANTE:typeof MIRANTE!=="undefined"?MIRANTE:null,
-  miranteGroundY:typeof miranteGroundY!=="undefined"?miranteGroundY:null,
-  buildMirante:typeof buildMirante!=="undefined"?buildMirante:null,
-  camera:camera,renderer:renderer};
-</script>
-</body>
-</html>
+function goElevator(floor){
+  var E=MIRANTE.elev;
+  if(!E.inside&&!E.residentInside)return;
+  floor=clamp(Math.round(floor/3)*3,0,MIRANTE.roofY);
+  if(Math.abs(E.y-floor)<0.05&&E.state!=="moving"){
+    E.state="opening";E.holdT=6;return;
+  }
+  E.target=floor;E.state="closing";
+}
+function elevExitPlayer(){
+  var E=MIRANTE.elev;
+  if(!E.inside)return;
+  if(E.state==="moving"||E.state==="closing"){
+    toast("Espera a cabine chegar e a porta abrir p/ sair.");return;
+  }
+  E.state="opening";E.holdT=6;E.inside=false;
+  S.pos.set(MIRANTE.x+8.7,0,MIRANTE.z+1.2);
+  S.floorY=E.y;S.vel.set(0,0,0);S.footSpeed=0;
+  toast(E.y>=17.6?
+    "Laje! DEITAR ou SENTAR apoia na mureta p/ mirar; elevador e escadas descem.":
+    "Saiu no "+elevFloorName(E.y)+".");
+  lastActionLabel="";updateActionUI();
+}
+function updateElevator(dt){
+  var E=MIRANTE.elev;
+  if(!MIRANTE.built||!MIRANTE.cab)return;
+  if(E.state==="opening"){
+    E.door=Math.min(1,E.door+dt/0.85);
+    if(E.door>=1){E.state="open";E.holdT=6;
+      if(E.arrived){E.arrived=false;elevDing();}}
+  }else if(E.state==="open"){
+    if(!E.inside&&!E.residentInside){
+      E.holdT-=dt;
+      if(E.holdT<=0){
+        if(E.pending!=null&&Math.abs(E.pending-E.y)>0.05){
+          E.target=E.pending;E.pending=null;E.state="closing";
+        }else{E.target=E.y;E.state="closing";}
+      }
+    }
+  }else if(E.state==="closing"){
+    E.door=Math.max(0,E.door-dt/0.85);
+    if(E.door<=0){
+      if(Math.abs(E.target-E.y)>0.05)E.state="moving";
+      else if(E.pending!=null&&Math.ab

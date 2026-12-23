@@ -1,4 +1,170 @@
-ad||{});return;}
+em quadros alternados (metade do
+       custo, diferença invisível); Alto/Ultra todo quadro */
+    renderer.shadowMap.autoUpdate=false;
+    shadowTick++;
+    var inAirFrame=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+      S.mode==="airPassenger";
+    var shadowEvery=inAirFrame&&cfg.quality==="med"?(S.alt>45?6:4):
+      inAirFrame&&cfg.quality==="low"?6:
+      inAirFrame&&cfg.quality==="high"?2:
+      cfg.quality==="ultra"||cfg.quality==="high"?1:3;
+    renderer.shadowMap.needsUpdate=(shadowTick%shadowEvery===0);
+    renderer.render(scene,camera);
+  }catch(err){
+    var b=$("errBox");b.style.display="block";
+    b.textContent="Erro durante o jogo: "+err.message;
+  }
+}
+
+/* ============ multiplayer: sala privada pelo Supabase Realtime ============
+   Um cria a sala (código tipo BARRA-1234) e manda o código; o outro
+   abre o mesmo link, escreve o nome, escolhe personagem/roupa e entra
+   com o código. Posição, direção, estado (a pé/carro/moto/patinete/
+   sentado), veículo e conversa em balãozinho viajam pelo canal em
+   tempo real do Supabase (broadcast + presença) — sem cadastro, sem
+   senha, nada guardado: fechou a página, saiu da sala. Sem sala, o
+   jogo roda sozinho exatamente como antes.
+   Envio leve p/ o Galaxy A32: posição 10x/s andando/dirigindo,
+   ~2x/s parado, e o outro jogador é interpolado entre os pacotes. */
+var MP_URL="wss://jfupfbhtfjjrygnifzoe.supabase.co/realtime/v1/websocket";
+var MP_KEY="sb_publishable_7Vit8rALW6YUXlT9r6VegA_1hG2ya15";
+var MP={ws:null,room:null,code:null,joined:false,connecting:false,created:false,
+  id:"p"+Math.random().toString(36).slice(2,9)+Date.now().toString(36),
+  ref:0,remotes:{},presence:{},sendT:0,lastSig:"",lastSentAt:0,lastRide:null,
+  heartbeat:null,reconnectTimer:null,retries:0,manualClose:false,
+  spawnChecked:false,everJoined:false,sceneT:0,actorT:0,lastSceneAt:0,
+  lightOffset:0,lastActorSig:""};
+function mpEscape(s){
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function mpStatus(msg){
+  var a=$("mpStatus"),b=$("mpStatus2");
+  if(a)a.textContent=msg||"";
+  if(b)b.textContent=msg||"";
+}
+function mpNormalizeCode(raw){
+  var s=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(/^\d{4}$/.test(s))return "BARRA-"+s;
+  if(/^BARRA\d{4}$/.test(s))return "BARRA-"+s.slice(5);
+  return null;
+}
+function mpReadName(){
+  var a=$("mpName"),b=$("mpName2");
+  var name=((a&&a.value)||(b&&b.value)||cfg.name||"").trim().slice(0,16);
+  cfg.name=name;
+  if(a&&a.value!==name)a.value=name;
+  if(b&&b.value!==name)b.value=name;
+  return name;
+}
+function mpRequireName(){
+  var name=mpReadName();
+  if(!name){
+    mpStatus("Escreve teu nome primeiro — é ele que aparece sobre a tua cabeça.");
+    toast("Escreve teu nome pra entrar na sala.");
+    var input=S.started?$("mpName2"):$("mpName");
+    if(input)input.focus();
+    return null;
+  }
+  return name;
+}
+function mpCreateRoom(){
+  if(!mpRequireName())return;
+  if(MP.joined&&MP.code){toast("Você já está na sala "+MP.code+".");return;}
+  var code="BARRA-"+(1000+Math.floor(Math.random()*9000));
+  mpConnect(code,true,false);
+}
+function mpJoinRoom(){
+  if(!mpRequireName())return;
+  var raw=(($("mpCode")&&$("mpCode").value)||($("mpCode2")&&$("mpCode2").value)||"");
+  var code=mpNormalizeCode(raw);
+  if(!code){
+    mpStatus("Código inválido. É tipo BARRA-1234 — confere o código que te mandaram.");
+    toast("Código inválido. É tipo BARRA-1234.");
+    return;
+  }
+  if(MP.joined&&MP.code===code){toast("Você já está na sala "+code+".");return;}
+  mpConnect(code,false,false);
+}
+function mpConnect(code,created,isReconnect){
+  mpReadName();
+  if(MP.ws){MP.manualClose=true;try{MP.ws.close();}catch(e){}MP.ws=null;}
+  clearTimeout(MP.reconnectTimer);
+  MP.code=code;MP.room="realtime:sd3d-"+code.toLowerCase();
+  MP.created=!!created;MP.manualClose=false;MP.joined=false;MP.connecting=true;
+  if(!isReconnect){MP.retries=0;MP.spawnChecked=false;MP.everJoined=false;}
+  var ci=$("mpCode"),ci2=$("mpCode2");
+  if(ci)ci.value=code;
+  if(ci2)ci2.value=code;
+  mpStatus(isReconnect?"Reconectando na sala "+code+"…":"Conectando na sala "+code+"…");
+  if(!isReconnect){
+    clearTimeout(MP.startTimer);
+    MP.startTimer=setTimeout(function(){
+      if(MP.code&&!MP.joined&&!S.started){
+        startGame(steerChosen?cfg.steer:"touch");
+        toast("A sala ainda está conectando — já pode passear, ela entra sozinha quando a internet responder.");
+      }
+    },9000);
+  }
+  mpUpdateChip();mpUpdateRoomInfo();
+  var ws;
+  try{ws=new WebSocket(MP_URL+"?apikey="+MP_KEY+"&vsn=1.0.0");}
+  catch(e){mpConnectionLost();return;}
+  MP.ws=ws;
+  ws.onopen=function(){
+    if(MP.ws!==ws)return;
+    mpRaw(MP.room,"phx_join",{config:{broadcast:{self:false,ack:false},
+      presence:{key:MP.id},postgres_changes:[],private:false},
+      access_token:MP_KEY});
+  };
+  ws.onmessage=function(ev){
+    if(MP.ws!==ws)return;
+    var m;
+    try{m=JSON.parse(ev.data);}catch(e){return;}
+    mpOnMessage(m);
+  };
+  ws.onerror=function(){try{ws.close();}catch(e){}};
+  ws.onclose=function(){
+    if(MP.ws!==ws)return;
+    MP.ws=null;MP.joined=false;MP.connecting=false;
+    clearInterval(MP.heartbeat);MP.heartbeat=null;
+    if(!MP.manualClose&&MP.code)mpConnectionLost();
+  };
+}
+function mpConnectionLost(){
+  MP.retries++;
+  var delay=Math.min(15000,1000*Math.pow(2,Math.min(MP.retries,4)));
+  mpStatus("Conexão da sala caiu. Tentando de novo em "+Math.round(delay/1000)+" s — o jogo continua.");
+  mpUpdateChip();
+  clearTimeout(MP.reconnectTimer);
+  MP.reconnectTimer=setTimeout(function(){
+    if(MP.code&&!MP.manualClose)mpConnect(MP.code,MP.created,true);
+  },delay);
+}
+function mpRaw(topic,event,payload){
+  if(!MP.ws||MP.ws.readyState!==1)return false;
+  MP.ref++;
+  try{
+    MP.ws.send(JSON.stringify({topic:topic,event:event,payload:payload,
+      ref:String(MP.ref),join_ref:"1"}));
+    return true;
+  }catch(e){return false;}
+}
+function mpBroadcast(event,payload){
+  if(!MP.joined)return false;
+  return mpRaw(MP.room,"broadcast",{type:"broadcast",event:event,payload:payload});
+}
+function mpTrackPresence(){
+  if(!MP.joined)return;
+  mpRaw(MP.room,"presence",{type:"presence",event:"track",
+    payload:{name:cfg.name||"Jogador",gender:cfg.gender,outfit:cfg.outfit}});
+}
+function mpOnMessage(m){
+  if(m.event==="phx_reply"&&m.topic===MP.room){
+    if(m.payload&&m.payload.status==="ok"&&!MP.joined)mpOnJoined();
+    return;
+  }
+  if(m.event==="presence_state"){mpOnPresenceState(m.payload||{});return;}
   if(m.event==="presence_diff"){mpOnPresenceDiff(m.payload||{});return;}
   if(m.event==="broadcast"&&m.payload){
     var d=m.payload.payload||{};
@@ -2051,127 +2217,4 @@ function buildSeaCreatures(){
     [-1,1].forEach(function(s){
       uwSphere(g,0.045,0x10181f,s*0.15,0.17,1.58,1,1,1,0.4);
     });
-    var flippers=[];
-    [[-0.82,0.55],[0.82,0.55],[-0.72,-0.75],[0.72,-0.75]].forEach(function(p){
-      var pivot=new THREE.Group();pivot.position.set(p[0],-0.08,p[1]);g.add(pivot);
-      var f=uwSphere(pivot,0.42,0x6a8a5a,Math.sign(p[0])*0.34,0,0,1.15,0.14,0.55,0.65);
-      flippers.push(pivot);
-    });
-    heroSea.push({kind:"turtle",group:g,flippers:flippers,
-      cx:WRECKS[1].x,cz:WRECKS[1].z,cy:-1.55,r:13,a:1.2,sp:0.055,ph:0});
-  })();
-  /* arraia voando sobre a areia da água cristalina */
-  (function(){
-    var g=new THREE.Group();g.rotation.order="YXZ";scene.add(g);
-    uwSphere(g,0.75,0x8a7a68,0,0,0.1,1.15,0.2,1.25,0.6);
-    var wings=[];
-    [-1,1].forEach(function(s){
-      var pivot=new THREE.Group();pivot.position.set(s*0.35,0,0.05);g.add(pivot);
-      uwSphere(pivot,0.85,0x9a8a76,s*0.78,0,-0.08,1.25,0.1,0.95,0.6);
-      wings.push(pivot);
-      uwSphere(g,0.06,0x10181f,s*0.3,0.14,0.72,1,1,1,0.4);
-    });
-    var tailPts=[new THREE.Vector3(0,0,-0.8),new THREE.Vector3(0.14,0.05,-1.7),
-      new THREE.Vector3(-0.1,0.1,-2.7)];
-    var tail=new THREE.Mesh(new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(tailPts),10,0.035,6),uwMat(0x6a5a4a,0.7));
-    g.add(tail);
-    heroSea.push({kind:"ray",group:g,wings:wings,
-      cx:CLEAR_COVE.x,cz:CLEAR_COVE.z,cy:-2.15,r:24,a:3.4,sp:0.075,ph:2});
-  })();
-  /* polvo mudando de cor na pedra do ferry recife */
-  (function(){
-    var g=new THREE.Group();scene.add(g);
-    var skinMat=uwMat(0xb85c38,0.55);
-    var mantle=new THREE.Mesh(new THREE.SphereGeometry(0.52,16,12),skinMat);
-    mantle.scale.set(1,1.18,1);mantle.position.y=0.55;g.add(mantle);
-    [-1,1].forEach(function(s){
-      var eye=new THREE.Mesh(new THREE.SphereGeometry(0.09,9,8),uwMat(0x10181f,0.35));
-      eye.position.set(s*0.34,0.62,0.4);g.add(eye);
-      var lid=new THREE.Mesh(new THREE.SphereGeometry(0.13,9,7),skinMat);
-      lid.scale.set(1,0.55,1);lid.position.set(s*0.34,0.74,0.38);g.add(lid);
-    });
-    var arms=[];
-    for(var i=0;i<8;i++){
-      var ang=i/8*Math.PI*2;
-      var pivot=new THREE.Group();
-      pivot.position.set(Math.cos(ang)*0.34,0.18,Math.sin(ang)*0.34);
-      pivot.rotation.y=-ang;g.add(pivot);
-      var seg1=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.85,7),skinMat);
-      seg1.position.set(0.34,-0.12,0);seg1.rotation.z=1.15;pivot.add(seg1);
-      var tip=new THREE.Group();tip.position.set(0.72,-0.3,0);pivot.add(tip);
-      var seg2=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.065,0.7,7),skinMat);
-      seg2.position.set(0.26,0.08,0);seg2.rotation.z=1.85;tip.add(seg2);
-      arms.push({pivot:pivot,tip:tip,ph:i*0.8});
-    }
-    var p=wreckPoint(WRECKS[2],7.5,0.55,9);
-    g.position.set(p.x,p.y,p.z);
-    heroSea.push({kind:"octopus",group:g,arms:arms,skinMat:skinMat,
-      cx:p.x,cz:p.z,cy:p.y,r:0,a:0,sp:0,ph:1});
-  })();
-  /* cavalo-marinho segurando no coral, perto do ferry */
-  (function(){
-    var g=new THREE.Group();scene.add(g);
-    var col=0xf2c230;
-    var belly=uwSphere(g,0.22,col,0,0,0.05,0.75,1.35,0.95,0.55);
-    uwCyl(g,0.09,0.13,0.42,col,0,0.34,0.02,0.5,0,0,8);
-    uwSphere(g,0.15,col,0,0.52,0.14,0.8,0.9,1.15,0.55);
-    uwCyl(g,0.035,0.055,0.34,col,0,0.5,0.42,Math.PI/2,0,0,7);
-    for(var i=0;i<4;i++){
-      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16,6),uwMat(0xd9a41f,0.6));
-      spike.position.set(0,0.62-i*0.05,0.08-i*0.09);spike.rotation.x=-0.5;g.add(spike);
-    }
-    [-1,1].forEach(function(s){uwSphere(g,0.04,0x10181f,s*0.1,0.56,0.2,1,1,1,0.4);});
-    var curl=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.055,7,14,4.2),uwMat(col,0.55));
-    curl.position.set(0,-0.42,0.1);curl.rotation.set(0,Math.PI/2,1.2);g.add(curl);
-    var fin=new THREE.Mesh(new THREE.CircleGeometry(0.2,10),
-      new THREE.MeshStandardMaterial({color:0xffe9a8,transparent:true,
-        opacity:0.75,side:THREE.DoubleSide,roughness:0.6}));
-    fin.position.set(0,0.08,-0.24);g.add(fin);
-    var p=wreckPoint(WRECKS[2],-8,1.15,-6);
-    g.position.set(p.x,p.y,p.z);
-    heroSea.push({kind:"seahorse",group:g,fin:fin,
-      cx:p.x,cz:p.z,cy:p.y,r:0,a:0,sp:0,ph:3});
-  })();
-  /* moreia na toca de pedra do galeão, abrindo a boca */
-  (function(){
-    var g=new THREE.Group();scene.add(g);
-    var pts=[new THREE.Vector3(0,-0.5,-1.6),new THREE.Vector3(0.25,-0.25,-0.8),
-      new THREE.Vector3(0,0.05,0),new THREE.Vector3(0,0.28,0.75)];
-    var body=new THREE.Mesh(new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(pts),16,0.21,9),uwMat(0x5a7a3a,0.5));
-    g.add(body);
-    var headG=new THREE.Group();headG.position.set(0,0.34,0.95);g.add(headG);
-    uwSphere(headG,0.26,0x6a8a44,0,0,0.12,0.82,0.78,1.35,0.5);
-    var jaw=uwBox(headG,0.3,0.09,0.55,0x7a9a52,0,-0.15,0.3,0.25,0,0,0.55);
-    [-1,1].forEach(function(s){uwSphere(headG,0.045,0xf2e3b3,s*0.15,0.1,0.28,1,1,1,0.35);});
-    var p=wreckPoint(WRECKS[0],-6.5,0.75,-4);
-    g.position.set(p.x,p.y,p.z);g.rotation.y=WRECKS[0].heading+2.4;
-    heroSea.push({kind:"moray",group:g,headG:headG,jaw:jaw,
-      cx:p.x,cz:p.z,cy:p.y,r:0,a:0,sp:0,ph:4});
-  })();
-  /* badejo grande rondando o galeão e peixe-cofre quadradinho no coral */
-  (function(){
-    var mesh=new THREE.Mesh(fishGeometry(FISH_SPECIES.badejo),
-      new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5}));
-    mesh.scale.setScalar(2.6);scene.add(mesh);
-    heroSea.push({kind:"grouper",group:mesh,
-      cx:WRECKS[0].x,cz:WRECKS[0].z,cy:-1.9,r:12,a:5,sp:0.06,ph:1});
-    /* budião azul grande sobre o coral da água cristalina, padrão da
-       foto de referência aprovada: corpo azul vivo, nadando devagar
-       por cima do recife com o cardume de sargento em volta */
-    var bud=new THREE.Mesh(fishGeometry(FISH_SPECIES.budiao),
-      new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45}));
-    bud.scale.setScalar(2.3);scene.add(bud);
-    heroSea.push({kind:"grouper",group:bud,
-      cx:CLEAR_COVE.x,cz:CLEAR_COVE.z,cy:-1.45,r:15,a:2.6,sp:0.045,ph:2.4});
-    for(var i=0;i<3;i++){
-      var g=new THREE.Group();scene.add(g);
-      uwBox(g,0.52,0.58,0.85,0xf7d154,0,0,0,0,0,0,0.55);
-      uwBox(g,0.4,0.44,0.2,0xf2c230,0,0.02,0.5,0,0,0,0.55);
-      var tail=new THREE.Mesh(new THREE.ConeGeometry(0.22,0.42,6),uwMat(0xf2c230,0.55));
-      tail.scale.x=0.18;tail.rotation.x=-Math.PI/2;tail.position.z=-0.62;g.add(tail);
-      [-1,1].forEach(function(s){
-        uwSphere(g,0.055,0x10181f,s*0.2,0.14,0.52,1,1,1,0.35);
-        var horn=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.24,6),uwMat(0xd9a41f,0.55));
-        horn.position.set(s*0.18,0.38,0.42);horn.rotation.z
+    v

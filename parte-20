@@ -1,4 +1,127 @@
-=-s*0.4;g.add(horn);
+ar flippers=[];
+    [[-0.82,0.55],[0.82,0.55],[-0.72,-0.75],[0.72,-0.75]].forEach(function(p){
+      var pivot=new THREE.Group();pivot.position.set(p[0],-0.08,p[1]);g.add(pivot);
+      var f=uwSphere(pivot,0.42,0x6a8a5a,Math.sign(p[0])*0.34,0,0,1.15,0.14,0.55,0.65);
+      flippers.push(pivot);
+    });
+    heroSea.push({kind:"turtle",group:g,flippers:flippers,
+      cx:WRECKS[1].x,cz:WRECKS[1].z,cy:-1.55,r:13,a:1.2,sp:0.055,ph:0});
+  })();
+  /* arraia voando sobre a areia da água cristalina */
+  (function(){
+    var g=new THREE.Group();g.rotation.order="YXZ";scene.add(g);
+    uwSphere(g,0.75,0x8a7a68,0,0,0.1,1.15,0.2,1.25,0.6);
+    var wings=[];
+    [-1,1].forEach(function(s){
+      var pivot=new THREE.Group();pivot.position.set(s*0.35,0,0.05);g.add(pivot);
+      uwSphere(pivot,0.85,0x9a8a76,s*0.78,0,-0.08,1.25,0.1,0.95,0.6);
+      wings.push(pivot);
+      uwSphere(g,0.06,0x10181f,s*0.3,0.14,0.72,1,1,1,0.4);
+    });
+    var tailPts=[new THREE.Vector3(0,0,-0.8),new THREE.Vector3(0.14,0.05,-1.7),
+      new THREE.Vector3(-0.1,0.1,-2.7)];
+    var tail=new THREE.Mesh(new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(tailPts),10,0.035,6),uwMat(0x6a5a4a,0.7));
+    g.add(tail);
+    heroSea.push({kind:"ray",group:g,wings:wings,
+      cx:CLEAR_COVE.x,cz:CLEAR_COVE.z,cy:-2.15,r:24,a:3.4,sp:0.075,ph:2});
+  })();
+  /* polvo mudando de cor na pedra do ferry recife */
+  (function(){
+    var g=new THREE.Group();scene.add(g);
+    var skinMat=uwMat(0xb85c38,0.55);
+    var mantle=new THREE.Mesh(new THREE.SphereGeometry(0.52,16,12),skinMat);
+    mantle.scale.set(1,1.18,1);mantle.position.y=0.55;g.add(mantle);
+    [-1,1].forEach(function(s){
+      var eye=new THREE.Mesh(new THREE.SphereGeometry(0.09,9,8),uwMat(0x10181f,0.35));
+      eye.position.set(s*0.34,0.62,0.4);g.add(eye);
+      var lid=new THREE.Mesh(new THREE.SphereGeometry(0.13,9,7),skinMat);
+      lid.scale.set(1,0.55,1);lid.position.set(s*0.34,0.74,0.38);g.add(lid);
+    });
+    var arms=[];
+    for(var i=0;i<8;i++){
+      var ang=i/8*Math.PI*2;
+      var pivot=new THREE.Group();
+      pivot.position.set(Math.cos(ang)*0.34,0.18,Math.sin(ang)*0.34);
+      pivot.rotation.y=-ang;g.add(pivot);
+      var seg1=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.85,7),skinMat);
+      seg1.position.set(0.34,-0.12,0);seg1.rotation.z=1.15;pivot.add(seg1);
+      var tip=new THREE.Group();tip.position.set(0.72,-0.3,0);pivot.add(tip);
+      var seg2=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.065,0.7,7),skinMat);
+      seg2.position.set(0.26,0.08,0);seg2.rotation.z=1.85;tip.add(seg2);
+      arms.push({pivot:pivot,tip:tip,ph:i*0.8});
+    }
+    var p=wreckPoint(WRECKS[2],7.5,0.55,9);
+    g.position.set(p.x,p.y,p.z);
+    heroSea.push({kind:"octopus",group:g,arms:arms,skinMat:skinMat,
+      cx:p.x,cz:p.z,cy:p.y,r:0,a:0,sp:0,ph:1});
+  })();
+  /* cavalo-marinho segurando no coral, perto do ferry */
+  (function(){
+    var g=new THREE.Group();scene.add(g);
+    var col=0xf2c230;
+    var belly=uwSphere(g,0.22,col,0,0,0.05,0.75,1.35,0.95,0.55);
+    uwCyl(g,0.09,0.13,0.42,col,0,0.34,0.02,0.5,0,0,8);
+    uwSphere(g,0.15,col,0,0.52,0.14,0.8,0.9,1.15,0.55);
+    uwCyl(g,0.035,0.055,0.34,col,0,0.5,0.42,Math.PI/2,0,0,7);
+    for(var i=0;i<4;i++){
+      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16,6),uwMat(0xd9a41f,0.6));
+      spike.position.set(0,0.62-i*0.05,0.08-i*0.09);spike.rotation.x=-0.5;g.add(spike);
+    }
+    [-1,1].forEach(function(s){uwSphere(g,0.04,0x10181f,s*0.1,0.56,0.2,1,1,1,0.4);});
+    var curl=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.055,7,14,4.2),uwMat(col,0.55));
+    curl.position.set(0,-0.42,0.1);curl.rotation.set(0,Math.PI/2,1.2);g.add(curl);
+    var fin=new THREE.Mesh(new THREE.CircleGeometry(0.2,10),
+      new THREE.MeshStandardMaterial({color:0xffe9a8,transparent:true,
+        opacity:0.75,side:THREE.DoubleSide,roughness:0.6}));
+    fin.position.set(0,0.08,-0.24);g.add(fin);
+    var p=wreckPoint(WRECKS[2],-8,1.15,-6);
+    g.position.set(p.x,p.y,p.z);
+    heroSea.push({kind:"seahorse",group:g,fin:fin,
+      cx:p.x,cz:p.z,cy:p.y,r:0,a:0,sp:0,ph:3});
+  })();
+  /* moreia na toca de pedra do galeão, abrindo a boca */
+  (function(){
+    var g=new THREE.Group();scene.add(g);
+    var pts=[new THREE.Vector3(0,-0.5,-1.6),new THREE.Vector3(0.25,-0.25,-0.8),
+      new THREE.Vector3(0,0.05,0),new THREE.Vector3(0,0.28,0.75)];
+    var body=new THREE.Mesh(new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(pts),16,0.21,9),uwMat(0x5a7a3a,0.5));
+    g.add(body);
+    var headG=new THREE.Group();headG.position.set(0,0.34,0.95);g.add(headG);
+    uwSphere(headG,0.26,0x6a8a44,0,0,0.12,0.82,0.78,1.35,0.5);
+    var jaw=uwBox(headG,0.3,0.09,0.55,0x7a9a52,0,-0.15,0.3,0.25,0,0,0.55);
+    [-1,1].forEach(function(s){uwSphere(headG,0.045,0xf2e3b3,s*0.15,0.1,0.28,1,1,1,0.35);});
+    var p=wreckPoint(WRECKS[0],-6.5,0.75,-4);
+    g.position.set(p.x,p.y,p.z);g.rotation.y=WRECKS[0].heading+2.4;
+    heroSea.push({kind:"moray",group:g,headG:headG,jaw:jaw,
+      cx:p.x,cz:p.z,cy:p.y,r:0,a:0,sp:0,ph:4});
+  })();
+  /* badejo grande rondando o galeão e peixe-cofre quadradinho no coral */
+  (function(){
+    var mesh=new THREE.Mesh(fishGeometry(FISH_SPECIES.badejo),
+      new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5}));
+    mesh.scale.setScalar(2.6);scene.add(mesh);
+    heroSea.push({kind:"grouper",group:mesh,
+      cx:WRECKS[0].x,cz:WRECKS[0].z,cy:-1.9,r:12,a:5,sp:0.06,ph:1});
+    /* budião azul grande sobre o coral da água cristalina, padrão da
+       foto de referência aprovada: corpo azul vivo, nadando devagar
+       por cima do recife com o cardume de sargento em volta */
+    var bud=new THREE.Mesh(fishGeometry(FISH_SPECIES.budiao),
+      new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45}));
+    bud.scale.setScalar(2.3);scene.add(bud);
+    heroSea.push({kind:"grouper",group:bud,
+      cx:CLEAR_COVE.x,cz:CLEAR_COVE.z,cy:-1.45,r:15,a:2.6,sp:0.045,ph:2.4});
+    for(var i=0;i<3;i++){
+      var g=new THREE.Group();scene.add(g);
+      uwBox(g,0.52,0.58,0.85,0xf7d154,0,0,0,0,0,0,0.55);
+      uwBox(g,0.4,0.44,0.2,0xf2c230,0,0.02,0.5,0,0,0,0.55);
+      var tail=new THREE.Mesh(new THREE.ConeGeometry(0.22,0.42,6),uwMat(0xf2c230,0.55));
+      tail.scale.x=0.18;tail.rotation.x=-Math.PI/2;tail.position.z=-0.62;g.add(tail);
+      [-1,1].forEach(function(s){
+        uwSphere(g,0.055,0x10181f,s*0.2,0.14,0.52,1,1,1,0.35);
+        var horn=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.24,6),uwMat(0xd9a41f,0.55));
+        horn.position.set(s*0.18,0.38,0.42);horn.rotation.z=-s*0.4;g.add(horn);
         for(var d=0;d<4;d++)
           uwSphere(g,0.045,0x8a6a1f,s*0.27,(d%2?0.14:-0.14),-0.25+d*0.2,0.3,1,1,0.6);
       });
@@ -1422,7 +1545,9 @@ function playerShoot(){
   var aim=S.heading+freeLook.yaw+(scoped?SCOPE.swayYaw:0);
   var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0);
   var fx=Math.sin(aim),fz=Math.cos(aim);
-  var py=groundLift(S.pos.x,S.pos.z)+(scoped?1.55:1.42);
+  var py=groundLift(S.pos.x,S.pos.z)+
+    (S.posture==="prone"?0.62:S.posture?1.12:scoped?1.55:1.42);
+  var ox=S.pos.x+(S.posture?fx*0.85:0),oz=S.pos.z+(S.posture?fz*0.85:0);
   var range=scoped?260:75;
   var best=null,bestScore=1e9;
   function consider(a,kind){
@@ -1440,7 +1565,7 @@ function playerShoot(){
       var pitchTol=Math.atan(tol/d)+0.0025;
       if(Math.abs(pitch-targetPitch)>pitchTol)return;
       if(typeof scopeLineClear==="function"&&
-         !scopeLineClear(S.pos.x,py,S.pos.z,a.x,ty,a.z))return;
+         !scopeLineClear(ox,py,oz,a.x,ty,a.z))return;
       score=perp+Math.abs(pitch-targetPitch)*d;
     }else{
       if(dot<0.965)return;
@@ -1461,7 +1586,7 @@ function playerShoot(){
   }
   if(best){
     var victim=best.a;
-    tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,victim.x,
+    tracer(ox+fx*0.7,py,oz+fz*0.7,victim.x,
       valeGround(victim.x,victim.z)+1.15,victim.z);
     if(best.kind==="guard"&&typeof heistGuardDown==="function"){
       heistGuardDown(victim);
@@ -1495,8 +1620,8 @@ function playerShoot(){
       scopePerception(best.dist,true);
   }else{
     var missD=scoped?240:46;
-    tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,
-      S.pos.x+fx*missD,py+Math.tan(pitch)*missD-0.4,S.pos.z+fz*missD);
+    tracer(ox+fx*0.7,py,oz+fz*0.7,
+      ox+fx*missD,py+Math.tan(pitch)*missD-0.4,oz+fz*missD);
     if(scoped&&typeof scopePerception==="function")
       scopePerception(range,false);
     else if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
@@ -1871,7 +1996,7 @@ function mapPOIs(){
     {name:"Ondina",short:"ONDINA",x:296,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
     {name:"Rio Vermelho",short:"RIO VERMELHO",x:424,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
     {name:"Comunidade do Vale",short:"VALE",x:300,z:-152,icon:"★",c:"#e76f51",lx:0,ly:-17},
-    {name:"Edifício Mirante do Vale (subir até a laje)",short:"MIRANTE",x:292,z:-74,icon:"▲",c:"#0e6f8e",lx:0,ly:-17},
+    {name:"Edifício Mirante do Vale (elevador e escadas p/ laje)",short:"MIRANTE",x:292,z:-74,icon:"▲",c:"#0e6f8e",lx:0,ly:-17},
     {name:"Loja de arma legal",short:"ARMA LEGAL",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,icon:"A",c:"#ffd166",lx:-6,ly:19},
     {name:"Arma no beco",short:"ARMA NO BECO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"A",c:"#ef476f",lx:0,ly:-17},
     {name:"Carro-forte",short:"CARRO-FORTE $",x:ARMORED.x,z:ARMORED.z,icon:"$",c:"#17303c",follow:"armored",lx:0,ly:-17},
@@ -2004,159 +2129,4 @@ function drawBigMap(){
     var px=X(poi.x),py=Y(poi.z),r=Math.max(11,13*dpr);
     var sel=WAYPOINT&&WAYPOINT.name===poi.name;
     g.fillStyle=poi.c;g.strokeStyle=sel?"#ffb703":"#ffffff";
-    g.lineWidth=sel?3.4*dpr:2*dpr;
-    g.beginPath();g.arc(px,py,r,0,7);g.fill();g.stroke();
-    g.fillStyle="#ffffff";g.font="900 "+Math.round(r*1.05)+"px Arial";
-    g.fillText(poi.icon,px,py+0.5);
-    var major=["FAROL","BANCO $","VALE","MIRANTE","CARRO-FORTE $","AEROPORTO",
-      "ILHA","GALEÃO","FERRY RECIFE","PRAIA DA MATA","RIO VERMELHO"]
-      .indexOf(poi.short)>=0;
-    if(rect.width>=560||major){
-      g.font="800 "+Math.round(fs)+"px Arial";
-      g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
-      g.strokeText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
-      g.fillStyle="#0b3b4f";
-      g.fillText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
-    }
-  });
-  if(WAYPOINT){
-    var wx=X(WAYPOINT.x),wy=Y(WAYPOINT.z);
-    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2*dpr;
-    g.beginPath();g.moveTo(wx,wy);g.lineTo(wx-8*dpr,wy-20*dpr);
-    g.lineTo(wx+8*dpr,wy-20*dpr);g.closePath();g.fill();g.stroke();
-    g.beginPath();g.arc(wx,wy-23*dpr,7*dpr,0,7);g.fill();g.stroke();
-  }
-  policeCars.forEach(function(pc){
-    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
-    g.strokeStyle="#ffffff";g.lineWidth=1.6*dpr;
-    g.beginPath();g.arc(X(pc.x),Y(pc.z),5*dpr,0,7);g.fill();g.stroke();
-  });
-  /* você: seta na direção que está indo (norte p/ cima) */
-  var ux=X(S.pos.x),uy=Y(S.pos.z),a=11*dpr;
-  g.save();g.translate(ux,uy);g.rotate(-S.heading);
-  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.4*dpr;
-  g.lineJoin="round";g.beginPath();
-  g.moveTo(0,a*1.5);g.lineTo(a*0.85,-a);g.lineTo(0,-a*0.4);
-  g.lineTo(-a*0.85,-a);g.closePath();g.fill();g.stroke();g.restore();
-  g.font="800 "+Math.round(fs)+"px Arial";
-  g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
-  g.strokeText("VOCÊ",ux,uy+18*dpr);
-  g.fillStyle="#0b3b4f";g.fillText("VOCÊ",ux,uy+18*dpr);
-  /* norte */
-  g.fillStyle="rgba(7,34,46,.75)";g.beginPath();
-  g.arc(W-24*dpr,24*dpr,16*dpr,0,7);g.fill();
-  g.fillStyle="#ffffff";g.font="900 "+Math.round(14*dpr)+"px Arial";
-  g.fillText("N ↑",W-24*dpr,24*dpr);
-}
-function openBigMap(){
-  if(bigMapOpen)return;
-  bigMapOpen=true;
-  bigMapWasPaused=S.paused;
-  if(S.started&&S.playing&&!S.paused)S.paused=true; /* marca com calma */
-  $("bigMapOverlay").classList.remove("hidden");
-  buildBigMapChips();bigMapInfo();
-  requestAnimationFrame(drawBigMap);
-}
-function closeBigMap(){
-  if(!bigMapOpen)return;
-  bigMapOpen=false;
-  $("bigMapOverlay").classList.add("hidden");
-  if(!bigMapWasPaused&&$("pauseOverlay").classList.contains("hidden"))
-    S.paused=false;
-  drawMinimap();
-}
-function buildBigMapChips(){
-  var box=$("bigMapChips");if(!box||box._built)return;
-  box._built=true;
-  mapPOIs().forEach(function(poi){
-    var b=document.createElement("button");
-    b.className="mapChip";b.textContent=poi.icon+" "+poi.name;
-    b.addEventListener("click",function(){
-      var p=poi.follow==="armored"?
-        {x:ARMORED.x,z:ARMORED.z}:poi;
-      setWaypoint(p.x,p.z,poi.name,poi.follow);
-      toast("Destino marcado: "+poi.name+". Fecha o mapa e segue a seta.");
-    });
-    box.appendChild(b);
-  });
-}
-function bigMapTap(e){
-  var cv=$("bigMap"),rect=cv.getBoundingClientRect();
-  var cx=(e.clientX-rect.left),cy=(e.clientY-rect.top);
-  var p=bigMapProj(rect.width,rect.height);
-  var wx=p.wx(cx),wz=p.wz(cy);
-  var best=null,bestPx=44;
-  mapPOIs().forEach(function(poi){
-    var d=Math.hypot(p.px(poi.x)-cx,p.py(poi.z)-cy);
-    if(d<bestPx){bestPx=d;best=poi;}
-  });
-  if(best){
-    var q=best.follow==="armored"?{x:ARMORED.x,z:ARMORED.z}:best;
-    setWaypoint(q.x,q.z,best.name,best.follow);
-    toast("Destino marcado: "+best.name+". Fecha o mapa e segue a seta.");
-  }else{
-    setWaypoint(clamp(wx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX),
-      clamp(wz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ),"Destino marcado",null);
-    toast("Destino marcado no mapa. Fecha e segue a seta.");
-  }
-}
-/* ---- banco e carro-forte ---- */
-function heistPerson(x,z,heading,look,name,role){
-  var person=buildPerson(look);
-  person.group.position.set(x,0,z);person.group.rotation.y=heading;
-  scene.add(person.group);
-  return {p:person,name:name,role:role,x:x,z:z,heading:heading,
-    home:{x:x,z:z,heading:heading},phase:Math.random()*6.28,
-    down:false,state:"post",cool:1.4+Math.random(),aiming:false,
-    gun:null,rifle:false,isGuard:false};
-}
-function heistGuard(x,z,heading,name,role){
-  var a=heistPerson(x,z,heading,
-    {skin:SKIN[Math.floor(Math.random()*SKIN.length)],top:0x1d3557,
-     bottom:0x1c2126,bottomType:"pants",gender:"m",
-     hair:HAIR[0],hairStyle:"buzz",bodyType:"strong",smile:false,
-     shoes:0x1c2126,cap:0x1d3557,sunglasses:true},name,role);
-  a.isGuard=true;
-  a.gun=gunMesh(false,false);a.gun.visible=false;scene.add(a.gun);
-  HEIST.guards.push(a);return a;
-}
-function moneyBag(parent,x,y,z){
-  var g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
-  var sack=new THREE.Mesh(new THREE.SphereGeometry(0.42,12,9),
-    mat(0x2a7a4b,0.9));
-  sack.scale.set(1,0.78,1);sack.position.y=0.3;sack.castShadow=true;g.add(sack);
-  var knot=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.2,0.24,9),
-    mat(0x1d5c38,0.9));
-  knot.position.y=0.68;g.add(knot);
-  signBoard("$","#14532d","#ffd166",0.5,0,0.34,0.4,g,0);
-  return g;
-}
-function buildBank(){
-  var g=new THREE.Group();g.position.set(BANK.x,0,BANK.z);scene.add(g);
-  var wall=mat(0xe8eef2,0.85),trim=mat(0x14532d,0.8),
-      glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.2,
-        metalness:0.3,transparent:true,opacity:0.55});
-  var floor=box(18,0.14,8,mat(0xd8cfb8,0.95),0,0.07,0,g,false);
-  floor.receiveShadow=true;
-  box(18,4.6,0.4,wall,0,2.3,-4,g);                       /* fundo */
-  box(0.4,4.6,8,wall,-9,2.3,0,g);box(0.4,4.6,8,wall,9,2.3,0,g);
-  /* frente de vidro com porta aberta no meio */
-  box(7.4,4.6,0.35,glass,-5.3,2.3,4,g,false);
-  box(7.4,4.6,0.35,glass,5.3,2.3,4,g,false);
-  box(3.4,1.1,0.4,trim,0,4.05,4,g);
-  box(18.6,0.35,8.8,trim,0,4.8,0,g);
-  signBoard("BANCO DA BAÍA · AGÊNCIA DA ORLA","#14532d","#ffd166",
-    13,0,4.05,4.28,g,0);
-  signBoard("$","#ffd166","#14532d",1.4,-8,3.4,4.28,g,0);
-  addBoxCollider(BANK.x,BANK.z-4,18,0.8);
-  addBoxCollider(BANK.x-9,BANK.z,0.8,8);
-  addBoxCollider(BANK.x+9,BANK.z,0.8,8);
-  addBoxCollider(BANK.x-5.3,BANK.z+4,7.4,0.8);
-  addBoxCollider(BANK.x+5.3,BANK.z+4,7.4,0.8);
-  /* balcão com passagem no lado do cofre */
-  box(10.5,1.1,0.8,mat(0x5b4632,0.85),3.2,0.55,-0.8,g);
-  box(10.5,0.12,1.05,mat(0xf4f6f8,0.6),3.2,1.16,-0.8,g,false);
-  addBoxCollider(BANK.x+3.2,BANK.z-0.8,10.5,1);
-  /* caixas eletrônicos na parede */
-  [-6.5,-4.8].forEach(function(off){
-    bo
+    g.lineWidth=s

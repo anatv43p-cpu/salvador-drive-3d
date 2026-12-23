@@ -1,0 +1,490 @@
+s(E.pending-E.y)>0.05){
+        E.target=E.pending;E.pending=null;E.state="moving";
+      }else E.state="idle";
+    }
+  }else if(E.state==="moving"){
+    var dir=E.target>E.y?1:-1;
+    var dist=Math.abs(E.target-E.y);
+    var speed=2.7*Math.min(1,dist/1.4+0.22); /* acelera e freia suave */
+    E.y+=dir*speed*dt;
+    if((dir>0&&E.y>=E.target)||(dir<0&&E.y<=E.target)){
+      E.y=E.target;E.state="opening";E.arrived=true;
+    }
+  }
+  MIRANTE.cab.position.y=E.y;
+  var doorOff=0.32+E.door*0.58;
+  MIRANTE.cabDoorL.position.x=-doorOff;
+  MIRANTE.cabDoorR.position.x=doorOff;
+  /* luzes dos andares + painel, só quando muda */
+  var sig=Math.round(E.y/3)+"|"+Math.round(E.target/3)+"|"+E.state+"|"+
+    (E.inside?1:0);
+  if(updateElevator._sig!==sig){
+    updateElevator._sig=sig;
+    if(MIRANTE.elevLights)MIRANTE.elevLights.forEach(function(lamp,i){
+      var on=(E.state==="open"||E.state==="opening")?
+        i===Math.round(E.y/3):
+        (E.state==="moving"||E.state==="closing")&&i===Math.round(E.target/3);
+      lamp.material=on?MIRANTE.elevLightMats.on:MIRANTE.elevLightMats.off;
+    });
+    var panel=$("elevPanel");
+    if(panel){
+      panel.classList.toggle("hidden",!E.inside);
+      var fl=$("elevFloor");
+      if(fl)fl.textContent="ELEVADOR · "+elevFloorName(E.y)+
+        (E.state==="moving"?(E.target>E.y?" ▲":" ▼"):"");
+      var bg=$("btnElevGround"),br=$("btnElevRoof");
+      if(bg)bg.disabled=E.y<0.05&&E.state!=="moving";
+      if(br)br.disabled=E.y>=MIRANTE.roofY-0.05&&E.state!=="moving";
+    }
+  }
+  /* jogador entrando, dentro e saindo da cabine */
+  if(S.mode==="foot"&&S.started){
+    var lx=S.pos.x-MIRANTE.x,lz=S.pos.z-MIRANTE.z;
+    var inShaft=lx>7.45&&lx<9.95&&lz>-2.05&&lz<0.05;
+    if(!E.inside&&inShaft){
+      if(E.door>0.65&&Math.abs((S.floorY||0)-E.y)<0.7&&lx>8.0&&lx<9.4){
+        E.inside=true;S.floorY=E.y;
+        if(!E.hinted){E.hinted=true;
+          toast("Dentro do elevador: toca LAJE p/ subir ou TÉRREO p/ descer. SAIR abre a porta.");}
+        lastActionLabel="";updateActionUI();
+      }else{
+        /* poço sem cabine no andar não é chão: volta p/ frente da porta */
+        S.pos.z=MIRANTE.z+0.45;
+      }
+    }
+    if(E.inside){
+      S.floorY=E.y;
+      var maxLz=E.door>0.65?0.45:-0.48;
+      S.pos.x=MIRANTE.x+clamp(lx,7.95,9.45);
+      S.pos.z=MIRANTE.z+clamp(lz,-1.58,maxLz);
+      if(lz>0.38){E.inside=false;S.floorY=E.y;
+        lastActionLabel="";updateActionUI();}
+    }
+  }else if(E.inside&&S.mode!=="foot"){
+    E.inside=false;
+  }
+}
+/* morador usando o elevador, sem travar o jogador */
+function elevFreeForResident(){
+  var E=MIRANTE.elev;
+  return !E.inside&&E.state!=="moving"&&E.state!=="closing";
+}
+function updateElevResident(dt,t){
+  var r=MIRANTE.elevResident,E=MIRANTE.elev;
+  if(!MIRANTE.built||!r)return;
+  var dP=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+  r.p.group.visible=dP<320;
+  if(!r.p.group.visible&&!E.residentInside)return;
+  var walking=false;
+  function goTo(lx,lz,y,state){
+    r.tx=MIRANTE.x+lx;r.tz=MIRANTE.z+lz;r.ty=y;r.state=state;
+  }
+  function walkStep(){
+    var dx=r.tx-r.x,dz=r.tz-r.z,d=Math.hypot(dx,dz);
+    if(d<0.18){r.x=r.tx;r.z=r.tz;r.y=r.ty;return true;}
+    r.heading=Math.atan2(dx,dz);
+    r.x+=dx/d*1.28*dt;r.z+=dz/d*1.28*dt;
+    r.y=lerp(r.y,r.ty,Math.min(1,dt*3));
+    walking=true;return false;
+  }
+  var dest=(r.trip%2===0)?MIRANTE.roofY:9;
+  if(r.state==="wait"){
+    r.t-=dt;
+    if(r.t<=0&&elevFreeForResident()&&S.started){
+      callElevator(0,"resident");r.state="callUp";
+    }
+  }else if(r.state==="callUp"){
+    if(Math.abs(E.y)<0.05&&E.door>0.8&&!E.inside)
+      goTo(8.7,1.7,0,"toDoorUp");
+    else if(E.inside||E.state==="moving")r.state="wait",r.t=9;
+  }else if(r.state==="toDoorUp"){
+    if(walkStep())goTo(8.25,-0.95,0,"enterUp");
+  }else if(r.state==="enterUp"){
+    if(walkStep()){
+      E.residentInside=true;goElevator(dest);r.state="rideUp";
+    }
+  }else if(r.state==="rideUp"){
+    r.x=MIRANTE.x+8.25;r.z=MIRANTE.z-0.95;r.y=E.y;r.heading=0;
+    if(Math.abs(E.y-dest)<0.05&&E.door>0.8)
+      goTo(8.7,2.4,dest,"exitUp");
+  }else if(r.state==="exitUp"){
+    if(r.z>MIRANTE.z+0.4)E.residentInside=false;
+    if(walkStep()){
+      if(dest>=17.6)goTo(3.2,4.6,MIRANTE.roofY,"strollWalk");
+      else goTo(5.4,3.4,9,"strollWalk");
+    }
+  }else if(r.state==="strollWalk"){
+    if(walkStep()){r.state="stroll";r.t=18+(r.trip%3)*6;}
+  }else if(r.state==="stroll"){
+    r.t-=dt;
+    if(r.t<=0){
+      if(elevFreeForResident()){
+        callElevator(dest,"resident");
+        goTo(8.7,1.7,dest,"callDown");
+      }else r.t=6;
+    }
+  }else if(r.state==="callDown"){
+    if(!walkStep()){/* andando até a porta */}
+    else if(Math.abs(E.y-dest)<0.05&&E.door>0.8&&!E.inside)
+      goTo(8.25,-0.95,dest,"enterDown");
+    else if(E.inside)r.state="stroll",r.t=8;
+  }else if(r.state==="enterDown"){
+    if(walkStep()){
+      E.residentInside=true;goElevator(0);r.state="rideDown";
+    }
+  }else if(r.state==="rideDown"){
+    r.x=MIRANTE.x+8.25;r.z=MIRANTE.z-0.95;r.y=E.y;r.heading=0;
+    if(E.y<0.05&&E.door>0.8)goTo(8.7,2.4,0,"exitDown");
+  }else if(r.state==="exitDown"){
+    if(r.z>MIRANTE.z+0.4)E.residentInside=false;
+    if(walkStep()){
+      if(Math.abs(r.x-(MIRANTE.x+6.1))>0.3)goTo(6.1,2.6,0,"exitDown");
+      else{r.state="wait";r.t=50+(r.trip%4)*14;r.trip++;}
+    }
+  }
+  r.phase+=dt*(walking?4.3:0.5);
+  r.p.group.position.set(r.x,r.y+0.02,r.z);
+  r.p.group.rotation.y=r.heading;
+  posePerson(r.p,walking?"walk":"idle",t,r.phase,walking?1.25:0);
+}
+/* ---- deitar/sentar na laje ---- */
+function miranteOnRoof(){
+  return S.mode==="foot"&&miranteInside(S.pos.x,S.pos.z,0.6)&&
+    (S.floorY||0)>=17.6;
+}
+function updatePostureUI(){
+  var pad=$("posturePad");
+  if(!pad)return;
+  var show=S.started&&!S.paused&&(miranteOnRoof()||!!S.posture);
+  var sig=(show?1:0)+"|"+(S.posture||"");
+  if(updatePostureUI._sig===sig)return;
+  updatePostureUI._sig=sig;
+  pad.classList.toggle("hidden",!show);
+  var bp=$("btnProne"),bs=$("btnSitRoof");
+  if(bp){bp.classList.toggle("on",S.posture==="prone");
+    bp.innerHTML=S.posture==="prone"?"LEVANTAR<small>rápido</small>":
+      "DEITAR<small>na laje</small>";}
+  if(bs){bs.classList.toggle("on",S.posture==="sit");
+    bs.innerHTML=S.posture==="sit"?"LEVANTAR<small>rápido</small>":
+      "SENTAR<small>na laje</small>";}
+}
+function enterPosture(kind){
+  if(S.mode!=="foot")return;
+  if(S.posture===kind){standPosture();return;}
+  if(!miranteOnRoof()){
+    toast("DEITAR e SENTAR p/ mirar é na laje do Edifício Mirante do Vale — sobe de elevador ou pelas escadas.");
+    return;
+  }
+  var lx=S.pos.x-MIRANTE.x,lz=S.pos.z-MIRANTE.z;
+  /* mureta mais perto: encosta nela, de frente p/ fora, sem ponta na vista */
+  var edges=[
+    {d:lz+7.3,x:clamp(lx,-8.4,8.4),z:-7.3,h:Math.PI},
+    {d:7.3-lz,x:clamp(lx,-4.7,4.7),z:7.3,h:0},
+    {d:lx+9.3,x:-9.3,z:clamp(lz,-6.2,1.8),h:-Math.PI/2},
+    {d:9.3-lx,x:9.3,z:clamp(lz,-6.2,1.8),h:Math.PI/2}];
+  edges.sort(function(a,b){return a.d-b.d;});
+  var e=edges[0];
+  S.pos.set(MIRANTE.x+e.x,0,MIRANTE.z+e.z);
+  S.heading=e.h;S.floorY=MIRANTE.roofY;
+  S.vel.set(0,0,0);S.footSpeed=0;S.posture=kind;
+  freeLook.yaw=0;freeLook.pitch=kind==="prone"?-0.1:-0.05;
+  freeLook.recenter=false;camHeading=S.heading;
+  if(typeof joyClear==="function")joyClear();
+  clearAllInput();
+  toast(kind==="prone"?
+    "Deitado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Saca a arma e toca MIRA; LEVANTAR ou ANDAR sai rápido.":
+    "Sentado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Saca a arma e toca MIRA; LEVANTAR ou ANDAR sai rápido.");
+  updatePostureUI._sig="";updatePostureUI();
+  lastActionLabel="";updateActionUI();
+}
+function standPosture(){
+  if(!S.posture)return;
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  S.pos.x-=f.x*0.75;S.pos.z-=f.z*0.75; /* levanta p/ dentro da laje */
+  S.posture=null;S.vel.set(0,0,0);S.footSpeed=0;
+  clearAllInput();
+  toast("De pé na laje — elevador e escadas descem.");
+  updatePostureUI._sig="";updatePostureUI();
+  lastActionLabel="";updateActionUI();
+}
+function miranteActionCandidate(){
+  if(S.mode!=="foot"||S.seated||!S.started)return null;
+  if(S.posture)return{type:"standPosture",label:"LEVANTAR",
+    sub:S.posture==="prone"?"deitado na laje":"sentado na laje",dist:-3};
+  if(!MIRANTE.built)return null;
+  var E=MIRANTE.elev;
+  if(E.inside)return{type:"elevGo",floor:E.y<17.6?MIRANTE.roofY:0,
+    label:E.y<17.6?"SUBIR P/ LAJE":"DESCER P/ TÉRREO",
+    sub:"elevador",dist:-3};
+  if(miranteInside(S.pos.x,S.pos.z,1)){
+    var d=Math.hypot(S.pos.x-(MIRANTE.x+8.7),S.pos.z-(MIRANTE.z+0.9));
+    if(d<3.3){
+      var myFloor=clamp(Math.round((S.floorY||0)/3)*3,0,MIRANTE.roofY);
+      if(Math.abs(E.y-myFloor)<0.05&&E.door>0.65)
+        return{type:"elevEnter",label:"ENTRAR",sub:"no elevador",dist:d-2.2};
+      return{type:"elevCall",floor:myFloor,label:"CHAMAR ELEVADOR",
+        sub:"p/ "+elevFloorName(myFloor).toLowerCase(),dist:d-2.2};
+    }
+  }
+  if(miranteOnRoof())
+    return{type:"prone",label:"DEITAR",sub:"na laje · mirar",dist:2.6};
+  return null;
+}
+function miranteDoAction(action){
+  if(!action)return false;
+  if(action.type==="elevCall"){callElevator(action.floor,"player");return true;}
+  if(action.type==="elevGo"){goElevator(action.floor);return true;}
+  if(action.type==="elevEnter"){
+    var E=MIRANTE.elev;
+    S.pos.set(MIRANTE.x+8.7,0,MIRANTE.z-0.95);
+    S.heading=0;S.floorY=E.y;E.inside=true;
+    S.vel.set(0,0,0);S.footSpeed=0;camHeading=0;
+    toast("Dentro do elevador: toca LAJE p/ subir ou TÉRREO p/ descer. SAIR abre a porta.");
+    return true;
+  }
+  if(action.type==="prone"){enterPosture("prone");return true;}
+  if(action.type==="sitRoof"){enterPosture("sit");return true;}
+  if(action.type==="standPosture"){standPosture();return true;}
+  return false;
+}
+function updateMiranteSystems(dt,t){
+  if(S.posture&&(S.mode!=="foot"||(typeof VALE!=="undefined"&&VALE.arrested))){
+    S.posture=null;updatePostureUI._sig="";
+  }
+  if(MIRANTE.built&&MIRANTE.group){
+    var dB=Math.hypot(S.pos.x-MIRANTE.x,S.pos.z-MIRANTE.z);
+    var lim=(typeof SCOPE!=="undefined"&&SCOPE.on)?760:370;
+    MIRANTE.group.visible=dB<lim||miranteInside(S.pos.x,S.pos.z,2);
+  }
+  updateMirantePeople(dt,t);
+  updateElevator(dt);
+  updateElevResident(dt,t);
+  updateMiranteSystems._uiT=(updateMiranteSystems._uiT||0)-dt;
+  if(updateMiranteSystems._uiT<=0){
+    updateMiranteSystems._uiT=0.3;updatePostureUI();
+  }
+  if(!miranteInside(S.pos.x,S.pos.z,1.2)&&S.floorY&&
+     !(MIRANTE.elev&&MIRANTE.elev.inside))S.floorY=0;
+}
+(function(){
+  function wire(id,fn){
+    var el=$(id);if(!el)return;
+    el.addEventListener("pointerdown",function(e){
+      e.preventDefault();initAudio();fn();
+    });
+  }
+  wire("btnProne",function(){enterPosture("prone");});
+  wire("btnSitRoof",function(){enterPosture("sit");});
+  wire("btnElevGround",function(){goElevator(0);});
+  wire("btnElevRoof",function(){goElevator(MIRANTE.roofY);});
+  wire("btnElevExit",function(){elevExitPlayer();});
+})();
+
+function updateMirantePeople(dt,t){
+  if(!MIRANTE.built)return;
+  var dP=Math.hypot(S.pos.x-MIRANTE.x,S.pos.z-MIRANTE.z);
+  if(S.started&&!MIRANTE.hinted&&dP<30&&S.mode==="foot"){
+    MIRANTE.hinted=true;
+    toast("Edifício Mirante do Vale, pertinho da entrada da comunidade: entra pela porta aberta e sobe de elevador (chama, entra, toca LAJE) ou pelas escadas andar por andar até a laje. De moto não sobe.");
+  }
+  MIRANTE.people.forEach(function(r){
+    r.p.group.visible=dP<230;
+    if(!r.p.group.visible)return;
+    /* ciclo: sai do saguão, anda na calçada, volta e entra */
+    var cyc=((t*0.028*r.speed+r.off)%1+1)%1;
+    var x,z,heading,pose="walk";
+    if(cyc<0.16){ /* saindo */
+      var u=cyc/0.16;x=MIRANTE.x+(r.dir*0.75);z=lerp(MIRANTE.z+5,MIRANTE.z+11.5,u);
+      heading=0;
+    }else if(cyc<0.46){ /* calçada p/ um lado */
+      var u2=(cyc-0.16)/0.3;
+      x=lerp(MIRANTE.x+r.dir*0.75,MIRANTE.x+r.dir*17,u2);
+      z=MIRANTE.z+11.5;heading=r.dir>0?Math.PI/2:-Math.PI/2;
+    }else if(cyc<0.56){ /* pausa olhando a rua */
+      x=MIRANTE.x+r.dir*17;z=MIRANTE.z+11.5;heading=Math.PI;pose="idle";
+    }else if(cyc<0.86){ /* volta */
+      var u3=(cyc-0.56)/0.3;
+      x=lerp(MIRANTE.x+r.dir*17,MIRANTE.x-r.dir*0.75,u3);
+      z=MIRANTE.z+11.5;heading=r.dir>0?-Math.PI/2:Math.PI/2;
+    }else{ /* entrando */
+      var u4=(cyc-0.86)/0.14;
+      x=MIRANTE.x-r.dir*0.75;z=lerp(MIRANTE.z+11.5,MIRANTE.z+4.6,u4);
+      heading=Math.PI;
+    }
+    r.phase+=dt*(pose==="walk"?4.1:0.4);
+    r.p.group.position.set(x,0.14,z);
+    r.p.group.rotation.y=heading;
+    posePerson(r.p,pose,t,r.phase,pose==="walk"?1.2:0);
+  });
+}
+function updateNewSystems(dt,t){
+  updateScope(dt,t);
+  updateAccount(dt);
+  updateMiranteSystems(dt,t);
+}
+accInit();
+scopeOverlayUpdate();
+
+/* ============ montagem progressiva da etapa 1 ============ */
+var buildSteps=[
+  ["Mar, praia e calçadão…",buildGroundAndSea],
+  ["Avenida da orla e ruas transversais…",buildRoads],
+  ["Prédios e comércio da Barra…",buildBuildings],
+  ["Farol da Barra e Forte de Santo Antônio…",buildLighthouse],
+  ["Porto da Barra, palmeiras e postes…",buildBeachAndPalms],
+  ["Carros parados e horizonte da baía…",function(){buildParkedCars();buildBackdrop();}],
+  ["Trânsito, semáforos e faixas de pedestre…",function(){buildTrafficLights();buildTraffic();}],
+  ["Comunidade do Vale atrás da Ondina…",buildCommunity],
+  ["Píer, ilhas, Aeroporto da Baía e boias do caminho…",buildSeaWorld],
+  ["Mercadinho, padaria, barzinho, feirinha, ônibus e motoboy…",buildLivingPlaces],
+  ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
+  ["Moradores do Vale, becos, olheiros, armas e naufrágios…",function(){
+    buildCommunityNPCs();buildValeExpansion();buildUnderwaterWorld();}],
+  ["Mapa grande, Banco da Baía e carro-forte com escolta…",function(){buildHeistWorld();}],
+  ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
+  ["Edifício Mirante do Vale, elevador, escadas e laje…",function(){buildMirante();}],
+  ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
+];
+var stepIdx=0;
+function runBuildStep(){
+  if(stepIdx>=buildSteps.length){
+    $("loadMsg").textContent="Barra, Ondina, Rio Vermelho, Comunidade do Vale, Aeroporto da Baía e fundo do mar prontos e vivos. Escolhe o carro, a roupa e dirige — ou desce, anda a pé, sobe a ladeira, pega o cilindro e mergulha nos naufrágios.";
+    $("loadFill").style.width="100%";
+    setTimeout(function(){
+      $("loadBar").classList.add("hidden");
+      $("loadMsg").classList.add("hidden");
+      $("startBody").classList.remove("hidden");
+    },250);
+    drawMinimap();
+    return;
+  }
+  var step=buildSteps[stepIdx];
+  $("loadMsg").textContent=step[0];
+  $("loadFill").style.width=Math.round(stepIdx/buildSteps.length*100)+"%";
+  requestAnimationFrame(function(){
+    step[1]();stepIdx++;
+    setTimeout(runBuildStep,30);
+  });
+}
+detectQualitySuggestion();
+applyQuality();
+resize();
+refreshOptions();
+(function(){
+  var txt="Teu aparelho parece nível "+QUALITY[qualitySuggested].label+
+    " ("+qualitySuggestReason+") — já deixei nesse nível, troca na pausa quando quiser.";
+  var a=$("qualitySuggest");if(a)a.textContent=txt;
+  var b=$("qualityHint");if(b)b.textContent=txt+
+    " Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra p/ celular avançado.";
+})();
+drawMinimap();
+requestAnimationFrame(frame);
+runBuildStep();
+/* estado exposto p/ conferência automatizada */
+window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
+  toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
+  stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
+  drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  animals:animals,dolphins:dolphins,whales:whales,buoys:buoys,
+  updateAnimals:updateAnimals,nearestAnimal:nearestAnimal,petAnimal:petAnimal,
+  groundYAt:groundYAt,waterDepthAt:waterDepthAt,avatarWaterY:avatarWaterY,
+  buildMoto:buildMoto,buildScooter:buildScooter,toggleDive:toggleDive,
+  inShoal:inShoal,ISLAND:ISLAND,FAR_ISLAND:FAR_ISLAND,
+  JET_AREA:JET_AREA,CLEAR_COVE:CLEAR_COVE,CHANNEL:CHANNEL,
+  setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
+  seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
+  enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
+  trafficCars:trafficCars,parkedCars:parkedCars,policeCars:policeCars,wanted:wanted,
+  takeCar:takeCar,lightState:lightState,gameClock:gameClock,dialog:dialog,
+  sayToNPC:sayToNPC,closeDialog:closeDialog,updateTraffic:updateTraffic,
+  updatePolice:updatePolice,wantedAdd:wantedAdd,
+  buildPoliceCar:buildPoliceCar,spawnPoliceOne:spawnPoliceOne,clearPolice:clearPolice,
+  getAvatar:function(){return avatar;},getPlayer:function(){return player;},
+  mp:MP,mpCreateRoom:mpCreateRoom,mpJoinRoom:mpJoinRoom,mpLeaveRoom:mpLeaveRoom,
+  mpSendChat:mpSendChat,mpApplyPos:mpApplyPos,mpOnChat:mpOnChat,mpUpdate:mpUpdate,
+  inviteNpcToRide:inviteNpcToRide,npcInviteDecision:npcInviteDecision,
+  dropNpcPassenger:dropNpcPassenger,
+  getNpcPassenger:function(){return npcPassenger;},
+  getNpcComing:function(){return npcComing;},
+  fleeingPeople:fleeingPeople,updateFleeingPeople:updateFleeingPeople,
+  ownerRecover:ownerRecover,enterPassenger:enterPassenger,
+  driveRemoteCar:driveRemoteCar,assumeWheel:assumeWheel,
+  exitPassenger:exitPassenger,syncPassenger:syncPassenger,
+  callAction:callAction,doCallAction:doCallAction,
+  mpBuildScene:mpBuildScene,mpApplyScene:mpApplyScene,
+  mpApplyActors:mpApplyActors,mpOnSceneEvent:mpOnSceneEvent,
+  isSceneGuest:isSceneGuest,remoteGhosts:remoteGhosts,
+  passengerSeatFree:passengerSeatFree,
+  setGender:setGender,
+  freeLook:freeLook,recenterFreeLook:recenterFreeLook,updateCamera:updateCamera,
+  livingPlaces:livingPlaces,BUS_STOPS:BUS_STOPS,PLACE_NAMES:PLACE_NAMES,
+  getLivingBus:function(){return livingBus;},
+  getLivingMoto:function(){return livingMoto;},
+  updateLivingPlaces:updateLivingPlaces,buyFrom:buyFrom,
+  getWallet:function(){return wallet;},
+  placeQueues:placeQueues,
+  getBusWaiters:function(){return busWaiters;},
+  getBusPassengers:function(){return busPassengers;},
+  aircraft:aircraft,AIRPORT:AIRPORT,AIR_SPECS:AIR_SPECS,
+  enterAircraft:enterAircraft,exitAircraft:exitAircraft,
+  stepFlight:stepFlight,aircraftLanded:aircraftLanded,
+  busBarState:busBarState,updateRideBars:updateRideBars,
+  getParkedPatrol:function(){return parkedPatrol;},
+  stealPoliceCar:stealPoliceCar,toggleSiren:toggleSiren,
+  updateRollDynamics:updateRollDynamics,
+  collideGenericVehicle:collideGenericVehicle,
+  vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
+  getLivingBus2:function(){return livingBus;},
+  perfStats:perfStats,airportGuideInfo:airportGuideInfo,
+  updateFlightMarkers:updateFlightMarkers,
+  COMM:typeof COMM!=="undefined"?COMM:null,
+  commGroundY:typeof commGroundY!=="undefined"?commGroundY:null,
+  WRECKS:typeof WRECKS!=="undefined"?WRECKS:null,
+  treasures:typeof treasures!=="undefined"?treasures:null,
+  setDiveLevel:setDiveLevel,diveToBottom:diveToBottom,surfaceDive:surfaceDive,
+  doDiveShop:doDiveShop,collectTreasure:collectTreasure,busHonk:busHonk,
+  voice:typeof VOICE!=="undefined"?VOICE:null,toggleVoice:toggleVoice,
+  updateUnderwater:typeof updateUnderwater!=="undefined"?updateUnderwater:null,
+  VALE:typeof VALE!=="undefined"?VALE:null,
+  WEAPON:typeof WEAPON!=="undefined"?WEAPON:null,
+  valeHostile:typeof valeHostile!=="undefined"?valeHostile:null,
+  playerShoot:typeof playerShoot!=="undefined"?playerShoot:null,
+  toggleWeapon:typeof toggleWeapon!=="undefined"?toggleWeapon:null,
+  restartFromArrest:typeof restartFromArrest!=="undefined"?restartFromArrest:null,
+  BANK:typeof BANK!=="undefined"?BANK:null,
+  HEIST:typeof HEIST!=="undefined"?HEIST:null,
+  ARMORED:typeof ARMORED!=="undefined"?ARMORED:null,
+  openBigMap:typeof openBigMap!=="undefined"?openBigMap:null,
+  closeBigMap:typeof closeBigMap!=="undefined"?closeBigMap:null,
+  setWaypoint:typeof setWaypoint!=="undefined"?setWaypoint:null,
+  clearWaypoint:typeof clearWaypoint!=="undefined"?clearWaypoint:null,
+  getWaypoint:function(){return typeof WAYPOINT!=="undefined"?WAYPOINT:null;},
+  startBankRobbery:typeof startBankRobbery!=="undefined"?startBankRobbery:null,
+  startTruckRobbery:typeof startTruckRobbery!=="undefined"?startTruckRobbery:null,
+  updateHeistWorld:typeof updateHeistWorld!=="undefined"?updateHeistWorld:null,
+  FIGHT:typeof FIGHT!=="undefined"?FIGHT:null,
+  playerPunch:typeof playerPunch!=="undefined"?playerPunch:null,
+  fightTargetNear:typeof fightTargetNear!=="undefined"?fightTargetNear:null,
+  updateStreetFight:typeof updateStreetFight!=="undefined"?updateStreetFight:null,
+  JOY:typeof JOY!=="undefined"?JOY:null,
+  ACCOUNT:typeof ACCOUNT!=="undefined"?ACCOUNT:null,
+  accLogin:typeof accLogin!=="undefined"?accLogin:null,
+  accRegister:typeof accRegister!=="undefined"?accRegister:null,
+  accLogout:typeof accLogout!=="undefined"?accLogout:null,
+  accRecoverWithCode:typeof accRecoverWithCode!=="undefined"?accRecoverWithCode:null,
+  getCarried:function(){return typeof ACCOUNT!=="undefined"?ACCOUNT.carried:0;},
+  SCOPE:typeof SCOPE!=="undefined"?SCOPE:null,
+  toggleScope:typeof toggleScope!=="undefined"?toggleScope:null,
+  cycleScopeZoom:typeof cycleScopeZoom!=="undefined"?cycleScopeZoom:null,
+  MIRANTE:typeof MIRANTE!=="undefined"?MIRANTE:null,
+  miranteGroundY:typeof miranteGroundY!=="undefined"?miranteGroundY:null,
+  buildMirante:typeof buildMirante!=="undefined"?buildMirante:null,
+  callElevator:typeof callElevator!=="undefined"?callElevator:null,
+  goElevator:typeof goElevator!=="undefined"?goElevator:null,
+  enterPosture:typeof enterPosture!=="undefined"?enterPosture:null,
+  standPosture:typeof standPosture!=="undefined"?standPosture:null,
+  miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
+  camera:camera,renderer:renderer};
+</script>
+</body>
+</html>

@@ -1,3 +1,89 @@
+le="#0b3d91";
+  g.fillRect(hoistLeft?x:x+w-cw,y,cw,stripe*2);
+  var sx=hoistLeft?x+cw/2:x+w-cw/2,sy=y+stripe,r=h*0.17;
+  g.fillStyle="#ffffff";g.beginPath();
+  for(var k=0;k<10;k++){
+    var ang=-Math.PI/2+k*Math.PI/5,rad=k%2?r*0.45:r;
+    var px=sx+Math.cos(ang)*rad,py=sy+Math.sin(ang)*rad;
+    if(k===0)g.moveTo(px,py);else g.lineTo(px,py);
+  }
+  g.closePath();g.fill();
+  g.strokeStyle="rgba(0,0,0,.35)";g.lineWidth=2;g.strokeRect(x,y,w,h);
+}
+function pmbaSideTex(kind,frontLeft){
+  var key=kind+(frontLeft?"L":"R");
+  if(pmbaTexCache[key])return pmbaTexCache[key];
+  var L=PMBA_LIVERY[kind];
+  var tex=canvasTex(1024,176,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    var X=function(frac){return frontLeft?frac*w:(1-frac)*w;};
+    g.fillStyle=L.ink;g.strokeStyle=L.ink;
+    g.textAlign="center";g.textBaseline="middle";
+    /* bandeira da Bahia + 190 no para-lama dianteiro */
+    drawBahiaFlag(g,X(0.075),52,82,52,frontLeft);
+    g.fillStyle=L.ink; /* a bandeira muda a cor do pincel */
+    g.font="900 46px Arial";
+    g.fillText("190",X(0.075),128);
+    /* brasão simplificado: círculo com estrela, sem detalhe copiado */
+    g.lineWidth=5;g.beginPath();g.arc(X(0.205),54,27,0,Math.PI*2);g.stroke();
+    g.font="900 30px Arial";g.fillText("★",X(0.205),56);
+    g.font="800 19px Arial";g.fillText("PMBA",X(0.205),104);
+    /* nome nas portas */
+    g.font="900 82px Arial";
+    g.fillText("POLÍCIA MILITAR",X(0.5),92,560);
+    /* prefixo e unidade na lateral traseira */
+    g.font="900 40px Arial";
+    g.fillText(L.prefix,X(0.885),58);
+    g.font="900 34px Arial";
+    g.fillText(L.unit,X(0.885),112);
+  });
+  pmbaTexCache[key]=tex;
+  return tex;
+}
+function pmbaFlatTex(kind){
+  var key=kind+"F";
+  if(pmbaTexCache[key])return pmbaTexCache[key];
+  var L=PMBA_LIVERY[kind];
+  var tex=canvasTex(640,176,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    g.fillStyle=L.ink;g.textAlign="center";g.textBaseline="middle";
+    g.font="900 74px Arial";
+    g.fillText("POLÍCIA MILITAR",w/2,58,600);
+    g.font="900 52px Arial";
+    g.fillText("190",w/2,132);
+  });
+  pmbaTexCache[key]=tex;
+  return tex;
+}
+function buildPoliceCar(kind){
+  kind=PMBA_LIVERY[kind]?kind:"patrulha";
+  var L=PMBA_LIVERY[kind];
+  var spec=CARS[2]; /* SUV, como as Trailblazer/S10 das fotos */
+  var built=buildCar(spec,L.body,false,{police:true});
+  var g=built.group,W=spec.wid,H=spec.h,len=spec.len;
+  var black=mat(0x17191c,0.82);
+  if(L.roofBlack)built.roof.material=black;
+  built.mirrors.forEach(function(m){m.material=black;});
+  built.hubMat.color.setHex(0x17191c);built.hubMat.roughness=0.8;
+  built.hubMat.metalness=0.15;
+  [-1,1].forEach(function(s){
+    /* estribo lateral preto */
+    box(0.16,0.09,2.5,black,s*(W/2+0.03),0.3,-0.1,g,false);
+    /* grafismo da lateral: no lado +x a frente do carro fica à
+       esquerda da textura; no lado -x, à direita — bandeira e 190
+       sempre no para-lama dianteiro, prefixo sempre atrás */
+    var side=new THREE.Mesh(new THREE.PlaneGeometry(3.9,0.67),
+      new THREE.MeshBasicMaterial({map:pmbaSideTex(kind,s>0),
+        transparent:true,polygonOffset:true,polygonOffsetFactor:-2}));
+    side.position.set(s*(W/2+0.045),0.72,0);
+    side.rotation.y=s>0?Math.PI/2:-Math.PI/2;
+    g.add(side);
+  });
+  /* capô escrito, como nas fotos */
+  var hood=new THREE.Mesh(new THREE.PlaneGeometry(1.35,0.37),
+    new THREE.MeshBasicMaterial({map:pmbaFlatTex(kind),transparent:true,
+      polygonOffset:true,polygonOffsetFactor:-2}));
+  hood.position.set(0,1.06,len*0.42);
   hood.rotation.x=-Math.PI/2+0.21;
   g.add(hood);
   /* traseira escrita */
@@ -1729,6 +1815,12 @@ function stepFoot(dt){
   if(S.seated){ /* sentado: parado no lugar até LEVANTAR */
     S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;return 0;
   }
+  if(S.posture){ /* deitado/sentado na laje: mirar firme; andar levanta rápido */
+    if((input.gas||input.hand||input.brake||input.reverse)&&
+       typeof standPosture==="function")standPosture();
+    S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;S.rpm=0.12;
+    return 0;
+  }
   var joyOn=typeof JOY!=="undefined"&&JOY.active&&JOY.mag>0.14;
   if(joyOn){
     /* alavanca invisível: direção na tela vira direção no mundo,
@@ -1855,79 +1947,4 @@ function updateSwimUI(){
 function toggleDive(){ /* MERGULHAR / MAIS FUNDO: desce um nível por toque */
   if(typeof isAirMode==="function"&&(isAirMode(S.mode)||S.mode==="busPassenger"))return;
   if(S.mode!=="foot"||(S.waterDepth||0)<=0.95){
-    toast("Anda mais um pouco mar adentro: quando não der mais pé e você boiar, o MERGULHAR desce de verdade.");
-    return;
-  }
-  if(S.diveLevel>=2){
-    toast("Já tá no fundo máximo. Toque SUBIR p/ boiar de novo.");
-    return;
-  }
-  setDiveLevel(S.diveLevel+1);
-  toast(S.diveLevel>=2?
-    (S.diveGear?"Fundo máximo com cilindro! Olha os peixes, o coral e os naufrágios. Toque SUBIR p/ boiar."
-      :"Fundo máximo! Olha os peixes em volta. Toque SUBIR p/ boiar — e p/ descer mais fundo e ficar, pega o cilindro na escola do Porto.")
-    :"Mergulhando… toca MAIS FUNDO p/ descer mais, ou SUBIR p/ boiar.");
-}
-function diveToBottom(){ /* segurar o botão: vai direto ao fundo máximo */
-  if(S.mode!=="foot"||(S.waterDepth||0)<=0.95||S.diveLevel>=2)return;
-  setDiveLevel(2);
-  toast(S.diveGear?"Fundo máximo com cilindro! Olha os peixes, o coral e os naufrágios. Toque SUBIR p/ boiar."
-    :"Fundo máximo! Olha os peixes em volta. Toque SUBIR p/ boiar.");
-}
-function surfaceDive(){ /* SUBIR: volta p/ boiar na superfície */
-  if(S.mode!=="foot"||!S.diveLevel)return;
-  setDiveLevel(0);
-  toast("Subindo p/ boiar na superfície.");
-}
-function updateModeUI(){
-  var foot=S.mode==="foot",pass=S.mode==="passenger"||S.mode==="busPassenger";
-  var air=typeof isAirMode==="function"&&isAirMode(S.mode);
-  var airPass=S.mode==="airPassenger";
-  document.body.classList.toggle("flightMode",air||airPass);
-  document.body.classList.toggle("airPassengerMode",airPass);
-  if(air){
-    $("btnGas").innerHTML="ACELERAR<small>p/ frente</small>";
-    $("btnBrake").innerHTML=S.mode==="heli"
-      ?"FREIO/RÉ<small>segura · volta</small>":"FREIO<small>pouso</small>";
-    $("btnHand").innerHTML="FREIO<br>FORTE";
-    $("btnReverse").innerHTML="FREIO<small>pouso</small>";
-  }else if(foot){
-    $("btnGas").innerHTML="ANDAR<small>segure</small>";
-    $("btnBrake").innerHTML="VOLTAR<small>p/ trás</small>";
-    $("btnHand").innerHTML="CORRER<small>segure</small>";
-    $("btnReverse").innerHTML="RÉ<small>segure</small>";
-  }else{
-    $("btnGas").innerHTML="ACELERAR<small>pedal</small>";
-    $("btnBrake").innerHTML="FREIO<small>para o carro</small>";
-    $("btnHand").innerHTML="FREIO<br>DE MÃO";
-    $("btnReverse").innerHTML="RÉ<small>segure</small>";
-  }
-  /* carona/ônibus: pedais somem, mas a barra própria (fora dos
-     pedais) fica sempre visível com PEDIR PARADA/DESCER */
-  $("pedalPad").style.display=(pass||airPass)?"none":"flex";
-  $("steerPad").style.display=(pass||airPass)?"none":"flex";
-  if(typeof updateRideBars==="function")updateRideBars();
-  $("gearBtns").classList.toggle("show",cfg.gearbox==="manual"&&S.mode==="car");
-  swimUiState="";updateSwimUI();
-  lastActionLabel="";
-}
-function exitToFoot(){
-  S.dive=0;S.diveTarget=0;S.diveLevel=0;
-  if(S.mode==="passenger"){exitPassenger();return;}
-  if(S.mode==="busPassenger"){exitBus();return;}
-  if(S.mode==="airPassenger"){exitAirPassenger(false);return;}
-  if(typeof isAirMode==="function"&&isAirMode(S.mode)){exitAircraft();return;}
-  if(S.speedKmh>12&&!isOverturned(S)){toast("Pare primeiro para descer com segurança.");return;}
-  if(S.mode==="car"&&S.stolenPolice){
-    if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-    var vp=S.stolenPolice;
-    vp.x=S.pos.x;vp.z=S.pos.z;vp.heading=S.heading;vp.speed=0;
-    vp.state="parked";S.stolenPolice=null;S.sirenOn=false;
-    placeBeside(S.pos.x,S.pos.z,S.heading,2.4);
-    toast("Você estacionou e desceu da viatura. Ela fica aí — dá p/ pegar de novo ou devolver deixando ela parada.");
-  }else if(S.mode==="car"){
-    if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-    S.parkedCar={x:S.pos.x,z:S.pos.z,heading:S.heading,
-      roll:S.rollAngle,pitch:S.pitchAngle};
-    placeBeside(S.pos.x,S.pos.z,S.heading,2.1);
-    toast("A pé na Barra. ANDAR anda, CORRER corre sozinho, ◀ ▶ vira. Chega p
+    toast("Anda mais um pouco mar adentro: quando não der mais pé e voc

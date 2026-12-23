@@ -1,4 +1,79 @@
-wayY+airSpec().gearY;S.vy=0;S.airSpeed=0;
+2),px,pz;
+          if(d<0.001){ /* centro dentro da caixa: empurra pelo lado mais perto */
+            var dl=c.x-b.minX,dr=b.maxX-c.x,dn=c.z-b.minZ,ds=b.maxZ-c.z;
+            var m=Math.min(dl,dr,dn,ds);
+            if(m===dl){px=-1;pz=0;}else if(m===dr){px=1;pz=0;}
+            else if(m===dn){px=0;pz=-1;}else{px=0;pz=1;}
+            pushOut(px,pz,rad,ci===0?1:-1,null);
+          }else{
+            px=dx/d;pz=dz/d;pushOut(px,pz,rad-d,ci===0?1:-1,null);
+          }
+        }
+      });
+      circleColliders.forEach(function(cc){
+        var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
+        if(d2<rr*rr&&d2>0.0001){
+          var d=Math.sqrt(d2);pushOut(dx/d,dz/d,rr-d,ci===0?1:-1,cc);
+        }
+      });
+      /* veículos parados no mundo: teu carro (quando a pé/moto/patinete),
+         moto e patinetes estacionados */
+      dynamicCircles().forEach(function(cc){
+        var dx=c.x-cc.x,dz=c.z-cc.z,rr=rad+cc.r,d2=dx*dx+dz*dz;
+        if(d2<rr*rr&&d2>0.0001){
+          var d=Math.sqrt(d2);pushOut(dx/d,dz/d,rr-d,ci===0?1:-1,cc);
+        }
+      });
+    });
+    centers=[
+      {x:S.pos.x+f.x*spec.len*0.30,z:S.pos.z+f.z*spec.len*0.30},
+      {x:S.pos.x-f.x*spec.len*0.30,z:S.pos.z-f.z*spec.len*0.30}
+    ];
+  }
+  function pushOut(px,pz,depth,centerSign,other){
+    S.pos.x+=px*depth;S.pos.z+=pz*depth;
+    var vn=S.vel.x*px+S.vel.z*pz;
+    if(vn<0){
+      var impact=-vn;
+      var otherMass=other&&other.mass?other.mass:9000;
+      var massRatio=clamp(otherMass/vehicleMass(spec),0.2,5);
+      S.vel.x-=vn*px*(1.04+0.1*Math.min(massRatio,2));
+      S.vel.z-=vn*pz*(1.04+0.1*Math.min(massRatio,2));
+      var keep=clamp(0.9-impact*0.022-(massRatio>2?0.12:0),0.34,0.9);
+      S.vel.x*=keep;S.vel.z*=keep;
+      physImpactFromNormal(S,spec,px,pz,impact,centerSign||1,otherMass);
+      /* troca de momento com veículo dinâmico: ele também perde
+         velocidade, gira e pode tombar conforme massa/ângulo */
+      if(other&&other.ref){
+        var ref=other.ref;
+        if(ref.speed!=null)ref.speed*=clamp(1-impact*0.05*
+          clamp(vehicleMass(spec)/otherMass,0.25,3),0.18,0.96);
+        if(ref.heading!=null&&impact>2)
+          ref.heading+=clamp((px*(-Math.cos(ref.heading))+pz*Math.sin(ref.heading))*
+            impact*0.016,-0.3,0.3);
+        if(other.spec)physImpactFromNormal(ref,other.spec,-px,-pz,impact,1,vehicleMass(spec));
+        if(other.kind==="traffic"&&impact>5&&ref.hitCooldown<0){
+          ref.hitCooldown=6;honk(Math.hypot(S.pos.x-ref.x,S.pos.z-ref.z),true);
+          showBubble({name:ref.driverName,x:ref.x,z:ref.z,scale:0.95},
+            "Você bateu no meu carro! Vou chamar a polícia!",3.4);
+          wantedAdd(1);
+        }
+        if(other.kind==="bus"&&impact>4)
+          showBubble({name:"Motorista do ônibus",x:ref.x,z:ref.z,scale:1},
+            "Ei! Bateu no ônibus! Todo mundo bem aí?",3.2);
+      }
+      if(impact>2.2){S.shake=Math.min(0.6,impact*0.052);thud(impact);}
+    }
+  }
+}
+function resetToRoad(){
+  if(S.mode==="passenger"){toast("De carona quem decide o caminho é o motorista.");return;}
+  if(S.mode==="busPassenger"){requestBusStop();return;}
+  if(S.mode==="airPassenger"){toast("De passageiro quem pousa é o piloto. SAIR só depois do pouso.");return;}
+  if(typeof isAirMode==="function"&&isAirMode(S.mode)){
+    if(!aircraftLanded()){toast("Voando não dá p/ voltar à rua: pousa primeiro, com calma.");return;}
+    S.pos.set(AIRPORT.x-AIRPORT.runwayLen/2+18,0,AIRPORT.z);
+    S.heading=Math.PI/2;S.alt=AIRPORT.runwayY+airSpec().gearY;S.vy=0;S.airSpeed=0;
     S.vel.set(0,0,0);snapChaseCamera();
     toast("De volta à cabeceira da pista 09 do Aeroporto da Baía.");
     return;
@@ -2103,89 +2178,4 @@ function drawBahiaFlag(g,cx,cy,w,h,hoistLeft){
   for(var i=0;i<4;i++){g.fillStyle=i%2?"#c8102e":"#ffffff";
     g.fillRect(x,y+i*stripe,w,stripe+1);}
   var cw=w*0.46;
-  g.fillStyle="#0b3d91";
-  g.fillRect(hoistLeft?x:x+w-cw,y,cw,stripe*2);
-  var sx=hoistLeft?x+cw/2:x+w-cw/2,sy=y+stripe,r=h*0.17;
-  g.fillStyle="#ffffff";g.beginPath();
-  for(var k=0;k<10;k++){
-    var ang=-Math.PI/2+k*Math.PI/5,rad=k%2?r*0.45:r;
-    var px=sx+Math.cos(ang)*rad,py=sy+Math.sin(ang)*rad;
-    if(k===0)g.moveTo(px,py);else g.lineTo(px,py);
-  }
-  g.closePath();g.fill();
-  g.strokeStyle="rgba(0,0,0,.35)";g.lineWidth=2;g.strokeRect(x,y,w,h);
-}
-function pmbaSideTex(kind,frontLeft){
-  var key=kind+(frontLeft?"L":"R");
-  if(pmbaTexCache[key])return pmbaTexCache[key];
-  var L=PMBA_LIVERY[kind];
-  var tex=canvasTex(1024,176,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    var X=function(frac){return frontLeft?frac*w:(1-frac)*w;};
-    g.fillStyle=L.ink;g.strokeStyle=L.ink;
-    g.textAlign="center";g.textBaseline="middle";
-    /* bandeira da Bahia + 190 no para-lama dianteiro */
-    drawBahiaFlag(g,X(0.075),52,82,52,frontLeft);
-    g.fillStyle=L.ink; /* a bandeira muda a cor do pincel */
-    g.font="900 46px Arial";
-    g.fillText("190",X(0.075),128);
-    /* brasão simplificado: círculo com estrela, sem detalhe copiado */
-    g.lineWidth=5;g.beginPath();g.arc(X(0.205),54,27,0,Math.PI*2);g.stroke();
-    g.font="900 30px Arial";g.fillText("★",X(0.205),56);
-    g.font="800 19px Arial";g.fillText("PMBA",X(0.205),104);
-    /* nome nas portas */
-    g.font="900 82px Arial";
-    g.fillText("POLÍCIA MILITAR",X(0.5),92,560);
-    /* prefixo e unidade na lateral traseira */
-    g.font="900 40px Arial";
-    g.fillText(L.prefix,X(0.885),58);
-    g.font="900 34px Arial";
-    g.fillText(L.unit,X(0.885),112);
-  });
-  pmbaTexCache[key]=tex;
-  return tex;
-}
-function pmbaFlatTex(kind){
-  var key=kind+"F";
-  if(pmbaTexCache[key])return pmbaTexCache[key];
-  var L=PMBA_LIVERY[kind];
-  var tex=canvasTex(640,176,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    g.fillStyle=L.ink;g.textAlign="center";g.textBaseline="middle";
-    g.font="900 74px Arial";
-    g.fillText("POLÍCIA MILITAR",w/2,58,600);
-    g.font="900 52px Arial";
-    g.fillText("190",w/2,132);
-  });
-  pmbaTexCache[key]=tex;
-  return tex;
-}
-function buildPoliceCar(kind){
-  kind=PMBA_LIVERY[kind]?kind:"patrulha";
-  var L=PMBA_LIVERY[kind];
-  var spec=CARS[2]; /* SUV, como as Trailblazer/S10 das fotos */
-  var built=buildCar(spec,L.body,false,{police:true});
-  var g=built.group,W=spec.wid,H=spec.h,len=spec.len;
-  var black=mat(0x17191c,0.82);
-  if(L.roofBlack)built.roof.material=black;
-  built.mirrors.forEach(function(m){m.material=black;});
-  built.hubMat.color.setHex(0x17191c);built.hubMat.roughness=0.8;
-  built.hubMat.metalness=0.15;
-  [-1,1].forEach(function(s){
-    /* estribo lateral preto */
-    box(0.16,0.09,2.5,black,s*(W/2+0.03),0.3,-0.1,g,false);
-    /* grafismo da lateral: no lado +x a frente do carro fica à
-       esquerda da textura; no lado -x, à direita — bandeira e 190
-       sempre no para-lama dianteiro, prefixo sempre atrás */
-    var side=new THREE.Mesh(new THREE.PlaneGeometry(3.9,0.67),
-      new THREE.MeshBasicMaterial({map:pmbaSideTex(kind,s>0),
-        transparent:true,polygonOffset:true,polygonOffsetFactor:-2}));
-    side.position.set(s*(W/2+0.045),0.72,0);
-    side.rotation.y=s>0?Math.PI/2:-Math.PI/2;
-    g.add(side);
-  });
-  /* capô escrito, como nas fotos */
-  var hood=new THREE.Mesh(new THREE.PlaneGeometry(1.35,0.37),
-    new THREE.MeshBasicMaterial({map:pmbaFlatTex(kind),transparent:true,
-      polygonOffset:true,polygonOffsetFactor:-2}));
-  hood.position.set(0,1.06,len*0.42);
+  g.fillSty
