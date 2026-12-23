@@ -1,4 +1,107 @@
-ach(function(l){
+o os becos */
+  var poleList=[],wirePts=[];
+  var poleSpots=[];
+  for(var pz=-108;pz>=-216;pz-=18){poleSpots.push([276,pz]);poleSpots.push([324,pz-9]);}
+  poleSpots.forEach(function(p){
+    var py=commGroundY(p[0],p[1])||0;
+    poleList.push({x:p[0],y:py+3.4,z:p[1],sx:0.22,sy:6.8,sz:0.22,c:0x6b5a44});
+  });
+  instBoxes(commDetail,poleList);
+  for(var wi=0;wi<poleSpots.length-2;wi+=2){
+    [0,1].forEach(function(off){
+      var p1=poleSpots[wi+off],p2=poleSpots[wi+2+off];
+      if(!p2)return;
+      var y1=(commGroundY(p1[0],p1[1])||0)+6.6;
+      var y2=(commGroundY(p2[0],p2[1])||0)+6.6;
+      var mx=(p1[0]+p2[0])/2,mz=(p1[1]+p2[1])/2,my=(y1+y2)/2-0.85;
+      wirePts.push(p1[0],y1,p1[1],mx,my,mz,mx,my,mz,p2[0],y2,p2[1]);
+    });
+  }
+  var wireGeo=new THREE.BufferGeometry();
+  wireGeo.setAttribute("position",new THREE.Float32BufferAttribute(wirePts,3));
+  commDetail.add(new THREE.LineSegments(wireGeo,
+    new THREE.LineBasicMaterial({color:0x22262b,transparent:true,opacity:0.75})));
+  /* grafite nos muros do largo */
+  [["VALE VIVO","#17303c","#ffd166",282,-140,0.5],
+   ["ARTE DA LADEIRA","#5b2a86","#ffffff",318,-164,-0.6],
+   ["NOSSO LARGO","#14532d","#ffffff",286,-166,0.25]].forEach(function(gr){
+    var gy=commGroundY(gr[3],gr[4])||COMM.largoY;
+    box(7.5,2.6,0.35,mat(0xd8d2c2,0.95),gr[3],gy+1.3,gr[4],g);
+    signBoard(gr[0],gr[1],gr[2],6.8,gr[3],gy+1.45,gr[4]+0.24,g,gr[5]);
+    addBoxCollider(gr[3],gr[4],7.5,0.7);
+  });
+  /* largo: mercadinho, barbearia, bar com sinuca, igreja, biblioteca,
+     associação — comércio e vida, ninguém armado, nenhum crime */
+  var LY=COMM.largoY;
+  function largoShop(cx,cz,w,d,wall,sign,bg,fg,face){
+    var pl=placeGroup(sign,cx,cz);
+    var grp=new THREE.Group();grp.position.set(cx,LY,cz);grp.rotation.y=face;
+    commGroup.add(grp);
+    box(w,0.18,d,mat(0xd8cfb8,0.95),0,0.09,0,grp,false).receiveShadow=true;
+    box(w,3.6,0.35,mat(wall,0.92),0,1.8,-d/2,grp);
+    box(0.35,3.6,d,mat(wall,0.92),-w/2,1.8,0,grp);
+    box(0.35,3.6,d,mat(wall,0.92),w/2,1.8,0,grp);
+    box(w+0.8,0.22,d+0.9,mat(0xa34a32,0.95),0,3.85,0,grp);
+    box(w,0.8,0.35,mat(wall,0.92),0,3.35,d/2,grp);
+    signBoard(sign,bg,fg,Math.min(w-1,11),0,3.35,d/2+0.24,grp,0);
+    var awn=box(w-0.8,0.1,2.1,stripeMat(bg,"#f4f6f8"),0,2.72,d/2+0.9,grp);
+    awn.rotation.x=0.32;
+    var cos=Math.cos(face),sin=Math.sin(face);
+    addBoxCollider(cx-sin*(d/2),cz-cos*(d/2),
+      Math.abs(cos)>0.7?w:0.8,Math.abs(cos)>0.7?0.8:d);
+    return grp;
+  }
+  var mercado=largoShop(284,-164,13,7,0xf2e3b3,"MERCADINHO DO VALE",
+    "#14532d","#ffffff",0.45);
+  shelfUnit(commDetail,281.5,-166.5,0.45,[0xe63946,0xffb703,0x2a9d8f,0x457b9d],71)
+    .position.y=LY;
+  box(4.6,1.05,0.85,mat(0x14532d,0.85),286.5,LY+0.53,-162.2,g);
+  var barbearia=largoShop(316,-164,10,7,0xdfe8ec,"BARBEARIA DO LARGO",
+    "#17303c","#ffd166",-0.45);
+  box(0.72,0.14,0.72,mat(0x22262b,0.8),314.5,LY+0.58,-162.5,g);
+  box(0.72,0.85,0.14,mat(0x22262b,0.8),314.3,LY+1.05,-162.85,g);
+  seatSpots.push({x:314.5,z:-162.5,heading:-0.45,hipsY:0.66,recline:0.1,
+    sub:"na cadeira da barbearia",groundY:LY});
+  box(0.7,1.9,0.12,mat(0x9fd4e8,0.2,0.3),317.5,LY+1.5,-165.5,g);
+  var bar=largoShop(320,-143,12,7,0xf6d9b8,"BAR DO LARGO · SINUCA",
+    "#5b2a86","#ffffff",Math.PI-0.4);
+  box(2.7,0.85,1.5,mat(0x14532d,0.9),318,LY+0.62,-145.5,g);      /* sinuca */
+  box(2.45,0.1,1.25,mat(0x1d9e57,0.95),318,LY+1.08,-145.5,g,false);
+  box(1.5,0.1,1.5,mat(0xf4f6f8,0.75),313,LY+0.76,-139.5,g);
+  box(0.12,0.76,0.12,mat(0x3c454d,0.6,0.4),313,LY+0.38,-139.5,g);
+  box(0.55,0.09,0.55,mat(0x5b2a86,0.85),313,LY+0.48,-138.4,g);
+  seatSpots.push({x:313,z:-138.4,heading:Math.PI,hipsY:0.56,recline:0.06,
+    sub:"na mesa do bar do largo",groundY:LY});
+  var igreja=largoShop(300,-170,11,8,0xf7f3e8,"IGREJINHA DO VALE",
+    "#7a4a1f","#ffffff",0);
+  box(1.8,5.2,1.8,mat(0xf7f3e8,0.92),305.8,LY+2.6,-172.5,g);
+  var churchRoof=new THREE.Mesh(new THREE.ConeGeometry(1.7,2,4),mat(0xa34a32,0.95));
+  churchRoof.position.set(305.8,LY+6.2,-172.5);churchRoof.rotation.y=Math.PI/4;
+  churchRoof.castShadow=true;g.add(churchRoof);
+  box(0.16,1.5,0.16,mat(0xffb703,0.6,0.3),305.8,LY+7.8,-172.5,g,false);
+  box(0.95,0.16,0.16,mat(0xffb703,0.6,0.3),305.8,LY+7.9,-172.5,g,false);
+  var biblio=largoShop(281,-142,11,7,0xcfe3f2,"BIBLIOTECA DO VALE",
+    "#1d3557","#ffffff",Math.PI+0.45);
+  shelfUnit(commDetail,279,-144.5,Math.PI+0.45,[0xe63946,0xffb703,0x457b9d,0x2a9d8f],83)
+    .position.y=LY;
+  var assoc=largoShop(315,-133.5,12,6.5,0xf3d9d7,"ASSOCIAÇÃO DE MORADORES",
+    "#9a3412","#ffffff",Math.PI-0.35);
+  signBoard("COMUNIDADE DO VALE","#14532d","#ffd166",11,289,LY+4.4,-136.5,g,Math.PI+0.3);
+  /* baiana no largo */
+  var baianaG=new THREE.Group();baianaG.position.set(292,LY,-148);g.add(baianaG);
+  box(2.2,0.95,1.15,mat(0xf4f6f8,0.88),0,0.48,0,baianaG);
+  box(2.35,0.14,1.3,mat(0xffffff,0.9),0,1.02,0,baianaG);
+  var bUmb=new THREE.Mesh(new THREE.ConeGeometry(1.9,0.6,10),mat(0xffffff,0.88));
+  bUmb.position.y=2.6;bUmb.castShadow=true;baianaG.add(bUmb);
+  var bPole=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,1.7,7),
+    mat(0x8a6d4a,0.9));
+  bPole.position.y=1.75;baianaG.add(bPole);
+  circleColliders.push({x:292,z:-148,r:1.25});
+  /* quadra do largo */
+  var courtY=LY+0.1;
+  var court=box(17,0.18,11,mat(0x3e7d4e,0.96),300,courtY-0.05,-124,g,false);
+  court.receiveShadow=true;
+  [[300,-129.3,17,0.28],[300,-118.7,17,0.28]].forEach(function(l){
     box(l[2],0.06,l[3],mat(0xffffff,0.9),l[0],courtY+0.06,l[1],g,false);
   });
   box(0.28,0.06,11,mat(0xffffff,0.9),300,courtY+0.06,-124,g,false);
@@ -1925,119 +2028,4 @@ function showArrest(title,text){
   if(typeof accSaveNow==="function")accSaveNow(true);
   clearPolice();
   wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
-  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-  clearAllInput();
-  S.playing=false;S.paused=false;
-  $("arrestText").textContent=text;
-  document.querySelector("#arrestOverlay h1").textContent=title;
-  $("arrestOverlay").classList.remove("hidden");
-  radioBeep();
-}
-function restartFromArrest(){
-  VALE.arrested=false;
-  $("arrestOverlay").classList.add("hidden");
-  /* arma da mão já foi apreendida em showArrest; a guardada fica */
-  WEAPON.drawn=false;S.posture=null;
-  VALE.health=100;VALE.suspicion=0;VALE.alertT=0;VALE.questioned=false;
-  valeSetState("normal");
-  VALE.actors.forEach(function(a){
-    a.down=false;a.state="post";a.x=a.home.x;a.z=a.home.z;a.aiming=false;
-    a.p.group.rotation.x=0;a.p.group.visible=true;
-  });
-  if(VALE.ownerMoto&&S.ride!==VALE.ownerMoto){
-    VALE.ownerMoto.x=VALE.ownerMoto.homeX;VALE.ownerMoto.z=VALE.ownerMoto.homeZ;
-    VALE.ownerMoto.heading=VALE.ownerMoto.homeHeading;
-  }
-  if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
-  S.floorY=0;
-  if(typeof toggleScope==="function")toggleScope(false);
-  if(typeof heistReset==="function")heistReset();
-  if(typeof fightReset==="function")fightReset();
-  clearPolice();
-  wanted.stars=0;updateWantedUI();
-  S.mode="car";S.ride=null;S.seated=null;S.passengerHost=null;
-  S.currentStolen=false;S.stolenPolice=null;S.sirenOn=false;
-  S.pos.set(-126,0,-0.5);S.heading=-Math.PI/2;S.vel.set(0,0,0);
-  S.parkedCar={x:-126,z:-0.5,heading:-Math.PI/2,roll:0,pitch:0};
-  S.rollAngle=0;S.pitchAngle=0;S.speedKmh=0;S.footSpeed=0;
-  S.dive=0;S.diveTarget=0;S.diveLevel=0;
-  spawnPlayer();applyCameraVisibility();updateModeUI();
-  S.playing=true;S.paused=false;
-  snapChaseCamera();syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  updateWeaponUI();
-  toast("Recomeço na Barra, do início: sem bolsa da fuga e sem estrela. Guardado ficou: R$ "+wallet+" fictícios"+
-    (WEAPON.has?(" e tua arma guardada contigo ("+WEAPON.ammo+" balas)."):
-     WEAPON.storedHas?(" e tua arma guardada na conta ("+WEAPON.storedAmmo+
-       " balas) — pega de volta no Banco da Baía, marcador $ verde."):
-     ". Munição/arma tem na loja legal da Ondina e no contato do beco."));
-  lastActionLabel="";updateActionUI();
-  if(typeof mpSendPos==="function")mpSendPos(true);
-}
-function syncStoredWeapon(){
-  if(WEAPON.has&&!WEAPON.drawn){
-    WEAPON.storedHas=true;WEAPON.storedLegal=!!WEAPON.legal;
-    WEAPON.storedAmmo=clamp(WEAPON.ammo||0,0,999);
-  }
-}
-function updateWeaponUI(){
-  var pad=$("weaponPad");
-  if(!pad)return;
-  var show=(WEAPON.has||WEAPON.storedHas)&&S.started&&!VALE.arrested;
-  pad.classList.toggle("hidden",!show);
-  $("btnWeapon").innerHTML=WEAPON.has?
-    ((WEAPON.drawn?"GUARDAR":"SACAR")+"<small>"+WEAPON.ammo+" balas</small>"):
-    ("ARMA GUARDADA<small>banco · "+WEAPON.storedAmmo+" balas</small>");
-  $("btnShoot").classList.toggle("hidden",!WEAPON.drawn);
-  var scopeOn=typeof SCOPE!=="undefined"&&SCOPE.on;
-  var bs=$("btnScope");
-  if(bs){bs.classList.toggle("hidden",!WEAPON.drawn||S.mode!=="foot");
-    bs.innerHTML=scopeOn?"SAIR MIRA<small>luneta "+SCOPE.zoom+"x</small>"
-      :"MIRA<small>luneta</small>";}
-  var bz=$("btnZoom");
-  if(bz){bz.classList.toggle("hidden",!scopeOn);
-    bz.innerHTML="ZOOM<small>"+(scopeOn?SCOPE.zoom:2)+"x</small>";}
-  var bb=$("btnBreath");
-  if(bb)bb.classList.toggle("hidden",!scopeOn);
-  $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"&&!scopeOn?"block":"none";
-}
-function toggleWeapon(){
-  if(!WEAPON.has){
-    if(WEAPON.storedHas)toast("Tua arma guardada ("+WEAPON.storedAmmo+
-      " balas) continua tua na conta — pega de volta no balcão do Banco da Baía, marcador $ verde no mapa.");
-    return;
-  }
-  if(WEAPON.drawn&&typeof toggleScope==="function")toggleScope(false);
-  WEAPON.drawn=!WEAPON.drawn;
-  updateWeaponUI();
-  if(WEAPON.drawn){
-    toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar em lugar normal assusta o povo e chama a polícia.");
-    if(valeInArea(S.pos.x,S.pos.z))valeAlert(26);
-    else if(S.mode==="foot"){wantedAdd(1);}
-  }else{
-    syncStoredWeapon();
-    toast("Arma guardada e escondida de novo — guardada na conta com "+
-      WEAPON.ammo+" balas, não some ao sair e entrar.");
-    if(typeof accSaveNow==="function")accSaveNow();
-  }
-}
-function playerShoot(){
-  if(!WEAPON.has||!WEAPON.drawn||WEAPON.cool>0||VALE.arrested)return;
-  if(S.mode!=="foot"&&S.mode!=="moto"){
-    toast("Só dá p/ atirar a pé ou de moto.");return;
-  }
-  if(WEAPON.ammo<=0){toast("Sem munição — a arma continua tua. Compra munição na loja legal da Ondina ou no contato do beco, ou toma de olheiro, polícia, escolta ou arma caída.");return;}
-  var scoped=typeof SCOPE!=="undefined"&&SCOPE.on&&S.mode==="foot";
-  WEAPON.ammo--;WEAPON.cool=scoped?0.55:0.34;updateWeaponUI();
-  shotSound(0);S.shake=Math.min(1,(S.shake||0)+(scoped?0.3:0.22));
-  var aim=S.heading+freeLook.yaw+(scoped?SCOPE.swayYaw:0);
-  var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0);
-  var fx=Math.sin(aim),fz=Math.cos(aim);
-  var py=groundLift(S.pos.x,S.pos.z)+
-    (S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
-     S.posture?1.12:scoped?1.55:1.42);
-  var ox=S.pos.x+(S.posture?fx*(S.posture==="crouch"?0.5:0.85):0),
-      oz=S.pos.z+(S.posture?fz*(S.posture==="crouch"?0.5:0.85):0);
-  var range=scoped?260:75;
-  var best=null,bestScore=1e9;
-  function consider(a,kind){
-    var dx=a.x-S.po
+  if(typeof dropNpcPasseng

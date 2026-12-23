@@ -1,4 +1,67 @@
-rn;
+Topic(text){
+  var s=text.toLowerCase()
+    .replace(/[áàâã]/g,"a").replace(/[éê]/g,"e").replace(/[í]/g,"i")
+    .replace(/[óôõ]/g,"o").replace(/[ú]/g,"u").replace(/ç/g,"c");
+  function has(){for(var i=0;i<arguments.length;i++)if(s.indexOf(arguments[i])>=0)return true;return false;}
+  if(has("tchau","adeus","ate mais","fui"))return "tchau";
+  if(has("farol","forte"))return "farol";
+  if(has("policia","viatura","ladrao","roub"))return "policia";
+  if(has("quero","comprar","me da","me vê","me ve","pedir","pede"))return "comprar";
+  if(has("acaraje","coco","comer","fome","comida","abara","milho","sorvete","quanto custa","preco","pao","cafe","feira","mercado","padaria","barzinho","domino","academia","treinar"))return "comida";
+  if(has("onibus","ondina","rio vermelho","transporte","ponto"))return "onibus";
+  if(has("carona","quer ir comigo","te levo","entra no carro"))return "carona";
+  if(has("carro","moto","patinete","transito","dirigir","estacion"))return "carro";
+  if(has("praia","mar","agua","banho","nadar","onda","seguro","perigo"))return "mar";
+  if(has("nome","quem e voce","se chama"))return "nome";
+  if(has("obrigado","obrigada","valeu","agradec"))return "obrigado";
+  if(has("mora","morador","trabalha","faz o que","rotina","trein"))return "rotina";
+  if(has("dica","recomend","conselho","onde fica","o que tem","bom por aqui","conhecer"))return "lugar";
+  if(has("sol","calor","tempo","dia bonito","clima"))return "tempo";
+  if(has("bonito","bonita","lindo","linda","gostei de voce"))return "elogio";
+  if(has("oi","ola","bom dia","boa tarde","boa noite","tudo bem","e ai"))return "oi";
+  return "fallback";
+}
+function dialogChoices(npc){
+  var rk=roleKey(npc);
+  var roleQ={vendedor:["comida","O que você vende de bom?"],
+    salva:["mar","O mar tá seguro hoje?"],praia:["mar","A água tá boa?"],
+    familia:["rotina","Vocês vêm sempre aqui?"],crianca:["rotina","Você tá se divertindo?"],
+    amigos:["lugar","Qual é a boa de hoje?"],corredor:["rotina","Treinando pra quê?"],
+    patinete:["carro","Esse patinete é rápido?"],passeio:["farol","Como chego no Farol?"],
+    mercadinho:["comida","O que tem de bom no mercadinho?"],
+    padaria:["comida","O pão acabou de sair?"],
+    bar:["lugar","Qual é a boa do barzinho hoje?"],
+    feirante:["comida","O que tá fresquinho na feira?"],
+    academia:["rotina","Treina aqui todo dia?"],
+    "dominó":["rotina","Joga dominó aqui sempre?"],
+    baiana:["comida","Acarajé com pimenta ou sem?"],
+    coco:["comida","O coco tá geladinho?"],
+    "ônibus":["onibus","O ônibus da orla demora?"],
+    rua:["rotina","Você mora aqui na Barra?"]}[rk];
+  var carNear=Math.hypot(S.pos.x-S.parkedCar.x,S.pos.z-S.parkedCar.z)<30;
+  if(dialog.turns===0){
+    var first=[["oi","Oi! Tudo bem?"],["lugar","O que tem de bom por aqui?"],roleQ];
+    if(npc.vendor)
+      first.unshift(["comprar","Quero: "+npc.vendor.item+
+        " (R$ "+npc.vendor.price+" fictícios)"]);
+    if(carNear&&passengerSeatFree()&&!npc.vendor)
+      first.push(["carona","Quer uma carona no meu carro?"]);
+    return first;
+  }
+  if(npc.vendor&&dialog.turns%2===1)
+    return [["comprar","Quero: "+npc.vendor.item+
+      " (R$ "+npc.vendor.price+" fictícios)"],
+      ["rotina","Você trabalha aqui sempre?"],["tchau","Tchau, até mais!"]];
+  var follow=[["dica","Me dá uma dica da Barra"],["farol","Como chego no Farol?"],
+    ["tempo","Que dia bonito, né?"],["nome","Como é teu nome?"],
+    ["mar","E o mar, tá bom?"],["comida","Onde como um acarajé bom?"],
+    ["onibus","Como vou pra Ondina?"],["obrigado","Valeu pela conversa!"]];
+  var a=follow[(dialog.turns*2)%follow.length];
+  var b=follow[(dialog.turns*2+3)%follow.length];
+  return [a,b,["tchau","Tchau, até mais!"]];
+}
+function renderDialog(playerLine,reply){
+  var npc=dialog.npc;if(!npc)return;
   $("dialogName").innerHTML=escHtml(npc.name)+" <small>· "+escHtml(npc.role)+"</small>";
   $("dialogText").innerHTML=(playerLine?"<b>Você:</b> "+escHtml(playerLine)+"<br>":"")+escHtml(reply);
   /* opções somem enquanto a pessoa fala e voltam sozinhas */
@@ -2041,73 +2104,4 @@ function buildSeaWorld(){
   buildVegetation(); /* árvores e coqueiros registrados, instanciados */
 }
 function buildEastCoast(){
-  /* costa leste: Ondina -> Rio Vermelho, prédios, mata e praia p/ encostar */
-  var g=new THREE.Group();scene.add(g);seaFarGroups.push({g:g,x:400,z:0});
-  flatShape([[255,-170],[590,-170],[590,26],[520,44],[440,56],[360,60],
-    [300,58],[262,52]],new THREE.MeshStandardMaterial({map:groundTex,roughness:1}),-0.02);
-  var sand=new THREE.MeshStandardMaterial({map:sandTex,roughness:1});
-  flatShape([[590,30],[520,48],[440,60],[360,64],[300,62],[262,56],
-    [262,44],[320,46],[420,44],[520,34],[590,18]],sand,0.05);
-  var seed=91;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
-  for(var i=0;i<16;i++){ /* prédios grandes da orla leste */
-    var bx=285+i*19+rnd()*6,bh=20+rnd()*30;
-    var bld=new THREE.Mesh(new THREE.BoxGeometry(14+rnd()*7,bh,14),
-      new THREE.MeshLambertMaterial({map:FACADES[i%FACADES.length],
-        emissive:0xffffff,emissiveMap:FACADES[i%FACADES.length],
-        emissiveIntensity:0.38}));
-    bld.position.set(bx,bh/2,-24-rnd()*22);bld.castShadow=true;g.add(bld);
-    addBoxCollider(bx,bld.position.z,16,15);
-  }
-  for(var hi=0;hi<7;hi++){ /* morros arredondados de mata atrás da praia */
-    var hill=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),
-      new THREE.MeshStandardMaterial({map:groundTex,color:0x6fae5e,roughness:1}));
-    var hw=52+rnd()*34,hh=24+rnd()*16;
-    hill.scale.set(hw,hh,hw*0.55);
-    hill.position.set(408+hi*42,-hh*0.32,-118-rnd()*32); /* deslocados p/ leste: o vale da comunidade ocupa atrás da Ondina */
-    g.add(hill);
-    HILLS.push({x:hill.position.x,z:hill.position.z,rx:hw,rz:hw*0.55,ry:hh,cy:-hh*0.32});
-    for(var ht=0;ht<4;ht++){
-      var hx=hill.position.x+(rnd()-0.5)*hw*1.1;
-      var hz=hill.position.z+(rnd()-0.5)*hw*0.5;
-      var hy=hh*0.62-Math.abs(hx-hill.position.x)*0.16;
-      addTreeSpot(hx,hz,1.15+rnd()*0.5,Math.max(2,hy));
-    }
-  }
-  for(var pi=0;pi<14;pi++)
-    simplePalm(292+pi*20+rnd()*7,34+rnd()*9,5.4+rnd()*2,g);
-  for(var et=0;et<9;et++) /* sombra de árvore grande na praia leste */
-    addTreeSpot(306+et*31+rnd()*8,30+rnd()*7,0.95+rnd()*0.4,0);
-  pierDeck(EAST_BEACH.x,46,70,null);
-  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
-    new THREE.MeshStandardMaterial({map:signTex("RIO VERMELHO","#0b3b4f","#ffd166"),roughness:0.8}));
-  sign.position.set(EAST_BEACH.x,3.2,44);sign.castShadow=true;g.add(sign);
-  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x-4.4,1.6,44,g);
-  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x+4.4,1.6,44,g);
-  /* um par de boias na entrada da praia: voltando p/ terra, vermelho à direita */
-  buildBuoy("green",EAST_BEACH.x-17,92);
-  buildBuoy("red",EAST_BEACH.x+17,92);
-}
-function buildFarIsland(){
-  /* praia da mata do outro lado da baía: ilha natural, aldeia de
-     pescadores cuidando dos animais, mata fechada e píerzinho */
-  var g=new THREE.Group();scene.add(g);
-  seaFarGroups.push({g:g,x:FAR_ISLAND.x,z:FAR_ISLAND.z});
-  g.add(islandMesh(FAR_ISLAND,19));
-  shoreRocks(FAR_ISLAND,29,10);
-  /* aldeia: casinhas, fogueira, rede, varal, canoa — o cachorro
-     tipo pitbull mora aqui, com dono, casinha e potes */
-  buildFisherVillage(FAR_ISLAND.x-13,FAR_ISLAND.z+21,0.2,g);
-  buildBowls(FAR_ISLAND.x-17,FAR_ISLAND.z+27,g);
-  buildBowls(FAR_ISLAND.x-8,FAR_ISLAND.z+27.5,g);
-  /* casinha do cachorro, do lado da casa do dono */
-  var dogHouse=new THREE.Group();
-  dogHouse.position.set(FAR_ISLAND.x-19.5,
-    groundYAt(FAR_ISLAND.x-19.5,FAR_ISLAND.z+24),FAR_ISLAND.z+24);
-  dogHouse.rotation.y=0.5;g.add(dogHouse);
-  box(1.7,1.15,1.5,mat(0xc96f24,0.95),0,0.58,0,dogHouse);
-  var droof=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.85,4),
-    mat(0x8a5a30,0.95));
-  droof.position.y=1.55;droof.rotation.y=Math.PI/4;
-  droof.castShadow=true;dogHouse.add(droof);
-  box(0.85,0.85,0.12,mat(0x3a2a1a,1),0,0.5,0.78,dogHouse);
-  circleColliders.push(
+  /

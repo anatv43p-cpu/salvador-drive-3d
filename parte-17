@@ -1,4 +1,73 @@
-{x:FAR_ISLAND.x-19.5,z:FAR_ISLAND.z+24,r:1.1});
+* costa leste: Ondina -> Rio Vermelho, prédios, mata e praia p/ encostar */
+  var g=new THREE.Group();scene.add(g);seaFarGroups.push({g:g,x:400,z:0});
+  flatShape([[255,-170],[590,-170],[590,26],[520,44],[440,56],[360,60],
+    [300,58],[262,52]],new THREE.MeshStandardMaterial({map:groundTex,roughness:1}),-0.02);
+  var sand=new THREE.MeshStandardMaterial({map:sandTex,roughness:1});
+  flatShape([[590,30],[520,48],[440,60],[360,64],[300,62],[262,56],
+    [262,44],[320,46],[420,44],[520,34],[590,18]],sand,0.05);
+  var seed=91;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  for(var i=0;i<16;i++){ /* prédios grandes da orla leste */
+    var bx=285+i*19+rnd()*6,bh=20+rnd()*30;
+    var bld=new THREE.Mesh(new THREE.BoxGeometry(14+rnd()*7,bh,14),
+      new THREE.MeshLambertMaterial({map:FACADES[i%FACADES.length],
+        emissive:0xffffff,emissiveMap:FACADES[i%FACADES.length],
+        emissiveIntensity:0.38}));
+    bld.position.set(bx,bh/2,-24-rnd()*22);bld.castShadow=true;g.add(bld);
+    addBoxCollider(bx,bld.position.z,16,15);
+  }
+  for(var hi=0;hi<7;hi++){ /* morros arredondados de mata atrás da praia */
+    var hill=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),
+      new THREE.MeshStandardMaterial({map:groundTex,color:0x6fae5e,roughness:1}));
+    var hw=52+rnd()*34,hh=24+rnd()*16;
+    hill.scale.set(hw,hh,hw*0.55);
+    hill.position.set(408+hi*42,-hh*0.32,-118-rnd()*32); /* deslocados p/ leste: o vale da comunidade ocupa atrás da Ondina */
+    g.add(hill);
+    HILLS.push({x:hill.position.x,z:hill.position.z,rx:hw,rz:hw*0.55,ry:hh,cy:-hh*0.32});
+    for(var ht=0;ht<4;ht++){
+      var hx=hill.position.x+(rnd()-0.5)*hw*1.1;
+      var hz=hill.position.z+(rnd()-0.5)*hw*0.5;
+      var hy=hh*0.62-Math.abs(hx-hill.position.x)*0.16;
+      addTreeSpot(hx,hz,1.15+rnd()*0.5,Math.max(2,hy));
+    }
+  }
+  for(var pi=0;pi<14;pi++)
+    simplePalm(292+pi*20+rnd()*7,34+rnd()*9,5.4+rnd()*2,g);
+  for(var et=0;et<9;et++) /* sombra de árvore grande na praia leste */
+    addTreeSpot(306+et*31+rnd()*8,30+rnd()*7,0.95+rnd()*0.4,0);
+  pierDeck(EAST_BEACH.x,46,70,null);
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
+    new THREE.MeshStandardMaterial({map:signTex("RIO VERMELHO","#0b3b4f","#ffd166"),roughness:0.8}));
+  sign.position.set(EAST_BEACH.x,3.2,44);sign.castShadow=true;g.add(sign);
+  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x-4.4,1.6,44,g);
+  box(0.24,2.6,0.24,mat(0x555c63,0.6,0.4),EAST_BEACH.x+4.4,1.6,44,g);
+  /* um par de boias na entrada da praia: voltando p/ terra, vermelho à direita */
+  buildBuoy("green",EAST_BEACH.x-17,92);
+  buildBuoy("red",EAST_BEACH.x+17,92);
+}
+function buildFarIsland(){
+  /* praia da mata do outro lado da baía: ilha natural, aldeia de
+     pescadores cuidando dos animais, mata fechada e píerzinho */
+  var g=new THREE.Group();scene.add(g);
+  seaFarGroups.push({g:g,x:FAR_ISLAND.x,z:FAR_ISLAND.z});
+  g.add(islandMesh(FAR_ISLAND,19));
+  shoreRocks(FAR_ISLAND,29,10);
+  /* aldeia: casinhas, fogueira, rede, varal, canoa — o cachorro
+     tipo pitbull mora aqui, com dono, casinha e potes */
+  buildFisherVillage(FAR_ISLAND.x-13,FAR_ISLAND.z+21,0.2,g);
+  buildBowls(FAR_ISLAND.x-17,FAR_ISLAND.z+27,g);
+  buildBowls(FAR_ISLAND.x-8,FAR_ISLAND.z+27.5,g);
+  /* casinha do cachorro, do lado da casa do dono */
+  var dogHouse=new THREE.Group();
+  dogHouse.position.set(FAR_ISLAND.x-19.5,
+    groundYAt(FAR_ISLAND.x-19.5,FAR_ISLAND.z+24),FAR_ISLAND.z+24);
+  dogHouse.rotation.y=0.5;g.add(dogHouse);
+  box(1.7,1.15,1.5,mat(0xc96f24,0.95),0,0.58,0,dogHouse);
+  var droof=new THREE.Mesh(new THREE.ConeGeometry(1.55,0.85,4),
+    mat(0x8a5a30,0.95));
+  droof.position.y=1.55;droof.rotation.y=Math.PI/4;
+  droof.castShadow=true;dogHouse.add(droof);
+  box(0.85,0.85,0.12,mat(0x3a2a1a,1),0,0.5,0.78,dogHouse);
+  circleColliders.push({x:FAR_ISLAND.x-19.5,z:FAR_ISLAND.z+24,r:1.1});
   buildTrail([[FAR_ISLAND.x,FAR_ISLAND.z-43],[FAR_ISLAND.x-1,FAR_ISLAND.z-24],
     [FAR_ISLAND.x-5,FAR_ISLAND.z-4],[FAR_ISLAND.x-10,FAR_ISLAND.z+13],
     [FAR_ISLAND.x-13,FAR_ISLAND.z+23]]);
@@ -2012,87 +2081,4 @@ function buildPadaria(){
   shelfUnit(pl.detail,cx+0.4,cz+3.0,0,[0xf2c078,0xe8a34c,0xfff3e0,0xd98a35],41);
   /* mesinhas do café da manhã na frente */
   tableSet(pl.g,cx-4.8,cz-5.2,0xe76f51,"na mesa da padaria",0x9a4a1f);
-  tableSet(pl.g,cx+5.4,cz-5.2,null,"na mesa da padaria",0x9a4a1f);
-  signBoard("PÃO QUENTINHO","#ffb703","#5b2a10",4.6,cx-4.4,2.9,cz-3.95,pl.g,Math.PI);
-}
-function buildBarzinho(cx,cz,name,sign,bg,accent,seatSub){
-  var pl=placeGroup(name,cx,cz);
-  var deck=box(17,0.16,9,mat(0xb08954,0.95),cx,0.08,cz,pl.g,false);
-  deck.receiveShadow=true;
-  /* balcão do bar no fundo + prateleira de garrafas */
-  counterUnit(pl,cx-3.4,cz+3.1,7.5,accent);
-  box(7.5,2.6,0.35,mat(0x5b3a22,0.95),cx-3.4,1.3,cz+4.35,pl.g);
-  addBoxCollider(cx-3.4,cz+4.35,7.5,0.6);
-  var bottles=[];
-  for(var i=0;i<30;i++)bottles.push({x:cx-6.7+(i%15)*0.46,
-    y:1.75+Math.floor(i/15)*0.72,z:cz+4.05,sx:0.17,sy:0.52,sz:0.17,
-    c:[0x1d9e57,0xffb703,0xe63946,0x457b9d,0xf4f6f8][i%5]});
-  instBoxes(pl.detail,bottles);
-  /* pergolado com sombra sobre as mesas */
-  [[-8,-4.2],[8,-4.2],[-8,4.2],[8,4.2]].forEach(function(p){
-    box(0.3,3.4,0.3,mat(0x6e4f2e,0.95),cx+p[0],1.7,cz+p[1],pl.g);
-    circleColliders.push({x:cx+p[0],z:cz+p[1],r:0.36});
-  });
-  for(var s=0;s<9;s++)
-    box(17.4,0.09,0.42,mat(0x8a6d4a,0.95),cx,3.48,cz-4.2+s*1.05,pl.g);
-  signBoard(sign,bg,"#ffffff",9.5,cx,3.35,cz-4.55,pl.g,Math.PI);
-  tableSet(pl.g,cx-4.6,cz-1.6,accent,seatSub,accent);
-  tableSet(pl.g,cx+0.6,cz-1.9,null,seatSub,accent);
-  tableSet(pl.g,cx+5.6,cz-1.4,accent,seatSub,accent);
-  tableSet(pl.g,cx+3.4,cz+2.2,null,seatSub,accent);
-  /* banquinhos do balcão */
-  [-5.6,-3.4,-1.2].forEach(function(off){
-    var stool=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.1,12),
-      mat(accent,0.85));
-    stool.position.set(cx+off,0.72,cz+1.9);stool.castShadow=true;pl.g.add(stool);
-    var sleg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.7,8),
-      mat(0x3c454d,0.5,0.5));
-    sleg.position.set(cx+off,0.36,cz+1.9);pl.g.add(sleg);
-    seatSpots.push({x:cx+off,z:cz+1.9,heading:0,hipsY:0.78,recline:0.02,
-      sub:"no balcão do barzinho"});
-  });
-  return pl;
-}
-function buildFeirinha(){
-  var cx=398,cz=23,pl=placeGroup("Feirinha do Rio Vermelho",cx,cz);
-  var floor=box(25,0.12,8.5,mat(0xd8cfb8,0.95),cx,0.06,cz,pl.g,false);
-  floor.receiveShadow=true;
-  signBoard("FEIRINHA DO RIO VERMELHO","#7a3b12","#ffd166",11,cx,4.0,cz-4.6,pl.g,Math.PI);
-  [-11,11].forEach(function(off){
-    box(0.28,4.15,0.28,mat(0x6e4f2e,0.95),cx+off,2.07,cz-4.6,pl.g);
-    circleColliders.push({x:cx+off,z:cz-4.6,r:0.34});
-  });
-  var stalls=[
-    {off:-8.4,sign:"FRUTAS",awning:["#e63946","#ffffff"],
-     colors:[0xe63946,0xffb703,0x2a9d8f,0xe76f51]},
-    {off:-2.8,sign:"TEMPERO",awning:["#ffb703","#7a3b12"],
-     colors:[0xd7263d,0xe76f51,0xffb703,0x9a4a1f]},
-    {off:2.8,sign:"FLORES",awning:["#ef476f","#ffffff"],
-     colors:[0xef476f,0xffb703,0x9b5de5,0xf4f6f8]},
-    {off:8.4,sign:"COCO · MILHO",awning:["#1d9e57","#ffffff"],
-     colors:[0x2a9d8f,0x6e7d2e,0xffb703,0xf2c078]}
-  ];
-  stalls.forEach(function(st,si){
-    var sx=cx+st.off;
-    box(4.9,1.02,1.7,mat(0x8a6d4a,0.95),sx,0.51,cz+1.2,pl.g);
-    addBoxCollider(sx,cz+1.2,4.9,1.9);
-    [[-2.3,0.2],[2.3,0.2],[-2.3,2.6],[2.3,2.6]].forEach(function(p){
-      box(0.16,2.7,0.16,mat(0x6e4f2e,0.95),sx+p[0],1.35,cz+p[1],pl.g);
-    });
-    var awn=box(5.5,0.09,3.4,stripeMat(st.awning[0],st.awning[1]),
-      sx,2.82,cz+1.25,pl.g);
-    awn.rotation.x=-0.3;
-    signBoard(st.sign,"#f4f6f8","#5b2a10",3.4,sx,2.28,cz-0.28,pl.g,Math.PI);
-    var goods=[],rnd=seededRnd(60+si*7);
-    for(var i=0;i<34;i++)goods.push({x:sx-2.05+(i%9)*0.5,
-      y:1.26+Math.floor(i/9)*0.17,z:cz+0.75+((i*7)%3)*0.42,
-      sx:0.4,sy:0.34,sz:0.4,
-      c:st.colors[Math.floor(rnd()*st.colors.length)]});
-    instSpheres(pl.detail,goods);
-    /* caixas empilhadas do lado da banca */
-    box(1.1,0.5,0.85,mat(0xb08954,0.95),sx+3.0,0.25,cz+2.3,pl.g);
-    box(1.1,0.5,0.85,mat(0x8a6d4a,0.95),sx+3.0,0.76,cz+2.3,pl.g);
-  });
-}
-function buildAcademia(){
-  var cx=72,cz=21.5
+  tableSet(pl.g,cx+5.4,cz-5.2,null,

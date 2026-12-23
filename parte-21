@@ -1,4 +1,119 @@
-s.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
+er==="function")dropNpcPassenger(true);
+  clearAllInput();
+  S.playing=false;S.paused=false;
+  $("arrestText").textContent=text;
+  document.querySelector("#arrestOverlay h1").textContent=title;
+  $("arrestOverlay").classList.remove("hidden");
+  radioBeep();
+}
+function restartFromArrest(){
+  VALE.arrested=false;
+  $("arrestOverlay").classList.add("hidden");
+  /* arma da mão já foi apreendida em showArrest; a guardada fica */
+  WEAPON.drawn=false;S.posture=null;
+  VALE.health=100;VALE.suspicion=0;VALE.alertT=0;VALE.questioned=false;
+  valeSetState("normal");
+  VALE.actors.forEach(function(a){
+    a.down=false;a.state="post";a.x=a.home.x;a.z=a.home.z;a.aiming=false;
+    a.p.group.rotation.x=0;a.p.group.visible=true;
+  });
+  if(VALE.ownerMoto&&S.ride!==VALE.ownerMoto){
+    VALE.ownerMoto.x=VALE.ownerMoto.homeX;VALE.ownerMoto.z=VALE.ownerMoto.homeZ;
+    VALE.ownerMoto.heading=VALE.ownerMoto.homeHeading;
+  }
+  if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
+  S.floorY=0;
+  if(typeof toggleScope==="function")toggleScope(false);
+  if(typeof heistReset==="function")heistReset();
+  if(typeof fightReset==="function")fightReset();
+  clearPolice();
+  wanted.stars=0;updateWantedUI();
+  S.mode="car";S.ride=null;S.seated=null;S.passengerHost=null;
+  S.currentStolen=false;S.stolenPolice=null;S.sirenOn=false;
+  S.pos.set(-126,0,-0.5);S.heading=-Math.PI/2;S.vel.set(0,0,0);
+  S.parkedCar={x:-126,z:-0.5,heading:-Math.PI/2,roll:0,pitch:0};
+  S.rollAngle=0;S.pitchAngle=0;S.speedKmh=0;S.footSpeed=0;
+  S.dive=0;S.diveTarget=0;S.diveLevel=0;
+  spawnPlayer();applyCameraVisibility();updateModeUI();
+  S.playing=true;S.paused=false;
+  snapChaseCamera();syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  updateWeaponUI();
+  toast("Recomeço na Barra, do início: sem bolsa da fuga e sem estrela. Guardado ficou: R$ "+wallet+" fictícios"+
+    (WEAPON.has?(" e tua arma guardada contigo ("+WEAPON.ammo+" balas)."):
+     WEAPON.storedHas?(" e tua arma guardada na conta ("+WEAPON.storedAmmo+
+       " balas) — pega de volta no Banco da Baía, marcador $ verde."):
+     ". Munição/arma tem na loja legal da Ondina e no contato do beco."));
+  lastActionLabel="";updateActionUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
+}
+function syncStoredWeapon(){
+  if(WEAPON.has&&!WEAPON.drawn){
+    WEAPON.storedHas=true;WEAPON.storedLegal=!!WEAPON.legal;
+    WEAPON.storedAmmo=clamp(WEAPON.ammo||0,0,999);
+  }
+}
+function updateWeaponUI(){
+  var pad=$("weaponPad");
+  if(!pad)return;
+  var show=(WEAPON.has||WEAPON.storedHas)&&S.started&&!VALE.arrested;
+  pad.classList.toggle("hidden",!show);
+  $("btnWeapon").innerHTML=WEAPON.has?
+    ((WEAPON.drawn?"GUARDAR":"SACAR")+"<small>"+WEAPON.ammo+" balas</small>"):
+    ("ARMA GUARDADA<small>banco · "+WEAPON.storedAmmo+" balas</small>");
+  $("btnShoot").classList.toggle("hidden",!WEAPON.drawn);
+  var scopeOn=typeof SCOPE!=="undefined"&&SCOPE.on;
+  var bs=$("btnScope");
+  if(bs){bs.classList.toggle("hidden",!WEAPON.drawn||S.mode!=="foot");
+    bs.innerHTML=scopeOn?"SAIR MIRA<small>luneta "+SCOPE.zoom+"x</small>"
+      :"MIRA<small>luneta</small>";}
+  var bz=$("btnZoom");
+  if(bz){bz.classList.toggle("hidden",!scopeOn);
+    bz.innerHTML="ZOOM<small>"+(scopeOn?SCOPE.zoom:2)+"x</small>";}
+  var bb=$("btnBreath");
+  if(bb)bb.classList.toggle("hidden",!scopeOn);
+  $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"&&!scopeOn?"block":"none";
+}
+function toggleWeapon(){
+  if(!WEAPON.has){
+    if(WEAPON.storedHas)toast("Tua arma guardada ("+WEAPON.storedAmmo+
+      " balas) continua tua na conta — pega de volta no balcão do Banco da Baía, marcador $ verde no mapa.");
+    return;
+  }
+  if(WEAPON.drawn&&typeof toggleScope==="function")toggleScope(false);
+  WEAPON.drawn=!WEAPON.drawn;
+  updateWeaponUI();
+  if(WEAPON.drawn){
+    toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar em lugar normal assusta o povo e chama a polícia.");
+    if(valeInArea(S.pos.x,S.pos.z))valeAlert(26);
+    else if(S.mode==="foot"){wantedAdd(1);}
+  }else{
+    syncStoredWeapon();
+    toast("Arma guardada e escondida de novo — guardada na conta com "+
+      WEAPON.ammo+" balas, não some ao sair e entrar.");
+    if(typeof accSaveNow==="function")accSaveNow();
+  }
+}
+function playerShoot(){
+  if(!WEAPON.has||!WEAPON.drawn||WEAPON.cool>0||VALE.arrested)return;
+  if(S.mode!=="foot"&&S.mode!=="moto"){
+    toast("Só dá p/ atirar a pé ou de moto.");return;
+  }
+  if(WEAPON.ammo<=0){toast("Sem munição — a arma continua tua. Compra munição na loja legal da Ondina ou no contato do beco, ou toma de olheiro, polícia, escolta ou arma caída.");return;}
+  var scoped=typeof SCOPE!=="undefined"&&SCOPE.on&&S.mode==="foot";
+  WEAPON.ammo--;WEAPON.cool=scoped?0.55:0.34;updateWeaponUI();
+  shotSound(0);S.shake=Math.min(1,(S.shake||0)+(scoped?0.3:0.22));
+  var aim=S.heading+freeLook.yaw+(scoped?SCOPE.swayYaw:0);
+  var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0);
+  var fx=Math.sin(aim),fz=Math.cos(aim);
+  var py=groundLift(S.pos.x,S.pos.z)+
+    (S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
+     S.posture?1.12:scoped?1.55:1.42);
+  var ox=S.pos.x+(S.posture?fx*(S.posture==="crouch"?0.5:0.85):0),
+      oz=S.pos.z+(S.posture?fz*(S.posture==="crouch"?0.5:0.85):0);
+  var range=scoped?260:75;
+  var best=null,bestScore=1e9;
+  function consider(a,kind){
+    var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
     if(d>range||d<0.5)return;
     var dot=(dx*fx+dz*fz)/d;
     var score;
@@ -2107,129 +2222,3 @@ function joyTryStart(e){
   try{canvas.setPointerCapture(e.pointerId);}catch(err){}
   joyVisual();
   return true;
-}
-function joyMove(e){
-  if(e.pointerId!==JOY.id)return false;
-  JOY.dx=e.clientX-JOY.ox;JOY.dy=e.clientY-JOY.oy;
-  JOY.mag=clamp(Math.hypot(JOY.dx,JOY.dy)/58,0,1);
-  if(JOY.mag>0.3&&!JOY.hinted){
-    JOY.hinted=true;
-    toast("Arrastando com o dedo esquerdo tu anda p/ onde apontar — arrasta mais longe p/ correr. O dedo direito continua olhando em volta ao mesmo tempo.");
-  }
-  joyVisual();
-  e.preventDefault();
-  return true;
-}
-function joyEnd(e){
-  if(!e||e.pointerId!==JOY.id)return false;
-  JOY.id=null;JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=false;
-  joyVisual();
-  return true;
-}
-function joyClear(){
-  JOY.id=null;JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=false;joyVisual();
-}
-
-/* ---- conta p/ guardar dinheiro (Supabase do jogo + convidado local) ---- */
-var ACCOUNT={mode:"guest",username:"",display:"",token:"",carried:0,
-  busy:false,serverReady:null,lastSnap:"",saveT:0,checkT:0,loaded:false,
-  saving:false,serverDirty:false,lastServerSave:0};
-var ACC_URL="https://jfupfbhtfjjrygnifzoe.supabase.co/rest/v1/rpc/";
-function accStore(k,v){
-  try{
-    if(v===undefined)return window.localStorage.getItem(k);
-    if(v===null)window.localStorage.removeItem(k);
-    else window.localStorage.setItem(k,v);
-  }catch(e){return null;}
-}
-function accSnapshot(){
-  return [wallet,S.treasures||0,WEAPON.has?1:0,WEAPON.legal?1:0,
-    WEAPON.ammo,WEAPON.storedHas?1:0,WEAPON.storedLegal?1:0,
-    WEAPON.storedAmmo,ACCOUNT.carried].join("|");
-}
-function accProfile(){
-  /* servidor (campos sd3d_* existentes) guarda a arma GUARDADA:
-     has/legal da guardada e a munição atual dela. O cache local
-     guarda também a arma com ele agora (current_*), p/ prisão de
-     arma na mão não apagar a guardada nem duplicar munição. */
-  var storedHas=!!(WEAPON.storedHas||WEAPON.has);
-  return {wallet:wallet,treasures:S.treasures||0,
-    weapon_has:storedHas,
-    weapon_legal:!!(WEAPON.storedHas?WEAPON.storedLegal:WEAPON.legal),
-    weapon_ammo:clamp(WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo,0,999),
-    current_has:!!WEAPON.has,current_legal:!!WEAPON.legal,
-    current_ammo:clamp(WEAPON.ammo||0,0,999),
-    stored_has:!!WEAPON.storedHas,stored_legal:!!WEAPON.storedLegal,
-    stored_ammo:clamp(WEAPON.storedAmmo||0,0,999),
-    name:cfg.name||""};
-}
-function accApply(p,merge){
-  if(!p)return;
-  var w=parseInt(p.wallet,10),tr=parseInt(p.treasures,10);
-  if(!isNaN(w))wallet=merge?Math.max(wallet,w):clamp(w,0,999999);
-  if(!isNaN(tr))S.treasures=merge?Math.max(S.treasures||0,tr):clamp(tr,0,999);
-  /* arma guardada: campos do servidor ou stored_* do cache local */
-  var inStoredHas=p.stored_has!=null?!!p.stored_has:!!p.weapon_has;
-  var inStoredLegal=p.stored_legal!=null?!!p.stored_legal:!!p.weapon_legal;
-  var inStoredAmmo=clamp(parseInt(
-    p.stored_ammo!=null?p.stored_ammo:p.weapon_ammo,10)||0,0,999);
-  var hasCurrent=p.current_has!=null;
-  var inCurHas=hasCurrent?!!p.current_has:inStoredHas;
-  var inCurLegal=hasCurrent?!!p.current_legal:inStoredLegal;
-  var inCurAmmo=clamp(parseInt(
-    hasCurrent?p.current_ammo:inStoredAmmo,10)||0,0,999);
-  var wasWaitingAtBank=WEAPON.storedHas&&!WEAPON.has;
-  if(merge){
-    /* progresso de convidado entrando na conta (ou offline): nada some */
-    if(inStoredHas){
-      WEAPON.storedHas=true;
-      WEAPON.storedLegal=WEAPON.storedLegal||inStoredLegal;
-      WEAPON.storedAmmo=Math.max(WEAPON.storedAmmo||0,inStoredAmmo);
-    }
-    if(inCurHas){
-      if(WEAPON.has){
-        WEAPON.legal=WEAPON.legal||inCurLegal;
-        WEAPON.ammo=Math.max(WEAPON.ammo||0,inCurAmmo);
-      }else if(!(wasWaitingAtBank&&p.current_has==null)){
-        /* outro celular: arma guardada volta p/ ele. Neste aparelho,
-           se ela estava esperando no banco, continua esperando. */
-        WEAPON.has=true;WEAPON.legal=inCurLegal;WEAPON.ammo=inCurAmmo;
-        WEAPON.drawn=false;
-      }
-    }
-    if(WEAPON.has&&!WEAPON.storedHas&&typeof syncStoredWeapon==="function")
-      syncStoredWeapon();
-  }else{
-    WEAPON.storedHas=inStoredHas;WEAPON.storedLegal=inStoredLegal;
-    WEAPON.storedAmmo=inStoredAmmo;
-    WEAPON.has=inCurHas;WEAPON.legal=inCurLegal;
-    WEAPON.ammo=inCurHas?inCurAmmo:0;WEAPON.drawn=false;
-  }
-  var nm=(p.display_name||p.username||p.name||"").toString().slice(0,16);
-  if(nm){
-    cfg.name=nm;
-    ["mpName","mpName2"].forEach(function(id){
-      var el=$(id);if(el)el.value=nm;});
-  }
-  if(typeof updateWeaponUI==="function")updateWeaponUI();
-  ACCOUNT.lastSnap=accSnapshot();
-  accRender();
-}
-function accStatus(msg){
-  ["accStatus","accStatus2"].forEach(function(id){
-    var el=$(id);if(el)el.textContent=msg||"";});
-}
-function accRender(){
-  /* só escreve no DOM quando o texto muda: conta logada não pode
-     custar quadro nenhum durante o jogo (auditoria convidado x logado) */
-  var gunInfo=WEAPON.has?(" · arma guardada "+WEAPON.ammo+" balas"):
-    WEAPON.storedHas?(" · arma guardada no banco "+WEAPON.storedAmmo+" balas"):
-    " · sem arma guardada";
-  var info=ACCOUNT.mode==="account"
-    ?"Conta de "+(ACCOUNT.display||ACCOUNT.username)+" · guardado R$ "+wallet+
-      " fictícios · tesouros "+(S.treasures||0)+gunInfo+
-      (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"")
-    :"Convidado neste aparelho · guardado R$ "+wallet+" fictícios · tesouros "+
-      (S.treasures||0)+gunInfo+
-      (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
-  if(accRender._info!==info){accRender._info=in

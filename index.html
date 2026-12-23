@@ -254,6 +254,13 @@
   .sensSlider label output{color:#ffd60a;min-width:52px;text-align:right}
   .sensSlider input[type=range]{width:100%;height:38px;accent-color:#ffd60a;touch-action:pan-y;cursor:pointer}
   .sensEnds{display:flex;justify-content:space-between;font-size:11px;opacity:.8;margin-top:-4px}
+  .sensDesc{font-size:12.5px;line-height:1.35;opacity:.92;margin:5px 0 6px}
+  .sensTest{position:relative;height:54px;border:1.5px dashed rgba(255,255,255,.55);border-radius:12px;
+    background:rgba(255,255,255,.07);overflow:hidden;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+  .sensTest .sensTestHint{position:absolute;left:10px;top:6px;font-size:11.5px;font-weight:800;opacity:.85;pointer-events:none}
+  .sensTest .sensTestVal{position:absolute;right:10px;top:6px;font-size:11.5px;font-weight:800;color:#ffd60a;pointer-events:none}
+  .sensTest .sensTestMark{position:absolute;left:50%;bottom:4px;font-size:27px;line-height:1;pointer-events:none;
+    transform-origin:50% 85%;will-change:transform}
   #loadBar{height:9px;background:rgba(255,255,255,.2);border-radius:5px;overflow:hidden;margin-top:10px}
   #loadFill{height:100%;width:0;background:#2ec4b6;border-radius:5px;transition:width .25s}
   #errBox{position:fixed;z-index:50;left:12px;right:12px;top:12px;background:#7a1220;color:#fff;
@@ -1005,7 +1012,7 @@
         <button class="opt" data-v="rapida">Rápida</button>
       </div>
       <p class="hint">Escala recalibrada bem mais baixa e sem tremida, e a escolha fica guardada. Desliza na área livre da tela p/ olhar p/ os lados, p/ cima e p/ baixo — a pé, agachado, deitado, sentado, dirigindo, nadando ou mirando, sem soltar os botões. Dois toques recentralizam atrás de ti.</p></div>
-<div class="sensSlider"><label for="sensLook0"><span>👀 Olhar andando / boneco se mexendo</span><output id="sensLook0Val">50%</output></label><input type="range" id="sensLook0" min="0" max="100" step="1" value="50" aria-label="👀 Olhar andando / boneco se mexendo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div></div><div class="sensSlider"><label for="sensAim0"><span>🎯 Mira / luneta (arma na mão)</span><output id="sensAim0Val">50%</output></label><input type="range" id="sensAim0" min="0" max="100" step="1" value="50" aria-label="🎯 Mira / luneta (arma na mão): puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div></div>
+<div class="sensSlider"><label for="sensLook0"><span>👀 Arrastar a tela · virar o boneco andando</span><output id="sensLook0Val">50%</output></label><input type="range" id="sensLook0" min="0" max="100" step="1" value="50" aria-label="👀 Olhar andando / boneco se mexendo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div><p class="sensDesc">Arrastar o dedo na tela vira a vista e o boneco pra sair andando. Não é a setinha ◀ ▶. Padrão novo bem mais lento; puxa a barra se quiser mais rápido.</p><div class="sensTest" data-sens-test="look" role="img" aria-label="Teste da sensibilidade: arrasta o dedo aqui para sentir"><span class="sensTestHint">TESTE AQUI · arrasta o dedo ↔</span><span class="sensTestVal">0°</span><span class="sensTestMark">🧍</span></div></div><div class="sensSlider"><label for="sensAim0"><span>🎯 Mira / luneta · arma na mão</span><output id="sensAim0Val">50%</output></label><input type="range" id="sensAim0" min="0" max="100" step="1" value="50" aria-label="🎯 Mira / luneta (arma na mão): puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div><p class="sensDesc">Só com a arma na mão ou na luneta: arrastar move a mira. Não muda o andar nem a setinha.</p><div class="sensTest" data-sens-test="aim" role="img" aria-label="Teste da sensibilidade: arrasta o dedo aqui para sentir"><span class="sensTestHint">TESTE AQUI · arrasta o dedo ↔</span><span class="sensTestVal">0°</span><span class="sensTestMark">🎯</span></div></div>
       <div class="optGroup"><div>DIREÇÃO</div><div class="opts" id="steerOpts0">
         <button class="opt" data-v="touch">Toque ◀ ▶</button>
         <button class="opt" data-v="tiltInv">Inclinação invertida</button>
@@ -1017,7 +1024,7 @@
         <button class="opt" data-v="normal">Normal</button>
         <button class="opt" data-v="rapida">Rápida</button>
       </div></div>
-<div class="sensSlider"><label for="sensSteer0"><span>🚗 Direção do veículo</span><output id="sensSteer0Val">50%</output></label><input type="range" id="sensSteer0" min="0" max="100" step="1" value="50" aria-label="🚗 Direção do veículo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div></div>
+<div class="sensSlider"><label for="sensSteer0"><span>🚗 Setinha ◀ ▶ · carro e pessoa</span><output id="sensSteer0Val">50%</output></label><input type="range" id="sensSteer0" min="0" max="100" step="1" value="50" aria-label="🚗 Direção do veículo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div><p class="sensDesc">Setinha ◀ ▶ que vira o carro e a pessoa. Essa já estava boa e não foi mexida; só muda se tu puxar esta barra.</p><div class="sensTest" data-sens-test="steer" role="img" aria-label="Teste da sensibilidade: arrasta o dedo aqui para sentir"><span class="sensTestHint">TESTE AQUI · arrasta o dedo ↔</span><span class="sensTestVal">0°</span><span class="sensTestMark">🚗</span></div></div>
       <div class="optGroup"><div>QUALIDADE DO APARELHO</div><div class="opts" id="qualityOpts0">
         <button class="opt" data-v="low">Simples</button>
         <button class="opt" data-v="med">Padrão · A32</button>
@@ -1145,7 +1152,7 @@
       <button class="opt" data-v="rapida">Rápida</button>
     </div>
     <p class="hint">Escala recalibrada bem mais baixa e sem tremida, e a escolha fica guardada. Desliza na área livre da tela p/ olhar p/ os lados, p/ cima e p/ baixo — a pé, agachado, deitado, sentado, de carro, moto, patinete, jet, lancha, nadando ou mirando. Um dedo no botão e outro deslizando funciona junto. Ao soltar, a vista fica uns segundos e volta suave p/ trás quando tu anda ou dirige; dois toques (ou o botão CÂMERA com a vista desviada) recentralizam.</p></div>
-<div class="sensSlider"><label for="sensLook"><span>👀 Olhar andando / boneco se mexendo</span><output id="sensLookVal">50%</output></label><input type="range" id="sensLook" min="0" max="100" step="1" value="50" aria-label="👀 Olhar andando / boneco se mexendo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div></div><div class="sensSlider"><label for="sensAim"><span>🎯 Mira / luneta (arma na mão)</span><output id="sensAimVal">50%</output></label><input type="range" id="sensAim" min="0" max="100" step="1" value="50" aria-label="🎯 Mira / luneta (arma na mão): puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div></div>
+<div class="sensSlider"><label for="sensLook"><span>👀 Arrastar a tela · virar o boneco andando</span><output id="sensLookVal">50%</output></label><input type="range" id="sensLook" min="0" max="100" step="1" value="50" aria-label="👀 Olhar andando / boneco se mexendo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div><p class="sensDesc">Arrastar o dedo na tela vira a vista e o boneco pra sair andando. Não é a setinha ◀ ▶. Padrão novo bem mais lento; puxa a barra se quiser mais rápido.</p><div class="sensTest" data-sens-test="look" role="img" aria-label="Teste da sensibilidade: arrasta o dedo aqui para sentir"><span class="sensTestHint">TESTE AQUI · arrasta o dedo ↔</span><span class="sensTestVal">0°</span><span class="sensTestMark">🧍</span></div></div><div class="sensSlider"><label for="sensAim"><span>🎯 Mira / luneta · arma na mão</span><output id="sensAimVal">50%</output></label><input type="range" id="sensAim" min="0" max="100" step="1" value="50" aria-label="🎯 Mira / luneta (arma na mão): puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div><p class="sensDesc">Só com a arma na mão ou na luneta: arrastar move a mira. Não muda o andar nem a setinha.</p><div class="sensTest" data-sens-test="aim" role="img" aria-label="Teste da sensibilidade: arrasta o dedo aqui para sentir"><span class="sensTestHint">TESTE AQUI · arrasta o dedo ↔</span><span class="sensTestVal">0°</span><span class="sensTestMark">🎯</span></div></div>
     <div class="optGroup"><div>DIREÇÃO</div><div class="opts" id="steerOpts">
       <button class="opt" data-v="touch">Toque ◀ ▶</button>
       <button class="opt" data-v="tiltInv">Inclinação invertida</button>
@@ -1159,7 +1166,7 @@
       <button class="opt" data-v="rapida">Rápida</button>
     </div>
     <p class="hint">Botão, tecla e inclinação. Nervoso ao acelerar? Usa Suave.</p></div>
-<div class="sensSlider"><label for="sensSteer"><span>🚗 Direção do veículo</span><output id="sensSteerVal">50%</output></label><input type="range" id="sensSteer" min="0" max="100" step="1" value="50" aria-label="🚗 Direção do veículo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div></div>
+<div class="sensSlider"><label for="sensSteer"><span>🚗 Setinha ◀ ▶ · carro e pessoa</span><output id="sensSteerVal">50%</output></label><input type="range" id="sensSteer" min="0" max="100" step="1" value="50" aria-label="🚗 Direção do veículo: puxar para esquerda diminui, para direita aumenta"><div class="sensEnds"><span>◀ mais lento</span><span>mais rápido ▶</span></div><p class="sensDesc">Setinha ◀ ▶ que vira o carro e a pessoa. Essa já estava boa e não foi mexida; só muda se tu puxar esta barra.</p><div class="sensTest" data-sens-test="steer" role="img" aria-label="Teste da sensibilidade: arrasta o dedo aqui para sentir"><span class="sensTestHint">TESTE AQUI · arrasta o dedo ↔</span><span class="sensTestVal">0°</span><span class="sensTestMark">🚗</span></div></div>
     <div class="optGroup"><div>QUALIDADE DO APARELHO</div><div class="opts" id="qualityOpts">
       <button class="opt" data-v="low">Simples</button>
       <button class="opt" data-v="med">Padrão · A32</button>
@@ -1436,7 +1443,7 @@ var CARS=[
  {id:"suv",  name:"SUV",  len:4.6,wid:1.92,h:1.78,accel:10.5,top:41,grip:6.2,turn:0.88}
 ];
 var COLORS=[0xd7263d,0xf4f6f8,0x1d3557,0xffb703,0x2a9d8f,0x22262b,0x7b2d8b,0xe76f51];
-var cfg={car:0,color:0,gearbox:"auto",steer:"touch",quality:"med",sound:true,camera:"chase",sensitivity:"normal",lookSens:"normal",outfit:"praia",gender:"m",name:""};
+var cfg={car:0,color:0,gearbox:"auto",steer:"touch",quality:"med",sound:true,camera:"chase",sensitivity:"normal",lookSens:"suave",outfit:"praia",gender:"m",name:""};
 /* sensibilidade do olhar guardada neste aparelho (escala nova, bem
    mais baixa: quem escolheu Suave continua no Suave, agora lento) */
 try{var savedLook=window.localStorage.getItem("sd3d_look_v1");
@@ -1464,6 +1471,17 @@ function sensSliderFactor(v){
   for(var i=1;i<pts.length;i++)if(v<=pts[i][0]){
     var a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0]);}
   return 0.68;
+}
+/* arrastar a tela p/ virar o boneco andando: curva própria, cerca de
+   metade da antiga na mesma porcentagem (Jefferson achou rápido demais;
+   a setinha e a mira NÃO mudam). 50% agora gira ~5° em 180px no A32,
+   75% ~ o antigo Suave. Vale também p/ quem já tinha barra guardada. */
+function sensLookFactor(v){
+  var pts=[[0,0.01],[25,0.035],[50,0.075],[75,0.19],[100,0.45]];
+  v=clamp(Number(v)||0,0,100);
+  for(var i=1;i<pts.length;i++)if(v<=pts[i][0]){
+    var a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0]);}
+  return 0.45;
 }
 /* sensibilidade da direção: rampa do botão, ângulo de inclinação p/ fim de
    curso, zona morta e teto de giro — sinal direita/esquerda nunca muda */
@@ -12697,12 +12715,12 @@ function updateCamera(dt,t){
    lado funciona ao mesmo tempo. Dois toques recentralizam. */
 (function(){
   function lookScale(){
-    /* base bem menor que a antiga (3.6): arrastar ~180px no Suave gira
-       só ~20°, no Normal ~33° — preciso, sem rodopiar andando */
+    /* arrastar ~180px: olhar andando 50% gira só ~5°, 75% ~13°;
+       mira mantém a curva antiga — preciso, sem rodopiar andando */
     var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
     var aiming=(typeof SCOPE!=="undefined"&&SCOPE.on)||
       (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn&&S.mode==="foot");
-    var k=base*sensSliderFactor(aiming?cfg.sensSliders.aim:cfg.sensSliders.look);
+    var k=base*(aiming?sensSliderFactor(cfg.sensSliders.aim):sensLookFactor(cfg.sensSliders.look));
     if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.45/SCOPE.zoom; /* luneta: mira fina */
     return k;
   }
@@ -13651,10 +13669,42 @@ Object.keys(SENS_SLIDER_IDS).forEach(function(k){
       saveSensSliders();syncSensSliders();refreshOptions();
     });
     el.addEventListener("change",function(){
-      toast((k==="look"?"Olhar andando":k==="aim"?"Mira / luneta":"Direção")+
+      toast((k==="look"?"Arrastar a tela / virar o boneco":k==="aim"?"Mira / luneta":"Setinha ◀ ▶")+ 
         ": "+cfg.sensSliders[k]+"% — guardado neste aparelho.");
     });
   });});
+/* teste na hora nas configurações: arrastar na caixinha sente a barra
+   atual sem sair da tela — boneco/mira giram com o mesmo fator do jogo,
+   carrinho gira com a setinha. Não muda nada guardado. */
+Array.prototype.forEach.call(document.querySelectorAll(".sensTest"),function(box){
+  var key=box.getAttribute("data-sens-test"),mark=box.querySelector(".sensTestMark"),
+      val=box.querySelector(".sensTestVal"),dragId=null,lastX=0,angle=0;
+  function show(){
+    if(key==="aim")mark.style.transform="translate(calc(-50% + "+angle*1.4+"px),0)";
+    else mark.style.transform="translateX(-50%) rotate("+angle+"deg)";
+    val.textContent=Math.round(angle)+"°";
+  }
+  show();
+  box.addEventListener("pointerdown",function(e){
+    dragId=e.pointerId;lastX=e.clientX;
+    try{box.setPointerCapture(e.pointerId);}catch(err){}
+    e.preventDefault();e.stopPropagation();
+  });
+  box.addEventListener("pointermove",function(e){
+    if(e.pointerId!==dragId)return;
+    var dx=e.clientX-lastX;lastX=e.clientX;
+    var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
+    var deg;
+    if(key==="look")deg=dx*base*sensLookFactor(cfg.sensSliders.look)*180/Math.PI;
+    else if(key==="aim")deg=dx*base*sensSliderFactor(cfg.sensSliders.aim)*180/Math.PI;
+    else deg=dx*0.18*steerSens().yaw;
+    angle=clamp(angle+deg,-70,70);show();
+    e.preventDefault();e.stopPropagation();
+  });
+  function end(e){if(e.pointerId===dragId)dragId=null;}
+  box.addEventListener("pointerup",end);
+  box.addEventListener("pointercancel",end);
+});
 function refreshOptions(){
   buildOptionGroups();syncSensSliders();
   ["outfitOpts","outfitOpts2"].forEach(function(id){

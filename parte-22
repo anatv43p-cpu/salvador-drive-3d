@@ -1,4 +1,129 @@
-fo;
+}
+function joyMove(e){
+  if(e.pointerId!==JOY.id)return false;
+  JOY.dx=e.clientX-JOY.ox;JOY.dy=e.clientY-JOY.oy;
+  JOY.mag=clamp(Math.hypot(JOY.dx,JOY.dy)/58,0,1);
+  if(JOY.mag>0.3&&!JOY.hinted){
+    JOY.hinted=true;
+    toast("Arrastando com o dedo esquerdo tu anda p/ onde apontar — arrasta mais longe p/ correr. O dedo direito continua olhando em volta ao mesmo tempo.");
+  }
+  joyVisual();
+  e.preventDefault();
+  return true;
+}
+function joyEnd(e){
+  if(!e||e.pointerId!==JOY.id)return false;
+  JOY.id=null;JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=false;
+  joyVisual();
+  return true;
+}
+function joyClear(){
+  JOY.id=null;JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=false;joyVisual();
+}
+
+/* ---- conta p/ guardar dinheiro (Supabase do jogo + convidado local) ---- */
+var ACCOUNT={mode:"guest",username:"",display:"",token:"",carried:0,
+  busy:false,serverReady:null,lastSnap:"",saveT:0,checkT:0,loaded:false,
+  saving:false,serverDirty:false,lastServerSave:0};
+var ACC_URL="https://jfupfbhtfjjrygnifzoe.supabase.co/rest/v1/rpc/";
+function accStore(k,v){
+  try{
+    if(v===undefined)return window.localStorage.getItem(k);
+    if(v===null)window.localStorage.removeItem(k);
+    else window.localStorage.setItem(k,v);
+  }catch(e){return null;}
+}
+function accSnapshot(){
+  return [wallet,S.treasures||0,WEAPON.has?1:0,WEAPON.legal?1:0,
+    WEAPON.ammo,WEAPON.storedHas?1:0,WEAPON.storedLegal?1:0,
+    WEAPON.storedAmmo,ACCOUNT.carried].join("|");
+}
+function accProfile(){
+  /* servidor (campos sd3d_* existentes) guarda a arma GUARDADA:
+     has/legal da guardada e a munição atual dela. O cache local
+     guarda também a arma com ele agora (current_*), p/ prisão de
+     arma na mão não apagar a guardada nem duplicar munição. */
+  var storedHas=!!(WEAPON.storedHas||WEAPON.has);
+  return {wallet:wallet,treasures:S.treasures||0,
+    weapon_has:storedHas,
+    weapon_legal:!!(WEAPON.storedHas?WEAPON.storedLegal:WEAPON.legal),
+    weapon_ammo:clamp(WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo,0,999),
+    current_has:!!WEAPON.has,current_legal:!!WEAPON.legal,
+    current_ammo:clamp(WEAPON.ammo||0,0,999),
+    stored_has:!!WEAPON.storedHas,stored_legal:!!WEAPON.storedLegal,
+    stored_ammo:clamp(WEAPON.storedAmmo||0,0,999),
+    name:cfg.name||""};
+}
+function accApply(p,merge){
+  if(!p)return;
+  var w=parseInt(p.wallet,10),tr=parseInt(p.treasures,10);
+  if(!isNaN(w))wallet=merge?Math.max(wallet,w):clamp(w,0,999999);
+  if(!isNaN(tr))S.treasures=merge?Math.max(S.treasures||0,tr):clamp(tr,0,999);
+  /* arma guardada: campos do servidor ou stored_* do cache local */
+  var inStoredHas=p.stored_has!=null?!!p.stored_has:!!p.weapon_has;
+  var inStoredLegal=p.stored_legal!=null?!!p.stored_legal:!!p.weapon_legal;
+  var inStoredAmmo=clamp(parseInt(
+    p.stored_ammo!=null?p.stored_ammo:p.weapon_ammo,10)||0,0,999);
+  var hasCurrent=p.current_has!=null;
+  var inCurHas=hasCurrent?!!p.current_has:inStoredHas;
+  var inCurLegal=hasCurrent?!!p.current_legal:inStoredLegal;
+  var inCurAmmo=clamp(parseInt(
+    hasCurrent?p.current_ammo:inStoredAmmo,10)||0,0,999);
+  var wasWaitingAtBank=WEAPON.storedHas&&!WEAPON.has;
+  if(merge){
+    /* progresso de convidado entrando na conta (ou offline): nada some */
+    if(inStoredHas){
+      WEAPON.storedHas=true;
+      WEAPON.storedLegal=WEAPON.storedLegal||inStoredLegal;
+      WEAPON.storedAmmo=Math.max(WEAPON.storedAmmo||0,inStoredAmmo);
+    }
+    if(inCurHas){
+      if(WEAPON.has){
+        WEAPON.legal=WEAPON.legal||inCurLegal;
+        WEAPON.ammo=Math.max(WEAPON.ammo||0,inCurAmmo);
+      }else if(!(wasWaitingAtBank&&p.current_has==null)){
+        /* outro celular: arma guardada volta p/ ele. Neste aparelho,
+           se ela estava esperando no banco, continua esperando. */
+        WEAPON.has=true;WEAPON.legal=inCurLegal;WEAPON.ammo=inCurAmmo;
+        WEAPON.drawn=false;
+      }
+    }
+    if(WEAPON.has&&!WEAPON.storedHas&&typeof syncStoredWeapon==="function")
+      syncStoredWeapon();
+  }else{
+    WEAPON.storedHas=inStoredHas;WEAPON.storedLegal=inStoredLegal;
+    WEAPON.storedAmmo=inStoredAmmo;
+    WEAPON.has=inCurHas;WEAPON.legal=inCurLegal;
+    WEAPON.ammo=inCurHas?inCurAmmo:0;WEAPON.drawn=false;
+  }
+  var nm=(p.display_name||p.username||p.name||"").toString().slice(0,16);
+  if(nm){
+    cfg.name=nm;
+    ["mpName","mpName2"].forEach(function(id){
+      var el=$(id);if(el)el.value=nm;});
+  }
+  if(typeof updateWeaponUI==="function")updateWeaponUI();
+  ACCOUNT.lastSnap=accSnapshot();
+  accRender();
+}
+function accStatus(msg){
+  ["accStatus","accStatus2"].forEach(function(id){
+    var el=$(id);if(el)el.textContent=msg||"";});
+}
+function accRender(){
+  /* só escreve no DOM quando o texto muda: conta logada não pode
+     custar quadro nenhum durante o jogo (auditoria convidado x logado) */
+  var gunInfo=WEAPON.has?(" · arma guardada "+WEAPON.ammo+" balas"):
+    WEAPON.storedHas?(" · arma guardada no banco "+WEAPON.storedAmmo+" balas"):
+    " · sem arma guardada";
+  var info=ACCOUNT.mode==="account"
+    ?"Conta de "+(ACCOUNT.display||ACCOUNT.username)+" · guardado R$ "+wallet+
+      " fictícios · tesouros "+(S.treasures||0)+gunInfo+
+      (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"")
+    :"Convidado neste aparelho · guardado R$ "+wallet+" fictícios · tesouros "+
+      (S.treasures||0)+gunInfo+
+      (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
+  if(accRender._info!==info){accRender._info=info;
     ["accInfo","accInfo2"].forEach(function(id){
       var el=$(id);if(el)el.textContent=info;});}
   if(accRender._mode!==ACCOUNT.mode){accRender._mode=ACCOUNT.mode;

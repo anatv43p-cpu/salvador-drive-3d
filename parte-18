@@ -1,4 +1,87 @@
-,pl=placeGroup("Academia de rua da Barra",cx,cz);
+"na mesa da padaria",0x9a4a1f);
+  signBoard("PÃO QUENTINHO","#ffb703","#5b2a10",4.6,cx-4.4,2.9,cz-3.95,pl.g,Math.PI);
+}
+function buildBarzinho(cx,cz,name,sign,bg,accent,seatSub){
+  var pl=placeGroup(name,cx,cz);
+  var deck=box(17,0.16,9,mat(0xb08954,0.95),cx,0.08,cz,pl.g,false);
+  deck.receiveShadow=true;
+  /* balcão do bar no fundo + prateleira de garrafas */
+  counterUnit(pl,cx-3.4,cz+3.1,7.5,accent);
+  box(7.5,2.6,0.35,mat(0x5b3a22,0.95),cx-3.4,1.3,cz+4.35,pl.g);
+  addBoxCollider(cx-3.4,cz+4.35,7.5,0.6);
+  var bottles=[];
+  for(var i=0;i<30;i++)bottles.push({x:cx-6.7+(i%15)*0.46,
+    y:1.75+Math.floor(i/15)*0.72,z:cz+4.05,sx:0.17,sy:0.52,sz:0.17,
+    c:[0x1d9e57,0xffb703,0xe63946,0x457b9d,0xf4f6f8][i%5]});
+  instBoxes(pl.detail,bottles);
+  /* pergolado com sombra sobre as mesas */
+  [[-8,-4.2],[8,-4.2],[-8,4.2],[8,4.2]].forEach(function(p){
+    box(0.3,3.4,0.3,mat(0x6e4f2e,0.95),cx+p[0],1.7,cz+p[1],pl.g);
+    circleColliders.push({x:cx+p[0],z:cz+p[1],r:0.36});
+  });
+  for(var s=0;s<9;s++)
+    box(17.4,0.09,0.42,mat(0x8a6d4a,0.95),cx,3.48,cz-4.2+s*1.05,pl.g);
+  signBoard(sign,bg,"#ffffff",9.5,cx,3.35,cz-4.55,pl.g,Math.PI);
+  tableSet(pl.g,cx-4.6,cz-1.6,accent,seatSub,accent);
+  tableSet(pl.g,cx+0.6,cz-1.9,null,seatSub,accent);
+  tableSet(pl.g,cx+5.6,cz-1.4,accent,seatSub,accent);
+  tableSet(pl.g,cx+3.4,cz+2.2,null,seatSub,accent);
+  /* banquinhos do balcão */
+  [-5.6,-3.4,-1.2].forEach(function(off){
+    var stool=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.1,12),
+      mat(accent,0.85));
+    stool.position.set(cx+off,0.72,cz+1.9);stool.castShadow=true;pl.g.add(stool);
+    var sleg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.7,8),
+      mat(0x3c454d,0.5,0.5));
+    sleg.position.set(cx+off,0.36,cz+1.9);pl.g.add(sleg);
+    seatSpots.push({x:cx+off,z:cz+1.9,heading:0,hipsY:0.78,recline:0.02,
+      sub:"no balcão do barzinho"});
+  });
+  return pl;
+}
+function buildFeirinha(){
+  var cx=398,cz=23,pl=placeGroup("Feirinha do Rio Vermelho",cx,cz);
+  var floor=box(25,0.12,8.5,mat(0xd8cfb8,0.95),cx,0.06,cz,pl.g,false);
+  floor.receiveShadow=true;
+  signBoard("FEIRINHA DO RIO VERMELHO","#7a3b12","#ffd166",11,cx,4.0,cz-4.6,pl.g,Math.PI);
+  [-11,11].forEach(function(off){
+    box(0.28,4.15,0.28,mat(0x6e4f2e,0.95),cx+off,2.07,cz-4.6,pl.g);
+    circleColliders.push({x:cx+off,z:cz-4.6,r:0.34});
+  });
+  var stalls=[
+    {off:-8.4,sign:"FRUTAS",awning:["#e63946","#ffffff"],
+     colors:[0xe63946,0xffb703,0x2a9d8f,0xe76f51]},
+    {off:-2.8,sign:"TEMPERO",awning:["#ffb703","#7a3b12"],
+     colors:[0xd7263d,0xe76f51,0xffb703,0x9a4a1f]},
+    {off:2.8,sign:"FLORES",awning:["#ef476f","#ffffff"],
+     colors:[0xef476f,0xffb703,0x9b5de5,0xf4f6f8]},
+    {off:8.4,sign:"COCO · MILHO",awning:["#1d9e57","#ffffff"],
+     colors:[0x2a9d8f,0x6e7d2e,0xffb703,0xf2c078]}
+  ];
+  stalls.forEach(function(st,si){
+    var sx=cx+st.off;
+    box(4.9,1.02,1.7,mat(0x8a6d4a,0.95),sx,0.51,cz+1.2,pl.g);
+    addBoxCollider(sx,cz+1.2,4.9,1.9);
+    [[-2.3,0.2],[2.3,0.2],[-2.3,2.6],[2.3,2.6]].forEach(function(p){
+      box(0.16,2.7,0.16,mat(0x6e4f2e,0.95),sx+p[0],1.35,cz+p[1],pl.g);
+    });
+    var awn=box(5.5,0.09,3.4,stripeMat(st.awning[0],st.awning[1]),
+      sx,2.82,cz+1.25,pl.g);
+    awn.rotation.x=-0.3;
+    signBoard(st.sign,"#f4f6f8","#5b2a10",3.4,sx,2.28,cz-0.28,pl.g,Math.PI);
+    var goods=[],rnd=seededRnd(60+si*7);
+    for(var i=0;i<34;i++)goods.push({x:sx-2.05+(i%9)*0.5,
+      y:1.26+Math.floor(i/9)*0.17,z:cz+0.75+((i*7)%3)*0.42,
+      sx:0.4,sy:0.34,sz:0.4,
+      c:st.colors[Math.floor(rnd()*st.colors.length)]});
+    instSpheres(pl.detail,goods);
+    /* caixas empilhadas do lado da banca */
+    box(1.1,0.5,0.85,mat(0xb08954,0.95),sx+3.0,0.25,cz+2.3,pl.g);
+    box(1.1,0.5,0.85,mat(0x8a6d4a,0.95),sx+3.0,0.76,cz+2.3,pl.g);
+  });
+}
+function buildAcademia(){
+  var cx=72,cz=21.5,pl=placeGroup("Academia de rua da Barra",cx,cz);
   var floor=box(17,0.13,9.5,mat(0x33555e,0.98),cx,0.065,cz,pl.g,false);
   floor.receiveShadow=true;
   signBoard("ACADEMIA DE RUA","#17303c","#ffb703",7.5,cx,3.75,cz-4.9,pl.g,Math.PI);
@@ -1290,12 +1373,12 @@ function updateCamera(dt,t){
    lado funciona ao mesmo tempo. Dois toques recentralizam. */
 (function(){
   function lookScale(){
-    /* base bem menor que a antiga (3.6): arrastar ~180px no Suave gira
-       só ~20°, no Normal ~33° — preciso, sem rodopiar andando */
+    /* arrastar ~180px: olhar andando 50% gira só ~5°, 75% ~13°;
+       mira mantém a curva antiga — preciso, sem rodopiar andando */
     var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
     var aiming=(typeof SCOPE!=="undefined"&&SCOPE.on)||
       (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn&&S.mode==="foot");
-    var k=base*sensSliderFactor(aiming?cfg.sensSliders.aim:cfg.sensSliders.look);
+    var k=base*(aiming?sensSliderFactor(cfg.sensSliders.aim):sensLookFactor(cfg.sensSliders.look));
     if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.45/SCOPE.zoom; /* luneta: mira fina */
     return k;
   }
@@ -1989,78 +2072,4 @@ $("btnGearUp").addEventListener("click",function(){shiftGear(1);});
 $("btnGearDown").addEventListener("click",function(){shiftGear(-1);});
 function shiftGear(d){
   if(cfg.gearbox!=="manual"||S.mode!=="car")return;
-  S.gear=clamp(S.gear+d,-1,5);
-  toast(S.gear<0?"Ré engatada":S.gear===0?"Neutro":"Marcha "+S.gear);
-}
-var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
-  ArrowUp:"gas",KeyW:"gas",ArrowDown:"brake",KeyS:"brake",KeyX:"reverse",Space:"hand"};
-window.addEventListener("keydown",function(e){
-  if(KEYMAP[e.code]){input[KEYMAP[e.code]]=true;e.preventDefault();initAudio();}
-  if(e.code==="KeyC"&&!e.repeat)toggleCamera();
-  if(e.code==="KeyF"&&!e.repeat)doAction();
-  if(e.code==="KeyV"&&!e.repeat)toggleDive();
-  if(e.code==="KeyB"&&!e.repeat)surfaceDive();
-  if(e.code==="KeyR"&&S.playing)resetToRoad();
-  if(e.code==="KeyE"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.up=true;else shiftGear(1);}
-  if(e.code==="KeyQ"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.down=true;else shiftGear(-1);}
-  if(e.code==="PageUp")input.up=true;
-  if(e.code==="PageDown")input.down=true;
-  if(e.code==="KeyL"&&!e.repeat)toggleSiren();
-  if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
-  if(!e.repeat&&typeof enterPosture==="function"){
-    if(e.code==="Digit1")enterPosture("crouch");
-    else if(e.code==="Digit2")enterPosture("prone");
-    else if(e.code==="Digit3")enterPosture("sit");
-    else if(e.code==="Digit4"&&typeof standPosture==="function")standPosture();
-  }
-  if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
-  if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
-  if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
-  if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
-  if(e.code==="KeyJ"&&!e.repeat&&typeof playerPunch==="function")playerPunch(false);
-  if(e.code==="KeyK"&&!e.repeat&&typeof playerPunch==="function")playerPunch(true);
-  if(e.code==="KeyM"&&!e.repeat&&typeof openBigMap==="function"){
-    if(typeof bigMapOpen!=="undefined"&&bigMapOpen)closeBigMap();
-    else openBigMap();}
-  if(e.code==="Escape"&&typeof bigMapOpen!=="undefined"&&bigMapOpen)closeBigMap();
-  else if(e.code==="Escape"&&S.started)togglePause();
-});
-window.addEventListener("keyup",function(e){
-  if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
-  if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
-  if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
-  if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
-});
-function applyCameraVisibility(){
-  var driver=cfg.camera==="driver";
-  if(player){
-    if(player.interior)player.interior.visible=driver&&S.mode==="car";
-    if(player.cabinParts)player.cabinParts.forEach(function(m){
-      m.visible=!(driver&&S.mode==="car");});
-  }
-  if(typeof avatar!=="undefined"&&avatar)
-    avatar.group.visible=S.mode!=="car"&&!driver;
-}
-function setCameraMode(v){
-  cfg.camera=v==="driver"?"driver":"chase";
-  if(cfg.camera==="chase")snapChaseCamera(); /* volta atrás, sem giro maluco */
-  applyCameraVisibility();
-  /* responde na hora, em qualquer qualidade, sem esperar o próximo quadro */
-  if(S.started&&typeof updateCamera==="function")
-    updateCamera(0.016,performance.now()/1000);
-  if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
-}
-function toggleCamera(){
-  setCameraMode(cfg.camera==="chase"?"driver":"chase");
-  refreshOptions();
-  toast(cfg.camera==="driver"
-    ?(S.mode==="car"?"Câmera do motorista":
-      S.mode==="busPassenger"?"Câmera na janela do ônibus":
-      (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
-      ?"Câmera no cockpit":"Visão do personagem")
-    :"Câmera externa");
-}
-$("btnCamera").addEventListener("click",function(){
-  if(freeLookOffset()>0.3){
-    recenterFreeLook(true);
-    toast("Câmera recentralizada atrás de ti. Toca de novo p
+  S.gear=clamp(S.

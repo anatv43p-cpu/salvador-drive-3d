@@ -1,4 +1,95 @@
-y=f.heading;
+ing))*1.8;
+      f.pvz=S.vel.z*0.68+(Math.sin(S.heading))*1.8;
+      f.pvy=clamp(1.2+spF*0.24,1.8,6);f.spin=0;f.spinVel=4.5;f.py=0.02;
+      showBubble(f,"AAAH! Você me acertou!",2.8);thud(spF*0.5);
+      return;
+    }
+    var pose=ownerCarPose();
+    var carSpeed=S.mode==="car"?Math.hypot(S.vel.x,S.vel.z):0;
+    var dxC=pose.x-f.x,dzC=pose.z-f.z,distCar=Math.hypot(dxC,dzC);
+    var fx=Math.sin(pose.heading),fz=Math.cos(pose.heading);
+    var lx=Math.cos(pose.heading),lz=-Math.sin(pose.heading); /* esquerda: porta do motorista */
+    var doorX=pose.x+lx*1.6-fx*0.1,doorZ=pose.z+lz*1.6-fz*0.1;
+    var distDoor=Math.hypot(doorX-f.x,doorZ-f.z);
+    var poseName="idle",sp=0;
+    function moveTo(tx,tz,speed){
+      var dx=tx-f.x,dz=tz-f.z,d=Math.hypot(dx,dz);
+      if(d<0.08)return d;
+      var desired=Math.atan2(dx,dz);
+      f.heading+=clamp(angleDiff(desired,f.heading),-3.6*dt,3.6*dt);
+      var step=Math.min(d,speed*dt);
+      f.x+=Math.sin(f.heading)*step;f.z+=Math.cos(f.heading)*step;
+      f.phase+=dt*speed*3.4;sp=speed;
+      return d;
+    }
+    if(f.state==="confront"){
+      /* fugiu rápido: dono desiste e chama a polícia */
+      if(S.mode==="car"&&(carSpeed>9.7||(distCar>48&&carSpeed>5))){
+        ownerGiveUp(f,"fugiu");
+      }else if(!S.currentStolen&&S.mode==="car"){
+        ownerGiveUp(f,"outro");
+      }else{
+        if(carSpeed>4.2){f.stamina-=dt;if(f.stamina<0)ownerGiveUp(f,"cansou");}
+        /* desvia se o carro vem pra cima dele */
+        var toward=(S.vel.x*dxC+S.vel.z*dzC)/(distCar||1);
+        if(S.mode==="car"&&distCar<3.4&&toward>3.5){
+          moveTo(f.x+lx*3.2,f.z+lz*3.2,4.8);poseName="run";
+        }else{
+          moveTo(doorX,doorZ,f.speed);poseName="run";
+        }
+        if(distDoor<1.15&&carSpeed<3.4&&S.mode==="car"){
+          f.state="grab";f.grabT=0;
+          showBubble(f,"Sai do meu carro! É meu!",2.8);
+          toast("O dono chegou na porta e tá tentando tomar o carro de volta! Acelera pra escapar ou ele entra!");
+        }else if(S.mode==="foot"&&distDoor<1.15){
+          f.state="grab";f.grabT=1.2; /* carro vazio: ele só entra */
+        }
+      }
+    }else if(f.state==="grab"){
+      moveTo(doorX,doorZ,5.2);
+      poseName="chat";
+      f.heading+=clamp(angleDiff(Math.atan2(dxC,dzC),f.heading),-4*dt,4*dt);
+      if(S.mode==="car"&&carSpeed>7){
+        f.state="stumble";f.timer=1.1;f.stamina=Math.min(f.stamina,3.5);
+        showBubble(f,"Ai! Quase me derrubou!",2.4);
+        toast("Você se soltou do dono! Se acelerar e sumir, ele desiste e chama a polícia.");
+      }else{
+        f.grabT+=dt*(S.mode==="foot"?1.8:1);
+        if(f.grabT>1.15&&!f.warned){
+          f.warned=true;
+          showBubble(f,"Última chance: sai do meu carro!",2.2);
+        }
+        if(f.grabT>=2.3){ownerRecover(f);return;}
+      }
+    }else if(f.state==="stumble"){
+      poseName="idle";f.timer-=dt;
+      if(f.timer<0){
+        if(carSpeed>8.5||distCar>42)ownerGiveUp(f,"fugiu");
+        else f.state="confront";
+      }
+    }else if(f.state==="flee"){
+      var d=moveTo(f.tx,f.tz,3.5);poseName="run";
+      if(d<0.7){f.state="phone";f.callT=0;}
+    }else if(f.state==="phone"){
+      poseName="phone";
+      f.heading+=clamp(angleDiff(Math.atan2(dxC,dzC),f.heading),-2*dt,2*dt);
+      f.callT+=dt;
+      if(f.callT>2.2&&!f.called){
+        f.called=true;f.state="watch";f.timer=30;
+        showBubble(f,"Alô, polícia! Tomaram meu carro aqui na Barra!",3.6);
+        wantedAdd(2);
+      }
+    }else{ /* watch */
+      poseName="idle";f.timer-=dt;
+      f.heading+=clamp(angleDiff(Math.atan2(dxC,dzC),f.heading),-2*dt,2*dt);
+      if(f.timer<0){
+        var i2=fleeingPeople.indexOf(f);
+        if(i2>=0)fleeingPeople.splice(i2,1);
+        scene.remove(f.p.group);return;
+      }
+    }
+    f.p.group.position.set(f.x,0,f.z);
+    f.p.group.rotation.y=f.heading;
     posePerson(f.p,poseName,t,f.phase,sp);
     if(f.state==="grab"){ /* mão na porta, tentando abrir/entrar */
       f.p.armR.rotation.x=-1.25+Math.sin(t*9)*0.18;
@@ -1871,67 +1962,4 @@ function dialogContextLine(npc,topic){
   if(!extras.length)return "";
   return " "+extras[Math.floor(Math.random()*extras.length)];
 }
-function detectTopic(text){
-  var s=text.toLowerCase()
-    .replace(/[áàâã]/g,"a").replace(/[éê]/g,"e").replace(/[í]/g,"i")
-    .replace(/[óôõ]/g,"o").replace(/[ú]/g,"u").replace(/ç/g,"c");
-  function has(){for(var i=0;i<arguments.length;i++)if(s.indexOf(arguments[i])>=0)return true;return false;}
-  if(has("tchau","adeus","ate mais","fui"))return "tchau";
-  if(has("farol","forte"))return "farol";
-  if(has("policia","viatura","ladrao","roub"))return "policia";
-  if(has("quero","comprar","me da","me vê","me ve","pedir","pede"))return "comprar";
-  if(has("acaraje","coco","comer","fome","comida","abara","milho","sorvete","quanto custa","preco","pao","cafe","feira","mercado","padaria","barzinho","domino","academia","treinar"))return "comida";
-  if(has("onibus","ondina","rio vermelho","transporte","ponto"))return "onibus";
-  if(has("carona","quer ir comigo","te levo","entra no carro"))return "carona";
-  if(has("carro","moto","patinete","transito","dirigir","estacion"))return "carro";
-  if(has("praia","mar","agua","banho","nadar","onda","seguro","perigo"))return "mar";
-  if(has("nome","quem e voce","se chama"))return "nome";
-  if(has("obrigado","obrigada","valeu","agradec"))return "obrigado";
-  if(has("mora","morador","trabalha","faz o que","rotina","trein"))return "rotina";
-  if(has("dica","recomend","conselho","onde fica","o que tem","bom por aqui","conhecer"))return "lugar";
-  if(has("sol","calor","tempo","dia bonito","clima"))return "tempo";
-  if(has("bonito","bonita","lindo","linda","gostei de voce"))return "elogio";
-  if(has("oi","ola","bom dia","boa tarde","boa noite","tudo bem","e ai"))return "oi";
-  return "fallback";
-}
-function dialogChoices(npc){
-  var rk=roleKey(npc);
-  var roleQ={vendedor:["comida","O que você vende de bom?"],
-    salva:["mar","O mar tá seguro hoje?"],praia:["mar","A água tá boa?"],
-    familia:["rotina","Vocês vêm sempre aqui?"],crianca:["rotina","Você tá se divertindo?"],
-    amigos:["lugar","Qual é a boa de hoje?"],corredor:["rotina","Treinando pra quê?"],
-    patinete:["carro","Esse patinete é rápido?"],passeio:["farol","Como chego no Farol?"],
-    mercadinho:["comida","O que tem de bom no mercadinho?"],
-    padaria:["comida","O pão acabou de sair?"],
-    bar:["lugar","Qual é a boa do barzinho hoje?"],
-    feirante:["comida","O que tá fresquinho na feira?"],
-    academia:["rotina","Treina aqui todo dia?"],
-    "dominó":["rotina","Joga dominó aqui sempre?"],
-    baiana:["comida","Acarajé com pimenta ou sem?"],
-    coco:["comida","O coco tá geladinho?"],
-    "ônibus":["onibus","O ônibus da orla demora?"],
-    rua:["rotina","Você mora aqui na Barra?"]}[rk];
-  var carNear=Math.hypot(S.pos.x-S.parkedCar.x,S.pos.z-S.parkedCar.z)<30;
-  if(dialog.turns===0){
-    var first=[["oi","Oi! Tudo bem?"],["lugar","O que tem de bom por aqui?"],roleQ];
-    if(npc.vendor)
-      first.unshift(["comprar","Quero: "+npc.vendor.item+
-        " (R$ "+npc.vendor.price+" fictícios)"]);
-    if(carNear&&passengerSeatFree()&&!npc.vendor)
-      first.push(["carona","Quer uma carona no meu carro?"]);
-    return first;
-  }
-  if(npc.vendor&&dialog.turns%2===1)
-    return [["comprar","Quero: "+npc.vendor.item+
-      " (R$ "+npc.vendor.price+" fictícios)"],
-      ["rotina","Você trabalha aqui sempre?"],["tchau","Tchau, até mais!"]];
-  var follow=[["dica","Me dá uma dica da Barra"],["farol","Como chego no Farol?"],
-    ["tempo","Que dia bonito, né?"],["nome","Como é teu nome?"],
-    ["mar","E o mar, tá bom?"],["comida","Onde como um acarajé bom?"],
-    ["onibus","Como vou pra Ondina?"],["obrigado","Valeu pela conversa!"]];
-  var a=follow[(dialog.turns*2)%follow.length];
-  var b=follow[(dialog.turns*2+3)%follow.length];
-  return [a,b,["tchau","Tchau, até mais!"]];
-}
-function renderDialog(playerLine,reply){
-  var npc=dialog.npc;if(!npc)retu
+function detect
