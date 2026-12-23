@@ -1,4 +1,119 @@
-t*postureTurn,dt*postureTurn);
+rn;
+  $("dialogName").innerHTML=escHtml(npc.name)+" <small>· "+escHtml(npc.role)+"</small>";
+  $("dialogText").innerHTML=(playerLine?"<b>Você:</b> "+escHtml(playerLine)+"<br>":"")+escHtml(reply);
+  /* opções somem enquanto a pessoa fala e voltam sozinhas */
+  var dlg=$("dialog");dlg.classList.add("speaking");
+  clearTimeout(dialog.speakTimer);
+  dialog.speakTimer=setTimeout(function(){dlg.classList.remove("speaking");},2100);
+  var wrap=$("dialogChoices");wrap.innerHTML="";
+  dialogChoices(npc).forEach(function(ch){
+    var b=document.createElement("button");
+    b.className="dlgBtn";b.textContent=ch[1];
+    b.addEventListener("click",function(){sayToNPC(ch[0],ch[1]);});
+    wrap.appendChild(b);
+  });
+}
+function sayToNPC(topic,playerLine){
+  var npc=dialog.npc;if(!npc)return;
+  if(topic==="carona"){
+    dialog.turns++;
+    if(playerLine)showBubbleMe(playerLine,2.4);
+    inviteNpcToRide(npc,true);
+    return;
+  }
+  if(topic==="comprar"&&!npc.vendor)topic="comida";
+  if(topic==="comprar"){
+    dialog.turns++;
+    if(playerLine)showBubbleMe(playerLine,2.4);
+    renderDialog(playerLine,npc.vendor?npc.vendor.thanks:"Claro!");
+    var seller=npc;
+    setTimeout(function(){if(dialog.npc===seller)buyFrom(seller);},
+      playerLine?700:0);
+    return;
+  }
+  dialog.turns++;
+  if(topic==="oi"||topic==="obrigado"||topic==="elogio")npc.memory.mood++;
+  var reply=pickDialogLine(npc,topic)+dialogContextLine(npc,topic);
+  renderDialog(playerLine,reply);
+  if(playerLine)showBubbleMe(playerLine,2.4); /* tua fala, na tua cabeça */
+  var who=npc;
+  setTimeout(function(){ /* a pessoa responde depois, na cabeça dela */
+    if(dialog.npc===who)showBubble(who,reply,4.4);
+  },playerLine?850:0);
+  if(topic==="tchau"){
+    var leaving=npc;
+    setTimeout(function(){if(dialog.npc===leaving)closeDialog();},1700);
+  }
+}
+function openDialog(npc){
+  if(dialog.npc&&dialog.npc!==npc)closeDialog();
+  dialog.npc=npc;dialog.open=true;dialog.turns=0;
+  npc.memory.met++;
+  if(npc.state!=="talk"){
+    npc.returnState=(npc.state==="greet"||npc.state==="aside")?npc.homeState:npc.state;
+    npc.state="talk";
+  }
+  npc.heading=Math.atan2(S.pos.x-npc.x,S.pos.z-npc.z);
+  var greeting=pickDialogLine(npc,"oi")+dialogContextLine(npc,"oi");
+  if(typeof mpCloseChat==="function")mpCloseChat();
+  var dlg=$("dialog");dlg.style.display="block";dlg.classList.remove("min");
+  $("dialogMin").textContent="–";
+  renderDialog(null,greeting);
+  showBubble(npc,greeting,4.4);
+}
+function closeDialog(){
+  var npc=dialog.npc;
+  dialog.npc=null;dialog.open=false;
+  var dlg=$("dialog");dlg.style.display="none";
+  dlg.classList.remove("min","speaking");
+  clearTimeout(dialog.speakTimer);
+  bubbleMeUntil=0;$("bubbleMe").style.display="none";
+  if(npc&&npc.state==="talk"){
+    npc.state=npc.returnState||npc.homeState;
+    npc.greetCooldown=Math.max(npc.greetCooldown,14);
+  }
+}
+function talkTo(npc){openDialog(npc);}
+$("dialogClose").addEventListener("click",closeDialog);
+$("dialogMin").addEventListener("click",function(){
+  var dlg=$("dialog"),min=dlg.classList.toggle("min");
+  this.textContent=min?"▸":"–";
+  this.setAttribute("aria-label",min?"Reabrir conversa":"Minimizar conversa");
+});
+$("dialogSend").addEventListener("click",function(){
+  var input=$("dialogInput");
+  var text=input.value.trim();
+  if(!text||!dialog.npc)return;
+  input.value="";
+  sayToNPC(detectTopic(text),text.replace(/</g,"&lt;"));
+});
+$("dialogInput").addEventListener("keydown",function(e){
+  e.stopPropagation();
+  if(e.code==="Enter")$("dialogSend").click();
+});
+/* ---- a pé, entrar/sair, pegar moto/patinete, falar ---- */
+function stepFoot(dt){
+  if(S.seated){ /* sentado: parado no lugar até LEVANTAR */
+    S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;return 0;
+  }
+  /* postura em qualquer lugar: agachado/deitado/sentado se move
+     devagar nessa postura; CORRER levanta rápido e cancela */
+  if(S.posture&&input.hand&&typeof standPosture==="function")
+    standPosture(true);
+  if(S.posture&&(S.waterDepth||0)>0.95)S.posture=null; /* fundo: nada */
+  var postureTurn=S.posture==="prone"?2.7:S.posture==="sit"?3.1:
+    S.posture==="crouch"?4.4:8.5;
+  var joyOn=typeof JOY!=="undefined"&&JOY.active&&JOY.mag>0.14;
+  if(joyOn){
+    /* alavanca invisível: direção na tela vira direção no mundo,
+       relativa p/ onde a câmera olha; personagem vira suave p/ lá */
+    var effJ=camHeading+freeLook.yaw;
+    var fJ={x:Math.sin(effJ),z:Math.cos(effJ)};
+    var rJ={x:-Math.cos(effJ),z:Math.sin(effJ)};
+    var invJ=1/Math.max(0.001,Math.hypot(JOY.dx,JOY.dy));
+    var desJ=Math.atan2(fJ.x*(-JOY.dy*invJ)+rJ.x*(JOY.dx*invJ),
+      fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
+    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*postureTurn,dt*postureTurn);
   }else{
     var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
     S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
@@ -1995,101 +2110,4 @@ function buildFarIsland(){
   droof.position.y=1.55;droof.rotation.y=Math.PI/4;
   droof.castShadow=true;dogHouse.add(droof);
   box(0.85,0.85,0.12,mat(0x3a2a1a,1),0,0.5,0.78,dogHouse);
-  circleColliders.push({x:FAR_ISLAND.x-19.5,z:FAR_ISLAND.z+24,r:1.1});
-  buildTrail([[FAR_ISLAND.x,FAR_ISLAND.z-43],[FAR_ISLAND.x-1,FAR_ISLAND.z-24],
-    [FAR_ISLAND.x-5,FAR_ISLAND.z-4],[FAR_ISLAND.x-10,FAR_ISLAND.z+13],
-    [FAR_ISLAND.x-13,FAR_ISLAND.z+23]]);
-  var rnd=seededRnd(47);
-  for(var i=0;i<36;i++){ /* mata fechada de árvores de verdade */
-    var a=rnd()*6.28,rr=13+rnd()*30;
-    var tx=FAR_ISLAND.x+Math.cos(a)*rr,tz=FAR_ISLAND.z+Math.sin(a)*rr*0.86;
-    if(tx>FAR_ISLAND.x-26&&tx<FAR_ISLAND.x+1&&tz>FAR_ISLAND.z+9)continue;
-    if(Math.abs(tx-FAR_ISLAND.x)<6&&tz<FAR_ISLAND.z+4)continue;
-    addTreeSpot(tx,tz,1.05+rnd()*0.65);
-  }
-  for(var pi=0;pi<12;pi++){
-    var pa=pi/12*6.28+0.3;
-    if(Math.abs(Math.sin(pa)+1)<0.32&&Math.abs(Math.cos(pa))<0.38)continue;
-    addPalmSpot(FAR_ISLAND.x+Math.cos(pa)*47,
-      FAR_ISLAND.z+Math.sin(pa)*40.5,6+rnd()*1.8);
-  }
-  pierDeck(FAR_ISLAND.x,FAR_ISLAND.z-68,FAR_ISLAND.z-45,null);
-  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
-    new THREE.MeshStandardMaterial({map:signTex("PRAIA DA MATA","#14532d","#ffffff"),roughness:0.8}));
-  sign.position.set(FAR_ISLAND.x,3,FAR_ISLAND.z-41);sign.castShadow=true;g.add(sign);
-  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x-4.4,1.5,FAR_ISLAND.z-41,g);
-  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x+4.4,1.5,FAR_ISLAND.z-41,g);
-  buildBuoy("green",FAR_ISLAND.x-17,FAR_ISLAND.z-86);
-  buildBuoy("red",FAR_ISLAND.x+17,FAR_ISLAND.z-86);
-}
-
-/* ===== aeroporto da baía + voo (helicóptero, avião e jatinho) =====
-   Ilha própria no mar a sudeste, alcançável de jet/lancha pelo píer
-   norte seguindo as boias; pista leste-oeste, helipontos, hangar,
-   terminal, torre, combustível e gente trabalhando. Dá p/ pegar o
-   helicóptero, o avião pequeno e o jatinho, pilotar vendo a cidade
-   de cima, pousar na pista/heliponto/prédio seguro ou na água
-   (flutua e sai nadando) e levar outro jogador de passageiro.
-   Controles simples de celular: direção gira/inclina, ACELERAR vai
-   p/ frente, FREIO/RÉ segura, SUBIR/DESCER na barra de voo e SAIR
-   só pousado. Combustível é fictício e nunca trava o jogo: acaba,
-   desce em segurança e abastece de graça no aeroporto. */
-var AIRPORT={x:238,z:352,rx:128,rz:58,plateauRx:112,plateauRz:46,
-  runwayY:1.25,runwayLen:196,runwayWid:17,pierX:238,pierZ0:280,pierZ1:308,
-  name:"Aeroporto da Baía"};
-var AIR_ROUTE=[[118,150],[152,196],[186,240],[214,268],[238,282]];
-var AIR_SPECS={
-  heli:{id:"heli",name:"helicóptero",len:7.6,wid:2.3,h:2.7,top:34,accel:7.5,
-    climb:7.2,descend:5.2,yaw:0.62,gearY:0.18,rotate:0,mass:1450},
-  plane:{id:"plane",name:"avião pequeno",len:8.6,wid:11.2,h:2.9,top:58,
-    accel:9.5,climb:8.5,descend:7,yaw:0.5,gearY:0.78,rotate:17,mass:1150},
-  jetplane:{id:"jetplane",name:"jatinho particular",len:13.2,wid:13,h:3.7,
-    top:96,accel:13.5,climb:13,descend:9,yaw:0.42,gearY:0.98,rotate:27,
-    mass:5200}
-};
-var aircraft=[],airObstacles=[],airportDetail=null,windsock=null;
-var airportBuilt=false,airLodT=0;
-function isAirMode(m){return m==="heli"||m==="plane"||m==="jetplane";}
-function airSpec(){return AIR_SPECS[S.mode]||AIR_SPECS.heli;}
-function airportEllipse(x,z,rx,rz){
-  var dx=(x-AIRPORT.x)/rx,dz=(z-AIRPORT.z)/rz;
-  return dx*dx+dz*dz;
-}
-function onAirport(x,z){return airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz)<1;}
-function onAirportPlateau(x,z){
-  return airportEllipse(x,z,AIRPORT.plateauRx,AIRPORT.plateauRz)<1;
-}
-function airportGroundY(x,z){
-  if(Math.abs(x-AIRPORT.pierX)<2.7&&z>AIRPORT.pierZ0-2&&z<AIRPORT.pierZ1+4)
-    return 1.05;
-  if(onAirportPlateau(x,z))return AIRPORT.runwayY;
-  var e=airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz);
-  if(e<0.82)return 0.72;
-  if(e<1)return 0.24;
-  return null;
-}
-function surfaceHeightAt(x,z){
-  var ag=airportGroundY(x,z);
-  if(ag!=null)return ag;
-  if(typeof waterDepthAt==="function"&&waterDepthAt(x,z)>0.8)return 0;
-  if(typeof groundYAt==="function")return Math.max(0,groundYAt(x,z));
-  return 0;
-}
-function surfaceIsWater(x,z){
-  if(airportGroundY(x,z)!=null)return false;
-  return typeof waterDepthAt==="function"&&waterDepthAt(x,z)>0.8;
-}
-function airportSeaBlock(boatRad){
-  /* ilha sólida p/ jet/lancha, com entrada livre pelo píer norte */
-  var x=S.pos.x,z=S.pos.z;
-  if(Math.abs(x-AIRPORT.pierX)<9&&z<AIRPORT.pierZ1+6)return;
-  var e=airportEllipse(x,z,AIRPORT.rx+boatRad,AIRPORT.rz+boatRad);
-  if(e>=1)return;
-  var dx=x-AIRPORT.x,dz=z-AIRPORT.z;
-  var d=Math.hypot(dx/(AIRPORT.rx+boatRad),dz/(AIRPORT.rz+boatRad))||0.001;
-  var nx=dx/(AIRPORT.rx+boatRad),nz=dz/(AIRPORT.rz+boatRad);
-  var nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
-  S.pos.x=AIRPORT.x+dx/d;S.pos.z=AIRPORT.z+dz/d;
-  var vn=S.vel.x*nx+S.vel.z*nz;
-  if(vn<0){
-    S.vel.x-=vn*nx*1.06;S.vel.z-=vn
+  circleColliders.push(

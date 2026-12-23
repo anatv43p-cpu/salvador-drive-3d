@@ -1,4 +1,116 @@
- {speed:1.05,waypoints:[[272,-108],[272,-152],[300,-152],[328,-152],[328,-196],[328,-152],[272,-152]]});
+ach(function(l){
+    box(l[2],0.06,l[3],mat(0xffffff,0.9),l[0],courtY+0.06,l[1],g,false);
+  });
+  box(0.28,0.06,11,mat(0xffffff,0.9),300,courtY+0.06,-124,g,false);
+  [-1,1].forEach(function(s){
+    box(0.18,2.2,3.6,mat(0xf4f6f8,0.7),300+s*8.2,courtY+1.1,-124,g,false);
+    box(0.18,0.18,3.6,mat(0xf4f6f8,0.7),300+s*8.2,courtY+2.2,-124,g,false);
+  });
+  /* mirante da parte alta: vista p/ o mar da Barra */
+  var mirY=commGroundY(300,-224)||15;
+  box(13,0.35,8,mat(0xcdbb96,0.97),300,mirY+0.1,-224,g,false).receiveShadow=true;
+  for(var rp=-6;rp<=6;rp+=2)
+    box(0.12,1.05,0.12,mat(0x5b4a36,0.9),300+rp,mirY+0.8,-220.4,g,false);
+  box(12.6,0.12,0.12,mat(0x5b4a36,0.9),300,mirY+1.32,-220.4,g,false);
+  signBoard("MIRANTE · VISTA P/ O MAR DA BARRA","#0b3b4f","#ffd166",10,
+    288.5,mirY+2.5,-226.5,g,0.35);
+  box(2.4,0.12,0.65,mat(0x2a9d8f,0.85),297,mirY+0.52,-222.5,g);
+  box(2.4,0.6,0.12,mat(0x2a9d8f,0.85),297,mirY+0.88,-222.85,g);
+  seatSpots.push({x:297,z:-222.5,heading:0,hipsY:0.52,recline:0.06,
+    sub:"no mirante do Vale",groundY:mirY});
+  /* placas das saídas e da entrada */
+  signBoard("LADEIRA DO VALE →","#14532d","#ffffff",7,261,2.6,-44,g,0.35);
+  signBoard("← ONDINA","#14532d","#ffffff",5.5,293,LY+2.6,-143,g,Math.PI);
+  var fedY=commGroundY(240,-206)||8;
+  signBoard("← FEDERAÇÃO","#14532d","#ffffff",6.5,240,fedY+2.6,-206,g,0.4);
+  var cenY=commGroundY(378,-210)||9;
+  signBoard("CENTENÁRIO →","#14532d","#ffffff",6.5,378,cenY+2.6,-210,g,-0.4);
+  /* árvores do vale */
+  for(var ti=0;ti<26;ti++){
+    var tx2=232+rnd()*142,tz2=-104-rnd()*126;
+    if(Math.hypot(tx2-COMM.largoX,tz2-COMM.largoZ)<27)continue;
+    if(Math.abs(tx2-272)<4||Math.abs(tx2-328)<4)continue;
+    addTreeSpot(tx2,tz2,0.9+rnd()*0.55,commGroundY(tx2,tz2)||0);
+  }
+  PLACE_NAMES.push({name:"Comunidade do Vale · largo",x:300,z:-152,r:34});
+  PLACE_NAMES.push({name:"Comunidade do Vale · mirante",x:300,z:-222,r:22});
+  PLACE_NAMES.push({name:"Ladeira do Vale",x:278,z:-104,r:30});
+}
+function buildCommunityNPCs(){
+  var LY=COMM.largoY,seed=777;
+  function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  function look(top,bottom,bottomType,extra){
+    extra=extra||{};
+    var gender=extra.gender||(bottomType==="skirt"?"f":(rnd()<0.5?"f":"m"));
+    var o={skin:SKIN[Math.floor(rnd()*SKIN.length)],top:top,bottom:bottom,
+      bottomType:bottomType,gender:gender,
+      hair:HAIR[Math.floor(rnd()*HAIR.length)],
+      hairStyle:gender==="f"?["long","curlyLong","bun","curly"][Math.floor(rnd()*4)]
+        :["short","buzz","curly"][Math.floor(rnd()*3)],
+      bodyType:["slim","regular","regular","soft","strong"][Math.floor(rnd()*5)],
+      smile:rnd()<0.65,shoes:0xf4f6f8};
+    for(var k in extra)o[k]=extra[k];
+    return o;
+  }
+  var L={
+    vale:["Aqui no Vale todo mundo se conhece pelo nome.",
+      "Subiu a ladeira, já é de casa. Senta no largo um pouco."],
+    mercado:["Tem fruta, pão e o que faltar em casa, viu?",
+      "Fiado só no caderninho, mas a gente sempre ajeita."],
+    barbearia:["Corte na régua e conversa boa, é aqui.",
+      "Senta aí que o próximo é você."],
+    bar:["Sinuca valendo a resenha, sem briga, só alegria.",
+      "Pede um suco e fica vendo o movimento do largo."],
+    baiana:["Acarajé quentinho, com pimenta ou sem, meu bem?",
+      "Tabuleiro cheio hoje, graças a Deus."],
+    biblio:["Livro emprestado volta em quinze dias, combinado?",
+      "A criançada faz o dever aqui depois da escola."],
+    assoc:["A associação cuida do largo, da quadra e da festa do bairro.",
+      "Reunião de moradores é toda primeira segunda do mês."],
+    igreja:["A igrejinha abre cedo, pode entrar e descansar.",
+      "Domingo tem culto e depois café com a comunidade."]
+  };
+  function P(name,role,state,x,z,heading,lines,lookOpts,extra){
+    extra=extra||{};
+    var npc=addNPC({name:name,role:role,state:state,x:x,z:z,heading:heading,
+      lines:lines,look:lookOpts,speed:extra.speed||1.2,
+      waypoints:extra.waypoints||null,friendly:!!extra.friendly});
+    npc.onGround=true;
+    if(extra.vendor)npc.vendor=extra.vendor;
+    return npc;
+  }
+  P("Dona Neusa, do mercadinho","mercadinho","work",286.5,-160.6,0.45,L.mercado,
+    look(0x1d9e57,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xf2ead8,bodyType:"soft"}),
+    {friendly:true,vendor:{item:"Compra do mercadinho do Vale",price:11,
+      thanks:"Prontinho, meu bem. Volta sempre pelo largo!"}});
+  P("Seu Raimundo, barbeiro","barbearia","work",315.6,-161.2,-2.6,L.barbearia,
+    look(0x17303c,0x33566b,"pants",{gender:"m",beard:true,apron:0x22262b}),
+    {friendly:true,vendor:{item:"Corte na barbearia do largo",price:20,
+      thanks:"Na régua! Agora sim, pronto pra foto."}});
+  P("Tonho, do bar","bar","work",319,-146.8,Math.PI-0.4,L.bar,
+    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Suco e petisco do bar do largo",price:14,
+      thanks:"Saindo! Senta aí e aproveita o largo."}});
+  var baiana=P("Baiana Cleide, do acarajé","baiana","work",292,-149.9,0,L.baiana,
+    look(0xffffff,0xffffff,"skirt",{gender:"f",skin:0x5c3a21,hairStyle:"bun",
+      apron:0xf2ead8,bodyType:"soft"}),
+    {friendly:true,vendor:{item:"Acarajé do largo",price:14,
+      thanks:"Prontinho, meu bem! Bom apetite."}});
+  var turban=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10),personMat(0xffffff));
+  turban.scale.set(1.05,0.82,1.05);turban.position.set(0,0.27,-0.02);
+  baiana.p.headG.add(turban);
+  P("Professora Lúcia, da biblioteca","biblioteca","work",282.5,-143.5,Math.PI+0.45,L.biblio,
+    look(0x457b9d,0x33566b,"pants",{gender:"f",hairStyle:"long"}),{friendly:true});
+  P("Seu Jorge, da associação","associação","work",314,-136.2,Math.PI-0.35,L.assoc,
+    look(0xf2e3b3,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xe8e2d4,hairStyle:"buzz"}),
+    {friendly:true});
+  P("Dona Fátima, da igrejinha","igreja","work",300,-166.5,0,L.igreja,
+    look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"}),
+    {friendly:true});
+  /* moradores na rotina: ladeira, becos, largo, quadra e mirante */
+  P("Maria Clara","comunidade","walk",272,-120,Math.PI,L.vale,
+    look(0xe76f51,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
+    {speed:1.05,waypoints:[[272,-108],[272,-152],[300,-152],[328,-152],[328,-196],[328,-152],[272,-152]]});
   P("João Pedro","comunidade","walk",328,-180,0,L.vale,
     look(0x2a9d8f,0x33566b,"shorts",{gender:"m",cap:0xffb703}),
     {speed:1.25,waypoints:[[328,-208],[328,-152],[300,-152],[272,-152],[272,-112],[272,-152],[328,-152]]});
@@ -1928,138 +2040,4 @@ function playerShoot(){
   var range=scoped?260:75;
   var best=null,bestScore=1e9;
   function consider(a,kind){
-    var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
-    if(d>range||d<0.5)return;
-    var dot=(dx*fx+dz*fz)/d;
-    var score;
-    if(scoped){
-      if(dot<0.9)return;
-      var perp=Math.abs(dx*fz-dz*fx);
-      var tol=SCOPE.holding&&SCOPE.breath>0?0.6:1.0;
-      if(perp>tol)return;
-      var ty=valeGround(a.x,a.z)+1.15;
-      var targetPitch=Math.atan2(ty-py,d);
-      var pitchTol=Math.atan(tol/d)+0.0025;
-      if(Math.abs(pitch-targetPitch)>pitchTol)return;
-      if(typeof scopeLineClear==="function"&&
-         !scopeLineClear(ox,py,oz,a.x,ty,a.z))return;
-      score=perp+Math.abs(pitch-targetPitch)*d;
-    }else{
-      if(dot<(S.posture==="prone"?0.945:S.posture==="crouch"?0.955:
-        S.posture?0.96:0.965))return; /* postura firma a mira */
-      score=d*(2-dot);
-    }
-    if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
-  }
-  VALE.actors.forEach(function(a){if(!a.down)consider(a,"actor");});
-  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
-    if(pc.state==="officer"&&!pc.officerDown)consider({x:pc.ox,z:pc.oz,pc:pc},"officer");
-    else consider({x:pc.x,z:pc.z,pc:pc},"police");});
-  if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
-    if(!a.down&&a.state!=="vehicle")consider(a,"guard");});
-  if(scoped){
-    /* tiro distante alcança gente da rua e morador — criança nunca */
-    npcs.forEach(function(n){
-      if(typeof fightEligible==="function"&&fightEligible(n)&&
-         !(n.fight&&n.fight.mode==="down"))consider(n,"npc");});
-    if(VALE.residents)VALE.residents.forEach(function(r){
-      if(!(r.fight&&r.fight.mode==="down"))consider(r,"resident");});
-  }
-  if(best){
-    var victim=best.a;
-    tracer(ox+fx*0.7,py,oz+fz*0.7,victim.x,
-      valeGround(victim.x,victim.z)+1.15,victim.z);
-    if(best.kind==="guard"&&typeof heistGuardDown==="function"){
-      heistGuardDown(victim);
-    }else if(best.kind==="officer"){
-      var opc=victim.pc;opc.officerDown=true;
-      if(opc.officer){opc.officer.group.rotation.x=-Math.PI/2;}
-      if(opc.prop)opc.prop.visible=false;
-      VALE.dropped={x:victim.x,z:victim.z,ammo:8};
-      toast("Policial caiu e largou a arma no chão — sem sangue gráfico. A polícia vem com tudo!");
-      awardPrize("policial");
-      VALE.truceT=0;if(VALE.side==="policia")VALE.side="neutro";
-      wanted.stars=Math.max(wanted.stars,3);wanted.escapeT=0;updateWantedUI();updateSideUI();
-      setTimeout(function(){opc.officerDown=false;if(opc.officer)opc.officer.group.rotation.x=0;},20000);
-    }else if(best.kind==="police"){
-      toast("Acertou a viatura embaixo! A polícia vem com tudo — e os olheiros atiram junto contigo.");
-      VALE.repVale+=25;VALE.repPolicia-=60;VALE.truceT=0;
-      if(VALE.side==="policia")VALE.side="neutro";
-      wanted.stars=3;wanted.escapeT=0;updateWantedUI();updateSideUI();
-    }else if(best.kind==="actor"){
-      victim.down=true;victim.state="down";victim.aiming=false;
-      victim.p.group.rotation.x=-Math.PI/2;
-      victim.gun.visible=false;
-      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
-      toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
-        Math.round(best.dist)+" m)":"")+
-        " e largou a arma no chão — sem sangue gráfico.");
-      if(VALE.side==="policia"){VALE.truceT=Math.max(VALE.truceT,180);}
-      awardPrize("traficante");
-      valeHostile(scoped?
-        "Tiro distante no Vale: olheiro no rádio, grupo procurando cobertura e a direção do tiro.":
-        "Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
-    }else{
-      if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
-        victim.fight={mode:"confront",t:10,hp:45,cool:0.8,hits:0,
-          returnState:victim.returnState||victim.homeState||victim.state};
-      victim.fight.mode="down";victim.fight.t=5+Math.random()*2.5;
-      victim.fight.hp=0;
-      if(best.kind==="npc")victim.state="fightReact";
-      victim.p.group.rotation.x=-Math.PI/2;
-      showBubble({name:victim.name.split(",")[0],x:victim.x,z:victim.z,scale:0.95},
-        "Ai! Tiro de longe! Socorro, chama a polícia!",3.4);
-      toast(victim.name.split(",")[0]+" caiu com o tiro distante ("+
-        Math.round(best.dist)+" m), sem sangue: daqui a pouco levanta e foge.");
-      if(typeof fightWitnessCall==="function")fightWitnessCall(victim,0.8);
-      if(valeInArea(victim.x,victim.z))valeAlert(34);
-    }
-    if(scoped&&typeof scopePerception==="function")
-      scopePerception(best.dist,true);
-  }else{
-    var missD=scoped?240:46;
-    tracer(ox+fx*0.7,py,oz+fz*0.7,
-      ox+fx*missD,py+Math.tan(pitch)*missD-0.4,oz+fz*missD);
-    if(scoped&&typeof scopePerception==="function")
-      scopePerception(range,false);
-    else if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
-    else wantedAdd(1);
-  }
-  if(!WEAPON.legal&&Math.random()<0.4&&!valeInArea(S.pos.x,S.pos.z))
-    toast("Arma sem registro chamou atenção: testemunha ligou p/ polícia.");
-}
-
-function giveWeapon(legal,ammo,msg){
-  if(WEAPON.has&&!legal){
-    /* já tem arma: a tomada vira munição, sem perder a dele */
-    addAmmo(ammo,msg+" A arma que já era tua ficou; a munição somou: "+
-      WEAPON.ammo+" balas guardadas na conta.");
-    return;
-  }
-  var prevAmmo=WEAPON.has?WEAPON.ammo:0;
-  WEAPON.has=true;WEAPON.legal=legal;
-  WEAPON.ammo=clamp(prevAmmo+ammo,0,999);
-  WEAPON.drawn=false;syncStoredWeapon();
-  updateWeaponUI();toast(msg);
-  if(typeof accSaveNow==="function")accSaveNow(true);
-}
-function addAmmo(qty,msg){
-  qty=Math.max(0,Math.round(qty||0));
-  if(WEAPON.has){
-    WEAPON.ammo=clamp(WEAPON.ammo+qty,0,999);
-    if(!WEAPON.drawn)syncStoredWeapon();
-  }else if(WEAPON.storedHas){
-    WEAPON.storedAmmo=clamp(WEAPON.storedAmmo+qty,0,999);
-  }else{
-    giveWeapon(false,qty,msg);return;
-  }
-  updateWeaponUI();if(msg)toast(msg);
-  if(typeof accSaveNow==="function")accSaveNow();
-}
-function valeActionCandidate(){
-  if(!VALE.built||S.mode!=="foot")return null;
-  var out=[];
-  var dShop=Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-(LEGAL_SHOP.z+2.6));
-  if(dShop<4.6){
-    if(VALE.legalReady)out.push({type:"legalPickup",dist:dShop-1.2,
-      la
+    var dx=a.x-S.po

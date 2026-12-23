@@ -1,4 +1,101 @@
-*nz*1.06;
+{x:FAR_ISLAND.x-19.5,z:FAR_ISLAND.z+24,r:1.1});
+  buildTrail([[FAR_ISLAND.x,FAR_ISLAND.z-43],[FAR_ISLAND.x-1,FAR_ISLAND.z-24],
+    [FAR_ISLAND.x-5,FAR_ISLAND.z-4],[FAR_ISLAND.x-10,FAR_ISLAND.z+13],
+    [FAR_ISLAND.x-13,FAR_ISLAND.z+23]]);
+  var rnd=seededRnd(47);
+  for(var i=0;i<36;i++){ /* mata fechada de árvores de verdade */
+    var a=rnd()*6.28,rr=13+rnd()*30;
+    var tx=FAR_ISLAND.x+Math.cos(a)*rr,tz=FAR_ISLAND.z+Math.sin(a)*rr*0.86;
+    if(tx>FAR_ISLAND.x-26&&tx<FAR_ISLAND.x+1&&tz>FAR_ISLAND.z+9)continue;
+    if(Math.abs(tx-FAR_ISLAND.x)<6&&tz<FAR_ISLAND.z+4)continue;
+    addTreeSpot(tx,tz,1.05+rnd()*0.65);
+  }
+  for(var pi=0;pi<12;pi++){
+    var pa=pi/12*6.28+0.3;
+    if(Math.abs(Math.sin(pa)+1)<0.32&&Math.abs(Math.cos(pa))<0.38)continue;
+    addPalmSpot(FAR_ISLAND.x+Math.cos(pa)*47,
+      FAR_ISLAND.z+Math.sin(pa)*40.5,6+rnd()*1.8);
+  }
+  pierDeck(FAR_ISLAND.x,FAR_ISLAND.z-68,FAR_ISLAND.z-45,null);
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(11,1.8,0.3),
+    new THREE.MeshStandardMaterial({map:signTex("PRAIA DA MATA","#14532d","#ffffff"),roughness:0.8}));
+  sign.position.set(FAR_ISLAND.x,3,FAR_ISLAND.z-41);sign.castShadow=true;g.add(sign);
+  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x-4.4,1.5,FAR_ISLAND.z-41,g);
+  box(0.24,2.4,0.24,mat(0x555c63,0.6,0.4),FAR_ISLAND.x+4.4,1.5,FAR_ISLAND.z-41,g);
+  buildBuoy("green",FAR_ISLAND.x-17,FAR_ISLAND.z-86);
+  buildBuoy("red",FAR_ISLAND.x+17,FAR_ISLAND.z-86);
+}
+
+/* ===== aeroporto da baía + voo (helicóptero, avião e jatinho) =====
+   Ilha própria no mar a sudeste, alcançável de jet/lancha pelo píer
+   norte seguindo as boias; pista leste-oeste, helipontos, hangar,
+   terminal, torre, combustível e gente trabalhando. Dá p/ pegar o
+   helicóptero, o avião pequeno e o jatinho, pilotar vendo a cidade
+   de cima, pousar na pista/heliponto/prédio seguro ou na água
+   (flutua e sai nadando) e levar outro jogador de passageiro.
+   Controles simples de celular: direção gira/inclina, ACELERAR vai
+   p/ frente, FREIO/RÉ segura, SUBIR/DESCER na barra de voo e SAIR
+   só pousado. Combustível é fictício e nunca trava o jogo: acaba,
+   desce em segurança e abastece de graça no aeroporto. */
+var AIRPORT={x:238,z:352,rx:128,rz:58,plateauRx:112,plateauRz:46,
+  runwayY:1.25,runwayLen:196,runwayWid:17,pierX:238,pierZ0:280,pierZ1:308,
+  name:"Aeroporto da Baía"};
+var AIR_ROUTE=[[118,150],[152,196],[186,240],[214,268],[238,282]];
+var AIR_SPECS={
+  heli:{id:"heli",name:"helicóptero",len:7.6,wid:2.3,h:2.7,top:34,accel:7.5,
+    climb:7.2,descend:5.2,yaw:0.62,gearY:0.18,rotate:0,mass:1450},
+  plane:{id:"plane",name:"avião pequeno",len:8.6,wid:11.2,h:2.9,top:58,
+    accel:9.5,climb:8.5,descend:7,yaw:0.5,gearY:0.78,rotate:17,mass:1150},
+  jetplane:{id:"jetplane",name:"jatinho particular",len:13.2,wid:13,h:3.7,
+    top:96,accel:13.5,climb:13,descend:9,yaw:0.42,gearY:0.98,rotate:27,
+    mass:5200}
+};
+var aircraft=[],airObstacles=[],airportDetail=null,windsock=null;
+var airportBuilt=false,airLodT=0;
+function isAirMode(m){return m==="heli"||m==="plane"||m==="jetplane";}
+function airSpec(){return AIR_SPECS[S.mode]||AIR_SPECS.heli;}
+function airportEllipse(x,z,rx,rz){
+  var dx=(x-AIRPORT.x)/rx,dz=(z-AIRPORT.z)/rz;
+  return dx*dx+dz*dz;
+}
+function onAirport(x,z){return airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz)<1;}
+function onAirportPlateau(x,z){
+  return airportEllipse(x,z,AIRPORT.plateauRx,AIRPORT.plateauRz)<1;
+}
+function airportGroundY(x,z){
+  if(Math.abs(x-AIRPORT.pierX)<2.7&&z>AIRPORT.pierZ0-2&&z<AIRPORT.pierZ1+4)
+    return 1.05;
+  if(onAirportPlateau(x,z))return AIRPORT.runwayY;
+  var e=airportEllipse(x,z,AIRPORT.rx,AIRPORT.rz);
+  if(e<0.82)return 0.72;
+  if(e<1)return 0.24;
+  return null;
+}
+function surfaceHeightAt(x,z){
+  var ag=airportGroundY(x,z);
+  if(ag!=null)return ag;
+  if(typeof waterDepthAt==="function"&&waterDepthAt(x,z)>0.8)return 0;
+  if(typeof groundYAt==="function")return Math.max(0,groundYAt(x,z));
+  return 0;
+}
+function surfaceIsWater(x,z){
+  if(airportGroundY(x,z)!=null)return false;
+  return typeof waterDepthAt==="function"&&waterDepthAt(x,z)>0.8;
+}
+function airportSeaBlock(boatRad){
+  /* ilha sólida p/ jet/lancha, com entrada livre pelo píer norte */
+  var x=S.pos.x,z=S.pos.z;
+  if(Math.abs(x-AIRPORT.pierX)<9&&z<AIRPORT.pierZ1+6)return;
+  var e=airportEllipse(x,z,AIRPORT.rx+boatRad,AIRPORT.rz+boatRad);
+  if(e>=1)return;
+  var dx=x-AIRPORT.x,dz=z-AIRPORT.z;
+  var d=Math.hypot(dx/(AIRPORT.rx+boatRad),dz/(AIRPORT.rz+boatRad))||0.001;
+  var nx=dx/(AIRPORT.rx+boatRad),nz=dz/(AIRPORT.rz+boatRad);
+  var nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
+  S.pos.x=AIRPORT.x+dx/d;S.pos.z=AIRPORT.z+dz/d;
+  var vn=S.vel.x*nx+S.vel.z*nz;
+  if(vn<0){
+    S.vel.x-=vn*nx*1.06;S.vel.z-=vn*nz*1.06;
     S.vel.x*=0.86;S.vel.z*=0.86;
     if(typeof seaToast==="function")
       seaToast("Areia do Aeroporto da Baía! Encosta no píer norte, entre as boias.");
@@ -1998,99 +2095,4 @@ function buildFeirinha(){
   });
 }
 function buildAcademia(){
-  var cx=72,cz=21.5,pl=placeGroup("Academia de rua da Barra",cx,cz);
-  var floor=box(17,0.13,9.5,mat(0x33555e,0.98),cx,0.065,cz,pl.g,false);
-  floor.receiveShadow=true;
-  signBoard("ACADEMIA DE RUA","#17303c","#ffb703",7.5,cx,3.75,cz-4.9,pl.g,Math.PI);
-  [-6,6].forEach(function(off){
-    box(0.24,3.9,0.24,mat(0x3c454d,0.55,0.5),cx+off,1.95,cz-4.9,pl.g);
-    circleColliders.push({x:cx+off,z:cz-4.9,r:0.32});
-  });
-  var steel=mat(0x9aa5ad,0.4,0.7),dark=mat(0x22262b,0.7,0.3);
-  /* barra fixa */
-  [-1.5,1.5].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,2.7,9),steel);
-    post.position.set(cx-5+off,1.35,cz);post.castShadow=true;pl.g.add(post);
-    circleColliders.push({x:cx-5+off,z:cz,r:0.3});
-  });
-  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,3.3,9),steel);
-  bar.rotation.z=Math.PI/2;bar.position.set(cx-5,2.68,cz);pl.g.add(bar);
-  /* banco de supino com barra e anilhas */
-  box(0.55,0.16,2.1,mat(0xd7263d,0.85),cx+2,0.62,cz+1,pl.g);
-  box(0.45,0.55,0.4,dark,cx+2,0.28,cz+0.25,pl.g);
-  box(0.45,0.55,0.4,dark,cx+2,0.28,cz+1.75,pl.g);
-  addBoxCollider(cx+2,cz+1,1.1,2.3);
-  [-0.85,0.85].forEach(function(off){
-    box(0.12,1.25,0.12,steel,cx+2+off,0.62,cz+0.35,pl.g);
-  });
-  var benchBar=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.3,9),steel);
-  benchBar.rotation.z=Math.PI/2;benchBar.position.set(cx+2,1.28,cz+0.35);pl.g.add(benchBar);
-  [-1.02,1.02].forEach(function(off){
-    var plate=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.13,18),dark);
-    plate.rotation.z=Math.PI/2;plate.position.set(cx+2+off,1.28,cz+0.35);
-    plate.castShadow=true;pl.g.add(plate);
-  });
-  /* paralelas */
-  [-0.42,0.42].forEach(function(off){
-    var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,2.6,9),steel);
-    rail.rotation.x=Math.PI/2;rail.position.set(cx+5.6+off,1.18,cz-1.6);pl.g.add(rail);
-    [-1.15,1.15].forEach(function(zo){
-      var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.18,8),steel);
-      leg.position.set(cx+5.6+off,0.59,cz-1.6+zo);pl.g.add(leg);
-    });
-  });
-  circleColliders.push({x:cx+5.6,z:cz-1.6,r:0.85});
-  /* tapetes de alongamento + halteres */
-  [[cx-2.6,cz+2.8,0x2a9d8f],[cx+5.8,cz+2.9,0xe76f51]].forEach(function(m){
-    box(1.9,0.06,0.85,mat(m[2],0.95),m[0],0.16,m[1],pl.detail,false);
-  });
-  var dumbbells=[];
-  for(var i=0;i<8;i++)dumbbells.push({x:cx-0.6+i*0.42,y:0.24,z:cz-3.4,
-    sx:0.3,sy:0.26,sz:0.26,c:i%2?0x22262b:0xd7263d});
-  instBoxes(pl.detail,dumbbells);
-  /* banco p/ sentar e descansar entre as séries */
-  box(2.6,0.14,0.7,mat(0x8a6d4a,0.95),cx-6.4,0.55,cz+3.4,pl.g);
-  box(2.6,0.5,0.12,mat(0x8a6d4a,0.95),cx-6.4,0.9,cz+3.75,pl.g);
-  circleColliders.push({x:cx-6.4,z:cz+3.4,r:0.9});
-  seatSpots.push({x:cx-7.05,z:cz+3.32,heading:Math.PI,hipsY:0.6,recline:0.08,
-    sub:"no banco da academia"});
-  seatSpots.push({x:cx-5.75,z:cz+3.32,heading:Math.PI,hipsY:0.6,recline:0.08,
-    sub:"no banco da academia"});
-}
-function buildDomino(cx,cz,name,umbColor){
-  var pl=placeGroup(name,cx,cz);
-  var top=box(1.7,0.09,1.7,mat(0xf2ead8,0.85),cx,0.76,cz,pl.g);
-  top.castShadow=true;
-  box(0.16,0.72,0.16,mat(0x3c454d,0.5,0.5),cx,0.36,cz,pl.g);
-  circleColliders.push({x:cx,z:cz,r:0.95});
-  /* pedras de dominó sobre a mesa */
-  var tiles=[],rnd=seededRnd(Math.round(cx));
-  for(var i=0;i<16;i++)tiles.push({x:cx-0.55+rnd()*1.1,y:0.83,
-    z:cz-0.55+rnd()*1.1,sx:0.2,sy:0.035,sz:0.1,ry:rnd()*3,
-    c:i%5?0xffffff:0x22262b});
-  instBoxes(pl.detail,tiles);
-  var umb=new THREE.Mesh(new THREE.ConeGeometry(2.3,0.66,10),mat(umbColor,0.9));
-  umb.position.set(cx,2.85,cz);umb.castShadow=true;pl.g.add(umb);
-  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2,7),
-    mat(0x8a6d4a,0.9));
-  pole.position.set(cx,1.85,cz);pl.g.add(pole);
-  chairAt(pl.g,cx,cz-1.25,0,0x457b9d,"na mesa de dominó");
-  chairAt(pl.g,cx,cz+1.25,Math.PI,0x457b9d,"na mesa de dominó");
-  chairAt(pl.g,cx-1.25,cz,Math.PI/2,0x457b9d,"na mesa de dominó");
-  chairAt(pl.g,cx+1.25,cz,-Math.PI/2,0x457b9d,"na mesa de dominó");
-  return pl;
-}
-function buildBaianaStand(x,z,name){
-  var pl=placeGroup(name,x,z);
-  box(2.6,0.95,1.3,mat(0xffffff,0.92),x,0.48,z,pl.g);
-  box(2.85,0.1,1.55,mat(0xf2ead8,0.9),x,1.0,z,pl.g);
-  addBoxCollider(x,z,2.7,1.45);
-  /* tacho do acarajé com bolinhos dourados no azeite */
-  var pan=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.5,0.3,16),
-    mat(0x2c2c30,0.45,0.6));
-  pan.position.set(x-0.55,1.2,z);pan.castShadow=true;pl.g.add(pan);
-  var balls=[];
-  for(var i=0;i<9;i++)balls.push({x:x-0.55+Math.cos(i*2.4)*0.34,y:1.38,
-    z:z+Math.sin(i*2.4)*0.34,sx:0.24,sy:0.2,sz:0.24,c:0xd97c26});
-  instSpheres(pl.detail,balls);
-  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.
+  var cx=72,cz=21.5

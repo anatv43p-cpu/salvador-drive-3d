@@ -1,3 +1,100 @@
+/ trocar a câmera.");
+  }else toggleCamera();
+});
+$("btnSound").addEventListener("click",function(){
+  cfg.sound=!cfg.sound;
+  this.classList.toggle("on",!cfg.sound);
+  if(cfg.sound)initAudio();
+  toast(cfg.sound?"Som ligado":"Som desligado");
+  if(typeof refreshOptions==="function")refreshOptions();
+});
+/* Inclinação como volante: mede a ROLAGEM da tela em pé ou deitado dos
+   dois lados, com o sinal corrigido pelo teste no A32 (ver abaixo).
+   Não usa gamma cru: com o celular em pé o gamma satura em ±90° a
+   qualquer tombinho, e a direção ia p/ fim de curso de um lado p/ outro
+   — o "carro doido". Aqui a gravidade é projetada nos eixos da tela:
+   vetor "p/ baixo" no aparelho = (cosβ·sinγ, -sinβ, -cosβ·cosγ). */
+var tiltAttached=false;
+function onTilt(e){
+  if(e.beta==null||e.gamma==null)return;
+  var angle=((screen.orientation&&screen.orientation.angle)||window.orientation||0);
+  angle=((angle%360)+360)%360;
+  var b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
+  var down={x:Math.cos(b)*Math.sin(g),y:-Math.sin(b),z:-Math.cos(b)*Math.cos(g)};
+  /* eixos da tela escritos nos eixos do aparelho, por orientação */
+  var right,downScreen;
+  if(angle===90){right={x:0,y:-1};downScreen={x:-1,y:0};}        /* deitado, topo p/ esquerda */
+  else if(angle===270){right={x:0,y:1};downScreen={x:1,y:0};}    /* deitado, topo p/ direita */
+  else if(angle===180){right={x:-1,y:0};downScreen={x:0,y:1};}   /* de cabeça p/ baixo */
+  else{right={x:1,y:0};downScreen={x:0,y:-1};}                   /* em pé */
+  var dotR=down.x*right.x+down.y*right.y;
+  var dotD=down.x*downScreen.x+down.y*downScreen.y;
+  if(Math.hypot(dotR,dotD)<0.25)return; /* celular quase deitado na mesa: sem leitura confiável */
+  /* Rolagem da tela a partir da gravidade projetada. O sinal final quem
+     define é o modo invertido na física (target = -tiltVal), que foi o
+     que o Jefferson testou e confirmou no Galaxy A32 dele: inclinar à
+     direita vira à direita, à esquerda vira à esquerda. Não mexer neste
+     sinal sem teste no aparelho. Toque e teclado não mudam. */
+  var roll=-Math.atan2(dotR,dotD)*180/Math.PI;
+  var now=performance.now();
+  var dt=S.tiltStamp?clamp((now-S.tiltStamp)/1000,0.001,0.1):0.016;
+  S.tiltStamp=now;
+  if(S.tiltAngle!==angle){ /* girou a tela: a posição atual vira o reto, sem salto */
+    S.tiltAngle=angle;S.tiltNeutral=roll;S.tiltVal=0;
+  }
+  S.tiltRaw=roll;
+  if(S.tiltNeutral==null)S.tiltNeutral=roll;
+  var d=roll-S.tiltNeutral;
+  while(d>180)d-=360;
+  while(d<-180)d+=360;
+  var sens=steerSens();
+  if(Math.abs(d)<sens.dead)d=0;        /* zona morta pequena */
+  var target=clamp(d/sens.tiltFull,-1,1); /* inclinação p/ fim de curso, ajustável */
+  S.tiltVal+=(target-S.tiltVal)*(1-Math.exp(-dt*9));
+}
+function enableTilt(){
+  function attach(){
+    if(!tiltAttached){window.addEventListener("deviceorientation",onTilt);tiltAttached=true;}
+    S.tiltNeutral=null;S.tiltAngle=null;S.tiltVal=0;S.tiltStamp=0;
+    toast("Inclinação invertida ativa: inclinar à direita vira à direita. Calibre na pausa se precisar.");
+  }
+  if(typeof DeviceOrientationEvent!=="undefined"&&
+     typeof DeviceOrientationEvent.requestPermission==="function"){
+    DeviceOrientationEvent.requestPermission().then(function(r){
+      if(r==="granted")attach();
+      else toast("Permissão de inclinação negada — direção por toque continua ativa.");
+    }).catch(function(){toast("Inclinação indisponível neste navegador — use o toque.");});
+  }else if(typeof DeviceOrientationEvent!=="undefined"){
+    attach();
+  }else toast("Este aparelho não expôs o sensor — direção por toque continua ativa.");
+}
+function calibrateTilt(){
+  if(S.tiltRaw!=null){S.tiltNeutral=S.tiltRaw;S.tiltVal=0;toast("Posição reta calibrada.");}
+  else toast("Sensor ainda sem leitura — mexa o celular e tente de novo.");
+}
+$("btnCalibrate").addEventListener("click",calibrateTilt);
+$("btnCalibrate0").addEventListener("click",calibrateTilt);
+/* ============ opções (carro, cor, câmbio, qualidade) ============ */
+function buildOptionGroups(){
+  [["carOpts"],["carOpts2"]].forEach(function(pair){
+    var wrap=$(pair[0]);wrap.innerHTML="";
+    CARS.forEach(function(c,i){
+      var b=document.createElement("button");
+      b.className="opt"+(cfg.car===i?" sel":"");b.textContent=c.name;
+      b.addEventListener("click",function(){
+        cfg.car=i;spawnPlayer();refreshOptions();applyCameraVisibility();
+        toast(c.name+" na pista.");
+      });
+      wrap.appendChild(b);
+    });
+  });
+  ["colorOpts","colorOpts2"].forEach(function(id){
+    var wrap=$(id);wrap.innerHTML="";
+    COLORS.forEach(function(hex,i){
+      var b=document.createElement("button");
+      b.className="swatch"+(cfg.color===i?" sel":"");
+      b.style.background="#"+hex.toString(16).padStart(6,"0");
+      b.setAttribute("aria-label","Cor "+(i+1));
       b.addEventListener("click",function(){
         cfg.color=i;
         if(player)player.paint.color.setHex(hex);
@@ -21,10 +118,14 @@ function setGearbox(v){
 }
 function setSensitivity(v){
   cfg.sensitivity=v;
-  toast("Sensibilidade da direção: "+SENS[v].label+".");
+  cfg.sensSliders.steer=v==="suave"?25:v==="rapida"?100:50;
+  saveSensSliders();syncSensSliders();
+  toast("Sensibilidade da direção: "+SENS[v].label+" ("+cfg.sensSliders.steer+"%). Puxa a barra p/ ajuste fino.");
 }
 function setLookSens(v){
   cfg.lookSens=(v==="extrasuave"||v==="suave"||v==="rapida")?v:"normal";
+  cfg.sensSliders.look=cfg.sensSliders.aim=SENS_PRESET_POS[cfg.lookSens];
+  saveSensSliders();syncSensSliders();
   try{window.localStorage.setItem("sd3d_look_v1",cfg.lookSens);}catch(e){}
   toast("Olhar ao deslizar na tela: "+
     (cfg.lookSens==="extrasuave"?"extra suave, o mais lento p/ andar e mirar":cfg.lookSens==="suave"?"suave, bem lento e preciso":
@@ -58,8 +159,32 @@ function setQuality(v){
      v==="high"?"mais resolução, sombra, gente e carros":
      "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
 }
+var SENS_SLIDER_IDS={look:["sensLook0","sensLook"],aim:["sensAim0","sensAim"],
+  steer:["sensSteer0","sensSteer"]};
+function syncSensSliders(){
+  if(typeof SENS_SLIDER_IDS==="undefined"||!cfg.sensSliders)return;
+  Object.keys(SENS_SLIDER_IDS).forEach(function(k){
+    SENS_SLIDER_IDS[k].forEach(function(id){
+      var el=$(id);if(!el)return;
+      if(Number(el.value)!==cfg.sensSliders[k])el.value=cfg.sensSliders[k];
+      var out=$(id+"Val");if(out)out.textContent=cfg.sensSliders[k]+"%";
+    });});
+}
+Object.keys(SENS_SLIDER_IDS).forEach(function(k){
+  SENS_SLIDER_IDS[k].forEach(function(id){
+    var el=$(id);if(!el)return;
+    el.addEventListener("input",function(){
+      cfg.sensSliders[k]=clamp(Math.round(Number(el.value)||0),0,100);
+      if(k==="steer")cfg.sensitivity="custom";else cfg.lookSens="custom";
+      saveSensSliders();syncSensSliders();refreshOptions();
+    });
+    el.addEventListener("change",function(){
+      toast((k==="look"?"Olhar andando":k==="aim"?"Mira / luneta":"Direção")+
+        ": "+cfg.sensSliders[k]+"% — guardado neste aparelho.");
+    });
+  });});
 function refreshOptions(){
-  buildOptionGroups();
+  buildOptionGroups();syncSensSliders();
   ["outfitOpts","outfitOpts2"].forEach(function(id){
     Array.prototype.forEach.call($(id).querySelectorAll(".opt"),function(b){
       if(b.getAttribute("data-v")==="praia")
@@ -2141,116 +2266,4 @@ function buildCommunity(){
   var courtY=LY+0.1;
   var court=box(17,0.18,11,mat(0x3e7d4e,0.96),300,courtY-0.05,-124,g,false);
   court.receiveShadow=true;
-  [[300,-129.3,17,0.28],[300,-118.7,17,0.28]].forEach(function(l){
-    box(l[2],0.06,l[3],mat(0xffffff,0.9),l[0],courtY+0.06,l[1],g,false);
-  });
-  box(0.28,0.06,11,mat(0xffffff,0.9),300,courtY+0.06,-124,g,false);
-  [-1,1].forEach(function(s){
-    box(0.18,2.2,3.6,mat(0xf4f6f8,0.7),300+s*8.2,courtY+1.1,-124,g,false);
-    box(0.18,0.18,3.6,mat(0xf4f6f8,0.7),300+s*8.2,courtY+2.2,-124,g,false);
-  });
-  /* mirante da parte alta: vista p/ o mar da Barra */
-  var mirY=commGroundY(300,-224)||15;
-  box(13,0.35,8,mat(0xcdbb96,0.97),300,mirY+0.1,-224,g,false).receiveShadow=true;
-  for(var rp=-6;rp<=6;rp+=2)
-    box(0.12,1.05,0.12,mat(0x5b4a36,0.9),300+rp,mirY+0.8,-220.4,g,false);
-  box(12.6,0.12,0.12,mat(0x5b4a36,0.9),300,mirY+1.32,-220.4,g,false);
-  signBoard("MIRANTE · VISTA P/ O MAR DA BARRA","#0b3b4f","#ffd166",10,
-    288.5,mirY+2.5,-226.5,g,0.35);
-  box(2.4,0.12,0.65,mat(0x2a9d8f,0.85),297,mirY+0.52,-222.5,g);
-  box(2.4,0.6,0.12,mat(0x2a9d8f,0.85),297,mirY+0.88,-222.85,g);
-  seatSpots.push({x:297,z:-222.5,heading:0,hipsY:0.52,recline:0.06,
-    sub:"no mirante do Vale",groundY:mirY});
-  /* placas das saídas e da entrada */
-  signBoard("LADEIRA DO VALE →","#14532d","#ffffff",7,261,2.6,-44,g,0.35);
-  signBoard("← ONDINA","#14532d","#ffffff",5.5,293,LY+2.6,-143,g,Math.PI);
-  var fedY=commGroundY(240,-206)||8;
-  signBoard("← FEDERAÇÃO","#14532d","#ffffff",6.5,240,fedY+2.6,-206,g,0.4);
-  var cenY=commGroundY(378,-210)||9;
-  signBoard("CENTENÁRIO →","#14532d","#ffffff",6.5,378,cenY+2.6,-210,g,-0.4);
-  /* árvores do vale */
-  for(var ti=0;ti<26;ti++){
-    var tx2=232+rnd()*142,tz2=-104-rnd()*126;
-    if(Math.hypot(tx2-COMM.largoX,tz2-COMM.largoZ)<27)continue;
-    if(Math.abs(tx2-272)<4||Math.abs(tx2-328)<4)continue;
-    addTreeSpot(tx2,tz2,0.9+rnd()*0.55,commGroundY(tx2,tz2)||0);
-  }
-  PLACE_NAMES.push({name:"Comunidade do Vale · largo",x:300,z:-152,r:34});
-  PLACE_NAMES.push({name:"Comunidade do Vale · mirante",x:300,z:-222,r:22});
-  PLACE_NAMES.push({name:"Ladeira do Vale",x:278,z:-104,r:30});
-}
-function buildCommunityNPCs(){
-  var LY=COMM.largoY,seed=777;
-  function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
-  function look(top,bottom,bottomType,extra){
-    extra=extra||{};
-    var gender=extra.gender||(bottomType==="skirt"?"f":(rnd()<0.5?"f":"m"));
-    var o={skin:SKIN[Math.floor(rnd()*SKIN.length)],top:top,bottom:bottom,
-      bottomType:bottomType,gender:gender,
-      hair:HAIR[Math.floor(rnd()*HAIR.length)],
-      hairStyle:gender==="f"?["long","curlyLong","bun","curly"][Math.floor(rnd()*4)]
-        :["short","buzz","curly"][Math.floor(rnd()*3)],
-      bodyType:["slim","regular","regular","soft","strong"][Math.floor(rnd()*5)],
-      smile:rnd()<0.65,shoes:0xf4f6f8};
-    for(var k in extra)o[k]=extra[k];
-    return o;
-  }
-  var L={
-    vale:["Aqui no Vale todo mundo se conhece pelo nome.",
-      "Subiu a ladeira, já é de casa. Senta no largo um pouco."],
-    mercado:["Tem fruta, pão e o que faltar em casa, viu?",
-      "Fiado só no caderninho, mas a gente sempre ajeita."],
-    barbearia:["Corte na régua e conversa boa, é aqui.",
-      "Senta aí que o próximo é você."],
-    bar:["Sinuca valendo a resenha, sem briga, só alegria.",
-      "Pede um suco e fica vendo o movimento do largo."],
-    baiana:["Acarajé quentinho, com pimenta ou sem, meu bem?",
-      "Tabuleiro cheio hoje, graças a Deus."],
-    biblio:["Livro emprestado volta em quinze dias, combinado?",
-      "A criançada faz o dever aqui depois da escola."],
-    assoc:["A associação cuida do largo, da quadra e da festa do bairro.",
-      "Reunião de moradores é toda primeira segunda do mês."],
-    igreja:["A igrejinha abre cedo, pode entrar e descansar.",
-      "Domingo tem culto e depois café com a comunidade."]
-  };
-  function P(name,role,state,x,z,heading,lines,lookOpts,extra){
-    extra=extra||{};
-    var npc=addNPC({name:name,role:role,state:state,x:x,z:z,heading:heading,
-      lines:lines,look:lookOpts,speed:extra.speed||1.2,
-      waypoints:extra.waypoints||null,friendly:!!extra.friendly});
-    npc.onGround=true;
-    if(extra.vendor)npc.vendor=extra.vendor;
-    return npc;
-  }
-  P("Dona Neusa, do mercadinho","mercadinho","work",286.5,-160.6,0.45,L.mercado,
-    look(0x1d9e57,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xf2ead8,bodyType:"soft"}),
-    {friendly:true,vendor:{item:"Compra do mercadinho do Vale",price:11,
-      thanks:"Prontinho, meu bem. Volta sempre pelo largo!"}});
-  P("Seu Raimundo, barbeiro","barbearia","work",315.6,-161.2,-2.6,L.barbearia,
-    look(0x17303c,0x33566b,"pants",{gender:"m",beard:true,apron:0x22262b}),
-    {friendly:true,vendor:{item:"Corte na barbearia do largo",price:20,
-      thanks:"Na régua! Agora sim, pronto pra foto."}});
-  P("Tonho, do bar","bar","work",319,-146.8,Math.PI-0.4,L.bar,
-    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
-    {friendly:true,vendor:{item:"Suco e petisco do bar do largo",price:14,
-      thanks:"Saindo! Senta aí e aproveita o largo."}});
-  var baiana=P("Baiana Cleide, do acarajé","baiana","work",292,-149.9,0,L.baiana,
-    look(0xffffff,0xffffff,"skirt",{gender:"f",skin:0x5c3a21,hairStyle:"bun",
-      apron:0xf2ead8,bodyType:"soft"}),
-    {friendly:true,vendor:{item:"Acarajé do largo",price:14,
-      thanks:"Prontinho, meu bem! Bom apetite."}});
-  var turban=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10),personMat(0xffffff));
-  turban.scale.set(1.05,0.82,1.05);turban.position.set(0,0.27,-0.02);
-  baiana.p.headG.add(turban);
-  P("Professora Lúcia, da biblioteca","biblioteca","work",282.5,-143.5,Math.PI+0.45,L.biblio,
-    look(0x457b9d,0x33566b,"pants",{gender:"f",hairStyle:"long"}),{friendly:true});
-  P("Seu Jorge, da associação","associação","work",314,-136.2,Math.PI-0.35,L.assoc,
-    look(0xf2e3b3,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xe8e2d4,hairStyle:"buzz"}),
-    {friendly:true});
-  P("Dona Fátima, da igrejinha","igreja","work",300,-166.5,0,L.igreja,
-    look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"}),
-    {friendly:true});
-  /* moradores na rotina: ladeira, becos, largo, quadra e mirante */
-  P("Maria Clara","comunidade","walk",272,-120,Math.PI,L.vale,
-    look(0xe76f51,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
-   
+  [[300,-129.3,17,0.28],[300,-118.7,17,0.28]].forE

@@ -1,4 +1,145 @@
-(falta rodar o SQL das contas no Supabase). Jogando como convidado: dinheiro guardado neste aparelho por enquanto.");
+fo;
+    ["accInfo","accInfo2"].forEach(function(id){
+      var el=$(id);if(el)el.textContent=info;});}
+  if(accRender._mode!==ACCOUNT.mode){accRender._mode=ACCOUNT.mode;
+    ["btnAccLogout","btnAccLogout2","btnAccNewCode","btnAccNewCode2"].forEach(function(id){
+      var el=$(id);if(el)el.classList.toggle("hidden",ACCOUNT.mode!=="account");});}
+  var ml=$("moneyLine");
+  if(ml){
+    var txt="R$ "+wallet+" guardado"+
+      (ACCOUNT.carried>0?" · bolsa R$ "+ACCOUNT.carried:"")+
+      (ACCOUNT.mode==="account"?" · "+(ACCOUNT.display||ACCOUNT.username):"");
+    if(ml._txt!==txt){ml._txt=txt;ml.textContent=txt;
+      ml.classList.toggle("carried",ACCOUNT.carried>0);}
+  }
+}
+function accLocalKey(){
+  return ACCOUNT.mode==="account"&&ACCOUNT.username?
+    "sd3d_account_cache_"+ACCOUNT.username.toLowerCase():"sd3d_guest_v1";
+}
+function accSaveGuest(){
+  /* convidado guarda no aparelho; conta guarda cache próprio por
+     usuário (não mistura com convidado nem com outra conta) */
+  var p=accProfile();
+  accStore(accLocalKey(),JSON.stringify(p));
+  ACCOUNT.lastSnap=accSnapshot();accRender();
+}
+function accRpc(fn,body){
+  return fetch(ACC_URL+fn,{
+    method:"POST",
+    headers:{"apikey":MP_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify(body||{}),
+    keepalive:true
+  }).then(function(r){
+    return r.text().then(function(txt){
+      var data=null;try{data=JSON.parse(txt);}catch(e){}
+      if(!r.ok){
+        var err=new Error((data&&(data.message||data.hint))||("HTTP "+r.status));
+        err.code=data&&data.code;err.status=r.status;
+        throw err;
+      }
+      return data;
+    });
+  });
+}
+function accSaveServer(){
+  if(ACCOUNT.mode!=="account"||!ACCOUNT.token)return;
+  if(ACCOUNT.saving){ACCOUNT.serverDirty=true;return;}
+  ACCOUNT.saving=true;ACCOUNT.lastServerSave=Date.now();
+  var p=accProfile();
+  accRpc("sd3d_save",{p_token:ACCOUNT.token,p_wallet:p.wallet,
+    p_treasures:p.treasures,p_weapon_has:p.weapon_has,
+    p_weapon_legal:p.weapon_legal,p_weapon_ammo:p.weapon_ammo})
+  .then(function(res){
+    ACCOUNT.saving=false;
+    if(res&&res.ok===false)accStatus("Sessão da conta venceu — entra de novo p/ guardar no servidor. Neste aparelho continua guardado.");
+    else ACCOUNT.serverReady=true;
+    if(ACCOUNT.serverDirty){ACCOUNT.serverDirty=false;accSaveServer();}
+  }).catch(function(err){
+    ACCOUNT.saving=false;
+    if(err&&err.code==="PGRST202"){
+      ACCOUNT.serverReady=false;
+      accStatus("Conta ainda não ativada no servidor (falta rodar o SQL das contas). Por enquanto o dinheiro fica guardado neste aparelho.");
+    }
+  });
+  ACCOUNT.lastSnap=accSnapshot();accRender();
+}
+function accSaveNow(force){
+  /* aparelho guarda na hora; servidor no máximo a cada 5 s durante o
+     jogo (atirou/gastou em rajada não vira rajada de rede) e sempre
+     ao despistar, entrar na conta e fechar/esconder a página */
+  accSaveGuest();
+  if(ACCOUNT.mode!=="account")return;
+  if(force||Date.now()-ACCOUNT.lastServerSave>=5000)accSaveServer();
+  else ACCOUNT.serverDirty=true;
+}
+function accReadInputs(suffix){
+  var u=$("accUser"+suffix),p=$("accPass"+suffix),em=$("accEmail"+suffix);
+  return {user:u?u.value.trim():"",pass:p?p.value:"",
+    email:em?em.value.trim().toLowerCase():""};
+}
+function accShowRecoveryCode(code){
+  if(!code)return;
+  ["","2"].forEach(function(suffix){
+    var box=$("accRecovery"+suffix),el=$("accRecoveryCode"+suffix);
+    if(el)el.textContent=code;
+    if(box)box.style.display="block";
+  });
+  toast("Código de recuperação na tela, uma única vez: anota ou tira print antes de fechar.");
+}
+function accHideRecoveryCode(){
+  ["","2"].forEach(function(suffix){
+    var box=$("accRecovery"+suffix),el=$("accRecoveryCode"+suffix);
+    if(box)box.style.display="none";
+    if(el)el.textContent="";
+  });
+}
+function accAuthBase(){return "https://jfupfbhtfjjrygnifzoe.supabase.co/auth/v1/";}
+function accEmailSignup(email,pass,user){
+  /* e-mail opcional no Supabase Auth: é ele que manda o link de
+     recuperação depois. A conta do jogo continua sendo a sd3d_*. */
+  if(!email)return;
+  fetch(accAuthBase()+"signup",{method:"POST",
+    headers:{"apikey":MP_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({email:email,password:pass,data:{username:user}})})
+  .then(function(r){
+    if(r.ok)accStatus("Conta criada. Se cadastrou e-mail, confere a caixa de entrada: pode chegar um link de confirmação do Supabase. E guarda o código de recuperação da tela.");
+  }).catch(function(){});
+}
+function accValidate(user,pass){
+  if(!/^[A-Za-z0-9_.-]{3,16}$/.test(user))
+    return "Usuário de 3 a 16 letras, números, ponto, hífen ou underline — sem espaço.";
+  if(!pass||pass.length<6)return "Senha com pelo menos 6 caracteres.";
+  return "";
+}
+function accEnter(res,guestProgress){
+  if(res&&res.recovery_code)accShowRecoveryCode(res.recovery_code);
+  var switching=ACCOUNT.mode==="account"&&ACCOUNT.username&&
+    res.username&&ACCOUNT.username.toLowerCase()!==res.username.toLowerCase();
+  if(switching){accSaveGuest();accSaveServer();
+    ACCOUNT.carried=0;guestProgress=false;}
+  ACCOUNT.mode="account";
+  ACCOUNT.username=res.username||"";
+  ACCOUNT.display=res.display_name||res.username||"";
+  ACCOUNT.token=res.token||"";
+  ACCOUNT.serverReady=true;
+  accStore("sd3d_account_v1",JSON.stringify(
+    {token:ACCOUNT.token,username:ACCOUNT.username,display:ACCOUNT.display}));
+  accApply(res,!!guestProgress);
+  ["accPass","accPass2"].forEach(function(id){var el=$(id);if(el)el.value="";});
+  accStatus("Entrou na conta de "+ACCOUNT.display+". Dinheiro, tesouros, arma guardada e munição no servidor — sai e entra de qualquer celular com o mesmo usuário e senha, sem perder.");
+  toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados"+
+    (WEAPON.storedHas||WEAPON.has?(", arma guardada com "+
+      (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas"):"")+
+    ". Prisão só perde bolsa da fuga e arma na mão; o guardado fica.");
+  accSaveNow(true);
+  if(typeof mpSendPos==="function"&&typeof MP!=="undefined"&&MP.joined)
+    mpSendPos(true);
+}
+function accAuthError(err,register){
+  if(err&&err.code==="PGRST202"){
+    ACCOUNT.serverReady=false;
+    accStatus("Conta ainda não ativada no servidor do jogo (falta rodar o SQL das contas no Supabase). Jogando como convidado: dinheiro guardado neste aparelho por enquanto.");
     toast("Servidor da conta ainda não ativado — convidado guardado neste aparelho por enquanto.");
   }else{
     accStatus(register?"Não deu p/ criar a conta agora. Confere a internet e tenta de novo."

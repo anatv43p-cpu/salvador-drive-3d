@@ -1,4 +1,99 @@
-4,0.34,0.55,14),
+,pl=placeGroup("Academia de rua da Barra",cx,cz);
+  var floor=box(17,0.13,9.5,mat(0x33555e,0.98),cx,0.065,cz,pl.g,false);
+  floor.receiveShadow=true;
+  signBoard("ACADEMIA DE RUA","#17303c","#ffb703",7.5,cx,3.75,cz-4.9,pl.g,Math.PI);
+  [-6,6].forEach(function(off){
+    box(0.24,3.9,0.24,mat(0x3c454d,0.55,0.5),cx+off,1.95,cz-4.9,pl.g);
+    circleColliders.push({x:cx+off,z:cz-4.9,r:0.32});
+  });
+  var steel=mat(0x9aa5ad,0.4,0.7),dark=mat(0x22262b,0.7,0.3);
+  /* barra fixa */
+  [-1.5,1.5].forEach(function(off){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,2.7,9),steel);
+    post.position.set(cx-5+off,1.35,cz);post.castShadow=true;pl.g.add(post);
+    circleColliders.push({x:cx-5+off,z:cz,r:0.3});
+  });
+  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,3.3,9),steel);
+  bar.rotation.z=Math.PI/2;bar.position.set(cx-5,2.68,cz);pl.g.add(bar);
+  /* banco de supino com barra e anilhas */
+  box(0.55,0.16,2.1,mat(0xd7263d,0.85),cx+2,0.62,cz+1,pl.g);
+  box(0.45,0.55,0.4,dark,cx+2,0.28,cz+0.25,pl.g);
+  box(0.45,0.55,0.4,dark,cx+2,0.28,cz+1.75,pl.g);
+  addBoxCollider(cx+2,cz+1,1.1,2.3);
+  [-0.85,0.85].forEach(function(off){
+    box(0.12,1.25,0.12,steel,cx+2+off,0.62,cz+0.35,pl.g);
+  });
+  var benchBar=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.3,9),steel);
+  benchBar.rotation.z=Math.PI/2;benchBar.position.set(cx+2,1.28,cz+0.35);pl.g.add(benchBar);
+  [-1.02,1.02].forEach(function(off){
+    var plate=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.13,18),dark);
+    plate.rotation.z=Math.PI/2;plate.position.set(cx+2+off,1.28,cz+0.35);
+    plate.castShadow=true;pl.g.add(plate);
+  });
+  /* paralelas */
+  [-0.42,0.42].forEach(function(off){
+    var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,2.6,9),steel);
+    rail.rotation.x=Math.PI/2;rail.position.set(cx+5.6+off,1.18,cz-1.6);pl.g.add(rail);
+    [-1.15,1.15].forEach(function(zo){
+      var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.18,8),steel);
+      leg.position.set(cx+5.6+off,0.59,cz-1.6+zo);pl.g.add(leg);
+    });
+  });
+  circleColliders.push({x:cx+5.6,z:cz-1.6,r:0.85});
+  /* tapetes de alongamento + halteres */
+  [[cx-2.6,cz+2.8,0x2a9d8f],[cx+5.8,cz+2.9,0xe76f51]].forEach(function(m){
+    box(1.9,0.06,0.85,mat(m[2],0.95),m[0],0.16,m[1],pl.detail,false);
+  });
+  var dumbbells=[];
+  for(var i=0;i<8;i++)dumbbells.push({x:cx-0.6+i*0.42,y:0.24,z:cz-3.4,
+    sx:0.3,sy:0.26,sz:0.26,c:i%2?0x22262b:0xd7263d});
+  instBoxes(pl.detail,dumbbells);
+  /* banco p/ sentar e descansar entre as séries */
+  box(2.6,0.14,0.7,mat(0x8a6d4a,0.95),cx-6.4,0.55,cz+3.4,pl.g);
+  box(2.6,0.5,0.12,mat(0x8a6d4a,0.95),cx-6.4,0.9,cz+3.75,pl.g);
+  circleColliders.push({x:cx-6.4,z:cz+3.4,r:0.9});
+  seatSpots.push({x:cx-7.05,z:cz+3.32,heading:Math.PI,hipsY:0.6,recline:0.08,
+    sub:"no banco da academia"});
+  seatSpots.push({x:cx-5.75,z:cz+3.32,heading:Math.PI,hipsY:0.6,recline:0.08,
+    sub:"no banco da academia"});
+}
+function buildDomino(cx,cz,name,umbColor){
+  var pl=placeGroup(name,cx,cz);
+  var top=box(1.7,0.09,1.7,mat(0xf2ead8,0.85),cx,0.76,cz,pl.g);
+  top.castShadow=true;
+  box(0.16,0.72,0.16,mat(0x3c454d,0.5,0.5),cx,0.36,cz,pl.g);
+  circleColliders.push({x:cx,z:cz,r:0.95});
+  /* pedras de dominó sobre a mesa */
+  var tiles=[],rnd=seededRnd(Math.round(cx));
+  for(var i=0;i<16;i++)tiles.push({x:cx-0.55+rnd()*1.1,y:0.83,
+    z:cz-0.55+rnd()*1.1,sx:0.2,sy:0.035,sz:0.1,ry:rnd()*3,
+    c:i%5?0xffffff:0x22262b});
+  instBoxes(pl.detail,tiles);
+  var umb=new THREE.Mesh(new THREE.ConeGeometry(2.3,0.66,10),mat(umbColor,0.9));
+  umb.position.set(cx,2.85,cz);umb.castShadow=true;pl.g.add(umb);
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2,7),
+    mat(0x8a6d4a,0.9));
+  pole.position.set(cx,1.85,cz);pl.g.add(pole);
+  chairAt(pl.g,cx,cz-1.25,0,0x457b9d,"na mesa de dominó");
+  chairAt(pl.g,cx,cz+1.25,Math.PI,0x457b9d,"na mesa de dominó");
+  chairAt(pl.g,cx-1.25,cz,Math.PI/2,0x457b9d,"na mesa de dominó");
+  chairAt(pl.g,cx+1.25,cz,-Math.PI/2,0x457b9d,"na mesa de dominó");
+  return pl;
+}
+function buildBaianaStand(x,z,name){
+  var pl=placeGroup(name,x,z);
+  box(2.6,0.95,1.3,mat(0xffffff,0.92),x,0.48,z,pl.g);
+  box(2.85,0.1,1.55,mat(0xf2ead8,0.9),x,1.0,z,pl.g);
+  addBoxCollider(x,z,2.7,1.45);
+  /* tacho do acarajé com bolinhos dourados no azeite */
+  var pan=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.5,0.3,16),
+    mat(0x2c2c30,0.45,0.6));
+  pan.position.set(x-0.55,1.2,z);pan.castShadow=true;pl.g.add(pan);
+  var balls=[];
+  for(var i=0;i<9;i++)balls.push({x:x-0.55+Math.cos(i*2.4)*0.34,y:1.38,
+    z:z+Math.sin(i*2.4)*0.34,sx:0.24,sy:0.2,sz:0.24,c:0xd97c26});
+  instSpheres(pl.detail,balls);
+  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.34,0.55,14),
     mat(0xb9bcbe,0.35,0.7));
   pot.position.set(x+0.72,1.32,z+0.1);pot.castShadow=true;pl.g.add(pot);
   var umb=new THREE.Mesh(new THREE.ConeGeometry(2.05,0.6,10),mat(0xffffff,0.9));
@@ -1198,7 +1293,9 @@ function updateCamera(dt,t){
     /* base bem menor que a antiga (3.6): arrastar ~180px no Suave gira
        só ~20°, no Normal ~33° — preciso, sem rodopiar andando */
     var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
-    var k=base*(LOOK_SENS[cfg.lookSens]||LOOK_SENS.normal);
+    var aiming=(typeof SCOPE!=="undefined"&&SCOPE.on)||
+      (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn&&S.mode==="foot");
+    var k=base*sensSliderFactor(aiming?cfg.sensSliders.aim:cfg.sensSliders.look);
     if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.45/SCOPE.zoom; /* luneta: mira fina */
     return k;
   }
@@ -1966,100 +2063,4 @@ function toggleCamera(){
 $("btnCamera").addEventListener("click",function(){
   if(freeLookOffset()>0.3){
     recenterFreeLook(true);
-    toast("Câmera recentralizada atrás de ti. Toca de novo p/ trocar a câmera.");
-  }else toggleCamera();
-});
-$("btnSound").addEventListener("click",function(){
-  cfg.sound=!cfg.sound;
-  this.classList.toggle("on",!cfg.sound);
-  if(cfg.sound)initAudio();
-  toast(cfg.sound?"Som ligado":"Som desligado");
-  if(typeof refreshOptions==="function")refreshOptions();
-});
-/* Inclinação como volante: mede a ROLAGEM da tela em pé ou deitado dos
-   dois lados, com o sinal corrigido pelo teste no A32 (ver abaixo).
-   Não usa gamma cru: com o celular em pé o gamma satura em ±90° a
-   qualquer tombinho, e a direção ia p/ fim de curso de um lado p/ outro
-   — o "carro doido". Aqui a gravidade é projetada nos eixos da tela:
-   vetor "p/ baixo" no aparelho = (cosβ·sinγ, -sinβ, -cosβ·cosγ). */
-var tiltAttached=false;
-function onTilt(e){
-  if(e.beta==null||e.gamma==null)return;
-  var angle=((screen.orientation&&screen.orientation.angle)||window.orientation||0);
-  angle=((angle%360)+360)%360;
-  var b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
-  var down={x:Math.cos(b)*Math.sin(g),y:-Math.sin(b),z:-Math.cos(b)*Math.cos(g)};
-  /* eixos da tela escritos nos eixos do aparelho, por orientação */
-  var right,downScreen;
-  if(angle===90){right={x:0,y:-1};downScreen={x:-1,y:0};}        /* deitado, topo p/ esquerda */
-  else if(angle===270){right={x:0,y:1};downScreen={x:1,y:0};}    /* deitado, topo p/ direita */
-  else if(angle===180){right={x:-1,y:0};downScreen={x:0,y:1};}   /* de cabeça p/ baixo */
-  else{right={x:1,y:0};downScreen={x:0,y:-1};}                   /* em pé */
-  var dotR=down.x*right.x+down.y*right.y;
-  var dotD=down.x*downScreen.x+down.y*downScreen.y;
-  if(Math.hypot(dotR,dotD)<0.25)return; /* celular quase deitado na mesa: sem leitura confiável */
-  /* Rolagem da tela a partir da gravidade projetada. O sinal final quem
-     define é o modo invertido na física (target = -tiltVal), que foi o
-     que o Jefferson testou e confirmou no Galaxy A32 dele: inclinar à
-     direita vira à direita, à esquerda vira à esquerda. Não mexer neste
-     sinal sem teste no aparelho. Toque e teclado não mudam. */
-  var roll=-Math.atan2(dotR,dotD)*180/Math.PI;
-  var now=performance.now();
-  var dt=S.tiltStamp?clamp((now-S.tiltStamp)/1000,0.001,0.1):0.016;
-  S.tiltStamp=now;
-  if(S.tiltAngle!==angle){ /* girou a tela: a posição atual vira o reto, sem salto */
-    S.tiltAngle=angle;S.tiltNeutral=roll;S.tiltVal=0;
-  }
-  S.tiltRaw=roll;
-  if(S.tiltNeutral==null)S.tiltNeutral=roll;
-  var d=roll-S.tiltNeutral;
-  while(d>180)d-=360;
-  while(d<-180)d+=360;
-  var sens=SENS[cfg.sensitivity];
-  if(Math.abs(d)<sens.dead)d=0;        /* zona morta pequena */
-  var target=clamp(d/sens.tiltFull,-1,1); /* inclinação p/ fim de curso, ajustável */
-  S.tiltVal+=(target-S.tiltVal)*(1-Math.exp(-dt*9));
-}
-function enableTilt(){
-  function attach(){
-    if(!tiltAttached){window.addEventListener("deviceorientation",onTilt);tiltAttached=true;}
-    S.tiltNeutral=null;S.tiltAngle=null;S.tiltVal=0;S.tiltStamp=0;
-    toast("Inclinação invertida ativa: inclinar à direita vira à direita. Calibre na pausa se precisar.");
-  }
-  if(typeof DeviceOrientationEvent!=="undefined"&&
-     typeof DeviceOrientationEvent.requestPermission==="function"){
-    DeviceOrientationEvent.requestPermission().then(function(r){
-      if(r==="granted")attach();
-      else toast("Permissão de inclinação negada — direção por toque continua ativa.");
-    }).catch(function(){toast("Inclinação indisponível neste navegador — use o toque.");});
-  }else if(typeof DeviceOrientationEvent!=="undefined"){
-    attach();
-  }else toast("Este aparelho não expôs o sensor — direção por toque continua ativa.");
-}
-function calibrateTilt(){
-  if(S.tiltRaw!=null){S.tiltNeutral=S.tiltRaw;S.tiltVal=0;toast("Posição reta calibrada.");}
-  else toast("Sensor ainda sem leitura — mexa o celular e tente de novo.");
-}
-$("btnCalibrate").addEventListener("click",calibrateTilt);
-$("btnCalibrate0").addEventListener("click",calibrateTilt);
-/* ============ opções (carro, cor, câmbio, qualidade) ============ */
-function buildOptionGroups(){
-  [["carOpts"],["carOpts2"]].forEach(function(pair){
-    var wrap=$(pair[0]);wrap.innerHTML="";
-    CARS.forEach(function(c,i){
-      var b=document.createElement("button");
-      b.className="opt"+(cfg.car===i?" sel":"");b.textContent=c.name;
-      b.addEventListener("click",function(){
-        cfg.car=i;spawnPlayer();refreshOptions();applyCameraVisibility();
-        toast(c.name+" na pista.");
-      });
-      wrap.appendChild(b);
-    });
-  });
-  ["colorOpts","colorOpts2"].forEach(function(id){
-    var wrap=$(id);wrap.innerHTML="";
-    COLORS.forEach(function(hex,i){
-      var b=document.createElement("button");
-      b.className="swatch"+(cfg.color===i?" sel":"");
-      b.style.background="#"+hex.toString(16).padStart(6,"0");
-      b.setAttribute("aria-label","Cor "+(i+1));
+    toast("Câmera recentralizada atrás de ti. Toca de novo p

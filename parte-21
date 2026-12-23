@@ -1,4 +1,138 @@
-bel:"RETIRAR ARMA",sub:"registrada · papelada pronta"});
+s.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
+    if(d>range||d<0.5)return;
+    var dot=(dx*fx+dz*fz)/d;
+    var score;
+    if(scoped){
+      if(dot<0.9)return;
+      var perp=Math.abs(dx*fz-dz*fx);
+      var tol=SCOPE.holding&&SCOPE.breath>0?0.6:1.0;
+      if(perp>tol)return;
+      var ty=valeGround(a.x,a.z)+1.15;
+      var targetPitch=Math.atan2(ty-py,d);
+      var pitchTol=Math.atan(tol/d)+0.0025;
+      if(Math.abs(pitch-targetPitch)>pitchTol)return;
+      if(typeof scopeLineClear==="function"&&
+         !scopeLineClear(ox,py,oz,a.x,ty,a.z))return;
+      score=perp+Math.abs(pitch-targetPitch)*d;
+    }else{
+      if(dot<(S.posture==="prone"?0.945:S.posture==="crouch"?0.955:
+        S.posture?0.96:0.965))return; /* postura firma a mira */
+      score=d*(2-dot);
+    }
+    if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
+  }
+  VALE.actors.forEach(function(a){if(!a.down)consider(a,"actor");});
+  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
+    if(pc.state==="officer"&&!pc.officerDown)consider({x:pc.ox,z:pc.oz,pc:pc},"officer");
+    else consider({x:pc.x,z:pc.z,pc:pc},"police");});
+  if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
+    if(!a.down&&a.state!=="vehicle")consider(a,"guard");});
+  if(scoped){
+    /* tiro distante alcança gente da rua e morador — criança nunca */
+    npcs.forEach(function(n){
+      if(typeof fightEligible==="function"&&fightEligible(n)&&
+         !(n.fight&&n.fight.mode==="down"))consider(n,"npc");});
+    if(VALE.residents)VALE.residents.forEach(function(r){
+      if(!(r.fight&&r.fight.mode==="down"))consider(r,"resident");});
+  }
+  if(best){
+    var victim=best.a;
+    tracer(ox+fx*0.7,py,oz+fz*0.7,victim.x,
+      valeGround(victim.x,victim.z)+1.15,victim.z);
+    if(best.kind==="guard"&&typeof heistGuardDown==="function"){
+      heistGuardDown(victim);
+    }else if(best.kind==="officer"){
+      var opc=victim.pc;opc.officerDown=true;
+      if(opc.officer){opc.officer.group.rotation.x=-Math.PI/2;}
+      if(opc.prop)opc.prop.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:8};
+      toast("Policial caiu e largou a arma no chão — sem sangue gráfico. A polícia vem com tudo!");
+      awardPrize("policial");
+      VALE.truceT=0;if(VALE.side==="policia")VALE.side="neutro";
+      wanted.stars=Math.max(wanted.stars,3);wanted.escapeT=0;updateWantedUI();updateSideUI();
+      setTimeout(function(){opc.officerDown=false;if(opc.officer)opc.officer.group.rotation.x=0;},20000);
+    }else if(best.kind==="police"){
+      toast("Acertou a viatura embaixo! A polícia vem com tudo — e os olheiros atiram junto contigo.");
+      VALE.repVale+=25;VALE.repPolicia-=60;VALE.truceT=0;
+      if(VALE.side==="policia")VALE.side="neutro";
+      wanted.stars=3;wanted.escapeT=0;updateWantedUI();updateSideUI();
+    }else if(best.kind==="actor"){
+      victim.down=true;victim.state="down";victim.aiming=false;
+      victim.p.group.rotation.x=-Math.PI/2;
+      victim.gun.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
+      toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
+        Math.round(best.dist)+" m)":"")+
+        " e largou a arma no chão — sem sangue gráfico.");
+      if(VALE.side==="policia"){VALE.truceT=Math.max(VALE.truceT,180);}
+      awardPrize("traficante");
+      valeHostile(scoped?
+        "Tiro distante no Vale: olheiro no rádio, grupo procurando cobertura e a direção do tiro.":
+        "Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
+    }else{
+      if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
+        victim.fight={mode:"confront",t:10,hp:45,cool:0.8,hits:0,
+          returnState:victim.returnState||victim.homeState||victim.state};
+      victim.fight.mode="down";victim.fight.t=5+Math.random()*2.5;
+      victim.fight.hp=0;
+      if(best.kind==="npc")victim.state="fightReact";
+      victim.p.group.rotation.x=-Math.PI/2;
+      showBubble({name:victim.name.split(",")[0],x:victim.x,z:victim.z,scale:0.95},
+        "Ai! Tiro de longe! Socorro, chama a polícia!",3.4);
+      toast(victim.name.split(",")[0]+" caiu com o tiro distante ("+
+        Math.round(best.dist)+" m), sem sangue: daqui a pouco levanta e foge.");
+      if(typeof fightWitnessCall==="function")fightWitnessCall(victim,0.8);
+      if(valeInArea(victim.x,victim.z))valeAlert(34);
+    }
+    if(scoped&&typeof scopePerception==="function")
+      scopePerception(best.dist,true);
+  }else{
+    var missD=scoped?240:46;
+    tracer(ox+fx*0.7,py,oz+fz*0.7,
+      ox+fx*missD,py+Math.tan(pitch)*missD-0.4,oz+fz*missD);
+    if(scoped&&typeof scopePerception==="function")
+      scopePerception(range,false);
+    else if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
+    else wantedAdd(1);
+  }
+  if(!WEAPON.legal&&Math.random()<0.4&&!valeInArea(S.pos.x,S.pos.z))
+    toast("Arma sem registro chamou atenção: testemunha ligou p/ polícia.");
+}
+
+function giveWeapon(legal,ammo,msg){
+  if(WEAPON.has&&!legal){
+    /* já tem arma: a tomada vira munição, sem perder a dele */
+    addAmmo(ammo,msg+" A arma que já era tua ficou; a munição somou: "+
+      WEAPON.ammo+" balas guardadas na conta.");
+    return;
+  }
+  var prevAmmo=WEAPON.has?WEAPON.ammo:0;
+  WEAPON.has=true;WEAPON.legal=legal;
+  WEAPON.ammo=clamp(prevAmmo+ammo,0,999);
+  WEAPON.drawn=false;syncStoredWeapon();
+  updateWeaponUI();toast(msg);
+  if(typeof accSaveNow==="function")accSaveNow(true);
+}
+function addAmmo(qty,msg){
+  qty=Math.max(0,Math.round(qty||0));
+  if(WEAPON.has){
+    WEAPON.ammo=clamp(WEAPON.ammo+qty,0,999);
+    if(!WEAPON.drawn)syncStoredWeapon();
+  }else if(WEAPON.storedHas){
+    WEAPON.storedAmmo=clamp(WEAPON.storedAmmo+qty,0,999);
+  }else{
+    giveWeapon(false,qty,msg);return;
+  }
+  updateWeaponUI();if(msg)toast(msg);
+  if(typeof accSaveNow==="function")accSaveNow();
+}
+function valeActionCandidate(){
+  if(!VALE.built||S.mode!=="foot")return null;
+  var out=[];
+  var dShop=Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-(LEGAL_SHOP.z+2.6));
+  if(dShop<4.6){
+    if(VALE.legalReady)out.push({type:"legalPickup",dist:dShop-1.2,
+      label:"RETIRAR ARMA",sub:"registrada · papelada pronta"});
     else if(VALE.legalPending>0)out.push({type:"legalWait",dist:dShop-1.2,
       label:"PAPELADA",sub:Math.ceil(VALE.legalPending)+"s p/ liberar"});
     else if(WEAPON.has||WEAPON.storedHas)
@@ -2098,145 +2232,4 @@ function accRender(){
     :"Convidado neste aparelho · guardado R$ "+wallet+" fictícios · tesouros "+
       (S.treasures||0)+gunInfo+
       (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
-  if(accRender._info!==info){accRender._info=info;
-    ["accInfo","accInfo2"].forEach(function(id){
-      var el=$(id);if(el)el.textContent=info;});}
-  if(accRender._mode!==ACCOUNT.mode){accRender._mode=ACCOUNT.mode;
-    ["btnAccLogout","btnAccLogout2","btnAccNewCode","btnAccNewCode2"].forEach(function(id){
-      var el=$(id);if(el)el.classList.toggle("hidden",ACCOUNT.mode!=="account");});}
-  var ml=$("moneyLine");
-  if(ml){
-    var txt="R$ "+wallet+" guardado"+
-      (ACCOUNT.carried>0?" · bolsa R$ "+ACCOUNT.carried:"")+
-      (ACCOUNT.mode==="account"?" · "+(ACCOUNT.display||ACCOUNT.username):"");
-    if(ml._txt!==txt){ml._txt=txt;ml.textContent=txt;
-      ml.classList.toggle("carried",ACCOUNT.carried>0);}
-  }
-}
-function accLocalKey(){
-  return ACCOUNT.mode==="account"&&ACCOUNT.username?
-    "sd3d_account_cache_"+ACCOUNT.username.toLowerCase():"sd3d_guest_v1";
-}
-function accSaveGuest(){
-  /* convidado guarda no aparelho; conta guarda cache próprio por
-     usuário (não mistura com convidado nem com outra conta) */
-  var p=accProfile();
-  accStore(accLocalKey(),JSON.stringify(p));
-  ACCOUNT.lastSnap=accSnapshot();accRender();
-}
-function accRpc(fn,body){
-  return fetch(ACC_URL+fn,{
-    method:"POST",
-    headers:{"apikey":MP_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify(body||{}),
-    keepalive:true
-  }).then(function(r){
-    return r.text().then(function(txt){
-      var data=null;try{data=JSON.parse(txt);}catch(e){}
-      if(!r.ok){
-        var err=new Error((data&&(data.message||data.hint))||("HTTP "+r.status));
-        err.code=data&&data.code;err.status=r.status;
-        throw err;
-      }
-      return data;
-    });
-  });
-}
-function accSaveServer(){
-  if(ACCOUNT.mode!=="account"||!ACCOUNT.token)return;
-  if(ACCOUNT.saving){ACCOUNT.serverDirty=true;return;}
-  ACCOUNT.saving=true;ACCOUNT.lastServerSave=Date.now();
-  var p=accProfile();
-  accRpc("sd3d_save",{p_token:ACCOUNT.token,p_wallet:p.wallet,
-    p_treasures:p.treasures,p_weapon_has:p.weapon_has,
-    p_weapon_legal:p.weapon_legal,p_weapon_ammo:p.weapon_ammo})
-  .then(function(res){
-    ACCOUNT.saving=false;
-    if(res&&res.ok===false)accStatus("Sessão da conta venceu — entra de novo p/ guardar no servidor. Neste aparelho continua guardado.");
-    else ACCOUNT.serverReady=true;
-    if(ACCOUNT.serverDirty){ACCOUNT.serverDirty=false;accSaveServer();}
-  }).catch(function(err){
-    ACCOUNT.saving=false;
-    if(err&&err.code==="PGRST202"){
-      ACCOUNT.serverReady=false;
-      accStatus("Conta ainda não ativada no servidor (falta rodar o SQL das contas). Por enquanto o dinheiro fica guardado neste aparelho.");
-    }
-  });
-  ACCOUNT.lastSnap=accSnapshot();accRender();
-}
-function accSaveNow(force){
-  /* aparelho guarda na hora; servidor no máximo a cada 5 s durante o
-     jogo (atirou/gastou em rajada não vira rajada de rede) e sempre
-     ao despistar, entrar na conta e fechar/esconder a página */
-  accSaveGuest();
-  if(ACCOUNT.mode!=="account")return;
-  if(force||Date.now()-ACCOUNT.lastServerSave>=5000)accSaveServer();
-  else ACCOUNT.serverDirty=true;
-}
-function accReadInputs(suffix){
-  var u=$("accUser"+suffix),p=$("accPass"+suffix),em=$("accEmail"+suffix);
-  return {user:u?u.value.trim():"",pass:p?p.value:"",
-    email:em?em.value.trim().toLowerCase():""};
-}
-function accShowRecoveryCode(code){
-  if(!code)return;
-  ["","2"].forEach(function(suffix){
-    var box=$("accRecovery"+suffix),el=$("accRecoveryCode"+suffix);
-    if(el)el.textContent=code;
-    if(box)box.style.display="block";
-  });
-  toast("Código de recuperação na tela, uma única vez: anota ou tira print antes de fechar.");
-}
-function accHideRecoveryCode(){
-  ["","2"].forEach(function(suffix){
-    var box=$("accRecovery"+suffix),el=$("accRecoveryCode"+suffix);
-    if(box)box.style.display="none";
-    if(el)el.textContent="";
-  });
-}
-function accAuthBase(){return "https://jfupfbhtfjjrygnifzoe.supabase.co/auth/v1/";}
-function accEmailSignup(email,pass,user){
-  /* e-mail opcional no Supabase Auth: é ele que manda o link de
-     recuperação depois. A conta do jogo continua sendo a sd3d_*. */
-  if(!email)return;
-  fetch(accAuthBase()+"signup",{method:"POST",
-    headers:{"apikey":MP_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({email:email,password:pass,data:{username:user}})})
-  .then(function(r){
-    if(r.ok)accStatus("Conta criada. Se cadastrou e-mail, confere a caixa de entrada: pode chegar um link de confirmação do Supabase. E guarda o código de recuperação da tela.");
-  }).catch(function(){});
-}
-function accValidate(user,pass){
-  if(!/^[A-Za-z0-9_.-]{3,16}$/.test(user))
-    return "Usuário de 3 a 16 letras, números, ponto, hífen ou underline — sem espaço.";
-  if(!pass||pass.length<6)return "Senha com pelo menos 6 caracteres.";
-  return "";
-}
-function accEnter(res,guestProgress){
-  if(res&&res.recovery_code)accShowRecoveryCode(res.recovery_code);
-  var switching=ACCOUNT.mode==="account"&&ACCOUNT.username&&
-    res.username&&ACCOUNT.username.toLowerCase()!==res.username.toLowerCase();
-  if(switching){accSaveGuest();accSaveServer();
-    ACCOUNT.carried=0;guestProgress=false;}
-  ACCOUNT.mode="account";
-  ACCOUNT.username=res.username||"";
-  ACCOUNT.display=res.display_name||res.username||"";
-  ACCOUNT.token=res.token||"";
-  ACCOUNT.serverReady=true;
-  accStore("sd3d_account_v1",JSON.stringify(
-    {token:ACCOUNT.token,username:ACCOUNT.username,display:ACCOUNT.display}));
-  accApply(res,!!guestProgress);
-  ["accPass","accPass2"].forEach(function(id){var el=$(id);if(el)el.value="";});
-  accStatus("Entrou na conta de "+ACCOUNT.display+". Dinheiro, tesouros, arma guardada e munição no servidor — sai e entra de qualquer celular com o mesmo usuário e senha, sem perder.");
-  toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados"+
-    (WEAPON.storedHas||WEAPON.has?(", arma guardada com "+
-      (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas"):"")+
-    ". Prisão só perde bolsa da fuga e arma na mão; o guardado fica.");
-  accSaveNow(true);
-  if(typeof mpSendPos==="function"&&typeof MP!=="undefined"&&MP.joined)
-    mpSendPos(true);
-}
-function accAuthError(err,register){
-  if(err&&err.code==="PGRST202"){
-    ACCOUNT.serverReady=false;
-    accStatus("Conta ainda não ativada no servidor do jogo 
+  if(accRender._info!==info){accRender._info=in

@@ -1,4 +1,96 @@
- atrito do teto/lateral segura, pedal só faz barulho.
+heading=s[2]===0?-Math.PI/2:s[2]===2?Math.PI/2:(s[2]>0?0:Math.PI);
+    registerParkedCar(i%3,(i*3+1)%COLORS.length,s[0],s[1],heading,false);
+  });
+  /* Ondina e Rio Vermelho: estacionado no lado norte, frente p/ oeste,
+     no sentido do fluxo daquele lado (mão direita) */
+  [[332,-6.2],[446,-6.2]].forEach(function(s,i){
+    registerParkedCar((i+1)%3,(i*5+3)%COLORS.length,s[0],s[1],
+      -Math.PI/2,false,"world:"+(16+i));
+  });
+}
+/* ============ física arcade com derrapagem ============ */
+S.pos=new THREE.Vector3(-126,0,-0.5); /* faixa de quem vai p/ o Farol, centro da faixa */
+S.vel=new THREE.Vector3(0,0,0);
+var GEAR_TOP=[0,11,19,28,37,48]; /* m/s por marcha manual */
+var MOTO_SPEC={id:"moto",len:2.0,wid:0.8,h:1.15,accel:13.5,top:32,grip:6.5,turn:1.25};
+var SCOOTER_SPEC={id:"scooter",len:1.25,wid:0.55,h:1.1,accel:5.6,top:7.5,grip:7.5,turn:1.55};
+var FOOT_SPEC={id:"foot",len:0.7,wid:0.7,h:1.75,accel:0,top:4.8,grip:8,turn:1};
+var JET_SPEC={id:"jet",len:3.1,wid:1.25,h:1.15,accel:9.5,top:23,grip:3.1,turn:1.12};
+var BOAT_SPEC={id:"lancha",len:6.2,wid:2.3,h:1.7,accel:5.2,top:16.5,grip:4.2,turn:0.82};
+function currentSpec(){
+  if(typeof AIR_SPECS!=="undefined"&&AIR_SPECS[S.mode])return AIR_SPECS[S.mode];
+  if(S.mode==="airPassenger"&&typeof AIR_SPECS!=="undefined")
+    return AIR_SPECS[S.passengerVehicle]||FOOT_SPEC;
+  return S.mode==="car"?CARS[cfg.car]:
+    S.mode==="passenger"?CARS[S.passengerCarSpec||0]:S.mode==="moto"?MOTO_SPEC:
+    S.mode==="scooter"?SCOOTER_SPEC:S.mode==="jet"?JET_SPEC:
+    S.mode==="lancha"?BOAT_SPEC:FOOT_SPEC;
+}
+function surfaceDrag(){
+  var x=S.pos.x,z=S.pos.z;
+  if(S.mode==="jet"||S.mode==="lancha")
+    return (typeof inShoal==="function"&&inShoal(x,z))?6.5:0.5; /* água livre x banco de areia */
+  var onRoad=(z>-8&&z<12)||(z>-95&&z<-80&&x>-175&&x<245)||
+    (z>MID_Z-7&&z<MID_Z+7&&x>-165&&x<235)||
+    (x>-114&&x<-50&&z>12&&z<29)||                       /* estacionamento do Porto */
+    CROSS.some(function(c){return Math.abs(x-c)<8&&z>-95&&z<12;})||
+    Math.hypot(x-222,z-2)<16;
+  if(onRoad)return 1;
+  if(z>30)return S.mode==="scooter"?7:S.mode==="moto"?4.6:3.4; /* areia segura */
+  return 1.9;                    /* calçadão / grama */
+}
+function stepPhysics(dt){
+  var spec=currentSpec();
+  var gearboxEff=S.mode==="car"?cfg.gearbox:"auto"; /* moto/patinete: automático */
+  /* Direção: alvo +1 = direita da tela, -1 = esquerda da tela.
+     Os dois botões juntos se anulam (reto), nunca somam p/ um lado. */
+  var target=0;
+  if(input.left&&!input.right)target=-1;
+  else if(input.right&&!input.left)target=1;
+  else if(cfg.steer!=="touch"&&!input.left&&!input.right)
+    /* único modo de inclinação: o invertido, que é o que obedece certo
+       no Galaxy A32 — inclinar à direita vira à direita, e vice-versa */
+    target=clamp(-S.tiltVal,-1,1);
+  /* Rampa linear, igual p/ os dois lados: responde na hora ao tocar,
+     chega ao fim do curso em ~0,28 s segurando, volta ao centro em
+     ~0,17 s ao soltar. O teto de giro impede rodopiar ao acelerar. */
+  var steerRate=((target===0)?6.0:((S.steer*target<0)?4.6:3.6))*steerSens().ramp;
+  S.steer+=clamp(target-S.steer,-steerRate*dt,steerRate*dt);
+  if(Math.abs(S.steer)<0.002&&target===0)S.steer=0;
+  if(S.mode==="foot")return stepFoot(dt);
+  if(S.mode==="busPassenger"){ /* ônibus: quem dirige é o motorista */
+    S.steer=0;S.throttle=0;S.brakeVal=0;S.reverseVal=0;return 0;
+  }
+  if(S.mode==="passenger"){ /* carona: quem dirige é a outra pessoa */
+    S.steer=0;S.throttle=0;S.brakeVal=0;S.reverseVal=0;return 0;
+  }
+  if(S.mode==="airPassenger"){ /* passageiro da aeronave do outro jogador */
+    S.steer=0;S.throttle=0;return 0;
+  }
+  if(typeof isAirMode==="function"&&isAirMode(S.mode))
+    return stepFlight(dt);
+
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  var r={x:-Math.cos(S.heading),z:Math.sin(S.heading)}; /* direita do carro */
+  var vf=S.vel.x*f.x+S.vel.z*f.z;
+  var vl=S.vel.x*r.x+S.vel.z*r.z;
+
+  var gas=input.gas?1:0,brake=input.brake?1:0,reverse=input.reverse?1:0;
+  /* pedal sobe/desce em rampa curta: acelerar não dá tranco junto da direção */
+  S.throttle+=clamp(gas-S.throttle,-5*dt,3.2*dt);
+  S.brakeVal+=clamp(brake-S.brakeVal,-6*dt,4.5*dt);
+  S.reverseVal+=clamp(reverse-S.reverseVal,-6*dt,4.5*dt);
+  /* RÉ é momentânea: no manual, soltar devolve a marcha que estava engatada */
+  if(reverse&&!S.wasReverse)S.gearBeforeReverse=S.gear;
+  if(!reverse&&S.wasReverse&&gearboxEff==="manual")S.gear=S.gearBeforeReverse;
+  S.wasReverse=!!reverse;
+  S.hand=input.hand;
+  var dragK=surfaceDrag();
+  var accel=0;
+  ensureVehiclePhys(S);
+  var overturnedNow=isOverturned(S)&&(S.mode==="car"||S.mode==="moto"||S.mode==="scooter");
+  if(overturnedNow){
+    /* virado não anda: atrito do teto/lateral segura, pedal só faz barulho.
        Direção balança um pouco, mas não destomba sozinho. */
     accel=-vf*2.35;
     if(Math.abs(vf)<0.35)vf=0;
@@ -57,11 +149,11 @@
      sinal faz a traseira ir p/ direita e a frente abrir p/ esquerda,
      igual a carro de verdade. Parado, vf=0: roda vira, carro não gira. */
   var speedRatio=clamp(Math.abs(vf)/Math.max(9,spec.top),0,1);
-  var maxSteerAngle=(0.52-0.43*Math.pow(speedRatio,0.75))*SENS[cfg.sensitivity].angle;
+  var maxSteerAngle=(0.52-0.43*Math.pow(speedRatio,0.75))*steerSens().angle;
   S.steerAngle=S.steer*maxSteerAngle;
   var wheelbase=spec.len*0.65;
   var yaw=-(vf/wheelbase)*Math.tan(S.steerAngle)*spec.turn;
-  var maxYaw=(0.88-0.38*speedRatio)*spec.turn*SENS[cfg.sensitivity].yaw*(S.hand?1.25:1);
+  var maxYaw=(0.88-0.38*speedRatio)*spec.turn*steerSens().yaw*(S.hand?1.25:1);
   yaw=clamp(yaw,-maxYaw,maxYaw);
   if(overturnedNow)yaw*=clamp(Math.abs(vf)/9,0,0.35);
   S.heading+=yaw*dt;
@@ -2084,105 +2176,4 @@ function updateFleeingPeople(dt,t){
       }
     }
     f.p.group.position.set(f.x,0,f.z);
-    f.p.group.rotation.y=f.heading;
-    posePerson(f.p,poseName,t,f.phase,sp);
-    if(f.state==="grab"){ /* mão na porta, tentando abrir/entrar */
-      f.p.armR.rotation.x=-1.25+Math.sin(t*9)*0.18;
-      f.p.foreR.rotation.x=-0.25;
-      f.p.body.rotation.x=0.14;
-    }
-  });
-}
-function updateTraffic(dt,t){
-  if(typeof isSceneGuest==="function"&&isSceneGuest()){
-    updateTrafficLights(t+(MP.lightOffset||0));
-    trafficCars.forEach(function(car){
-      if(!car.active)return;
-      if(car.tx==null){car.tx=car.x;car.tz=car.z;car.th=car.heading;}
-      var k=1-Math.exp(-dt*7);
-      car.x+=(car.tx-car.x)*k;car.z+=(car.tz-car.z)*k;
-      car.heading+=angleDiff(car.th,car.heading)*Math.min(1,dt*8);
-      ensureVehiclePhys(car);
-      car.rollAngle+=(wrapPi((car.troll||0)-car.rollAngle))*Math.min(1,dt*7);
-      car.pitchAngle+=(wrapPi((car.tpitch||0)-car.pitchAngle))*Math.min(1,dt*7);
-      car.group.rotation.order="YXZ";
-      car.group.position.set(car.x,vehicleLift(CARS[car.specIdx],car.rollAngle,car.pitchAngle),car.z);
-      car.group.rotation.y=car.heading;
-      car.group.rotation.z=car.rollAngle;car.group.rotation.x=car.pitchAngle;
-      car.wheels.forEach(function(w){w.rotation.x+=(car.speed||0)/0.34*dt;});
-      if(car.tailMat)car.tailMat.emissiveIntensity=car.braking?2.4:0.7;
-    });
-    updateFleeingPeople(dt,t);
-    return;
-  }
-  updateTrafficLights(t);
-  trafficCars.forEach(function(car){
-    if(!car.active)return;
-    ensureVehiclePhys(car);
-    car.honkCooldown-=dt;car.hitCooldown-=dt;
-    if(isOverturned(car)){
-      car.speed=Math.max(0,car.speed-8*dt);
-      car.x+=Math.sin(car.heading)*car.speed*dt;
-      car.z+=Math.cos(car.heading)*car.speed*dt;
-      collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
-      updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),0);
-      car.group.rotation.order="YXZ";
-      car.group.position.set(car.x,groundLift(car.x,car.z)+car.physY,car.z);
-      car.group.rotation.y=car.heading;
-      car.group.rotation.z=car.rollAngle;car.group.rotation.x=car.pitchAngle;
-      if(car.overturnT>1&&!car.towCalled){
-        car.towCalled=true;
-        showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
-          "Meu carro virou! Chama um guincho, por favor!",3.6);
-      }
-      if(car.overturnT>16){
-        /* guincho levou e o trânsito repõe outro carro na rota,
-           sem destombar mágico na frente do jogador */
-        var route0=car.route,wp0=route0[car.wpIndex%route0.length];
-        var prev0=route0[(car.wpIndex+route0.length-1)%route0.length];
-        car.x=(wp0[0]+prev0[0])/2;car.z=(wp0[1]+prev0[1])/2;
-        car.heading=Math.atan2(wp0[0]-prev0[0],wp0[1]-prev0[1]);
-        car.rollAngle=0;car.rollVel=0;car.pitchAngle=0;car.pitchVel=0;
-        car.physY=0;car.speed=3;car.towCalled=false;car.overturnT=0;
-      }
-      return;
-    }
-    var wp=car.route[car.wpIndex];
-    var distWp=Math.hypot(wp[0]-car.x,wp[1]-car.z);
-    /* segue o centro da faixa do trecho atual (ponto à frente na
-       linha da rota), sem cortar a esquina nem invadir a faixa do
-       sentido contrário nas conversões */
-    var prevWp=car.route[(car.wpIndex+car.route.length-1)%car.route.length];
-    var abx=wp[0]-prevWp[0],abz=wp[1]-prevWp[1];
-    var segLen=Math.hypot(abx,abz)||1;
-    var uSeg=clamp(((car.x-prevWp[0])*abx+(car.z-prevWp[1])*abz)/(segLen*segLen),0,1);
-    var lookAhead=clamp(4+car.speed*0.55,5,11);
-    var uTarget=clamp(uSeg+lookAhead/segLen,0,1);
-    var txw=prevWp[0]+abx*uTarget,tzw=prevWp[1]+abz*uTarget;
-    if(distWp<4.2)car.wpIndex=(car.wpIndex+1)%car.route.length;
-    if(car.swerve==null)car.swerve=0;
-    car.swerve*=Math.exp(-dt*1.15);
-    var segRx=-(abz/segLen),segRz=(abx/segLen);
-    var desiredHeading=Math.atan2(txw+segRx*car.swerve-car.x,
-      tzw+segRz*car.swerve-car.z);
-    var headDiff=angleDiff(desiredHeading,car.heading);
-    var desired=car.cruise;
-    if(Math.abs(headDiff)>0.45)desired=Math.min(desired,4.2); /* curva devagar */
-    var f={x:Math.sin(car.heading),z:Math.cos(car.heading)};
-    var r={x:-Math.cos(car.heading),z:Math.sin(car.heading)};
-    var distPlayer=Math.hypot(S.pos.x-car.x,S.pos.z-car.z);
-    function obstacle(ox,oz,stopDist,isPed){
-      var relx=ox-car.x,relz=oz-car.z;
-      var fwd=relx*f.x+relz*f.z,lat=relx*r.x+relz*r.z;
-      if(fwd>0&&fwd<16&&Math.abs(lat)<2.25){
-        desired=Math.min(desired,clamp((fwd-stopDist)*0.9,0,car.cruise));
-        if(isPed&&fwd>6&&car.speed>4){
-          /* desvia p/ o lado livre dentro da faixa, sem contramão */
-          car.swerve=clamp(car.swerve+(lat>=0?-1.35:1.35)*dt*2.2,-1.45,1.45);
-        }
-      }
-      return fwd;
-    }
-    var farCar=distPlayer>95;
-    if(distPlayer<60){
-      var fwdP=obstacle(S.p
+    f.p.group.rotation.

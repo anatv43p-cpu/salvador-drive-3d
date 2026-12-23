@@ -1,4 +1,105 @@
-os.x,S.pos.z,S.mode==="foot"?5.6:6.2);
+y=f.heading;
+    posePerson(f.p,poseName,t,f.phase,sp);
+    if(f.state==="grab"){ /* mão na porta, tentando abrir/entrar */
+      f.p.armR.rotation.x=-1.25+Math.sin(t*9)*0.18;
+      f.p.foreR.rotation.x=-0.25;
+      f.p.body.rotation.x=0.14;
+    }
+  });
+}
+function updateTraffic(dt,t){
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    updateTrafficLights(t+(MP.lightOffset||0));
+    trafficCars.forEach(function(car){
+      if(!car.active)return;
+      if(car.tx==null){car.tx=car.x;car.tz=car.z;car.th=car.heading;}
+      var k=1-Math.exp(-dt*7);
+      car.x+=(car.tx-car.x)*k;car.z+=(car.tz-car.z)*k;
+      car.heading+=angleDiff(car.th,car.heading)*Math.min(1,dt*8);
+      ensureVehiclePhys(car);
+      car.rollAngle+=(wrapPi((car.troll||0)-car.rollAngle))*Math.min(1,dt*7);
+      car.pitchAngle+=(wrapPi((car.tpitch||0)-car.pitchAngle))*Math.min(1,dt*7);
+      car.group.rotation.order="YXZ";
+      car.group.position.set(car.x,vehicleLift(CARS[car.specIdx],car.rollAngle,car.pitchAngle),car.z);
+      car.group.rotation.y=car.heading;
+      car.group.rotation.z=car.rollAngle;car.group.rotation.x=car.pitchAngle;
+      car.wheels.forEach(function(w){w.rotation.x+=(car.speed||0)/0.34*dt;});
+      if(car.tailMat)car.tailMat.emissiveIntensity=car.braking?2.4:0.7;
+    });
+    updateFleeingPeople(dt,t);
+    return;
+  }
+  updateTrafficLights(t);
+  trafficCars.forEach(function(car){
+    if(!car.active)return;
+    ensureVehiclePhys(car);
+    car.honkCooldown-=dt;car.hitCooldown-=dt;
+    if(isOverturned(car)){
+      car.speed=Math.max(0,car.speed-8*dt);
+      car.x+=Math.sin(car.heading)*car.speed*dt;
+      car.z+=Math.cos(car.heading)*car.speed*dt;
+      collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
+      updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),0);
+      car.group.rotation.order="YXZ";
+      car.group.position.set(car.x,groundLift(car.x,car.z)+car.physY,car.z);
+      car.group.rotation.y=car.heading;
+      car.group.rotation.z=car.rollAngle;car.group.rotation.x=car.pitchAngle;
+      if(car.overturnT>1&&!car.towCalled){
+        car.towCalled=true;
+        showBubble({name:car.driverName,x:car.x,z:car.z,scale:0.95},
+          "Meu carro virou! Chama um guincho, por favor!",3.6);
+      }
+      if(car.overturnT>16){
+        /* guincho levou e o trânsito repõe outro carro na rota,
+           sem destombar mágico na frente do jogador */
+        var route0=car.route,wp0=route0[car.wpIndex%route0.length];
+        var prev0=route0[(car.wpIndex+route0.length-1)%route0.length];
+        car.x=(wp0[0]+prev0[0])/2;car.z=(wp0[1]+prev0[1])/2;
+        car.heading=Math.atan2(wp0[0]-prev0[0],wp0[1]-prev0[1]);
+        car.rollAngle=0;car.rollVel=0;car.pitchAngle=0;car.pitchVel=0;
+        car.physY=0;car.speed=3;car.towCalled=false;car.overturnT=0;
+      }
+      return;
+    }
+    var wp=car.route[car.wpIndex];
+    var distWp=Math.hypot(wp[0]-car.x,wp[1]-car.z);
+    /* segue o centro da faixa do trecho atual (ponto à frente na
+       linha da rota), sem cortar a esquina nem invadir a faixa do
+       sentido contrário nas conversões */
+    var prevWp=car.route[(car.wpIndex+car.route.length-1)%car.route.length];
+    var abx=wp[0]-prevWp[0],abz=wp[1]-prevWp[1];
+    var segLen=Math.hypot(abx,abz)||1;
+    var uSeg=clamp(((car.x-prevWp[0])*abx+(car.z-prevWp[1])*abz)/(segLen*segLen),0,1);
+    var lookAhead=clamp(4+car.speed*0.55,5,11);
+    var uTarget=clamp(uSeg+lookAhead/segLen,0,1);
+    var txw=prevWp[0]+abx*uTarget,tzw=prevWp[1]+abz*uTarget;
+    if(distWp<4.2)car.wpIndex=(car.wpIndex+1)%car.route.length;
+    if(car.swerve==null)car.swerve=0;
+    car.swerve*=Math.exp(-dt*1.15);
+    var segRx=-(abz/segLen),segRz=(abx/segLen);
+    var desiredHeading=Math.atan2(txw+segRx*car.swerve-car.x,
+      tzw+segRz*car.swerve-car.z);
+    var headDiff=angleDiff(desiredHeading,car.heading);
+    var desired=car.cruise;
+    if(Math.abs(headDiff)>0.45)desired=Math.min(desired,4.2); /* curva devagar */
+    var f={x:Math.sin(car.heading),z:Math.cos(car.heading)};
+    var r={x:-Math.cos(car.heading),z:Math.sin(car.heading)};
+    var distPlayer=Math.hypot(S.pos.x-car.x,S.pos.z-car.z);
+    function obstacle(ox,oz,stopDist,isPed){
+      var relx=ox-car.x,relz=oz-car.z;
+      var fwd=relx*f.x+relz*f.z,lat=relx*r.x+relz*r.z;
+      if(fwd>0&&fwd<16&&Math.abs(lat)<2.25){
+        desired=Math.min(desired,clamp((fwd-stopDist)*0.9,0,car.cruise));
+        if(isPed&&fwd>6&&car.speed>4){
+          /* desvia p/ o lado livre dentro da faixa, sem contramão */
+          car.swerve=clamp(car.swerve+(lat>=0?-1.35:1.35)*dt*2.2,-1.45,1.45);
+        }
+      }
+      return fwd;
+    }
+    var farCar=distPlayer>95;
+    if(distPlayer<60){
+      var fwdP=obstacle(S.pos.x,S.pos.z,S.mode==="foot"?5.6:6.2);
       /* pessoa colada no carro: motorista para e espera (dá p/ tomar) */
       if(S.mode==="foot"&&distPlayer<5.2)desired=0;
       if(S.mode!=="foot"&&distPlayer<4.1&&S.speedKmh>28&&car.hitCooldown<0){
@@ -1833,119 +1934,4 @@ function dialogChoices(npc){
   return [a,b,["tchau","Tchau, até mais!"]];
 }
 function renderDialog(playerLine,reply){
-  var npc=dialog.npc;if(!npc)return;
-  $("dialogName").innerHTML=escHtml(npc.name)+" <small>· "+escHtml(npc.role)+"</small>";
-  $("dialogText").innerHTML=(playerLine?"<b>Você:</b> "+escHtml(playerLine)+"<br>":"")+escHtml(reply);
-  /* opções somem enquanto a pessoa fala e voltam sozinhas */
-  var dlg=$("dialog");dlg.classList.add("speaking");
-  clearTimeout(dialog.speakTimer);
-  dialog.speakTimer=setTimeout(function(){dlg.classList.remove("speaking");},2100);
-  var wrap=$("dialogChoices");wrap.innerHTML="";
-  dialogChoices(npc).forEach(function(ch){
-    var b=document.createElement("button");
-    b.className="dlgBtn";b.textContent=ch[1];
-    b.addEventListener("click",function(){sayToNPC(ch[0],ch[1]);});
-    wrap.appendChild(b);
-  });
-}
-function sayToNPC(topic,playerLine){
-  var npc=dialog.npc;if(!npc)return;
-  if(topic==="carona"){
-    dialog.turns++;
-    if(playerLine)showBubbleMe(playerLine,2.4);
-    inviteNpcToRide(npc,true);
-    return;
-  }
-  if(topic==="comprar"&&!npc.vendor)topic="comida";
-  if(topic==="comprar"){
-    dialog.turns++;
-    if(playerLine)showBubbleMe(playerLine,2.4);
-    renderDialog(playerLine,npc.vendor?npc.vendor.thanks:"Claro!");
-    var seller=npc;
-    setTimeout(function(){if(dialog.npc===seller)buyFrom(seller);},
-      playerLine?700:0);
-    return;
-  }
-  dialog.turns++;
-  if(topic==="oi"||topic==="obrigado"||topic==="elogio")npc.memory.mood++;
-  var reply=pickDialogLine(npc,topic)+dialogContextLine(npc,topic);
-  renderDialog(playerLine,reply);
-  if(playerLine)showBubbleMe(playerLine,2.4); /* tua fala, na tua cabeça */
-  var who=npc;
-  setTimeout(function(){ /* a pessoa responde depois, na cabeça dela */
-    if(dialog.npc===who)showBubble(who,reply,4.4);
-  },playerLine?850:0);
-  if(topic==="tchau"){
-    var leaving=npc;
-    setTimeout(function(){if(dialog.npc===leaving)closeDialog();},1700);
-  }
-}
-function openDialog(npc){
-  if(dialog.npc&&dialog.npc!==npc)closeDialog();
-  dialog.npc=npc;dialog.open=true;dialog.turns=0;
-  npc.memory.met++;
-  if(npc.state!=="talk"){
-    npc.returnState=(npc.state==="greet"||npc.state==="aside")?npc.homeState:npc.state;
-    npc.state="talk";
-  }
-  npc.heading=Math.atan2(S.pos.x-npc.x,S.pos.z-npc.z);
-  var greeting=pickDialogLine(npc,"oi")+dialogContextLine(npc,"oi");
-  if(typeof mpCloseChat==="function")mpCloseChat();
-  var dlg=$("dialog");dlg.style.display="block";dlg.classList.remove("min");
-  $("dialogMin").textContent="–";
-  renderDialog(null,greeting);
-  showBubble(npc,greeting,4.4);
-}
-function closeDialog(){
-  var npc=dialog.npc;
-  dialog.npc=null;dialog.open=false;
-  var dlg=$("dialog");dlg.style.display="none";
-  dlg.classList.remove("min","speaking");
-  clearTimeout(dialog.speakTimer);
-  bubbleMeUntil=0;$("bubbleMe").style.display="none";
-  if(npc&&npc.state==="talk"){
-    npc.state=npc.returnState||npc.homeState;
-    npc.greetCooldown=Math.max(npc.greetCooldown,14);
-  }
-}
-function talkTo(npc){openDialog(npc);}
-$("dialogClose").addEventListener("click",closeDialog);
-$("dialogMin").addEventListener("click",function(){
-  var dlg=$("dialog"),min=dlg.classList.toggle("min");
-  this.textContent=min?"▸":"–";
-  this.setAttribute("aria-label",min?"Reabrir conversa":"Minimizar conversa");
-});
-$("dialogSend").addEventListener("click",function(){
-  var input=$("dialogInput");
-  var text=input.value.trim();
-  if(!text||!dialog.npc)return;
-  input.value="";
-  sayToNPC(detectTopic(text),text.replace(/</g,"&lt;"));
-});
-$("dialogInput").addEventListener("keydown",function(e){
-  e.stopPropagation();
-  if(e.code==="Enter")$("dialogSend").click();
-});
-/* ---- a pé, entrar/sair, pegar moto/patinete, falar ---- */
-function stepFoot(dt){
-  if(S.seated){ /* sentado: parado no lugar até LEVANTAR */
-    S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;return 0;
-  }
-  /* postura em qualquer lugar: agachado/deitado/sentado se move
-     devagar nessa postura; CORRER levanta rápido e cancela */
-  if(S.posture&&input.hand&&typeof standPosture==="function")
-    standPosture(true);
-  if(S.posture&&(S.waterDepth||0)>0.95)S.posture=null; /* fundo: nada */
-  var postureTurn=S.posture==="prone"?2.7:S.posture==="sit"?3.1:
-    S.posture==="crouch"?4.4:8.5;
-  var joyOn=typeof JOY!=="undefined"&&JOY.active&&JOY.mag>0.14;
-  if(joyOn){
-    /* alavanca invisível: direção na tela vira direção no mundo,
-       relativa p/ onde a câmera olha; personagem vira suave p/ lá */
-    var effJ=camHeading+freeLook.yaw;
-    var fJ={x:Math.sin(effJ),z:Math.cos(effJ)};
-    var rJ={x:-Math.cos(effJ),z:Math.sin(effJ)};
-    var invJ=1/Math.max(0.001,Math.hypot(JOY.dx,JOY.dy));
-    var desJ=Math.atan2(fJ.x*(-JOY.dy*invJ)+rJ.x*(JOY.dx*invJ),
-      fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
-    S.heading+=clamp(angleDiff(desJ,S.heading),-d
+  var npc=dialog.npc;if(!npc)retu
