@@ -611,4 +611,5 @@
     #posturePad{grid-template-columns:58px 58px;gap:6px;
       bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #posturePad button{width:58px;height:40px}}
-  /* painel do elevador: ap
+  /* painel do elevador: aparece só dentro da cabine */
+  #elevPanel{position:fixed;z-index:8;left:50%;transf

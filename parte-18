@@ -1,4 +1,66 @@
-rzinho da Ondina",x:278,z:22,r:17},
+.min(1,w.dive+dt*(distRawW<18?1.5:0.8));
+      if(w.warnCd<0){
+        w.warnCd=18;
+        seaToast(distRawW<18?
+          "Baleia bem perto! Ela mergulhou pra não bater no teu jet — passa devagar, com carinho.":
+          "Baleia no caminho! Desvia devagar que ela mergulha pra te deixar passar.");
+        whaleSound(Math.max(distRawW,8));
+      }
+    }else w.dive=Math.max(0,w.dive-dt*0.35);
+    w.warnCd-=dt;
+    w.avoidX*=Math.exp(-dt*0.4);w.avoidZ*=Math.exp(-dt*0.4);
+    var finalW=seaLifePushOut(x+w.avoidX,z+w.avoidZ,10);
+    x=finalW[0];z=finalW[1];
+    y-=w.dive*4.2;
+    pitch+=w.dive*0.3;
+    spoutOn=spoutOn&&w.dive<0.35;
+    w.x=x;w.z=z;w.heading=heading;
+    var distP=Math.hypot(S.pos.x-x,S.pos.z-z);
+    w.built.group.visible=distP<560;
+    w.built.group.position.set(x,y,z);
+    w.built.group.rotation.y=heading;
+    w.built.group.rotation.x=pitch;
+    w.built.tailG.rotation.x=Math.sin(t*1.15)*0.3;
+    w.built.spout.material.opacity=spoutOn?0.55:0;
+    w.built.spout.scale.y=spoutOn?1+Math.sin(t*9)*0.15:0.4;
+    w.soundCd-=dt;
+    if(w.soundCd<0&&distP<180&&S.started){
+      whaleSound(distP);w.soundCd=17+Math.random()*12;
+      if(distP<120)seaToast(w.deep?
+        "Uma baleia passou no fundo, perto das ilhas. Escuta o canto dela.":
+        "Baleia ao longe! Olha o esguicho dela no horizonte.");
+    }
+  });
+  /* peixes desenhados: updateUnderwater, no bloco do fundo do mar */
+}
+
+
+/* ============ lugares vivos: Barra, Ondina e Rio Vermelho ============
+   Mercadinho, padaria, barzinho de orla, feirinha, academia de rua,
+   praça do dominó, baiana do acarajé, vendedor de coco, pontos de
+   ônibus com ônibus circulando na mão direita e motoboy de entrega.
+   Lugares abertos: entra a pé, senta nas mesas e bancos, conversa
+   com quem trabalha e frequenta em balão e pede comida/bebida com
+   dinheiro fictício da sessão (sem sistema pesado). Detalhe só
+   perto do jogador e conforme a qualidade — leve p/ o Galaxy A32.
+   Na sala, quem cria é a fonte: ônibus, motoboy e gente dos lugares
+   viajam na cena sincronizada e quem entra vê a mesma orla viva. */
+var livingPlaces=[],livingBus=null,livingMoto=null;
+var placeQueues=[],busWaiters={},busPassengers=[];
+var wallet=60,placeSeen={},livingLodT=0;
+var BUS_STOPS=[
+  {name:"Barra",dir:1,x:48,z:8.2,shelterX:48,shelterZ:16.4,waitX:46.8,waitZ:15.6},
+  {name:"Ondina",dir:1,x:296,z:8.2,shelterX:296,shelterZ:16.4,waitX:294.8,waitZ:15.6},
+  {name:"Rio Vermelho",dir:1,x:414,z:8.2,shelterX:414,shelterZ:16.4,waitX:412.8,waitZ:15.6},
+  {name:"Rio Vermelho",dir:-1,x:420,z:-0.5,shelterX:420,shelterZ:-11.8,waitX:421.2,waitZ:-10.9},
+  {name:"Ondina",dir:-1,x:302,z:-0.5,shelterX:302,shelterZ:-11.8,waitX:303.2,waitZ:-10.9},
+  {name:"Barra",dir:-1,x:92,z:-0.5,shelterX:88,shelterZ:-11.8,waitX:86.6,waitZ:-10.9}
+];
+var PLACE_NAMES=[
+  {name:"Mercadinho do Porto · Barra",x:-2,z:22,r:17},
+  {name:"Academia de rua · Barra",x:72,z:21,r:16},
+  {name:"Praça do Farol · dominó",x:-149,z:21,r:16},
+  {name:"Barzinho da Ondina",x:278,z:22,r:17},
   {name:"Padaria da Ondina",x:314,z:22,r:16},
   {name:"Feirinha do Rio Vermelho",x:398,z:23,r:19},
   {name:"Bar do Rio Vermelho",x:434,z:22,r:17},
@@ -2001,64 +2063,4 @@ function drawMinimap(){
     var wpt=proj(WAYPOINT.x,WAYPOINT.z);
     var wx2=clamp(wpt[0],13,W-13),wy2=clamp(wpt[1],13,H-13);
     g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=2.6;g.setLineDash([6,5]);
-    g.beginPath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
-    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.8;
-    g.beginPath();g.moveTo(wx2,wy2+7);g.lineTo(wx2-6,wy2-6);
-    g.lineTo(wx2+6,wy2-6);g.closePath();g.fill();g.stroke();
-    g.beginPath();g.arc(wx2,wy2-9,4.6,0,7);g.fill();g.stroke();
-  }
-  /* bússola: o N gira e mostra p/ onde ficou o norte */
-  var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
-  var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
-  g.fillStyle="rgba(7,34,46,.68)";g.beginPath();g.arc(bx,by,br,0,7);g.fill();
-  g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1.6;g.stroke();
-  g.strokeStyle="#ffb703";g.lineWidth=2.4;g.lineCap="round";
-  g.beginPath();g.moveTo(bx-ndx*br*0.5,by-ndy*br*0.5);
-  g.lineTo(bx+ndx*br*0.42,by+ndy*br*0.42);g.stroke();
-  g.fillStyle="#ffffff";g.font="800 "+Math.round(br*0.78)+"px Arial";
-  g.fillText("N",bx+ndx*br*0.66,by+ndy*br*0.66);
-  /* seta do carro: fixa, apontando p/ cima = direção que está indo */
-  var a=H*0.075;
-  g.fillStyle="rgba(255,255,255,.20)";                            /* cone à frente */
-  g.beginPath();g.moveTo(cx,cy-a*0.4);g.lineTo(cx-a*1.5,cy-a*3.4);
-  g.lineTo(cx+a*1.5,cy-a*3.4);g.closePath();g.fill();
-  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.6;g.lineJoin="round";
-  g.beginPath();g.moveTo(cx,cy-a*1.75);g.lineTo(cx+a,cy+a*1.15);
-  g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
-}
-$("minimap").addEventListener("click",function(){
-  if(typeof openBigMap==="function")openBigMap();
-});
-
-/* ============ HUD / avisos ============ */
-var toastTimer=null;
-function toast(msg,actionLabel,actionFn){
-  var t=$("toast");t.innerHTML="";
-  t.appendChild(document.createTextNode(msg));
-  if(actionLabel){
-    var b=document.createElement("button");b.textContent=actionLabel;
-    b.addEventListener("click",function(){hideToast();if(actionFn)actionFn();});
-    t.appendChild(b);
-  }
-  t.style.display="block";
-  clearTimeout(toastTimer);
-  toastTimer=setTimeout(hideToast,actionLabel?9000:3400);
-}
-function hideToast(){$("toast").style.display="none";}
-function placeName(){
-  var x=S.pos.x,z=S.pos.z;
-  if(typeof miranteInside==="function"&&miranteInside(x,z,2)&&S.mode==="foot")
-    return (S.floorY||0)>=17.6?"Edifício Mirante do Vale · laje":
-      "Edifício Mirante do Vale · "+(Math.floor((S.floorY||0)/3)+1)+"º andar";
-  if(typeof PLACE_NAMES!=="undefined"){
-    for(var pi=0;pi<PLACE_NAMES.length;pi++){
-      var pl=PLACE_NAMES[pi];
-      if(Math.hypot(x-pl.x,z-pl.z)<pl.r)return pl.name;
-    }
-  }
-  if(typeof AIRPORT!=="undefined"&&onAirport(x,z))
-    return (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
-      ?"Aeroporto da Baía · voando":"Aeroporto da Baía";
-  if(typeof ISLAND!=="undefined"){
-    if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
-    if(Math.hypot(x-FAR_ISLA
+    g.beginP

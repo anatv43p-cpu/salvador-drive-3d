@@ -1,3 +1,78 @@
+h.hypot(S.pos.x-r.x,S.pos.z-r.z);
+      if(d<bestD){bestD=d;best={kind:"resident",npc:r,x:r.x,z:r.z,
+        name:r.name,dist:d};}
+    });
+    VALE.actors.forEach(function(a){
+      if(a.down)return;
+      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+      if(d<bestD){bestD=d;best={kind:"actor",npc:a,x:a.x,z:a.z,
+        name:a.name,dist:d};}
+    });
+  }
+  return best;
+}
+function thumpSound(strong){
+  if(!AC||!cfg.sound)return;
+  try{
+    var t0=AC.currentTime,len=0.13;
+    var buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++)
+      d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.8);
+    var src=AC.createBufferSource();src.buffer=buf;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.value=strong?420:650;
+    var g=AC.createGain();g.gain.value=strong?0.5:0.32;
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+  }catch(e){}
+}
+function fightBubble(who,text,secs){
+  showBubble({name:who.name,x:who.x,z:who.z,scale:who.scale||0.95},
+    text,secs||2.8);
+}
+function fightPoliceSaw(reason){
+  if(FIGHT.policeCd>0)return;
+  var seen=false,who=null;
+  policeCars.forEach(function(p){
+    if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<42){seen=true;who=p;}});
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z)<38)
+    seen=true;
+  if(seen){
+    FIGHT.policeCd=22;
+    wantedAdd(1);
+    toast("A polícia viu a confusão e vem abordar! Estrela subiu — para ou foge.");
+  }
+}
+function fightWitnessCall(npc,chance){
+  if(FIGHT.policeCd>0||Math.random()>chance)return;
+  FIGHT.policeCd=22;
+  wantedAdd(1);
+  fightBubble(npc,"Alô, polícia! Tem um cara batendo no povo aqui na orla!",3.4);
+}
+function fightStartIncident(victim,kind){
+  FIGHT.incidentHits++;
+  FIGHT.incidentT=18;
+  /* multidão em volta: filma, se afasta, grita, alguns denunciam */
+  var witnesses=[];
+  npcs.forEach(function(n){
+    if(n===victim||!fightEligible(n))return;
+    var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+    if(d<19)witnesses.push({n:n,d:d});
+  });
+  witnesses.sort(function(a,b){return a.d-b.d;});
+  witnesses.slice(0,8).forEach(function(w,i){
+    var n=w.n;
+    if(n.fight&&(n.fight.mode==="fight"||n.fight.mode==="down"))return;
+    var friend=n.partner===victim||n.leader===victim||
+      (victim&&victim.leader===n)||
+      (victim&&n.role===victim.role&&w.d<9);
+    var pers=fightPersonality(n);
+    if(friend&&pers.courage>0.45&&FIGHT.incidentHits>=1&&i<3){
+      n.fight={mode:"fight",t:14,hp:55,cool:0.7+Math.random()*0.6,
+        helper:true,returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
     }else if(i%3===0){
       n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
         returnState:n.returnState||n.homeState||n.state};
@@ -2038,6 +2113,95 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   standPosture:typeof standPosture!=="undefined"?standPosture:null,
   miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
   camera:camera,renderer:renderer};
+/* ===== HUD configurável: arrastar cada botão, tamanho por botão,
+   salvo no aparelho, restaurar padrão. Só posição/tamanho visual;
+   função de cada botão não muda. ===== */
+(function(){
+  var KEY="sd3d_hud_v1",data={},sel=null,drag=null,returnTo=null;
+  try{data=JSON.parse(window.localStorage.getItem(KEY)||"{}")||{};}catch(e){data={};}
+  var btns=[].slice.call(document.querySelectorAll(
+    "#steerPad button,#aimPad button,#posturePad button,#pedalPad button,"+
+    "#weaponPad button,#fightPad button,#btnCol button"));
+  btns.forEach(function(b){b.classList.add("hudEditBtn");});
+  function apply(b){
+    var d=b.id?data[b.id]:null;
+    if(d&&(d.x||d.y||(d.s&&d.s!==1))){
+      b.style.transform="translate("+(d.x||0)+"px,"+(d.y||0)+"px) scale("+(d.s||1)+")";
+      b.classList.add("hudCustom");
+    }else{b.style.transform="";b.classList.remove("hudCustom");}
+  }
+  function applyAll(){btns.forEach(apply);}
+  function save(){try{window.localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+  function nameOf(b){return (b.textContent||b.id).replace(/\s+/g," ").trim().slice(0,34);}
+  function select(b){
+    sel=b;btns.forEach(function(x){x.classList.toggle("hudSel",x===b);});
+    var d=(b&&data[b.id])||{},pct=Math.round((d.s||1)*100);
+    document.getElementById("hudSelName").textContent=b?nameOf(b):"— toca num botão —";
+    document.getElementById("hudSize").value=pct;
+    document.getElementById("hudSizeVal").textContent=pct+"%";
+  }
+  function openEditor(){
+    returnTo=null;
+    ["pauseOverlay","startOverlay"].forEach(function(id){
+      var o=document.getElementById(id);
+      if(o&&!o.classList.contains("hidden")){returnTo=id;o.classList.add("hidden");}
+    });
+    document.body.classList.add("hudEditing");
+    document.getElementById("hudEditor").classList.remove("hidden");
+    select(document.getElementById("btnLeft"));
+    if(typeof toast==="function")toast("Editar HUD: arrasta os botões p/ onde quiser, toca num p/ mudar o tamanho na barra de cima.");
+  }
+  function closeEditor(){
+    document.body.classList.remove("hudEditing");
+    document.getElementById("hudEditor").classList.add("hidden");
+    btns.forEach(function(x){x.classList.remove("hudSel");});
+    save();applyAll();
+    if(typeof updateWeaponUI==="function")updateWeaponUI();
+    if(returnTo)document.getElementById(returnTo).classList.remove("hidden");
+    returnTo=null;
+    if(typeof toast==="function")toast("HUD salvo do teu jeito neste aparelho. P/ voltar ao padrão: Pausa → Editar HUD → Restaurar padrão.");
+  }
+  [].forEach.call(document.querySelectorAll(".hudEditOpen"),function(b){
+    b.addEventListener("click",openEditor);});
+  document.getElementById("hudDone").addEventListener("click",closeEditor);
+  document.getElementById("hudReset").addEventListener("click",function(){
+    data={};save();applyAll();if(sel)select(sel);
+    if(typeof toast==="function")toast("HUD restaurado ao padrão: setinhas embaixo sem arma, verdes um pouquinho mais baixos.");
+  });
+  document.getElementById("hudSize").addEventListener("input",function(){
+    var pct=+this.value;
+    document.getElementById("hudSizeVal").textContent=pct+"%";
+    if(!sel||!sel.id)return;
+    var d=data[sel.id]||(data[sel.id]={x:0,y:0,s:1});
+    d.s=pct/100;apply(sel);save();
+  });
+  document.addEventListener("pointerdown",function(e){
+    if(!document.body.classList.contains("hudEditing"))return;
+    var b=e.target.closest?e.target.closest(".hudEditBtn"):null;
+    if(!b)return;
+    e.preventDefault();e.stopPropagation();
+    select(b);
+    var d=data[b.id]||(data[b.id]={x:0,y:0,s:1});
+    drag={id:e.pointerId,b:b,sx:e.clientX,sy:e.clientY,ox:d.x||0,oy:d.y||0};
+  },true);
+  window.addEventListener("pointermove",function(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    e.preventDefault();
+    var d=data[drag.b.id];
+    d.x=Math.max(-innerWidth,Math.min(innerWidth,drag.ox+e.clientX-drag.sx));
+    d.y=Math.max(-innerHeight,Math.min(innerHeight,drag.oy+e.clientY-drag.sy));
+    apply(drag.b);
+  },{passive:false});
+  function endDrag(e){
+    if(!drag||(e.pointerId!=null&&e.pointerId!==drag.id))return;
+    drag=null;save();
+  }
+  window.addEventListener("pointerup",endDrag);
+  window.addEventListener("pointercancel",endDrag);
+  applyAll();
+  window.SD3D_HUD={open:openEditor,close:closeEditor,data:function(){return data;}};
+})();
+
 </script>
 </body>
 </html>

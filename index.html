@@ -639,6 +639,45 @@
   .accForgot.open{display:block}
   .accLink{background:none;border:0;color:#7bf1c8;font-weight:800;
     font-size:14px;cursor:pointer;padding:8px 2px;text-decoration:underline}
+
+  /* HUD configurável + padrão pedido: sem arma, setinhas voltam p/ baixo
+     (lugar de antes) e verdes descem um pouquinho; com arma sacada,
+     setinhas sobem p/ caber ▲▼ MIRA embaixo delas. */
+  #steerPad{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.weaponDrawn #steerPad{bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #posturePad{bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.weaponDrawn #posturePad{bottom:calc(142px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  @media (max-width:640px) and (orientation:portrait){
+    #steerPad{bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.weaponDrawn #steerPad{bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #posturePad{bottom:calc(138px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.weaponDrawn #posturePad{bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  @media (max-height:520px){
+    #steerPad{bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.weaponDrawn #steerPad{bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #posturePad{bottom:calc(124px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.weaponDrawn #posturePad{bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  .hudCustom{animation:none !important}
+  body.hudEditing #steerPad,body.hudEditing #pedalPad,body.hudEditing #weaponPad,
+  body.hudEditing #aimPad,body.hudEditing #fightPad{display:flex !important}
+  body.hudEditing #posturePad{display:grid !important}
+  body.hudEditing .hudEditBtn{display:flex !important;outline:2px dashed rgba(255,214,10,.85);
+    outline-offset:2px;touch-action:none}
+  body.hudEditing .hudEditBtn.hudSel{outline:3px solid #ffd60a;background:rgba(255,183,3,.92);color:#17303c}
+  #hudEditor{position:fixed;z-index:60;left:50%;transform:translateX(-50%);
+    top:calc(8px + env(safe-area-inset-top,0px));width:min(94vw,520px);
+    background:rgba(7,34,46,.96);border:2px solid #ffd60a;border-radius:16px;
+    padding:10px 12px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  #hudEditor h3{margin:0 0 4px;font-size:15px;color:#ffd60a}
+  #hudEditor p{margin:0 0 8px;font-size:12.5px;line-height:1.35}
+  #hudSelName{font-weight:900;color:#7bf1c8}
+  #hudEditor label{display:flex;justify-content:space-between;font-size:13px;font-weight:800}
+  #hudSize{width:100%;height:34px;accent-color:#ffd60a}
+  #hudEditor .hudBtns{display:flex;gap:8px;margin-top:6px}
+  #hudEditor .hudBtns button{flex:1;min-height:46px;border-radius:12px;border:0;
+    font-weight:900;font-size:13.5px;cursor:pointer;padding:7px}
+  #hudDone{background:#ffd60a;color:#17303c}
+  #hudReset{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.5) !important}
 </style>
 </head>
 <body>
@@ -750,6 +789,13 @@
   <button id="btnElevGround" aria-label="Elevador: descer para o térreo">TÉRREO<small>descer</small></button>
   <button id="btnElevRoof" aria-label="Elevador: subir para a laje">LAJE<small>subir</small></button>
   <button id="btnElevExit" aria-label="Sair do elevador">SAIR<small>porta</small></button>
+</div>
+<div id="hudEditor" class="hidden" role="dialog" aria-label="Editar HUD: arrastar botões e mudar tamanho">
+  <h3>✏️ EDITAR HUD · botões do teu jeito</h3>
+  <p>Arrasta cada botão p/ onde quiser. Toca num botão p/ escolher e usa a barra p/ aumentar ou diminuir o tamanho dele. Fica salvo neste aparelho.</p>
+  <label><span>Tamanho de <span id="hudSelName">— toca num botão —</span></span><output id="hudSizeVal">100%</output></label>
+  <input type="range" id="hudSize" min="60" max="170" step="5" value="100" aria-label="Tamanho do botão escolhido">
+  <div class="hudBtns"><button id="hudDone">SALVAR E CONCLUIR</button><button id="hudReset">RESTAURAR PADRÃO</button></div>
 </div>
 <div id="scopeOverlay" aria-hidden="true"><div id="scopeTarget"></div><div id="scopeRing"><i></i></div>
   <div id="scopeZoomLabel">MIRA 2x</div>
@@ -1055,6 +1101,9 @@
         <button class="opt" data-v="on">Ligado</button>
         <button class="opt" data-v="off">Desligado</button>
       </div></div>
+      <div class="optGroup"><div>HUD · BOTÕES NA TELA</div>
+      <p class="hint">Editar HUD: arrasta cada botão p/ onde quiser, toca nele e aumenta ou diminui o tamanho na barra. Fica salvo neste aparelho; dá p/ restaurar o padrão.</p>
+      <div class="row"><button class="bigBtn alt hudEditOpen">✏️ Editar HUD · mover e tamanho dos botões</button></div></div>
       <div class="row stickyRow">
         <button class="bigBtn" id="btnStartTouch">Jogar sozinho · toque</button>
         <button class="bigBtn alt" id="btnStartTilt">Sozinho · inclinação invertida</button>
@@ -1197,7 +1246,10 @@
       <button class="opt" data-v="on">Ligado</button>
       <button class="opt" data-v="off">Desligado</button>
     </div></div>
-    <div class="row stickyRow">
+    <div class="optGroup"><div>HUD · BOTÕES NA TELA</div>
+      <p class="hint">Editar HUD: arrasta cada botão p/ onde quiser, toca nele e aumenta ou diminui o tamanho na barra. Fica salvo neste aparelho; dá p/ restaurar o padrão.</p>
+      <div class="row"><button class="bigBtn alt hudEditOpen">✏️ Editar HUD · mover e tamanho dos botões</button></div></div>
+      <div class="row stickyRow">
       <button class="bigBtn" id="btnResume">Continuar</button>
       <button class="bigBtn alt" id="btnInfo">O que foi testado</button>
     </div>
@@ -17986,6 +18038,7 @@ function updateWeaponUI(){
   if(bb)bb.classList.toggle("hidden",!scopeOn);
   $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"&&!scopeOn?"block":"none";
   var ap=$("aimPad");if(ap)ap.classList.toggle("hidden",!(WEAPON.drawn&&S.mode==="foot"));
+  document.body.classList.toggle("weaponDrawn",!!(WEAPON.drawn&&S.mode==="foot"));
 }
 function toggleWeapon(){
   if(!WEAPON.has){
@@ -21796,6 +21849,95 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   standPosture:typeof standPosture!=="undefined"?standPosture:null,
   miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
   camera:camera,renderer:renderer};
+/* ===== HUD configurável: arrastar cada botão, tamanho por botão,
+   salvo no aparelho, restaurar padrão. Só posição/tamanho visual;
+   função de cada botão não muda. ===== */
+(function(){
+  var KEY="sd3d_hud_v1",data={},sel=null,drag=null,returnTo=null;
+  try{data=JSON.parse(window.localStorage.getItem(KEY)||"{}")||{};}catch(e){data={};}
+  var btns=[].slice.call(document.querySelectorAll(
+    "#steerPad button,#aimPad button,#posturePad button,#pedalPad button,"+
+    "#weaponPad button,#fightPad button,#btnCol button"));
+  btns.forEach(function(b){b.classList.add("hudEditBtn");});
+  function apply(b){
+    var d=b.id?data[b.id]:null;
+    if(d&&(d.x||d.y||(d.s&&d.s!==1))){
+      b.style.transform="translate("+(d.x||0)+"px,"+(d.y||0)+"px) scale("+(d.s||1)+")";
+      b.classList.add("hudCustom");
+    }else{b.style.transform="";b.classList.remove("hudCustom");}
+  }
+  function applyAll(){btns.forEach(apply);}
+  function save(){try{window.localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+  function nameOf(b){return (b.textContent||b.id).replace(/\s+/g," ").trim().slice(0,34);}
+  function select(b){
+    sel=b;btns.forEach(function(x){x.classList.toggle("hudSel",x===b);});
+    var d=(b&&data[b.id])||{},pct=Math.round((d.s||1)*100);
+    document.getElementById("hudSelName").textContent=b?nameOf(b):"— toca num botão —";
+    document.getElementById("hudSize").value=pct;
+    document.getElementById("hudSizeVal").textContent=pct+"%";
+  }
+  function openEditor(){
+    returnTo=null;
+    ["pauseOverlay","startOverlay"].forEach(function(id){
+      var o=document.getElementById(id);
+      if(o&&!o.classList.contains("hidden")){returnTo=id;o.classList.add("hidden");}
+    });
+    document.body.classList.add("hudEditing");
+    document.getElementById("hudEditor").classList.remove("hidden");
+    select(document.getElementById("btnLeft"));
+    if(typeof toast==="function")toast("Editar HUD: arrasta os botões p/ onde quiser, toca num p/ mudar o tamanho na barra de cima.");
+  }
+  function closeEditor(){
+    document.body.classList.remove("hudEditing");
+    document.getElementById("hudEditor").classList.add("hidden");
+    btns.forEach(function(x){x.classList.remove("hudSel");});
+    save();applyAll();
+    if(typeof updateWeaponUI==="function")updateWeaponUI();
+    if(returnTo)document.getElementById(returnTo).classList.remove("hidden");
+    returnTo=null;
+    if(typeof toast==="function")toast("HUD salvo do teu jeito neste aparelho. P/ voltar ao padrão: Pausa → Editar HUD → Restaurar padrão.");
+  }
+  [].forEach.call(document.querySelectorAll(".hudEditOpen"),function(b){
+    b.addEventListener("click",openEditor);});
+  document.getElementById("hudDone").addEventListener("click",closeEditor);
+  document.getElementById("hudReset").addEventListener("click",function(){
+    data={};save();applyAll();if(sel)select(sel);
+    if(typeof toast==="function")toast("HUD restaurado ao padrão: setinhas embaixo sem arma, verdes um pouquinho mais baixos.");
+  });
+  document.getElementById("hudSize").addEventListener("input",function(){
+    var pct=+this.value;
+    document.getElementById("hudSizeVal").textContent=pct+"%";
+    if(!sel||!sel.id)return;
+    var d=data[sel.id]||(data[sel.id]={x:0,y:0,s:1});
+    d.s=pct/100;apply(sel);save();
+  });
+  document.addEventListener("pointerdown",function(e){
+    if(!document.body.classList.contains("hudEditing"))return;
+    var b=e.target.closest?e.target.closest(".hudEditBtn"):null;
+    if(!b)return;
+    e.preventDefault();e.stopPropagation();
+    select(b);
+    var d=data[b.id]||(data[b.id]={x:0,y:0,s:1});
+    drag={id:e.pointerId,b:b,sx:e.clientX,sy:e.clientY,ox:d.x||0,oy:d.y||0};
+  },true);
+  window.addEventListener("pointermove",function(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    e.preventDefault();
+    var d=data[drag.b.id];
+    d.x=Math.max(-innerWidth,Math.min(innerWidth,drag.ox+e.clientX-drag.sx));
+    d.y=Math.max(-innerHeight,Math.min(innerHeight,drag.oy+e.clientY-drag.sy));
+    apply(drag.b);
+  },{passive:false});
+  function endDrag(e){
+    if(!drag||(e.pointerId!=null&&e.pointerId!==drag.id))return;
+    drag=null;save();
+  }
+  window.addEventListener("pointerup",endDrag);
+  window.addEventListener("pointercancel",endDrag);
+  applyAll();
+  window.SD3D_HUD={open:openEditor,close:closeEditor,data:function(){return data;}};
+})();
+
 </script>
 </body>
 </html>

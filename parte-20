@@ -1,4 +1,82 @@
+ode,MP.created,true);
+    else mpSendPos(true);
+  });
+  window.addEventListener("pagehide",function(){
+    if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
+    if(MP.ws){try{MP.ws.close();}catch(e){}}
+  });
+  /* link com ?sala=BARRA-1234&nome=Erica já deixa tudo preenchido */
+  try{
+    var q=new URLSearchParams(window.location.search);
+    var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
+    var nome=(q.get("nome")||"").trim().slice(0,16);
+    if(nome){$("mpName").value=nome;$("mpName2").value=nome;cfg.name=nome;}
+    if(sala){
+      $("mpCode").value=sala;$("mpCode2").value=sala;
+      mpStatus("Sala "+sala+" no link: escreve teu nome, escolhe personagem e roupa, e toca em “Entrar na sala do código”.");
+    }
+  }catch(e){}
+  mpUpdateChip();mpUpdateRoomInfo();
+})();
 
+
+/* ---- voz WebRTC na sala: mute próprio e mute por pessoa ---- */
+var VOICE={on:false,stream:null,peers:{},muted:{},ownMuted:false,starting:false};
+function voiceStatus(msg){
+  var el=$("voiceStatus");if(el)el.textContent=msg||"";
+}
+function voiceSend(to,kind,data){
+  if(typeof mpBroadcast!=="function")return;
+  mpBroadcast("voice",{i:MP.id,to:to,kind:kind,data:data,n:cfg.name});
+}
+function voicePeer(id,name){
+  var p=VOICE.peers[id];
+  if(p)return p;
+  var pc=new RTCPeerConnection({iceServers:[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:"stun:stun1.l.google.com:19302"}]});
+  p={id:id,name:name||"Jogador",pc:pc,audio:null,pendingIce:[]};
+  VOICE.peers[id]=p;
+  if(VOICE.stream)VOICE.stream.getAudioTracks().forEach(function(track){
+    pc.addTrack(track,VOICE.stream);
+  });
+  pc.onicecandidate=function(ev){
+    if(ev.candidate)voiceSend(id,"ice",ev.candidate.toJSON());
+  };
+  pc.ontrack=function(ev){
+    if(!p.audio){
+      p.audio=document.createElement("audio");
+      p.audio.autoplay=true;p.audio.playsInline=true;
+      p.audio.style.display="none";document.body.appendChild(p.audio);
+    }
+    p.audio.srcObject=ev.streams[0];
+    p.audio.muted=!!VOICE.muted[id];
+    var play=p.audio.play();if(play&&play.catch)play.catch(function(){});
+    renderVoicePanel();
+  };
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==="failed"||pc.connectionState==="closed")
+      voiceClosePeer(id);
+    renderVoicePanel();
+  };
+  return p;
+}
+function voiceClosePeer(id){
+  var p=VOICE.peers[id];if(!p)return;
+  try{p.pc.close();}catch(e){}
+  if(p.audio){p.audio.srcObject=null;if(p.audio.parentNode)p.audio.parentNode.removeChild(p.audio);}
+  delete VOICE.peers[id];
+}
+function voiceCall(id,name){
+  if(!VOICE.on||!VOICE.stream||VOICE.peers[id])return;
+  var p=voicePeer(id,name);
+  p.pc.createOffer().then(function(offer){
+    return p.pc.setLocalDescription(offer);
+  }).then(function(){
+    voiceSend(id,"offer",p.pc.localDescription.toJSON());
+  }).catch(function(){});
+}
+function voiceSignal(d){
   if(!d||d.to!==MP.id||!VOICE.on||!VOICE.stream)return;
   var p=voicePeer(d.i,d.n);
   if(d.kind==="offer"){
@@ -2016,51 +2094,4 @@ function buildLegalShop(){
     new THREE.MeshBasicMaterial({color:0xffd166}));
   pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
   marker.position.set(LEGAL_SHOP.x,6.4,LEGAL_SHOP.z);
-  scene.add(marker);VALE.legalMarker=marker;
-  addBoxCollider(LEGAL_SHOP.x,LEGAL_SHOP.z-2.6,10,0.8);
-  PLACE_NAMES.push({name:"Loja registrada · esporte e defesa",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,r:18});
-}
-function buildValeActors(){
-  /* olheiro da entrada, com a moto dele do lado — dá p/ pegar e correr */
-  var entrada=valeActor({name:"Olheiro da entrada",role:"olheiro",
-    x:264.5,z:-91,heading:0.5,hide:{x:272,z:-118},
-    look:valeLook(0x22262b,0x33566b,{cap:0x11151c,sunglasses:true,bodyType:"strong"})});
-  entrada.isEntrance=true;
-  var built=buildMoto(0x22262b);
-  built.group.position.set(262.2,valeGround(262.2,-89.5),-89.5);
-  built.group.rotation.y=0.9;scene.add(built.group);
-  var ownerMoto={type:"moto",name:"moto do olheiro",group:built.group,
-    wheels:built.wheels,steer:built.steer||null,wheelR:built.wheelR,
-    wake:null,spray:null,marker:null,x:262.2,z:-89.5,heading:0.9,
-    valeOwner:entrada,homeX:262.2,homeZ:-89.5,homeHeading:0.9};
-  rideables.push(ownerMoto);VALE.ownerMoto=ownerMoto;
-  /* olheiros do topo com luneta, dos becos e das saídas */
-  valeActor({name:"Olheiro do mirante",role:"olheiro",x:306.5,z:-227,
-    heading:0.2,rifle:true,scope:true,hide:{x:300,z:-214},
-    look:valeLook(0x334155,0x1c2126,{cap:0x1c2126,sunglasses:true})});
-  valeActor({name:"Olheiro da laje",role:"olheiro",x:336,z:-202,
-    heading:-0.6,rifle:true,scope:true,hide:{x:328,z:-190},
-    look:valeLook(0x3f3d56,0x22262b,{cap:0x22262b})});
-  valeActor({name:"Olheiro do beco",role:"olheiro",x:273.5,z:-176,
-    heading:Math.PI,rifle:true,hide:{x:272,z:-196},
-    look:valeLook(0x7a2e2e,0x22262b,{cap:0x7a2e2e,sunglasses:true})});
-  valeActor({name:"Olheiro da viela",role:"olheiro",x:329.5,z:-150,
-    heading:-1.2,hide:{x:328,z:-168},
-    look:valeLook(0x14532d,0x33566b,{cap:0x14532d})});
-  valeActor({name:"Olheiro de cima",role:"olheiro",x:193.5,z:-188,
-    heading:0.8,rifle:true,scope:true,hide:{x:192,z:-206},
-    look:valeLook(0x1d3557,0x22262b,{cap:0x1d3557,sunglasses:true})});
-  valeActor({name:"Olheiro da saída",role:"olheiro",x:356,z:-204,
-    heading:-2.2,hide:{x:344,z:-196},
-    look:valeLook(0x5b2a86,0x22262b,{cap:0x22262b})});
-  /* grupo de fundo, discreto, sem nome de facção: conversa, rádio, some */
-  valeActor({name:"Rapaz do beco",role:"grupo",x:270.5,z:-212,heading:2.6,
-    rifle:true,hide:{x:264,z:-220},
-    look:valeLook(0xf4f6f8,0x1d3557,{cap:0xe63946,bodyType:"strong"})});
-  valeActor({name:"Rapaz do rádio",role:"grupo",x:272.8,z:-210.5,heading:-2.8,
-    hide:{x:266,z:-218},
-    look:valeLook(0xffb703,0x22262b,{cap:0x22262b,sunglasses:true})});
-  valeActor({name:"Rapaz da esquina",role:"grupo",x:274.5,z:-213,heading:3.0,
-    rifle:true,hide:{x:268,z:-222},
-    look:valeLook(0x2a9d8f,0x22262b,{beard:true})});
-  /* contat
+  scene.add(marker);VALE.legal

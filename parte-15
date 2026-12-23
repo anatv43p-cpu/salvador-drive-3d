@@ -1,4 +1,72 @@
-Idx],false);
+   head.position.set(hd[0],3.55,hd[1]);head.rotation.y=hd[2];scene.add(head);
+      var back=box(0.5,1.18,0.16,mat(0x1c2126,0.8),hd[0],3.55,hd[1],scene,false);
+      back.rotation.y=hd[2];
+      trafficHeads.push({mesh:head,axis:hd[3],cxIndex:ci,last:""});
+      circleColliders.push({x:hd[0],z:hd[1],r:0.32});
+    });
+  });
+}
+function updateTrafficLights(t){
+  trafficHeads.forEach(function(hd){
+    var st=lightState(hd.cxIndex,t)[hd.axis];
+    if(st!==hd.last){hd.last=st;hd.mesh.material.map=lightTex(st);hd.mesh.material.needsUpdate=true;}
+  });
+}
+/* ---- trânsito circulando, com mão certa e rotas pelos quarteirões ---- */
+var trafficCars=[];
+var TRAFFIC_QUALITY={low:3,med:7,high:11,ultra:15};
+/* Mão direita brasileira (CTB) em todas as rotas, sem exceção:
+   leste pelo lado sul da via, oeste pelo lado norte, norte pelo
+   lado leste, sul pelo lado oeste — quem está do outro lado da
+   faixa amarela dupla anda sempre no sentido contrário. Cada
+   rota é um circuito fechado anti-horário no centro da faixa:
+   o trecho que fecha o circuito também respeita a mão, nada de
+   voltar pela faixa de quem vai. A última rota usa o retorno
+   sinalizado no fim oeste da orla (abertura na faixa amarela),
+   que é como quem volta pelo lado norte retoma o sentido leste. */
+var TRAFFIC_ROUTES=[
+  [[-107,4.5],[142,4.5],[142,-49.75],[-107,-49.75]],
+  [[-32,4.5],[202,4.5],[202,-89.4],[-32,-89.4]],
+  [[-32,-46.25],[142,-46.25],[142,-89.4],[-32,-89.4]],
+  [[-107,-46.25],[57,-46.25],[57,-89.4],[-107,-89.4]],
+  [[-186,4.5],[202,4.5],[202,-49.75],[53,-49.75],[53,-0.5],[-186,-0.5]],
+  /* orla inteira até o Rio Vermelho: leste pelo lado sul, retorno
+     sinalizado na ponta, volta pelo lado norte e desce pela
+     transversal da Barra no lado certo p/ retomar o leste */
+  [[-32,4.5],[448,4.5],[448,-0.5],[-32,-0.5]]
+];
+/* rota e trecho certos p/ um carro que entra no trânsito fora da
+   rota (dono que recuperou o carro): o trecho cuja faixa está
+   mais perto e cujo sentido combina com a frente do carro, p/
+   ele retomar a mão certa sem andar na contramão */
+function pickTrafficRoute(x,z,heading){
+  var best=null,bestScore=1e9;
+  TRAFFIC_ROUTES.forEach(function(route){
+    for(var i=0;i<route.length;i++){
+      var a=route[i],b=route[(i+1)%route.length];
+      var abx=b[0]-a[0],abz=b[1]-a[1],len2=abx*abx+abz*abz||1;
+      var u=clamp(((x-a[0])*abx+(z-a[1])*abz)/len2,0,1);
+      var px=a[0]+abx*u,pz=a[1]+abz*u;
+      var dist=Math.hypot(x-px,z-pz);
+      var segHeading=Math.atan2(abx,abz);
+      var align=Math.abs(angleDiff(segHeading,heading));
+      var score=dist+align*14+(u>0.97?25:0);
+      if(score<bestScore){bestScore=score;
+        best={route:route,wpIndex:(i+1)%route.length};}
+    }
+  });
+  return best;
+}
+var DRIVER_NAMES=["Marcos","Aline","Roberto","Camila","Diego","Fernanda","Igor","Patrícia","André","Juliana"];
+function buildTraffic(){
+  for(var i=0;i<12;i++){
+    var route=TRAFFIC_ROUTES[i%TRAFFIC_ROUTES.length];
+    var seg=i%route.length;
+    var a=route[seg],b=route[(seg+1)%route.length];
+    var frac=0.15+((i*37)%70)/100;
+    var x=lerp(a[0],b[0],frac),z=lerp(a[1],b[1],frac);
+    var specIdx=(i*2+1)%3,colorIdx=(i*3+2)%COLORS.length;
+    var built=buildCar(CARS[specIdx],COLORS[colorIdx],false);
     var heading=Math.atan2(b[0]-a[0],b[1]-a[1]);
     built.group.position.set(x,0,z);built.group.rotation.y=heading;
     scene.add(built.group);
@@ -2012,32 +2080,4 @@ var DIALOG_LINES={
     vendedor:["Aqui no Porto tem acarajé, coco, milho… e a vista do Farol de brinde.","De bom? O pôr do sol no Farol e meu acarajé, nessa ordem."],
     salva:["O banho aqui é o melhor: mar calmo, transparente, sem onda forte.","Tem o Forte, o Farol e esse mar de piscina natural."],
     praia:["O Porto é o cartão-postal: água clarinha e areia branquinha.","De bom tem o mar calmo e, no fim da tarde, o sol caindo na baía."],
-    familia:["Pra criança é perfeito: mar sem onda e calçadão pra passear.","A gente gosta do calçadão, da praia e do sorvete na volta."],
-    crianca:["Tem mar, sorvete e um farol grandão lá na ponta!","Tem barquinho, castelo de areia e água morninha!"],
-    amigos:["A boa é praia de dia e Rio Vermelho à noite.","Tem o calçadão, o Porto e sempre alguém conhecido passando."],
-    corredor:["O calçadão inteiro é pista: daqui até o Farol é o melhor trecho.","De bom? Ar do mar e vista da baía o caminho todo."],
-    patinete:["A ciclovia da orla inteira, sem trânsito. Melhor que carro!","De bom é cruzar a Barra sem pegar engarrafamento."],
-    passeio:["O Farol, o Forte e o pôr do sol na baía. Não tem igual.","Segue pelo calçadão que você vê a Barra inteira."],
-    mercadinho:["Aqui tem de tudo um pouco, e o Porto fica logo ali.","O mercadinho salva quem vem pra praia sem nada."],
-    padaria:["Ondina é calma, verde e com cheiro de pão de manhã.","Daqui dá p/ ir a pé até o Rio Vermelho pela orla."],
-    bar:["Mesa na orla, brisa do mar e conversa boa. Precisa mais?","Segue a orla que tem bar, feira e acarajé até o Rio Vermelho."],
-    feirante:["A feirinha é o coração do Rio Vermelho de dia.","Fruta, tempero, flor e coco: tudo aqui na feira."],
-    academia:["Treinar olhando o mar da Barra não tem preço.","Barra fixa, supino e alongamento, tudo de graça na orla."],
-    "dominó":["A praça é nosso clube: dominó, sombra e conversa.","Quem passa pela orla sempre para p/ ver o jogo."],
-    baiana:["Acarajé bom é aqui: tabuleiro na orla, vista pro mar.","Depois do acarajé, segue até o Farol p/ ver o pôr do sol."],
-    coco:["Eu cruzo o calçadão inteiro com o carrinho de coco.","De bom? Coco gelado e banho de mar no Porto."],
-    "ônibus":["O ônibus da orla liga Barra, Ondina e Rio Vermelho.","Ele para em todos os pontos, é só esperar aqui."],
-    rua:["Praia, Farol, acarajé… a Barra tem de tudo um pouco.","Se não conhece, começa pelo Porto e termina no Farol."]
-  },
-  mar:{
-    salva:["Tá seguro sim: mar calmo, sem corrente forte. Só não vai pro fundo sozinho.","Hoje tá tranquilo. Fica onde dá pé e perto da gente."],
-    praia:["Tá morninha e transparente, dá pra ver os pés no fundo!","Uma delícia. Parece piscina, de tão calmo."],
-    vendedor:["O mar tá clarinho hoje, depois do banho passa aqui pro coco!","Tá bom demais. Banho de mar e acarajé: combo da Barra."],
-    crianca:["A água tá quentinha! Eu já entrei três vezes!","Tá boa! Não tem onda grande pra me derrubar."],
-    rua:["O Porto é mar de baía: calmo e transparente, bom pra nadar.","Tá ótimo hoje, bem clarinho perto da areia."]
-  },
-  comida:{
-    vendedor:["Tem acarajé quentinho, abará, água de coco e milho cozido. Vai querer o quê?","O acarajé acabou de sair do azeite. Com pimenta ou sem?"],
-    praia:["Depois do banho, o acarajé do Seu Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
-    amigos:["A gente vai comer acarajé já já. Chega junto!","Fome? Tem acarajé e coco aqui do lado."],
-    rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sor
+    familia:["Pra criança é perfeito: mar 

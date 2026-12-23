@@ -1,4 +1,32 @@
-vete e acarajé."],
+sem onda e calçadão pra passear.","A gente gosta do calçadão, da praia e do sorvete na volta."],
+    crianca:["Tem mar, sorvete e um farol grandão lá na ponta!","Tem barquinho, castelo de areia e água morninha!"],
+    amigos:["A boa é praia de dia e Rio Vermelho à noite.","Tem o calçadão, o Porto e sempre alguém conhecido passando."],
+    corredor:["O calçadão inteiro é pista: daqui até o Farol é o melhor trecho.","De bom? Ar do mar e vista da baía o caminho todo."],
+    patinete:["A ciclovia da orla inteira, sem trânsito. Melhor que carro!","De bom é cruzar a Barra sem pegar engarrafamento."],
+    passeio:["O Farol, o Forte e o pôr do sol na baía. Não tem igual.","Segue pelo calçadão que você vê a Barra inteira."],
+    mercadinho:["Aqui tem de tudo um pouco, e o Porto fica logo ali.","O mercadinho salva quem vem pra praia sem nada."],
+    padaria:["Ondina é calma, verde e com cheiro de pão de manhã.","Daqui dá p/ ir a pé até o Rio Vermelho pela orla."],
+    bar:["Mesa na orla, brisa do mar e conversa boa. Precisa mais?","Segue a orla que tem bar, feira e acarajé até o Rio Vermelho."],
+    feirante:["A feirinha é o coração do Rio Vermelho de dia.","Fruta, tempero, flor e coco: tudo aqui na feira."],
+    academia:["Treinar olhando o mar da Barra não tem preço.","Barra fixa, supino e alongamento, tudo de graça na orla."],
+    "dominó":["A praça é nosso clube: dominó, sombra e conversa.","Quem passa pela orla sempre para p/ ver o jogo."],
+    baiana:["Acarajé bom é aqui: tabuleiro na orla, vista pro mar.","Depois do acarajé, segue até o Farol p/ ver o pôr do sol."],
+    coco:["Eu cruzo o calçadão inteiro com o carrinho de coco.","De bom? Coco gelado e banho de mar no Porto."],
+    "ônibus":["O ônibus da orla liga Barra, Ondina e Rio Vermelho.","Ele para em todos os pontos, é só esperar aqui."],
+    rua:["Praia, Farol, acarajé… a Barra tem de tudo um pouco.","Se não conhece, começa pelo Porto e termina no Farol."]
+  },
+  mar:{
+    salva:["Tá seguro sim: mar calmo, sem corrente forte. Só não vai pro fundo sozinho.","Hoje tá tranquilo. Fica onde dá pé e perto da gente."],
+    praia:["Tá morninha e transparente, dá pra ver os pés no fundo!","Uma delícia. Parece piscina, de tão calmo."],
+    vendedor:["O mar tá clarinho hoje, depois do banho passa aqui pro coco!","Tá bom demais. Banho de mar e acarajé: combo da Barra."],
+    crianca:["A água tá quentinha! Eu já entrei três vezes!","Tá boa! Não tem onda grande pra me derrubar."],
+    rua:["O Porto é mar de baía: calmo e transparente, bom pra nadar.","Tá ótimo hoje, bem clarinho perto da areia."]
+  },
+  comida:{
+    vendedor:["Tem acarajé quentinho, abará, água de coco e milho cozido. Vai querer o quê?","O acarajé acabou de sair do azeite. Com pimenta ou sem?"],
+    praia:["Depois do banho, o acarajé do Seu Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
+    amigos:["A gente vai comer acarajé já já. Chega junto!","Fome? Tem acarajé e coco aqui do lado."],
+    rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sorvete e acarajé."],
     mercadinho:["Tem fruta, bebida gelada, lanche… pede aí no balcão.","Compra do dia a dia é aqui comigo, preço de bairro."],
     padaria:["Pão quentinho, salgado e café coado. Vai querer o quê?","O pão acabou de sair do forno, aproveita!"],
     bar:["Tem suco gelado e petisco da casa. Senta que eu trago.","Petisco bom e conversa melhor ainda."],
@@ -1981,71 +2009,4 @@ function buildBowls(x,z,parent){
   (parent||scene).add(g);
   return g;
 }
-/* casinha de pescador: parede colorida, telhado, varanda, porta e
-   janela — forma simples e bonita, sem bloco seco */
-function fisherHouse(x,z,rotY,wallColor,roofColor,parent){
-  var g=new THREE.Group();
-  g.position.set(x,groundYAt(x,z),z);g.rotation.y=rotY;
-  box(5.6,2.9,4.4,mat(wallColor,0.95),0,1.45,0,g);
-  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,1.9,4),
-    mat(roofColor,0.95));
-  roof.position.y=3.85;roof.rotation.y=Math.PI/4;
-  roof.scale.set(1.12,1,0.92);roof.castShadow=true;g.add(roof);
-  box(5.9,0.18,1.7,mat(0xa9825a,0.95),0,0.32,2.95,g);      /* varanda */
-  [-2.6,2.6].forEach(function(px){
-    box(0.16,2.3,0.16,mat(0x8a6d4a,0.95),px,1.45,3.65,g);
-  });
-  var proof=box(6.1,0.12,2.1,mat(roofColor,0.95),0,2.68,3.0,g);
-  proof.rotation.x=0.24;
-  box(1.05,2.15,0.14,mat(0x5d4630,0.9),-1.25,1.1,2.26,g);  /* porta */
-  box(1.25,1.05,0.12,mat(0xbfe3f2,0.3),1.35,1.75,2.26,g);  /* janela */
-  box(1.45,0.12,0.2,mat(0xf7ead2,0.9),1.35,2.34,2.28,g);
-  box(0.5,0.65,0.5,mat(0xc96f24,0.9),2.15,0.55,3.1,g);     /* caixote */
-  (parent||scene).add(g);
-  addBoxCollider(x,z,6.2,5.4);
-  return g;
-}
-/* aldeia/vila de pescadores: casinhas, rede de pesca secando, varal,
-   fogueira, canoa na areia e vida simples — quem cuida dos animais
-   é o povo da aldeia */
-function buildFisherVillage(cx,cz,rotY,parent){
-  var g=new THREE.Group();(parent||scene).add(g);
-  var walls=[0xf7ead2,0xf3d9b8,0xd8ecd8,0xf6cfa8];
-  var roofs=[0xa34a32,0x8a5a30,0xb3543e,0x7a4a2e];
-  var houses=[[-7.5,-2,0.35],[0,-6.5,0.1],[7.5,-2.5,-0.3],[-3.5,4.5,2.85]];
-  houses.forEach(function(hp,i){
-    var hx=cx+hp[0],hz=cz+hp[1];
-    fisherHouse(hx,hz,rotY+hp[2],walls[i%4],roofs[i%4],g);
-  });
-  /* rede de pesca secando entre dois mourões */
-  var netTex=canvasTex(128,96,function(g2,w,h){
-    g2.clearRect(0,0,w,h);
-    g2.strokeStyle="rgba(240,238,225,.9)";g2.lineWidth=1.6;
-    for(var x=-h;x<w+h;x+=11){
-      g2.beginPath();g2.moveTo(x,0);g2.lineTo(x+h,h);g2.stroke();
-      g2.beginPath();g2.moveTo(x+h,0);g2.lineTo(x,h);g2.stroke();
-    }
-  },3,2);
-  [-2.6,2.6].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.5,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx+3.2+off,groundYAt(cx+3.2+off,cz+6.5)+1.25,cz+6.5);
-    post.castShadow=true;g.add(post);
-  });
-  var net=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.9),
-    new THREE.MeshBasicMaterial({map:netTex,transparent:true,
-      side:THREE.DoubleSide,depthWrite:false}));
-  net.position.set(cx+3.2,groundYAt(cx+3.2,cz+6.5)+1.55,cz+6.5);
-  g.add(net);
-  /* varal com roupa colorida */
-  [-2.4,2.4].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.3,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx-6.5+off,groundYAt(cx-6.5+off,cz+7)+1.15,cz+7);
-    g.add(post);
-  });
-  var line=box(4.9,0.03,0.03,mat(0xf4f6f8,0.8),cx-6.5,
-    groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
-  [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
-    var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
-      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,
+/* casinha d
