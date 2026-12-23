@@ -1,4 +1,40 @@
-9),tz-(ISLAND.z+6))<8)continue; /* casa */
+PIER.z1,"PÍER · JET E LANCHA");
+  var pierSign=new THREE.Mesh(new THREE.BoxGeometry(11,2.1,0.3),
+    new THREE.MeshStandardMaterial({map:signTex("JET SKI · LANCHA →","#ffb703","#17303c"),
+      roughness:0.8}));
+  pierSign.position.set(PIER.x,3.6,PIER.z0+2);
+  pierSign.castShadow=true;scene.add(pierSign);
+  box(0.24,3.2,0.24,mat(0x555c63,0.6,0.4),PIER.x-4.4,1.9,PIER.z0+2);
+  box(0.24,3.2,0.24,mat(0x555c63,0.6,0.4),PIER.x+4.4,1.9,PIER.z0+2);
+  /* ilha da baía: forma natural, aldeia de pescadores e mata */
+  var isl=new THREE.Group();scene.add(isl);
+  isl.add(islandMesh(ISLAND,7));
+  shoreRocks(ISLAND,13,8);
+  pierDeck(ISLAND.x,ISLAND.z-50,ISLAND.z-31,null);
+  var islSign=new THREE.Mesh(new THREE.BoxGeometry(8.6,1.6,0.28),
+    new THREE.MeshStandardMaterial({map:signTex("ILHA DA BAÍA","#14532d","#ffffff"),roughness:0.8}));
+  islSign.position.set(ISLAND.x,2.6,ISLAND.z-27);islSign.castShadow=true;isl.add(islSign);
+  box(0.22,2,0.22,mat(0x555c63,0.6,0.4),ISLAND.x-3.4,1.3,ISLAND.z-27,isl);
+  box(0.22,2,0.22,mat(0x555c63,0.6,0.4),ISLAND.x+3.4,1.3,ISLAND.z-27,isl);
+  /* casinha da Dona Cida, onde moram Pipoca e os gatinhos */
+  fisherHouse(ISLAND.x+9,ISLAND.z+6,-0.5,0xf7ead2,0xa34a32,isl);
+  buildBowls(ISLAND.x+5.2,ISLAND.z+10.5,isl);
+  buildBowls(ISLAND.x+12.8,ISLAND.z+10.8,isl);
+  /* aldeia de pescadores da ilha, com fogueira, rede e varal */
+  buildFisherVillage(ISLAND.x-10,ISLAND.z+14,0.15,isl);
+  buildBowls(ISLAND.x-13,ISLAND.z+19.5,isl);
+  buildTrail([[ISLAND.x,ISLAND.z-29],[ISLAND.x-1,ISLAND.z-16],
+    [ISLAND.x-5,ISLAND.z-2],[ISLAND.x-9,ISLAND.z+10],
+    [ISLAND.x-10,ISLAND.z+16]]);
+  buildTrail([[ISLAND.x-5,ISLAND.z-2],[ISLAND.x+2,ISLAND.z+3],
+    [ISLAND.x+6,ISLAND.z+9]]);
+  /* mata da ilha: árvores grandes + coqueiros na beira da areia */
+  var islRnd=seededRnd(71);
+  for(var ti=0;ti<19;ti++){
+    var ta=islRnd()*6.28,trr=11+islRnd()*17;
+    var tx=ISLAND.x+Math.cos(ta)*trr,tz=ISLAND.z+Math.sin(ta)*trr*0.86;
+    if(tx>ISLAND.x-22&&tx<ISLAND.x+1&&tz>ISLAND.z+4)continue; /* aldeia */
+    if(Math.hypot(tx-(ISLAND.x+9),tz-(ISLAND.z+6))<8)continue; /* casa */
     if(Math.abs(tx-ISLAND.x)<5&&tz<ISLAND.z+2)continue;        /* trilha */
     addTreeSpot(tx,tz,0.95+islRnd()*0.55);
   }
@@ -2037,51 +2073,4 @@ function tableSet(parent,x,z,umbColor,seatSub,chairColor){
     umb.position.set(x,2.72,z);umb.castShadow=true;parent.add(umb);
   }
   chairAt(parent,x,z-1.02,0,chairColor||0x2a9d8f,seatSub);
-  chairAt(parent,x,z+1.02,Math.PI,chairColor||0x2a9d8f,seatSub);
-  chairAt(parent,x-1.02,z,Math.PI/2,chairColor||0x2a9d8f,seatSub);
-  chairAt(parent,x+1.02,z,-Math.PI/2,chairColor||0x2a9d8f,seatSub);
-}
-/* loja aberta p/ o calçadão: frente norte aberta, entra a pé,
-   balcão, prateleiras no fundo e letreiro — identidade por cor */
-function shopShell(pl,cx,cz,w,d,wall,sign,bg,fg,awning){
-  var g=pl.g;
-  var floor=box(w,0.14,d,mat(0xd8cfb8,0.95),cx,0.07,cz,g,false);
-  floor.receiveShadow=true;
-  box(w,3.4,0.35,mat(wall,0.92),cx,1.7,cz+d/2,g);                 /* fundo */
-  box(0.35,3.4,d,mat(wall,0.92),cx-w/2,1.7,cz,g);                 /* laterais */
-  box(0.35,3.4,d,mat(wall,0.92),cx+w/2,1.7,cz,g);
-  addBoxCollider(cx,cz+d/2,w,0.7);
-  addBoxCollider(cx-w/2,cz,0.7,d);
-  addBoxCollider(cx+w/2,cz,0.7,d);
-  /* pilares da frente + viga do letreiro, entrada livre no meio */
-  [-w/2+0.3,-w/6,w/6,w/2-0.3].forEach(function(off){
-    box(0.32,3.3,0.32,mat(wall,0.9),cx+off,1.65,cz-d/2,g);
-    circleColliders.push({x:cx+off,z:cz-d/2,r:0.34});
-  });
-  box(w,0.85,0.4,mat(wall,0.92),cx,3.55,cz-d/2,g);
-  signBoard(sign,bg,fg,Math.min(w-1.5,11),cx,3.55,cz-d/2-0.28,g,Math.PI);
-  var roof=box(w+1.2,0.18,d+1.6,mat(0xa34a32,0.95),cx,4.18,cz,g);
-  roof.rotation.x=0.07;
-  var awn=box(w-0.6,0.1,2.4,stripeMat(awning[0],awning[1]),cx,2.95,cz-d/2-1.05,g);
-  awn.rotation.x=-0.34;
-}
-function shelfUnit(parent,x,z,rotY,colors,seed){
-  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;parent.add(g);
-  box(3.6,2.1,0.5,mat(0xe8e2d2,0.9),0,1.05,0.18,g);
-  var items=[],rnd=seededRnd(seed);
-  for(var row=0;row<4;row++)for(var i=0;i<11;i++){
-    if(rnd()<0.14)continue;
-    items.push({x:-1.55+i*0.31,y:0.42+row*0.48,z:-0.12,
-      sx:0.22,sy:0.34+rnd()*0.12,sz:0.24,
-      c:colors[Math.floor(rnd()*colors.length)]});
-  }
-  instBoxes(g,items);
-  return g;
-}
-function counterUnit(pl,x,z,w,color){
-  box(w,1.08,0.85,mat(color,0.85),x,0.54,z,pl.g);
-  box(w+0.25,0.09,1.05,mat(0xf2ead8,0.7),x,1.12,z,pl.g);
-  addBoxCollider(x,z,w,1.0);
-}
-function buildMercadinho(){
-  var cx=-2,cz=22.5,pl=plac
+  chairAt(parent,x,z+1.02,Math.PI,chai

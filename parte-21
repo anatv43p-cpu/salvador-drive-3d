@@ -1,4 +1,43 @@
-wner.name,x:owner.x,z:owner.z,scale:0.95},
+tion(a){if(!a.down)a.state="return";});
+    toast("Lado escolhido: COMUNIDADE. Os olheiros te aceitaram, não atiram em ti e atiram junto na polícia embaixo da favela."+(old==="policia"?" A polícia ficou brava com a troca!":""));
+    if(old==="policia")wantedAdd(2);
+  }else if(side==="policia"){
+    VALE.repPolicia=Math.max(VALE.repPolicia,70);VALE.repVale=Math.min(VALE.repVale,-50);VALE.truceT=240;
+    wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;clearPolice();updateWantedUI();
+    toast("Lado escolhido: POLÍCIA. Trégua de 4 minutos: ela para de te perseguir e tu pode entrar com ela contra os traficantes do Vale."+(old==="comunidade"?" O Vale ficou bravo com a troca!":""));
+    if(old==="comunidade")valeHostile("Tu trocou de lado e foi p/ polícia: o grupo do Vale ficou bravo e vem atrás!");
+  }else{
+    VALE.truceT=0;toast("Neutro de novo: nenhum lado é teu aliado. Reputação guardada: comunidade "+Math.round(VALE.repVale)+", polícia "+Math.round(VALE.repPolicia)+".");
+  }
+  updateSideUI();
+}
+["btnSideVale","btnSidePolice","btnSideNeutral"].forEach(function(id){
+  var b=$(id);if(b)b.addEventListener("click",function(){
+    setSide(id==="btnSideVale"?"comunidade":id==="btnSidePolice"?"policia":"neutro","pause");
+  });
+});
+function valeAlert(level,why){
+  if(VALE.side==="comunidade"&&level<60)return; /* aliado não vira estranho por bobagem */
+  VALE.suspicion=Math.min(100,VALE.suspicion+level);
+  VALE.calmT=0;
+  if(VALE.suspicion>=78)valeSetState("confronto",why);
+  else if(VALE.suspicion>=48&&VALE.state!=="confronto")valeSetState("suspeita");
+  else if(VALE.suspicion>=22&&VALE.state==="normal")valeSetState("estranho");
+}
+function valeHostile(why){
+  VALE.suspicion=100;VALE.alertT=42;VALE.calmT=0;
+  valeSetState("confronto",why);
+  VALE.actors.forEach(function(a){
+    if(a.down||a.isContact)return;
+    var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+    if(d<130)a.state="chase";
+  });
+  radioBeep();
+}
+function valeMotoStolen(ride){
+  if(!ride||!ride.valeOwner)return;
+  var owner=ride.valeOwner;
+  showBubble({name:owner.name,x:owner.x,z:owner.z,scale:0.95},
     "Minha moto! Volta aqui, rapaz!",3.2);
   valeHostile("Tu pegou a moto do olheiro da entrada e saiu correndo: ele e o grupo vêm atrás, de moto e a pé. Se não parar, eles atiram — sem sangue, mas cai e perde.");
   /* dois do grupo montam em motos e perseguem */
@@ -148,9 +187,13 @@ function toggleWeapon(){
   WEAPON.drawn=!WEAPON.drawn;
   updateWeaponUI();
   if(WEAPON.drawn){
-    toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar em lugar normal assusta o povo e chama a polícia.");
-    if(valeInArea(S.pos.x,S.pos.z))valeAlert(26);
-    else if(S.mode==="foot"){wantedAdd(1);}
+    var onRoofDraw=(S.floorY||0)>=6;
+    toast(onRoofDraw?
+      "Arma na mão aqui em cima: polícia embaixo não fica sabendo só por pegar/sacar. Só chama atenção se atirar na polícia ou se tiver polícia/testemunha por perto vendo.":
+      "Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar na frente do povo ou da polícia assusta e pode chamar a polícia; escondido, ninguém sabe.");
+    if(valeInArea(S.pos.x,S.pos.z)&&!onRoofDraw)valeAlert(26);
+    else if(S.mode==="foot"&&!onRoofDraw)
+      reportToPolice(1,0.55,48,20);
   }else{
     syncStoredWeapon();
     toast("Arma guardada e escondida de novo — guardada na conta com "+
@@ -272,11 +315,12 @@ function playerShoot(){
       ox+fx*missD,py+Math.tan(pitch)*missD-0.4,oz+fz*missD);
     if(scoped&&typeof scopePerception==="function")
       scopePerception(range,false);
-    else if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
-    else wantedAdd(1);
+    else if(valeInArea(S.pos.x,S.pos.z)&&(S.floorY||0)<6)valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
+    else reportToPolice(1,0.6,80,30); /* tiro ouvido/visto por perto */
   }
-  if(!WEAPON.legal&&Math.random()<0.4&&!valeInArea(S.pos.x,S.pos.z))
-    toast("Arma sem registro chamou atenção: testemunha ligou p/ polícia.");
+  if(!WEAPON.legal&&!valeInArea(S.pos.x,S.pos.z)&&
+     (policeNearDist()<=55||witnessNearDist()<=22)&&Math.random()<0.4)
+    toast("Arma sem registro chamou atenção de quem estava por perto.");
 }
 
 function giveWeapon(legal,ammo,msg){
@@ -2155,67 +2199,4 @@ function fightReset(){
 }
 function updateStreetFight(dt,t){
   FIGHT.cool=Math.max(0,FIGHT.cool-dt);
-  FIGHT.policeCd=Math.max(0,FIGHT.policeCd-dt);
-  FIGHT.gunReactCd=Math.max(0,FIGHT.gunReactCd-dt);
-  if(FIGHT.incidentT>0){FIGHT.incidentT-=dt;
-    if(FIGHT.incidentT<=0)FIGHT.incidentHits=0;}
-  /* botão SOCAR/EMPURRAR só a pé, perto de gente */
-  FIGHT.scanT-=dt;
-  if(FIGHT.scanT<=0){
-    FIGHT.scanT=0.14;
-    var pad=$("fightPad");
-    var guest=typeof isSceneGuest==="function"&&isSceneGuest();
-    var show=S.started&&S.playing&&!S.paused&&S.mode==="foot"&&!guest&&
-      !(S.waterDepth>0.4);
-    FIGHT.target=show?fightTargetNear(3.1):null;
-    if(pad){
-      pad.classList.toggle("hidden",!FIGHT.target);
-      if(FIGHT.target){
-        var lbl=$("btnPunchLabel");
-        if(lbl)lbl.textContent=FIGHT.target.name;
-      }
-    }
-    if(FIGHT.target&&!FIGHT.hint){
-      FIGHT.hint=true;
-      toast("Perto de gente aparece SOCAR e EMPURRAR. Mas o povo reage: uns fogem e chamam a polícia, uns tiram satisfação, os fortes lutam — e amigo entra junto.");
-    }
-  }
-  /* animação do soco do jogador */
-  if(FIGHT.punchT>0){
-    FIGHT.punchT-=dt;
-    if(typeof avatar!=="undefined"&&avatar&&S.mode==="foot"&&
-       cfg.camera!=="driver"){
-      var k=Math.sin(clamp(1-FIGHT.punchT/0.34,0,1)*Math.PI);
-      var arm=FIGHT.punchArm>0?avatar.armR:avatar.armL;
-      var fore=FIGHT.punchArm>0?avatar.foreR:avatar.foreL;
-      arm.rotation.x=-1.5*k-0.25;fore.rotation.x=-0.15*k;
-      avatar.body.rotation.z=FIGHT.punchArm*0.14*k;
-      avatar.body.rotation.x=0.16*k;
-    }
-  }
-  if(!S.started)return;
-  /* arma sacada na rua: medo, fuga, filmagem e denúncia */
-  if(WEAPON.has&&WEAPON.drawn&&S.mode==="foot"&&FIGHT.gunReactCd<=0&&
-     !(typeof valeInArea==="function"&&valeInArea(S.pos.x,S.pos.z))){
-    FIGHT.gunReactCd=9;
-    var scared=0;
-    npcs.forEach(function(n){
-      if(scared>=6||!fightEligible(n))return;
-      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
-      if(d>17||n.fight)return;
-      scared++;
-      var pers=fightPersonality(n);
-      n.fight={mode:pers.courage<0.55?"flee":
-        (scared%2?"film":"watch"),
-        t:7,hp:45,cool:0,
-        returnState:n.returnState||n.homeState||n.state};
-      n.state="fightReact";
-      if(scared===1)fightBubble(n,"Ele tá armado! Sai da frente, chama a polícia!",3.2);
-      if(scared===2)fightWitnessCall(n,0.5);
-    });
-    if(scared)fightPoliceSaw("arma");
-  }
-  /* carro quase atropelando: depois do susto vem raiva e denúncia */
-  if(S.mode==="car"||S.mode==="moto"){
-    npcs.forEach(function(n){
-      if(!n.fearT||n.fearT<3.2||n._nearMissCd>0)re
+  FIGHT.policeCd=Math.max(0,FIGHT

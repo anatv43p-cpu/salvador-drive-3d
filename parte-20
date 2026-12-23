@@ -1,4 +1,52 @@
-texColors:true,roughness:1,side:THREE.DoubleSide}));
+or,parent){
+  var material=mat(color,0.97);
+  for(var i=0;i<points.length-1;i++){
+    var a=points[i],b=points[i+1];
+    var steps=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));
+    for(var s=0;s<steps;s++){
+      var t0=s/steps,t1=(s+1)/steps;
+      var x0=lerp(a[0],b[0],t0),z0=lerp(a[1],b[1],t0);
+      var x1=lerp(a[0],b[0],t1),z1=lerp(a[1],b[1],t1);
+      var mx=(x0+x1)/2,mz=(z0+z1)/2;
+      var y0=commGroundY(x0,z0),y1=commGroundY(x1,z1);
+      y0=y0==null?0:y0;y1=y1==null?0:y1;
+      var len=Math.hypot(x1-x0,z1-z0)+0.35;
+      var seg=box(width,0.16,len,material,mx,(y0+y1)/2+0.07,mz,parent,false);
+      seg.rotation.y=Math.atan2(x1-x0,z1-z0);
+      seg.rotation.x=-Math.atan2(y1-y0,len)*0.92;
+      seg.receiveShadow=true;
+    }
+  }
+}
+function buildCommunity(){
+  commGroup=new THREE.Group();scene.add(commGroup);
+  commDetail=new THREE.Group();commGroup.add(commDetail);
+  var g=commGroup,rnd=seededRnd(20261222);
+  /* terreno do vale: malha com cor por vértice, leve p/ o A32 */
+  var SEGX=58,SEGZ=48,W=190,D=158,CX=305,CZ=-164;
+  var pos=[],col=[],idx=[],cTmp=new THREE.Color();
+  for(var iz=0;iz<=SEGZ;iz++)for(var ix=0;ix<=SEGX;ix++){
+    var x=CX-W/2+ix/SEGX*W,z=CZ-D/2+iz/SEGZ*D;
+    var y=commGroundY(x,z);y=y==null?-0.05:y;
+    pos.push(x,y-0.04,z);
+    var dl=Math.hypot(x-COMM.largoX,z-COMM.largoZ);
+    if(dl<23)cTmp.setHex(0xcdbb96);
+    else if(y>13)cTmp.setHex(0x5f9e57);
+    else if(y>6)cTmp.setHex(0x74ad63);
+    else cTmp.setHex(0x8ab873);
+    var vary=0.92+0.13*Math.abs(Math.sin(x*0.37+z*0.53));
+    col.push(cTmp.r*vary,cTmp.g*vary,cTmp.b*vary);
+  }
+  for(var rz=0;rz<SEGZ;rz++)for(var rx=0;rx<SEGX;rx++){
+    var a0=rz*(SEGX+1)+rx,b0=a0+SEGX+1;
+    idx.push(a0,b0,a0+1,a0+1,b0,b0+1);
+  }
+  var terrGeo=new THREE.BufferGeometry();
+  terrGeo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  terrGeo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  terrGeo.setIndex(idx);terrGeo.computeVertexNormals();
+  var terrain=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial({
+    vertexColors:true,roughness:1,side:THREE.DoubleSide}));
   terrain.receiveShadow=true;g.add(terrain);
   /* ladeira estreita subindo da Ondina + becos + saídas */
   commPath([[258,-12],[262,-48],[270,-82],[280,-112],[290,-132],[296,-146]],
@@ -1987,43 +2035,4 @@ function setSide(side,source){
   if(side==="comunidade"){
     VALE.repVale=Math.max(VALE.repVale,70);VALE.repPolicia=Math.min(VALE.repPolicia,-40);VALE.truceT=0;
     VALE.suspicion=0;valeSetState("normal");
-    VALE.actors.forEach(function(a){if(!a.down)a.state="return";});
-    toast("Lado escolhido: COMUNIDADE. Os olheiros te aceitaram, não atiram em ti e atiram junto na polícia embaixo da favela."+(old==="policia"?" A polícia ficou brava com a troca!":""));
-    if(old==="policia")wantedAdd(2);
-  }else if(side==="policia"){
-    VALE.repPolicia=Math.max(VALE.repPolicia,70);VALE.repVale=Math.min(VALE.repVale,-50);VALE.truceT=240;
-    wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;clearPolice();updateWantedUI();
-    toast("Lado escolhido: POLÍCIA. Trégua de 4 minutos: ela para de te perseguir e tu pode entrar com ela contra os traficantes do Vale."+(old==="comunidade"?" O Vale ficou bravo com a troca!":""));
-    if(old==="comunidade")valeHostile("Tu trocou de lado e foi p/ polícia: o grupo do Vale ficou bravo e vem atrás!");
-  }else{
-    VALE.truceT=0;toast("Neutro de novo: nenhum lado é teu aliado. Reputação guardada: comunidade "+Math.round(VALE.repVale)+", polícia "+Math.round(VALE.repPolicia)+".");
-  }
-  updateSideUI();
-}
-["btnSideVale","btnSidePolice","btnSideNeutral"].forEach(function(id){
-  var b=$(id);if(b)b.addEventListener("click",function(){
-    setSide(id==="btnSideVale"?"comunidade":id==="btnSidePolice"?"policia":"neutro","pause");
-  });
-});
-function valeAlert(level,why){
-  if(VALE.side==="comunidade"&&level<60)return; /* aliado não vira estranho por bobagem */
-  VALE.suspicion=Math.min(100,VALE.suspicion+level);
-  VALE.calmT=0;
-  if(VALE.suspicion>=78)valeSetState("confronto",why);
-  else if(VALE.suspicion>=48&&VALE.state!=="confronto")valeSetState("suspeita");
-  else if(VALE.suspicion>=22&&VALE.state==="normal")valeSetState("estranho");
-}
-function valeHostile(why){
-  VALE.suspicion=100;VALE.alertT=42;VALE.calmT=0;
-  valeSetState("confronto",why);
-  VALE.actors.forEach(function(a){
-    if(a.down||a.isContact)return;
-    var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
-    if(d<130)a.state="chase";
-  });
-  radioBeep();
-}
-function valeMotoStolen(ride){
-  if(!ride||!ride.valeOwner)return;
-  var owner=ride.valeOwner;
-  showBubble({name:o
+    VALE.actors.forEach(func

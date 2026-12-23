@@ -402,9 +402,14 @@ function collide(){
         if(other.spec)physImpactFromNormal(ref,other.spec,-px,-pz,impact,1,vehicleMass(spec));
         if(other.kind==="traffic"&&impact>5&&ref.hitCooldown<0){
           ref.hitCooldown=6;honk(Math.hypot(S.pos.x-ref.x,S.pos.z-ref.z),true);
+          /* gravidade manda: batida forte quase sempre denuncia,
+             média às vezes, encostão é só bronca do motorista */
+          var reported=impact>9?Math.random()<0.88:
+            impact>7?Math.random()<0.45:Math.random()<0.16;
           showBubble({name:ref.driverName,x:ref.x,z:ref.z,scale:0.95},
-            "Você bateu no meu carro! Vou chamar a polícia!",3.4);
-          wantedAdd(1);
+            reported?"Você bateu no meu carro! Vou chamar a polícia!":
+              "Ei! Bateu no meu carro! Olha por onde anda!",3.4);
+          if(reported)wantedAdd(1);
         }
         if(other.kind==="bus"&&impact>4)
           showBubble({name:"Motorista do ônibus",x:ref.x,z:ref.z,scale:1},
@@ -832,8 +837,10 @@ function launchPedestrian(npc,v,rel){
   thud(clamp(speed*0.55,1.5,8));scrapeSound(speed*0.3);
   if(v.kind==="player"&&speed>4.2&&physHitWantedCd<=0){
     physHitWantedCd=18;
-    toast("Você atingiu "+npc.name.split(",")[0]+". Ela vai levantar e sair daí — testemunha pode chamar a polícia.");
-    if(Math.random()<0.72)wantedAdd(1);
+    toast("Você atingiu "+npc.name.split(",")[0]+". Ela vai levantar e sair daí — conforme a velocidade e quem viu, testemunha pode chamar a polícia.");
+    /* devagar pode ficar na bronca; rápido é grave e denuncia */
+    var hitChance=speed>11?0.92:speed>7.5?0.58:speed>5.5?0.32:0.14;
+    if(policeNearDist()<=55||Math.random()<hitChance)wantedAdd(1);
   }
   if(v.ref&&v.ref.speed!=null)v.ref.speed*=speed>8?0.72:0.86;
 }
@@ -2142,17 +2149,4 @@ function spawnFleeingDriver(car){
     scale:0.95,phase:Math.random()*6,speed:4.3+Math.random()*0.7,
     state:bravery<0.48?"flee":"confront",bravery:bravery,
     specIdx:car.specIdx,colorIdx:car.colorIdx,
-    stamina:8+Math.random()*4,grabT:0,callT:0,called:false,timer:0,
-    warned:false,tx:px,tz:pz>-2?17.5:-11.5};
-  fleeingPeople.push(flee);
-  if(fleeingPeople.length>6){
-    var old=fleeingPeople.shift();scene.remove(old.p.group);
-  }
-  showBubble(flee,flee.state==="flee"
-    ?["Não acredito! Vou chamar a polícia!","Fica com ele… vou ligar pra polícia!"]
-      [Math.floor(Math.random()*2)]
-    :["Ei! Meu carro! Sai daí agora!","Volta aqui! Esse carro é meu!"]
-      [Math.floor(Math.random()*2)],3.6);
-  return flee;
-}
-function
+    stamina

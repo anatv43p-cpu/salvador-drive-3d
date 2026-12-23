@@ -1,4 +1,51 @@
-eGroup("Mercadinho do Porto",cx,cz);
+rColor||0x2a9d8f,seatSub);
+  chairAt(parent,x-1.02,z,Math.PI/2,chairColor||0x2a9d8f,seatSub);
+  chairAt(parent,x+1.02,z,-Math.PI/2,chairColor||0x2a9d8f,seatSub);
+}
+/* loja aberta p/ o calçadão: frente norte aberta, entra a pé,
+   balcão, prateleiras no fundo e letreiro — identidade por cor */
+function shopShell(pl,cx,cz,w,d,wall,sign,bg,fg,awning){
+  var g=pl.g;
+  var floor=box(w,0.14,d,mat(0xd8cfb8,0.95),cx,0.07,cz,g,false);
+  floor.receiveShadow=true;
+  box(w,3.4,0.35,mat(wall,0.92),cx,1.7,cz+d/2,g);                 /* fundo */
+  box(0.35,3.4,d,mat(wall,0.92),cx-w/2,1.7,cz,g);                 /* laterais */
+  box(0.35,3.4,d,mat(wall,0.92),cx+w/2,1.7,cz,g);
+  addBoxCollider(cx,cz+d/2,w,0.7);
+  addBoxCollider(cx-w/2,cz,0.7,d);
+  addBoxCollider(cx+w/2,cz,0.7,d);
+  /* pilares da frente + viga do letreiro, entrada livre no meio */
+  [-w/2+0.3,-w/6,w/6,w/2-0.3].forEach(function(off){
+    box(0.32,3.3,0.32,mat(wall,0.9),cx+off,1.65,cz-d/2,g);
+    circleColliders.push({x:cx+off,z:cz-d/2,r:0.34});
+  });
+  box(w,0.85,0.4,mat(wall,0.92),cx,3.55,cz-d/2,g);
+  signBoard(sign,bg,fg,Math.min(w-1.5,11),cx,3.55,cz-d/2-0.28,g,Math.PI);
+  var roof=box(w+1.2,0.18,d+1.6,mat(0xa34a32,0.95),cx,4.18,cz,g);
+  roof.rotation.x=0.07;
+  var awn=box(w-0.6,0.1,2.4,stripeMat(awning[0],awning[1]),cx,2.95,cz-d/2-1.05,g);
+  awn.rotation.x=-0.34;
+}
+function shelfUnit(parent,x,z,rotY,colors,seed){
+  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;parent.add(g);
+  box(3.6,2.1,0.5,mat(0xe8e2d2,0.9),0,1.05,0.18,g);
+  var items=[],rnd=seededRnd(seed);
+  for(var row=0;row<4;row++)for(var i=0;i<11;i++){
+    if(rnd()<0.14)continue;
+    items.push({x:-1.55+i*0.31,y:0.42+row*0.48,z:-0.12,
+      sx:0.22,sy:0.34+rnd()*0.12,sz:0.24,
+      c:colors[Math.floor(rnd()*colors.length)]});
+  }
+  instBoxes(g,items);
+  return g;
+}
+function counterUnit(pl,x,z,w,color){
+  box(w,1.08,0.85,mat(color,0.85),x,0.54,z,pl.g);
+  box(w+0.25,0.09,1.05,mat(0xf2ead8,0.7),x,1.12,z,pl.g);
+  addBoxCollider(x,z,w,1.0);
+}
+function buildMercadinho(){
+  var cx=-2,cz=22.5,pl=placeGroup("Mercadinho do Porto",cx,cz);
   shopShell(pl,cx,cz,15,7.5,0xf2e3b3,"MERCADINHO DO PORTO","#14532d","#ffffff",
     ["#1d9e57","#f4f6f8"]);
   shelfUnit(pl.detail,cx-4.6,cz+2.9,0,[0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8],11);
@@ -2018,44 +2065,4 @@ function bindHold(id,key){
    acelerando ou virando sozinho ao voltar */
 function clearAllInput(){
   ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
-   "btnFlyUp","btnFlyDown"].forEach(function(id){
-    var el=$(id);if(el&&el._clearHeld)el._clearHeld();
-  });
-  input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
-  input.up=input.down=false;
-  freeLook.dragId=null;
-  if(typeof joyClear==="function")joyClear();
-  if(typeof SCOPE!=="undefined")SCOPE.holding=false;
-}
-window.addEventListener("blur",clearAllInput);
-document.addEventListener("visibilitychange",function(){if(document.hidden)clearAllInput();});
-bindHold("btnLeft","left");bindHold("btnRight","right");
-bindHold("btnGas","gas");bindHold("btnBrake","brake");
-bindHold("btnReverse","reverse");bindHold("btnHand","hand");
-bindHold("btnFlyUp","up");bindHold("btnFlyDown","down");
-function busHonk(){
-  if(S.mode!=="busPassenger")return;
-  initAudio();honk(0,true);
-  if(typeof livingBus!=="undefined"&&livingBus)showBubble(
-    {name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
-    S.busStopRequested?"Já vai, já vai! Parada tá pedida.":"Ôpa! Ouvi a buzina.",2.8);
-}
-$("btnBusStop").addEventListener("click",function(){initAudio();requestBusStop();});
-$("btnBusHonk").addEventListener("click",function(){initAudio();busHonk();});
-$("btnBusExit").addEventListener("click",function(){initAudio();exitBus();});
-$("btnBusTalk").addEventListener("click",function(){initAudio();talkOnBus();});
-$("btnFlyExit").addEventListener("click",function(){
-  initAudio();
-  if(S.mode==="airPassenger")exitAirPassenger(false);else exitAircraft();
-});
-$("btnAirportGuide").addEventListener("click",function(){
-  initAudio();S.airportGuide=S.airportGuide===false?true:false;
-  var guide=airportGuideInfo();
-  toast(S.airportGuide===false?"Guia do aeroporto desligado.":
-    "Rota p/ o Aeroporto da Baía: segue a seta do botão AEROPORTO, "+
-    Math.round(guide.dist)+" m, rumo "+String(guide.compass).padStart(3,"0")+
-    "°, pista "+guide.runway+". No minimapa a linha amarela aponta p/ lá.");
-  updateRideBars();
-});
-$("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
-$("btnAction").addEventListener("click",functio
+   "btnFlyUp","btnFlyDown"].fo

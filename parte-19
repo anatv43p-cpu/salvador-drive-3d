@@ -1,4 +1,44 @@
-n(){doAction();});
+rEach(function(id){
+    var el=$(id);if(el&&el._clearHeld)el._clearHeld();
+  });
+  input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
+  input.up=input.down=false;
+  freeLook.dragId=null;
+  if(typeof joyClear==="function")joyClear();
+  if(typeof SCOPE!=="undefined")SCOPE.holding=false;
+}
+window.addEventListener("blur",clearAllInput);
+document.addEventListener("visibilitychange",function(){if(document.hidden)clearAllInput();});
+bindHold("btnLeft","left");bindHold("btnRight","right");
+bindHold("btnGas","gas");bindHold("btnBrake","brake");
+bindHold("btnReverse","reverse");bindHold("btnHand","hand");
+bindHold("btnFlyUp","up");bindHold("btnFlyDown","down");
+function busHonk(){
+  if(S.mode!=="busPassenger")return;
+  initAudio();honk(0,true);
+  if(typeof livingBus!=="undefined"&&livingBus)showBubble(
+    {name:"Motorista do ônibus",x:livingBus.x,z:livingBus.z,scale:1},
+    S.busStopRequested?"Já vai, já vai! Parada tá pedida.":"Ôpa! Ouvi a buzina.",2.8);
+}
+$("btnBusStop").addEventListener("click",function(){initAudio();requestBusStop();});
+$("btnBusHonk").addEventListener("click",function(){initAudio();busHonk();});
+$("btnBusExit").addEventListener("click",function(){initAudio();exitBus();});
+$("btnBusTalk").addEventListener("click",function(){initAudio();talkOnBus();});
+$("btnFlyExit").addEventListener("click",function(){
+  initAudio();
+  if(S.mode==="airPassenger")exitAirPassenger(false);else exitAircraft();
+});
+$("btnAirportGuide").addEventListener("click",function(){
+  initAudio();S.airportGuide=S.airportGuide===false?true:false;
+  var guide=airportGuideInfo();
+  toast(S.airportGuide===false?"Guia do aeroporto desligado.":
+    "Rota p/ o Aeroporto da Baía: segue a seta do botão AEROPORTO, "+
+    Math.round(guide.dist)+" m, rumo "+String(guide.compass).padStart(3,"0")+
+    "°, pista "+guide.runway+". No minimapa a linha amarela aponta p/ lá.");
+  updateRideBars();
+});
+$("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
+$("btnAction").addEventListener("click",function(){doAction();});
 /* MERGULHAR/MAIS FUNDO: toque desce um nível, segurar vai direto ao
    fundo máximo; SUBIR volta a boiar. O clique depois de segurar é
    ignorado p/ não descer de novo sem querer. */
@@ -2228,52 +2268,4 @@ function commGroundY(x,z){
   return y*edge;
 }
 /* ---- comunidade etapa 1: vale atrás da Ondina, só vida e comércio ---- */
-function commPath(points,width,color,parent){
-  var material=mat(color,0.97);
-  for(var i=0;i<points.length-1;i++){
-    var a=points[i],b=points[i+1];
-    var steps=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));
-    for(var s=0;s<steps;s++){
-      var t0=s/steps,t1=(s+1)/steps;
-      var x0=lerp(a[0],b[0],t0),z0=lerp(a[1],b[1],t0);
-      var x1=lerp(a[0],b[0],t1),z1=lerp(a[1],b[1],t1);
-      var mx=(x0+x1)/2,mz=(z0+z1)/2;
-      var y0=commGroundY(x0,z0),y1=commGroundY(x1,z1);
-      y0=y0==null?0:y0;y1=y1==null?0:y1;
-      var len=Math.hypot(x1-x0,z1-z0)+0.35;
-      var seg=box(width,0.16,len,material,mx,(y0+y1)/2+0.07,mz,parent,false);
-      seg.rotation.y=Math.atan2(x1-x0,z1-z0);
-      seg.rotation.x=-Math.atan2(y1-y0,len)*0.92;
-      seg.receiveShadow=true;
-    }
-  }
-}
-function buildCommunity(){
-  commGroup=new THREE.Group();scene.add(commGroup);
-  commDetail=new THREE.Group();commGroup.add(commDetail);
-  var g=commGroup,rnd=seededRnd(20261222);
-  /* terreno do vale: malha com cor por vértice, leve p/ o A32 */
-  var SEGX=58,SEGZ=48,W=190,D=158,CX=305,CZ=-164;
-  var pos=[],col=[],idx=[],cTmp=new THREE.Color();
-  for(var iz=0;iz<=SEGZ;iz++)for(var ix=0;ix<=SEGX;ix++){
-    var x=CX-W/2+ix/SEGX*W,z=CZ-D/2+iz/SEGZ*D;
-    var y=commGroundY(x,z);y=y==null?-0.05:y;
-    pos.push(x,y-0.04,z);
-    var dl=Math.hypot(x-COMM.largoX,z-COMM.largoZ);
-    if(dl<23)cTmp.setHex(0xcdbb96);
-    else if(y>13)cTmp.setHex(0x5f9e57);
-    else if(y>6)cTmp.setHex(0x74ad63);
-    else cTmp.setHex(0x8ab873);
-    var vary=0.92+0.13*Math.abs(Math.sin(x*0.37+z*0.53));
-    col.push(cTmp.r*vary,cTmp.g*vary,cTmp.b*vary);
-  }
-  for(var rz=0;rz<SEGZ;rz++)for(var rx=0;rx<SEGX;rx++){
-    var a0=rz*(SEGX+1)+rx,b0=a0+SEGX+1;
-    idx.push(a0,b0,a0+1,a0+1,b0,b0+1);
-  }
-  var terrGeo=new THREE.BufferGeometry();
-  terrGeo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  terrGeo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-  terrGeo.setIndex(idx);terrGeo.computeVertexNormals();
-  var terrain=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial({
-    ver
+function commPath(points,width,col

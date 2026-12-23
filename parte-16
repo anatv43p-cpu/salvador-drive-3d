@@ -1,4 +1,34 @@
-passa voando!","Meu patinete faz 25 por hora e não gasta gasolina."],
+indo o calçadão pra oeste. Não tem erro.","Segue a orla até o fim que você chega no Forte do Farol."],
+    passeio:["É pra lá que eu tô indo! Segue o calçadão até a ponta.","O Farol é logo ali na ponta. O pôr do sol de lá é famoso."],
+    crianca:["O farol é aquela torre grandona listrada lá na ponta!","Segue a calçada que você chega no farol!"]
+  },
+  tempo:{
+    praia:["Dia de sol na Barra é outro nível, né?","Com esse sol, só um banho de mar pra resolver."],
+    rua:["Salvador caprichou hoje. Céu limpo e brisa do mar.","Tá quente, mas a brisa da orla salva."],
+    vendedor:["Sol forte é bom pra mim: vende coco que é uma beleza!","Com esse calor, água de coco gelada é remédio."]
+  },
+  nome:{
+    rua:["Eu sou {name}. E você, é daqui da Barra?","Meu nome é {name}. Prazer!"],
+    crianca:["Eu sou {name}! E você, como se chama?","{name}! Você quer brincar também?"]
+  },
+  obrigado:{
+    rua:["Imagina! Aproveita a Barra.","Por nada! Bom passeio pra você."],
+    vendedor:["Volta sempre, viu? A casa é sua.","Obrigado você! Bom banho de mar."]
+  },
+  tchau:{
+    rua:["Tchau! Bom passeio pela Barra.","Até mais! Se cuida aí no trânsito."],
+    vendedor:["Vai com Deus! Na volta passa aqui pro acarajé.","Tchau! Bom banho de mar pra você."],
+    praia:["Tchau! Entra no mar antes de ir, viu?","Até! Aproveita o resto do dia."],
+    crianca:["Tchau! Volta pra brincar outro dia!","Tchau tchau!"]
+  },
+  policia:{
+    rua:["Vi uma viatura passando agorinha… aconteceu alguma coisa?","Polícia aqui na orla aparece rápido quando chamam."],
+    amigos:["Rapaz, a polícia tá atrás de um carro aí na orla!","Ouvi a sirene daqui. Alguém aprontou no trânsito."],
+    vendedor:["Sirene na orla é sinal de confusão. Fica longe disso, viu?","A polícia passa aqui direto, a Barra é vigiada."]
+  },
+  carro:{
+    rua:["Trânsito da orla tá pesado hoje, melhor andar a pé.","Carro aqui só anda devagar: semáforo, faixa, gente atravessando."],
+    patinete:["Carro na orla só pega trânsito. Patinete passa voando!","Meu patinete faz 25 por hora e não gasta gasolina."],
     amigos:["A gente veio de carro e estacionou no Porto. Foi luta achar vaga.","Dirigir na Barra é devagar e sempre."]
   },
   onibus:{
@@ -2061,40 +2091,4 @@ function pierDeck(cx,z0,z1,label){
 var seaFarGroups=[];
 function buildSeaWorld(){
   /* píer do Porto: sai da praia, jet e lancha esperando na ponta */
-  pierDeck(PIER.x,PIER.z0,PIER.z1,"PÍER · JET E LANCHA");
-  var pierSign=new THREE.Mesh(new THREE.BoxGeometry(11,2.1,0.3),
-    new THREE.MeshStandardMaterial({map:signTex("JET SKI · LANCHA →","#ffb703","#17303c"),
-      roughness:0.8}));
-  pierSign.position.set(PIER.x,3.6,PIER.z0+2);
-  pierSign.castShadow=true;scene.add(pierSign);
-  box(0.24,3.2,0.24,mat(0x555c63,0.6,0.4),PIER.x-4.4,1.9,PIER.z0+2);
-  box(0.24,3.2,0.24,mat(0x555c63,0.6,0.4),PIER.x+4.4,1.9,PIER.z0+2);
-  /* ilha da baía: forma natural, aldeia de pescadores e mata */
-  var isl=new THREE.Group();scene.add(isl);
-  isl.add(islandMesh(ISLAND,7));
-  shoreRocks(ISLAND,13,8);
-  pierDeck(ISLAND.x,ISLAND.z-50,ISLAND.z-31,null);
-  var islSign=new THREE.Mesh(new THREE.BoxGeometry(8.6,1.6,0.28),
-    new THREE.MeshStandardMaterial({map:signTex("ILHA DA BAÍA","#14532d","#ffffff"),roughness:0.8}));
-  islSign.position.set(ISLAND.x,2.6,ISLAND.z-27);islSign.castShadow=true;isl.add(islSign);
-  box(0.22,2,0.22,mat(0x555c63,0.6,0.4),ISLAND.x-3.4,1.3,ISLAND.z-27,isl);
-  box(0.22,2,0.22,mat(0x555c63,0.6,0.4),ISLAND.x+3.4,1.3,ISLAND.z-27,isl);
-  /* casinha da Dona Cida, onde moram Pipoca e os gatinhos */
-  fisherHouse(ISLAND.x+9,ISLAND.z+6,-0.5,0xf7ead2,0xa34a32,isl);
-  buildBowls(ISLAND.x+5.2,ISLAND.z+10.5,isl);
-  buildBowls(ISLAND.x+12.8,ISLAND.z+10.8,isl);
-  /* aldeia de pescadores da ilha, com fogueira, rede e varal */
-  buildFisherVillage(ISLAND.x-10,ISLAND.z+14,0.15,isl);
-  buildBowls(ISLAND.x-13,ISLAND.z+19.5,isl);
-  buildTrail([[ISLAND.x,ISLAND.z-29],[ISLAND.x-1,ISLAND.z-16],
-    [ISLAND.x-5,ISLAND.z-2],[ISLAND.x-9,ISLAND.z+10],
-    [ISLAND.x-10,ISLAND.z+16]]);
-  buildTrail([[ISLAND.x-5,ISLAND.z-2],[ISLAND.x+2,ISLAND.z+3],
-    [ISLAND.x+6,ISLAND.z+9]]);
-  /* mata da ilha: árvores grandes + coqueiros na beira da areia */
-  var islRnd=seededRnd(71);
-  for(var ti=0;ti<19;ti++){
-    var ta=islRnd()*6.28,trr=11+islRnd()*17;
-    var tx=ISLAND.x+Math.cos(ta)*trr,tz=ISLAND.z+Math.sin(ta)*trr*0.86;
-    if(tx>ISLAND.x-22&&tx<ISLAND.x+1&&tz>ISLAND.z+4)continue; /* aldeia */
-    if(Math.hypot(tx-(ISLAND.x+
+  pierDeck(PIER.x,PIER.z0,
