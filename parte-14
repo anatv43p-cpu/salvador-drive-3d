@@ -1,4 +1,7 @@
-,bevelSegments:2,steps:1});
+.forEach(function(p,i){if(i===0)sh.moveTo(p[0],p[1]);else sh.lineTo(p[0],p[1]);});
+  sh.closePath();
+  var geo=new THREE.ExtrudeGeometry(sh,{depth:width-(bevel||0)*2,bevelEnabled:!!bevel,
+    bevelThickness:bevel||0,bevelSize:bevel||0,bevelSegments:2,steps:1});
   geo.translate(0,0,-(width-(bevel||0)*2)/2);
   var m=new THREE.Mesh(geo,material);
   m.rotation.y=-Math.PI/2; /* shape +x (frente) vira +z */
@@ -2145,8 +2148,4 @@ function spawnFleeingDriver(car){
   var px=car.x+rx*2.2,pz=car.z+rz*2.2;
   person.group.position.set(px,0,pz);scene.add(person.group);
   var bravery=0.3+Math.random()*0.7; /* cada dono reage de um jeito */
-  var flee={p:person,name:car.driverName,x:px,z:pz,heading:car.heading,
-    scale:0.95,phase:Math.random()*6,speed:4.3+Math.random()*0.7,
-    state:bravery<0.48?"flee":"confront",bravery:bravery,
-    specIdx:car.specIdx,colorIdx:car.colorIdx,
-    stamina
+  var flee={p:person

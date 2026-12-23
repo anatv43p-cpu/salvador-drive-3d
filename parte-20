@@ -1,4 +1,9 @@
-or,parent){
+ edge=smooth01(148,186,x)*(1-smooth01(378,398,x))*
+    smooth01(-246,-226,z)*(1-smooth01(-104,-88,z));
+  return y*edge;
+}
+/* ---- comunidade etapa 1: vale atrás da Ondina, só vida e comércio ---- */
+function commPath(points,width,color,parent){
   var material=mat(color,0.97);
   for(var i=0;i<points.length-1;i++){
     var a=points[i],b=points[i+1];
@@ -1567,10 +1572,12 @@ var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
   health:100,alertT:0,calmT:0,questioned:false,built:false,shutters:[],
   dropped:null,legalPending:0,legalReady:false,enteredHint:false,
   shopHint:false,lastShotAt:0,side:"neutro",repVale:0,repPolicia:0,truceT:0,vest:0,prizeTraficantes:0,prizePoliciais:0,prizeTotal:0,prizeStreak:0,prizeStreakKind:"",prizeStreakT:0,vestMesh:null,allyFireT:0,allyToast:false};
-/* has/legal/ammo = arma com ele agora; stored* = arma guardada na
-   conta (ou no aparelho, convidado). Prisão apreende a arma NA MÃO
-   (drawn); a guardada continua dele e pega de volta no Banco da Baía.
-   Guardar a arma (GUARDAR) atualiza a guardada com a munição atual. */
+/* has/legal/ammo = arma com ele agora; stored* = cópia guardada na
+   conta (ou no aparelho, convidado). DESARMAR polícia/bandido põe a
+   arma tomada DIRETO NA MÃO, sacada — nunca vai pro banco na hora.
+   Ela só fica esperando no Banco da Baía quando ele é preso (a arma
+   da mão vira a guardada, pega de volta no balcão) ou ao sair, quando
+   a conta salva a guardada. GUARDAR atualiza a guardada. */
 var WEAPON={has:false,legal:false,ammo:0,drawn:false,cool:0,
   storedHas:false,storedLegal:false,storedAmmo:0};
 var LEGAL_SHOP={x:246,z:-13.5,price:45,ammoPrice:15,ammoQty:12};
@@ -2027,12 +2034,4 @@ function damagePlayer(amount){
     VALE.vest=Math.max(0,VALE.vest-absorbed*1.15);dmg=amount-absorbed;
     ensureVestVisual();updateSideUI();
   }
-  VALE.health-=dmg;return dmg;
-}
-function setSide(side,source){
-  var old=VALE.side;if(side===old){updateSideUI();toast("Tu já está do lado: "+sideLabel()+".");return;}
-  VALE.side=side;
-  if(side==="comunidade"){
-    VALE.repVale=Math.max(VALE.repVale,70);VALE.repPolicia=Math.min(VALE.repPolicia,-40);VALE.truceT=0;
-    VALE.suspicion=0;valeSetState("normal");
-    VALE.actors.forEach(func
+  VALE.health-=dmg;retu

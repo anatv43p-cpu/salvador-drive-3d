@@ -1,4 +1,9 @@
-rColor||0x2a9d8f,seatSub);
+h(new THREE.ConeGeometry(1.75,0.58,10),
+      mat(umbColor,0.88));
+    umb.position.set(x,2.72,z);umb.castShadow=true;parent.add(umb);
+  }
+  chairAt(parent,x,z-1.02,0,chairColor||0x2a9d8f,seatSub);
+  chairAt(parent,x,z+1.02,Math.PI,chairColor||0x2a9d8f,seatSub);
   chairAt(parent,x-1.02,z,Math.PI/2,chairColor||0x2a9d8f,seatSub);
   chairAt(parent,x+1.02,z,-Math.PI/2,chairColor||0x2a9d8f,seatSub);
 }
@@ -2061,8 +2066,4 @@ function bindHold(id,key){
   el.addEventListener("contextmenu",function(e){e.preventDefault();});
   el._clearHeld=function(){held={};refresh();};
 }
-/* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
-   acelerando ou virando sozinho ao voltar */
-function clearAllInput(){
-  ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
-   "btnFlyUp","btnFlyDown"].fo
+/* se o app

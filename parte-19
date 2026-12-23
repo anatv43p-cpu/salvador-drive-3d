@@ -1,4 +1,8 @@
-rEach(function(id){
+ perde o foco (notificação, troca de tela), nada fica "grudado"
+   acelerando ou virando sozinho ao voltar */
+function clearAllInput(){
+  ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
+   "btnFlyUp","btnFlyDown"].forEach(function(id){
     var el=$(id);if(el&&el._clearHeld)el._clearHeld();
   });
   input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
@@ -2263,9 +2267,4 @@ function commGroundY(x,z){
   var dl=Math.hypot(x-COMM.largoX,z-COMM.largoZ);
   var flat=1-smooth01(17,34,dl);
   y=lerp(y,COMM.largoY,flat*0.92);        /* largo plano no meio do vale */
-  var edge=smooth01(148,186,x)*(1-smooth01(378,398,x))*
-    smooth01(-246,-226,z)*(1-smooth01(-104,-88,z));
-  return y*edge;
-}
-/* ---- comunidade etapa 1: vale atrás da Ondina, só vida e comércio ---- */
-function commPath(points,width,col
+  var

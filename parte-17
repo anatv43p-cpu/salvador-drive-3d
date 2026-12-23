@@ -1,4 +1,12 @@
-PIER.z1,"PÍER · JET E LANCHA");
+1.9,z0+3,g);
+    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx+3,1.9,z0+3,g);
+  }
+  return g;
+}
+var seaFarGroups=[];
+function buildSeaWorld(){
+  /* píer do Porto: sai da praia, jet e lancha esperando na ponta */
+  pierDeck(PIER.x,PIER.z0,PIER.z1,"PÍER · JET E LANCHA");
   var pierSign=new THREE.Mesh(new THREE.BoxGeometry(11,2.1,0.3),
     new THREE.MeshStandardMaterial({map:signTex("JET SKI · LANCHA →","#ffb703","#17303c"),
       roughness:0.8}));
@@ -2068,9 +2076,4 @@ function tableSet(parent,x,z,umbColor,seatSub,chairColor){
     var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.5,7),
       mat(0x8a6d4a,0.9));
     pole.position.set(x,1.55,z);parent.add(pole);
-    var umb=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.58,10),
-      mat(umbColor,0.88));
-    umb.position.set(x,2.72,z);umb.castShadow=true;parent.add(umb);
-  }
-  chairAt(parent,x,z-1.02,0,chairColor||0x2a9d8f,seatSub);
-  chairAt(parent,x,z+1.02,Math.PI,chai
+    var umb=new THREE.Mes

@@ -1,4 +1,8 @@
-:8+Math.random()*4,grabT:0,callT:0,called:false,timer:0,
+,name:car.driverName,x:px,z:pz,heading:car.heading,
+    scale:0.95,phase:Math.random()*6,speed:4.3+Math.random()*0.7,
+    state:bravery<0.48?"flee":"confront",bravery:bravery,
+    specIdx:car.specIdx,colorIdx:car.colorIdx,
+    stamina:8+Math.random()*4,grabT:0,callT:0,called:false,timer:0,
     warned:false,tx:px,tz:pz>-2?17.5:-11.5};
   fleeingPeople.push(flee);
   if(fleeingPeople.length>6){
@@ -703,11 +707,12 @@ function setWantedPhase(ph){
 }
 function policeCapture(){
   /* abordagem completa: ordem de parar, algema, viatura — e preso.
-     Perde arma e bolsa da fuga (guardado fica), estrelas zeram e
+     Perde a bolsa da fuga; a arma da mão fica guardada no banco,
+     estrelas zeram e
      recomeça do início, como quem perdeu. */
   if(typeof showArrest==="function"){
     showArrest("Você foi preso",
-      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A bolsa da fuga"+(typeof WEAPON!=="undefined"&&WEAPON.drawn?" e a arma que estava na mão ficaram apreendidas":" ficou apreendida")+"; o dinheiro guardado e a arma guardada na conta (ou neste aparelho) continuam teus, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A bolsa da fuga ficou apreendida"+(typeof WEAPON!=="undefined"&&WEAPON.has?"; a arma que estava contigo ficou guardada no Banco da Baía p/ pegar de volta":"")+"; o dinheiro guardado continua teu, as estrelas zeraram e o jogo recomeça do início, na Barra.");
     return;
   }
 }
@@ -1988,8 +1993,4 @@ var DIALOG_LINES={
     salva:["Dica de salva-vidas: banho bom é onde dá pé e perto do posto.","Se o mar puxar, não luta: flutua e levanta a mão."],
     vendedor:["Dica: acarajé com pimenta pouca pra quem tá começando.","Volta no fim da tarde: pôr do sol e coco gelado."],
     praia:["Chega cedo que a areia lota. E passa protetor!","Fica até o pôr do sol, é o mais bonito de Salvador."],
-    rua:["Evita o trânsito da orla no fim da tarde, vai a pé pelo calçadão.","O melhor horário do Porto é de manhã cedinho."],
-    passeio:["Anda até o Farol pelo calçadão, a vista só melhora.","Para no Forte e olha a baía de cima. Vale a pena."]
-  },
-  farol:{
-    rua:["O Farol fica na ponta, segu
+    rua:["Evita o trânsito da orla no fim da tarde, vai a pé pelo calçad

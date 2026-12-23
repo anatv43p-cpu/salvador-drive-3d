@@ -1,4 +1,18 @@
-.policeCd-dt);
+.z);
+  npc.p.group.rotation.y=npc.heading;
+  npc.p.group.visible=true;
+}
+function fightReset(){
+  npcs.forEach(function(n){if(n.fight)fightEnd(n);});
+  if(typeof VALE!=="undefined"&&VALE.residents)
+    VALE.residents.forEach(function(r){
+      if(r.fight){r.fight=null;r.flee=false;
+        r.p.group.rotation.x=0;}});
+  FIGHT.incidentHits=0;FIGHT.incidentT=0;
+}
+function updateStreetFight(dt,t){
+  FIGHT.cool=Math.max(0,FIGHT.cool-dt);
+  FIGHT.policeCd=Math.max(0,FIGHT.policeCd-dt);
   FIGHT.gunReactCd=Math.max(0,FIGHT.gunReactCd-dt);
   if(FIGHT.incidentT>0){FIGHT.incidentT-=dt;
     if(FIGHT.incidentT<=0)FIGHT.incidentHits=0;}
@@ -393,7 +407,7 @@ function accEnter(res,guestProgress){
   toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados"+
     (WEAPON.storedHas||WEAPON.has?(", arma guardada com "+
       (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas"):"")+
-    ". Prisão só perde bolsa da fuga e arma na mão; o guardado fica.");
+    ". Prisão só perde a bolsa da fuga; a arma fica guardada no banco p/ pegar de volta.");
   accSaveNow(true);
   if(typeof mpSendPos==="function"&&typeof MP!=="undefined"&&MP.joined)
     mpSendPos(true);
@@ -1705,6 +1719,7 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   accApply:typeof accApply!=="undefined"?accApply:null,
   addAmmo:typeof addAmmo!=="undefined"?addAmmo:null,
   giveWeapon:typeof giveWeapon!=="undefined"?giveWeapon:null,
+  takeWeaponInHand:typeof takeWeaponInHand!=="undefined"?takeWeaponInHand:null,
   LOOK_SENS:typeof LOOK_SENS!=="undefined"?LOOK_SENS:null,
   standPosture:typeof standPosture!=="undefined"?standPosture:null,
   miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,

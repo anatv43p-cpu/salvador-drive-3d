@@ -1,4 +1,8 @@
-indo o calçadão pra oeste. Não tem erro.","Segue a orla até o fim que você chega no Forte do Farol."],
+ão.","O melhor horário do Porto é de manhã cedinho."],
+    passeio:["Anda até o Farol pelo calçadão, a vista só melhora.","Para no Forte e olha a baía de cima. Vale a pena."]
+  },
+  farol:{
+    rua:["O Farol fica na ponta, seguindo o calçadão pra oeste. Não tem erro.","Segue a orla até o fim que você chega no Forte do Farol."],
     passeio:["É pra lá que eu tô indo! Segue o calçadão até a ponta.","O Farol é logo ali na ponta. O pôr do sol de lá é famoso."],
     crianca:["O farol é aquela torre grandona listrada lá na ponta!","Segue a calçada que você chega no farol!"]
   },
@@ -2083,12 +2087,4 @@ function pierDeck(cx,z0,z1,label){
     var sign=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.5,0.28),
       new THREE.MeshStandardMaterial({map:signTex(label,"#0e6f8e","#ffffff"),roughness:0.8}));
     sign.position.set(cx,3.1,z0+3);sign.castShadow=true;g.add(sign);
-    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx-3,1.9,z0+3,g);
-    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx+3,1.9,z0+3,g);
-  }
-  return g;
-}
-var seaFarGroups=[];
-function buildSeaWorld(){
-  /* píer do Porto: sai da praia, jet e lancha esperando na ponta */
-  pierDeck(PIER.x,PIER.z0,
+    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx-3,
