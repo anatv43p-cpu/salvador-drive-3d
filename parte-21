@@ -1,0 +1,780 @@
+Truck<70){
+      truckObstacle(S.pos.x,S.pos.z,S.mode==="foot"?6.4:7.6);
+      trafficCars.forEach(function(c){
+        if(c.active)truckObstacle(c.x,c.z,8.2);});
+      if(typeof livingBus!=="undefined"&&livingBus)
+        truckObstacle(livingBus.x,livingBus.z,11);
+    }
+    /* semáforo da orla, igual ao trânsito */
+    if(Math.abs(Math.sin(ARMORED.heading))>0.7&&
+       ARMORED.z>-8&&ARMORED.z<12){
+      var dir=Math.sign(Math.sin(ARMORED.heading));
+      CROSS.forEach(function(cx,ci){
+        var stopX=dir>0?cx-6.4:cx+6.4;
+        var dd=(stopX-ARMORED.x)*dir;
+        if(dd>1.2&&dd<18&&lightState(ci,t).horiz!=="green")
+          desired=Math.min(desired,clamp((dd-2.4)*0.8,0,7.4));
+      });
+    }
+  }
+  ARMORED.speed+=clamp(desired-ARMORED.speed,-6.5*dt,2.4*dt);
+  if(ARMORED.speed<0.02&&desired===0)ARMORED.speed=0;
+  if(ARMORED.speed>0){
+    ARMORED.s+=ARMORED.speed*dt;
+    var pos=armoredPosAt(ARMORED.s);
+    ARMORED.x=pos.x;ARMORED.z=pos.z;
+    ARMORED.heading+=angleDiff(pos.heading,ARMORED.heading)*
+      Math.min(1,dt*3.2);
+  }
+  if(HEIST.truckState==="opening"){
+    HEIST.truckOpenT-=dt;
+    if(HEIST.truckOpenT<=0){
+      HEIST.truckState="open";
+      HEIST.truckBags.forEach(function(b,i){
+        b.visible=i<HEIST.truckBagsLeft;});
+      toast("Cofre de trás aberto! Chega atrás e toca PEGAR BOLSA — depois foge!");
+      lastActionLabel="";updateActionUI();
+    }
+  }
+  var doorTarget=(HEIST.truckState==="open"||HEIST.truckState==="done")?1:0;
+  ARMORED.doors.forEach(function(d){
+    var target=d.side*doorTarget*1.9;
+    d.hinge.rotation.y+=(target-d.hinge.rotation.y)*Math.min(1,dt*2.4);
+  });
+  if(ARMORED.beacon)
+    ARMORED.beacon.material.emissiveIntensity=
+      HEIST.truckState!=="route"?(Math.sin(t*9)>0?2.8:0.3):0.25;
+  if(HEIST.truckState==="done"||HEIST.truckBagsLeft<=0){
+    HEIST.truckCooldown-=dt;
+    if(dTruck>85&&HEIST.truckState==="done"){
+      HEIST.truckState="route"; /* vazio, volta a circular */
+      HEIST.escortGuards.forEach(function(gr){
+        gr.state="vehicle";gr.p.group.visible=false;
+        if(gr.gun)gr.gun.visible=false;});
+    }
+    if(HEIST.truckCooldown<=0&&HEIST.truckBagsLeft<=0){
+      HEIST.truckBagsLeft=2;
+      HEIST.escortGuards.forEach(function(gr){
+        gr.down=false;gr.p.group.rotation.x=0;});
+    }
+  }
+  /* fugiu p/ longe com o cofre aberto: escolta volta e ele segue */
+  if((HEIST.truckState==="open"||HEIST.truckState==="opening")&&
+     dTruck>95&&wanted.stars===0){
+    HEIST.truckState=HEIST.truckBagsLeft>0?"route":"done";
+    HEIST.truckBags.forEach(function(b){b.visible=false;});
+    HEIST.escortGuards.forEach(function(gr){
+      if(!gr.down){gr.state="vehicle";gr.p.group.visible=false;}
+      if(gr.gun)gr.gun.visible=false;});
+  }
+  syncArmoredMesh(dt);
+  /* vigias: banco e escolta miram e atiram sem sangue gráfico */
+  HEIST.guards.forEach(function(gr){
+    if(gr.down||gr.state==="vehicle"){
+      if(gr.gun)gr.gun.visible=false;
+      if(gr.down){gr.p.group.position.set(gr.x,0.25,gr.z);}
+      return;
+    }
+    var active=(gr.role==="banco"&&
+        (HEIST.bankState==="opening"||HEIST.bankState==="open"))||
+      (gr.role==="escolta"&&HEIST.truckState!=="route");
+    var dP=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
+    gr.p.group.visible=gr.role==="banco"?bankVisible:dTruck<220;
+    if(!gr.p.group.visible){if(gr.gun)gr.gun.visible=false;return;}
+    if(active&&S.started&&dP<60){
+      gr.heading=Math.atan2(S.pos.x-gr.x,S.pos.z-gr.z);
+      gr.aiming=true;
+      /* escolta mantém distância de tiro, sem colar no jogador */
+      if(gr.role==="escolta"&&dP>17){
+        var step=Math.min(dP-14,3.1*dt);
+        gr.x+=Math.sin(gr.heading)*step;
+        gr.z+=Math.cos(gr.heading)*step;
+        gr.phase+=dt*9;
+        posePerson(gr.p,"run",t,gr.phase,3.1);
+      }else posePerson(gr.p,"idle",t,gr.phase,0);
+      gr.p.armR.rotation.x=-1.42;gr.p.foreR.rotation.x=-0.12;
+      gr.cool-=dt;
+      if(gr.cool<=0&&dP<42&&!VALE.arrested){
+        gr.cool=1.7+Math.random()*1.1;
+        guardShoot(gr,dP);
+      }
+    }else{
+      gr.aiming=false;
+      posePerson(gr.p,"idle",t,gr.phase,0);
+    }
+    gr.p.group.position.set(gr.x,0,gr.z);
+    gr.p.group.rotation.y=gr.heading;
+    if(gr.gun){
+      gr.gun.visible=!!gr.aiming;
+      if(gr.aiming){
+        gr.gun.position.set(gr.x+Math.sin(gr.heading)*0.55+
+          Math.cos(gr.heading)*0.18,1.38,
+          gr.z+Math.cos(gr.heading)*0.55-Math.sin(gr.heading)*0.18);
+        gr.gun.rotation.y=gr.heading;
+      }
+    }
+  });
+}
+(function(){
+  var cv=$("bigMap");
+  if(cv)cv.addEventListener("pointerdown",function(e){
+    e.preventDefault();bigMapTap(e);});
+  var closeBtn=$("bigMapClose");
+  if(closeBtn)closeBtn.addEventListener("click",closeBigMap);
+  var closeBtn2=$("bigMapClose2");
+  if(closeBtn2)closeBtn2.addEventListener("click",closeBigMap);
+  var clearBtn=$("bigMapClear");
+  if(clearBtn)clearBtn.addEventListener("click",function(){
+    clearWaypoint("Marcação limpa.");});
+  var navClear=$("navClear");
+  if(navClear)navClear.addEventListener("click",function(e){
+    e.stopPropagation();clearWaypoint("Marcação limpa.");});
+  var chip=$("navChip");
+  if(chip)chip.addEventListener("click",openBigMap);
+  window.addEventListener("resize",function(){
+    if(bigMapOpen)drawBigMap();});
+})();
+
+
+
+/* ============ briga de rua inteligente, sem sangue gráfico ============
+   Pedido do Jefferson: bater nas pessoas na rua igual GTA, mas com
+   reação pensada. Botão SOCAR (e EMPURRAR) perto de pedestre a pé.
+   Cada pessoa tem personalidade (coragem, força, temperamento):
+   uns fogem gritando e chamam a polícia, uns tiram satisfação com
+   balão de fala e empurram de volta, os mais fortes lutam com soco
+   e defesa, amigo da vítima entra, multidão filma e se afasta.
+   Na Comunidade do Vale morador e olheiro reagem pior e chamam o
+   grupo. Polícia que vê aborda e a estrela sobe. Vida do jogador
+   cai e ele pode cair e recomeçar; pedestre caído levanta e foge,
+   sem morte gráfica. Medo/raiva/fuga/denúncia também p/ empurrão,
+   arma sacada e carro quase atropelando. Criança nunca é alvo. */
+var FIGHT={cool:0,punchT:0,punchArm:1,target:null,scanT:0,
+  incidentHits:0,incidentT:0,policeCd:0,gunReactCd:0,hint:false};
+function fightHash(name){
+  var h=0;for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%9973;
+  return h/9973;
+}
+function fightPersonality(npc){
+  if(npc._pers)return npc._pers;
+  var h=fightHash(npc.name||"pessoa");
+  var role=npc.role||"";
+  var courage=0.15+h*0.8,temper=fightHash((npc.name||"")+"t"),
+      strength=0.35+fightHash((npc.name||"")+"s")*0.6;
+  if(role==="pescador"||role==="corredor"||role==="salva-vidas"){
+    courage+=0.22;strength+=0.3;}
+  if(role==="família"||role==="banhista"||role==="criança"){
+    courage-=0.3;strength-=0.15;}
+  if(role==="vendedor"||role==="amigos"){temper+=0.2;courage+=0.08;}
+  if(npc.scale&&npc.scale>1.02)strength+=0.15;
+  if(npc.scale&&npc.scale<0.82){strength-=0.18;courage-=0.12;}
+  npc._pers={courage:clamp(courage,0.02,0.98),
+    temper:clamp(temper,0,1),strength:clamp(strength,0.1,1.15)};
+  return npc._pers;
+}
+function fightEligible(npc){
+  if(!npc||npc.role==="criança")return false;
+  if(["swim","sit","lie","ride","rideRemote","onBus","board","alight",
+      "hit","getup","work","train","domino","queue","waitBus","toCar"]
+      .indexOf(npc.state)>=0)return false;
+  if(npc===npcPassenger||npc===npcComing)return false;
+  return true;
+}
+function fightTargetNear(maxDist){
+  var best=null,bestD=maxDist||3.1;
+  npcs.forEach(function(npc){
+    if(!fightEligible(npc))return;
+    if(npc.fight&&npc.fight.mode==="down")return;
+    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+    if(d<bestD){bestD=d;best={kind:"npc",npc:npc,x:npc.x,z:npc.z,
+      name:npc.name.split(",")[0],dist:d};}
+  });
+  if(typeof VALE!=="undefined"&&VALE.built){
+    VALE.residents.forEach(function(r){
+      if(r.fight&&r.fight.mode==="down")return;
+      var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+      if(d<bestD){bestD=d;best={kind:"resident",npc:r,x:r.x,z:r.z,
+        name:r.name,dist:d};}
+    });
+    VALE.actors.forEach(function(a){
+      if(a.down)return;
+      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+      if(d<bestD){bestD=d;best={kind:"actor",npc:a,x:a.x,z:a.z,
+        name:a.name,dist:d};}
+    });
+  }
+  return best;
+}
+function thumpSound(strong){
+  if(!AC||!cfg.sound)return;
+  try{
+    var t0=AC.currentTime,len=0.13;
+    var buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++)
+      d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.8);
+    var src=AC.createBufferSource();src.buffer=buf;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.value=strong?420:650;
+    var g=AC.createGain();g.gain.value=strong?0.5:0.32;
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+  }catch(e){}
+}
+function fightBubble(who,text,secs){
+  showBubble({name:who.name,x:who.x,z:who.z,scale:who.scale||0.95},
+    text,secs||2.8);
+}
+function fightPoliceSaw(reason){
+  if(FIGHT.policeCd>0)return;
+  var seen=false,who=null;
+  policeCars.forEach(function(p){
+    if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<42){seen=true;who=p;}});
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z)<38)
+    seen=true;
+  if(seen){
+    FIGHT.policeCd=22;
+    wantedAdd(1);
+    toast("A polícia viu a confusão e vem abordar! Estrela subiu — para ou foge.");
+  }
+}
+function fightWitnessCall(npc,chance){
+  if(FIGHT.policeCd>0||Math.random()>chance)return;
+  FIGHT.policeCd=22;
+  wantedAdd(1);
+  fightBubble(npc,"Alô, polícia! Tem um cara batendo no povo aqui na orla!",3.4);
+}
+function fightStartIncident(victim,kind){
+  FIGHT.incidentHits++;
+  FIGHT.incidentT=18;
+  /* multidão em volta: filma, se afasta, grita, alguns denunciam */
+  var witnesses=[];
+  npcs.forEach(function(n){
+    if(n===victim||!fightEligible(n))return;
+    var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+    if(d<19)witnesses.push({n:n,d:d});
+  });
+  witnesses.sort(function(a,b){return a.d-b.d;});
+  witnesses.slice(0,8).forEach(function(w,i){
+    var n=w.n;
+    if(n.fight&&(n.fight.mode==="fight"||n.fight.mode==="down"))return;
+    var friend=n.partner===victim||n.leader===victim||
+      (victim&&victim.leader===n)||
+      (victim&&n.role===victim.role&&w.d<9);
+    var pers=fightPersonality(n);
+    if(friend&&pers.courage>0.45&&FIGHT.incidentHits>=1&&i<3){
+      n.fight={mode:"fight",t:14,hp:55,cool:0.7+Math.random()*0.6,
+        helper:true,returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
+    }else if(i%3===0){
+      n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
+    }else if(w.d<8){
+      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
+    }
+  });
+  fightPoliceSaw(kind);
+  if(FIGHT.incidentHits>=3)
+    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z},0.55);
+}
+function fightReact(victim,kind){
+  /* kind: soco | empurrao — decide pela personalidade e pelo lugar */
+  var inVale=typeof valeInArea==="function"&&valeInArea(victim.x,victim.z);
+  var pers=fightPersonality(victim);
+  if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
+    victim.fight={mode:"confront",t:10,hp:34+pers.strength*42,cool:0.8,
+      hits:0,returnState:victim.returnState||victim.homeState||victim.state};
+  var f=victim.fight;
+  f.hits=(f.hits||0)+1;f.t=Math.max(f.t,11);
+  if(victim.state!=="fightReact"){
+    f.returnState=victim.returnState||victim.homeState||victim.state;
+    victim.state="fightReact";
+  }
+  if(typeof closeDialog==="function")closeDialog();
+  if(inVale&&typeof valeAlert==="function"){
+    valeAlert(kind==="soco"?38:24);
+    if(f.hits===1)
+      fightBubble(victim,"Tu tá maluco? Aqui no Vale não! Vou chamar o pessoal!",3.4);
+  }
+  var pushOnly=kind==="empurrao"&&f.hits<2;
+  if(pers.courage<0.34||victim.role==="família"||victim.role==="banhista"){
+    f.mode="flee";f.t=7;
+    fightBubble(victim,kind==="soco"?
+      ["Ai! Socorro! Ele tá me batendo!","Para! Vou chamar a polícia!"]
+      [Math.floor(Math.random()*2)]:
+      "Ei! Não me empurra! Socorro!",3.2);
+    if(kind==="soco")setTimeout(function(){
+      fightWitnessCall(victim,0.65);},1400);
+  }else if(pushOnly||(pers.courage<0.62&&f.hits<2)){
+    f.mode="confront";
+    fightBubble(victim,[
+      "Qual foi, rapaz? Tá procurando confusão?",
+      "Me empurrou por quê? Pede desculpa aí!",
+      "Olha o respeito! Quer tirar satisfação é?"]
+      [Math.floor(Math.random()*3)],3.2);
+    /* empurra de volta: jogador recua e sente */
+    var dx=S.pos.x-victim.x,dz=S.pos.z-victim.z,d=Math.hypot(dx,dz)||1;
+    S.pos.x+=dx/d*0.85;S.pos.z+=dz/d*0.85;
+    S.shake=Math.min(1,(S.shake||0)+0.35);
+    thumpSound(false);
+  }else{
+    f.mode="fight";
+    fightBubble(victim,[
+      "Ah é? Então vem! Não vou apanhar calado!",
+      "Tu mexeu com a pessoa errada, parceiro!",
+      "Quer briga? Então aguenta!"]
+      [Math.floor(Math.random()*3)],3.2);
+  }
+  fightStartIncident(victim,kind);
+}
+function playerPunch(push){
+  if(!S.started||!S.playing||S.paused||S.mode!=="foot")return;
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    toast("Na sala, quem simula a cena é o anfitrião — a briga é com ele.");
+    return;
+  }
+  if(FIGHT.cool>0)return;
+  var target=fightTargetNear(3.1);
+  if(!target){
+    toast("Chega perto de uma pessoa p/ socar ou empurrar. Criança não é alvo.");
+    return;
+  }
+  FIGHT.cool=push?0.5:0.46;
+  FIGHT.punchT=0.34;FIGHT.punchArm*=-1;
+  S.heading=Math.atan2(target.x-S.pos.x,target.z-S.pos.z);
+  initAudio();thumpSound(!push);
+  var victim=target.npc;
+  var dx=victim.x-S.pos.x,dz=victim.z-S.pos.z,d=Math.hypot(dx,dz)||1;
+  if(target.kind==="actor"){
+    /* olheiro: reage pior, chama o grupo e pode cair e largar a arma */
+    victim.fightHp=(victim.fightHp==null?62:victim.fightHp)-
+      (push?7:22);
+    victim.x+=dx/d*(push?0.5:0.8);victim.z+=dz/d*(push?0.5:0.8);
+    fightBubble(victim,push?"Me empurrou, maluco?":"Tu me bateu?! Agora tu vai ver!",3);
+    if(typeof valeHostile==="function")
+      valeHostile("Bateu no olheiro: o grupo do Vale vem atrás, armado. Foge p/ fora da comunidade!");
+    if(victim.fightHp<=0&&!victim.down){
+      victim.down=true;victim.state="down";victim.aiming=false;
+      victim.p.group.rotation.x=-Math.PI/2;
+      if(victim.gun)victim.gun.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
+      toast(victim.name+" caiu na porrada e largou a arma — sem sangue gráfico. O grupo vem atrás!");
+    }
+    fightStartIncident(null,push?"empurrao":"soco");
+    return;
+  }
+  if(target.kind==="resident"){
+    victim.x+=dx/d*(push?0.5:0.85);victim.z+=dz/d*(push?0.5:0.85);
+    victim.flee=true;
+    fightReact(victim,push?"empurrao":"soco");
+    if(!push)fightDamage(victim,20);
+    return;
+  }
+  victim.x+=dx/d*(push?0.55:0.9);victim.z+=dz/d*(push?0.55:0.9);
+  fightReact(victim,push?"empurrao":"soco");
+  if(!push)fightDamage(victim,17+Math.random()*9);
+  else if(victim.fight&&victim.fight.hits>=3)fightDamage(victim,6);
+}
+function fightDamage(victim,amount){
+  var f=victim.fight;if(!f||f.mode==="down")return;
+  var pers=fightPersonality(victim);
+  /* defesa: quem luta bloqueia parte dos socos */
+  if(f.mode==="fight"&&Math.random()<0.28+pers.strength*0.22){
+    amount*=0.3;
+    fightBubble(victim,"Bloqueei! Só isso?",1.9);
+    thumpSound(false);
+  }
+  f.hp-=amount;
+  if(f.hp<=0){
+    f.mode="down";f.t=4.5+Math.random()*2.5;
+    victim.p.group.rotation.x=-Math.PI/2;
+    fightBubble(victim,"Ai… chega… não aguento mais…",3);
+    toast(victim.name.split(",")[0]+
+      " caiu na briga. Sem sangue: daqui a pouco levanta e foge. Testemunha pode chamar a polícia.");
+    fightWitnessCall(victim,0.7);
+    fightPoliceSaw("queda");
+  }else if(f.hp<16&&f.mode==="fight"&&pers.courage<0.8){
+    f.mode="flee";f.t=7;
+    fightBubble(victim,"Chega! Tu venceu, me deixa ir!",2.8);
+  }
+}
+function fightEnd(npc){
+  var f=npc.fight;npc.fight=null;
+  npc.p.group.rotation.x=0;npc.p.group.rotation.z=0;
+  if(npc.route){npc.flee=false;return;} /* morador do Vale */
+  npc.state=(f&&f.returnState)||npc.homeState||"idle";
+  if(npc.state==="fightReact")npc.state=npc.homeState||"idle";
+  if(npc.state==="cross"){npc.crossing=false;npc.timer=3;}
+  if(npc.state==="idle"||npc.state==="phone"||npc.state==="chat")
+    npc.home={x:npc.x,z:npc.z};
+  npc.greetCooldown=Math.max(npc.greetCooldown||0,20);
+  if(npc.memory){npc.memory.mood=-2;npc.trust=Math.max(0,(npc.trust||0.3)-0.25);}
+}
+function fightPoseArms(p,t,mode,phase){
+  if(mode==="fight"){
+    /* guarda alta, soco alternado */
+    var punch=Math.max(0,Math.sin(t*7+phase));
+    p.armL.rotation.x=-1.15-punch*0.55;p.foreL.rotation.x=-0.5+punch*0.45;
+    p.armR.rotation.x=-1.15-(1-punch)*0.55;p.foreR.rotation.x=-0.5+(1-punch)*0.45;
+    p.body.rotation.x=0.14;p.body.rotation.z=Math.sin(t*7+phase)*0.09;
+  }else if(mode==="confront"){
+    p.armL.rotation.x=-0.7+Math.sin(t*5+phase)*0.25;
+    p.armR.rotation.x=-0.7+Math.cos(t*5.4+phase)*0.25;
+    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.4;
+    p.body.rotation.x=0.1;
+  }else if(mode==="film"){
+    p.armR.rotation.x=-1.25;p.foreR.rotation.x=-0.15;
+    p.armL.rotation.x=-0.2;p.headG.rotation.x=0.05;
+  }else if(mode==="watch"){
+    p.armL.rotation.z=-0.65;p.armR.rotation.z=0.65;
+    p.armL.rotation.x=-0.5;p.armR.rotation.x=-0.5;
+  }
+}
+function updateFightPerson(npc,dt,t,isResident){
+  var f=npc.fight;if(!f)return;
+  if(!isResident&&["hit","getup","fleeHit"].indexOf(npc.state)>=0){
+    npc.fight=null;return;}
+  f.t-=dt;
+  var dxP=S.pos.x-npc.x,dzP=S.pos.z-npc.z;
+  var distP=Math.hypot(dxP,dzP);
+  var gy=isResident&&typeof valeGround==="function"?
+    valeGround(npc.x,npc.z):
+    (npc.onGround?groundYAt(npc.x,npc.z):0);
+  if(f.mode==="down"){
+    npc.p.group.position.set(npc.x,gy+0.22,npc.z);
+    npc.p.group.rotation.y=npc.heading;
+    npc.p.group.rotation.x=-Math.PI/2;
+    posePerson(npc.p,"lie",t,npc.phase,0);
+    if(f.t<=0){
+      f.mode="flee";f.t=6;f.hp=26;
+      npc.p.group.rotation.x=0;
+      fightBubble(npc,"Levantei… vou sair daqui antes que piore!",3);
+    }
+    return;
+  }
+  npc.p.group.rotation.x=0;
+  if(f.mode==="flee"){
+    var awayX=npc.x-S.pos.x,awayZ=npc.z-S.pos.z;
+    var ad=Math.hypot(awayX,awayZ)||1;
+    var tx=npc.x+awayX/ad*14,tz=npc.z+awayZ/ad*14;
+    if(!isResident&&Math.abs(npc.z)<16)tz=npc.z>2?19.5:-12.5;
+    npcMoveToward(npc,tx,tz,4.4,dt);
+    posePerson(npc.p,"panic",t,npc.phase,4.4);
+    if(f.t<=0||distP>46){fightEnd(npc);return;}
+  }else if(f.mode==="fight"){
+    var pers=fightPersonality(npc);
+    /* circula, aproxima, soca com defesa e recuo */
+    var strafe=Math.sin(t*1.7+npc.phase)*1.15;
+    var rx=-Math.cos(Math.atan2(dxP,dzP)),rz=Math.sin(Math.atan2(dxP,dzP));
+    var want=1.25;
+    var tx2=S.pos.x-dxP/(distP||1)*want+rx*strafe*0.4;
+    var tz2=S.pos.z-dzP/(distP||1)*want+rz*strafe*0.4;
+    if(distP>want+0.25){
+      npcMoveToward(npc,tx2,tz2,3.15,dt);
+      posePerson(npc.p,"run",t,npc.phase,3.15);
+    }else{
+      npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),
+        -6*dt,6*dt);
+      posePerson(npc.p,"idle",t,npc.phase,0);
+    }
+    fightPoseArms(npc.p,t,"fight",npc.phase);
+    f.cool-=dt;
+    if(f.cool<=0&&distP<1.85&&S.mode==="foot"&&!VALE.arrested){
+      f.cool=0.95+Math.random()*0.55-pers.strength*0.18;
+      thumpSound(true);
+      var dmg=4.5+pers.strength*6.5;
+      /* jogador correndo/defendendo de costas toma menos */
+      if(Math.abs(S.footSpeed)>3.2)dmg*=0.55;
+      VALE.health-=dmg;
+      S.shake=Math.min(1,(S.shake||0)+0.45);
+      S.pos.x-=dxP/(distP||1)*0.45;S.pos.z-=dzP/(distP||1)*0.45;
+      toast(npc.name.split(",")[0]+" te acertou! Saúde "+
+        Math.max(0,Math.round(VALE.health))+
+        "% — revida, corre ou sai da briga.");
+      if(VALE.health<=0){playerDown("Você caiu na briga");return;}
+    }
+    if(f.t<=0||distP>42||S.mode!=="foot"){
+      if(distP>20||S.mode!=="foot")fightEnd(npc);
+      else{f.mode="confront";f.t=6;}
+      return;
+    }
+  }else if(f.mode==="confront"){
+    npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),
+      -5*dt,5*dt);
+    if(distP>2.1&&distP<13){
+      npcMoveToward(npc,S.pos.x,S.pos.z,1.9,dt);
+      posePerson(npc.p,"walk",t,npc.phase,1.9);
+    }else posePerson(npc.p,"chat",t,npc.phase,0);
+    fightPoseArms(npc.p,t,"confront",npc.phase);
+    if(f.t<=0||distP>30){fightEnd(npc);return;}
+  }else if(f.mode==="film"||f.mode==="watch"){
+    npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),
+      -4*dt,4*dt);
+    if(distP<5.5){
+      var bx=npc.x-dxP/(distP||1)*3.4*dt*2,
+          bz=npc.z-dzP/(distP||1)*3.4*dt*2;
+      npc.x=bx;npc.z=bz;
+    }
+    posePerson(npc.p,f.mode==="film"?"phone":"idle",t,npc.phase,0);
+    fightPoseArms(npc.p,t,f.mode,npc.phase);
+    if(f.t<=0||distP>34){fightEnd(npc);return;}
+  }
+  npc.p.group.position.set(npc.x,gy,npc.z);
+  npc.p.group.rotation.y=npc.heading;
+  npc.p.group.visible=true;
+}
+function fightReset(){
+  npcs.forEach(function(n){if(n.fight)fightEnd(n);});
+  if(typeof VALE!=="undefined"&&VALE.residents)
+    VALE.residents.forEach(function(r){
+      if(r.fight){r.fight=null;r.flee=false;
+        r.p.group.rotation.x=0;}});
+  FIGHT.incidentHits=0;FIGHT.incidentT=0;
+}
+function updateStreetFight(dt,t){
+  FIGHT.cool=Math.max(0,FIGHT.cool-dt);
+  FIGHT.policeCd=Math.max(0,FIGHT.policeCd-dt);
+  FIGHT.gunReactCd=Math.max(0,FIGHT.gunReactCd-dt);
+  if(FIGHT.incidentT>0){FIGHT.incidentT-=dt;
+    if(FIGHT.incidentT<=0)FIGHT.incidentHits=0;}
+  /* botão SOCAR/EMPURRAR só a pé, perto de gente */
+  FIGHT.scanT-=dt;
+  if(FIGHT.scanT<=0){
+    FIGHT.scanT=0.14;
+    var pad=$("fightPad");
+    var guest=typeof isSceneGuest==="function"&&isSceneGuest();
+    var show=S.started&&S.playing&&!S.paused&&S.mode==="foot"&&!guest&&
+      !(S.waterDepth>0.4);
+    FIGHT.target=show?fightTargetNear(3.1):null;
+    if(pad){
+      pad.classList.toggle("hidden",!FIGHT.target);
+      if(FIGHT.target){
+        var lbl=$("btnPunchLabel");
+        if(lbl)lbl.textContent=FIGHT.target.name;
+      }
+    }
+    if(FIGHT.target&&!FIGHT.hint){
+      FIGHT.hint=true;
+      toast("Perto de gente aparece SOCAR e EMPURRAR. Mas o povo reage: uns fogem e chamam a polícia, uns tiram satisfação, os fortes lutam — e amigo entra junto.");
+    }
+  }
+  /* animação do soco do jogador */
+  if(FIGHT.punchT>0){
+    FIGHT.punchT-=dt;
+    if(typeof avatar!=="undefined"&&avatar&&S.mode==="foot"&&
+       cfg.camera!=="driver"){
+      var k=Math.sin(clamp(1-FIGHT.punchT/0.34,0,1)*Math.PI);
+      var arm=FIGHT.punchArm>0?avatar.armR:avatar.armL;
+      var fore=FIGHT.punchArm>0?avatar.foreR:avatar.foreL;
+      arm.rotation.x=-1.5*k-0.25;fore.rotation.x=-0.15*k;
+      avatar.body.rotation.z=FIGHT.punchArm*0.14*k;
+      avatar.body.rotation.x=0.16*k;
+    }
+  }
+  if(!S.started)return;
+  /* arma sacada na rua: medo, fuga, filmagem e denúncia */
+  if(WEAPON.has&&WEAPON.drawn&&S.mode==="foot"&&FIGHT.gunReactCd<=0&&
+     !(typeof valeInArea==="function"&&valeInArea(S.pos.x,S.pos.z))){
+    FIGHT.gunReactCd=9;
+    var scared=0;
+    npcs.forEach(function(n){
+      if(scared>=6||!fightEligible(n))return;
+      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+      if(d>17||n.fight)return;
+      scared++;
+      var pers=fightPersonality(n);
+      n.fight={mode:pers.courage<0.55?"flee":
+        (scared%2?"film":"watch"),
+        t:7,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(scared===1)fightBubble(n,"Ele tá armado! Sai da frente, chama a polícia!",3.2);
+      if(scared===2)fightWitnessCall(n,0.5);
+    });
+    if(scared)fightPoliceSaw("arma");
+  }
+  /* carro quase atropelando: depois do susto vem raiva e denúncia */
+  if(S.mode==="car"||S.mode==="moto"){
+    npcs.forEach(function(n){
+      if(!n.fearT||n.fearT<3.2||n._nearMissCd>0)return;
+      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+      if(d>9&&d<34){
+        n._nearMissCd=25;
+        var pers=fightPersonality(n);
+        if(S.speedKmh>42){
+          fightBubble(n,"Quase me atropelou, maluco! Vou denunciar!",3.2);
+          fightWitnessCall(n,0.45);
+        }else if(pers.temper>0.55){
+          fightBubble(n,"Olha por onde anda! Quase me pegou!",2.8);
+        }else{
+          fightBubble(n,"Ufa… passou raspando. Cuidado aí!",2.6);
+        }
+      }
+    });
+  }
+  npcs.forEach(function(n){
+    if(n._nearMissCd>0)n._nearMissCd-=dt;
+    if(n.fight)updateFightPerson(n,dt,t,false);
+  });
+  if(typeof VALE!=="undefined"&&VALE.residents)
+    VALE.residents.forEach(function(r){
+      if(r.fight)updateFightPerson(r,dt,t,true);
+    });
+}
+(function(){
+  var bp=$("btnPunch"),bs=$("btnPush");
+  if(bp)bp.addEventListener("click",function(){playerPunch(false);});
+  if(bs)bs.addEventListener("click",function(){playerPunch(true);});
+})();
+
+
+/* ============ montagem progressiva da etapa 1 ============ */
+var buildSteps=[
+  ["Mar, praia e calçadão…",buildGroundAndSea],
+  ["Avenida da orla e ruas transversais…",buildRoads],
+  ["Prédios e comércio da Barra…",buildBuildings],
+  ["Farol da Barra e Forte de Santo Antônio…",buildLighthouse],
+  ["Porto da Barra, palmeiras e postes…",buildBeachAndPalms],
+  ["Carros parados e horizonte da baía…",function(){buildParkedCars();buildBackdrop();}],
+  ["Trânsito, semáforos e faixas de pedestre…",function(){buildTrafficLights();buildTraffic();}],
+  ["Comunidade do Vale atrás da Ondina…",buildCommunity],
+  ["Píer, ilhas, Aeroporto da Baía e boias do caminho…",buildSeaWorld],
+  ["Mercadinho, padaria, barzinho, feirinha, ônibus e motoboy…",buildLivingPlaces],
+  ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
+  ["Moradores do Vale, becos, olheiros, armas e naufrágios…",function(){
+    buildCommunityNPCs();buildValeExpansion();buildUnderwaterWorld();}],
+  ["Mapa grande, Banco da Baía e carro-forte com escolta…",function(){buildHeistWorld();}],
+  ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
+  ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
+];
+var stepIdx=0;
+function runBuildStep(){
+  if(stepIdx>=buildSteps.length){
+    $("loadMsg").textContent="Barra, Ondina, Rio Vermelho, Comunidade do Vale, Aeroporto da Baía e fundo do mar prontos e vivos. Escolhe o carro, a roupa e dirige — ou desce, anda a pé, sobe a ladeira, pega o cilindro e mergulha nos naufrágios.";
+    $("loadFill").style.width="100%";
+    setTimeout(function(){
+      $("loadBar").classList.add("hidden");
+      $("loadMsg").classList.add("hidden");
+      $("startBody").classList.remove("hidden");
+    },250);
+    drawMinimap();
+    return;
+  }
+  var step=buildSteps[stepIdx];
+  $("loadMsg").textContent=step[0];
+  $("loadFill").style.width=Math.round(stepIdx/buildSteps.length*100)+"%";
+  requestAnimationFrame(function(){
+    step[1]();stepIdx++;
+    setTimeout(runBuildStep,30);
+  });
+}
+detectQualitySuggestion();
+applyQuality();
+resize();
+refreshOptions();
+(function(){
+  var txt="Teu aparelho parece nível "+QUALITY[qualitySuggested].label+
+    " ("+qualitySuggestReason+") — já deixei nesse nível, troca na pausa quando quiser.";
+  var a=$("qualitySuggest");if(a)a.textContent=txt;
+  var b=$("qualityHint");if(b)b.textContent=txt+
+    " Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra p/ celular avançado.";
+})();
+drawMinimap();
+requestAnimationFrame(frame);
+runBuildStep();
+/* estado exposto p/ conferência automatizada */
+window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad,
+  toggleCamera:toggleCamera,setQuality:setQuality,setGearbox:setGearbox,shiftGear:shiftGear,
+  stepPhysics:stepPhysics,syncCarMesh:syncCarMesh,onTilt:onTilt,setSteerMode:setSteerMode,setSensitivity:setSensitivity,
+  drawMinimap:drawMinimap,npcs:npcs,rideables:rideables,doAction:doAction,currentAction:currentAction,
+  animals:animals,dolphins:dolphins,whales:whales,buoys:buoys,
+  updateAnimals:updateAnimals,nearestAnimal:nearestAnimal,petAnimal:petAnimal,
+  groundYAt:groundYAt,waterDepthAt:waterDepthAt,avatarWaterY:avatarWaterY,
+  buildMoto:buildMoto,buildScooter:buildScooter,toggleDive:toggleDive,
+  inShoal:inShoal,ISLAND:ISLAND,FAR_ISLAND:FAR_ISLAND,
+  JET_AREA:JET_AREA,CLEAR_COVE:CLEAR_COVE,CHANNEL:CHANNEL,
+  setOutfit:setOutfit,setCameraMode:setCameraMode,exitToFoot:exitToFoot,enterCar:enterCar,
+  seatSpots:seatSpots,sitDown:sitDown,standUp:standUp,
+  enterRide:enterRide,talkTo:talkTo,nearestNPC:nearestNPC,updateNPCs:updateNPCs,
+  trafficCars:trafficCars,parkedCars:parkedCars,policeCars:policeCars,wanted:wanted,
+  takeCar:takeCar,lightState:lightState,gameClock:gameClock,dialog:dialog,
+  sayToNPC:sayToNPC,closeDialog:closeDialog,updateTraffic:updateTraffic,
+  updatePolice:updatePolice,wantedAdd:wantedAdd,
+  buildPoliceCar:buildPoliceCar,spawnPoliceOne:spawnPoliceOne,clearPolice:clearPolice,
+  getAvatar:function(){return avatar;},getPlayer:function(){return player;},
+  mp:MP,mpCreateRoom:mpCreateRoom,mpJoinRoom:mpJoinRoom,mpLeaveRoom:mpLeaveRoom,
+  mpSendChat:mpSendChat,mpApplyPos:mpApplyPos,mpOnChat:mpOnChat,mpUpdate:mpUpdate,
+  inviteNpcToRide:inviteNpcToRide,npcInviteDecision:npcInviteDecision,
+  dropNpcPassenger:dropNpcPassenger,
+  getNpcPassenger:function(){return npcPassenger;},
+  getNpcComing:function(){return npcComing;},
+  fleeingPeople:fleeingPeople,updateFleeingPeople:updateFleeingPeople,
+  ownerRecover:ownerRecover,enterPassenger:enterPassenger,
+  driveRemoteCar:driveRemoteCar,assumeWheel:assumeWheel,
+  exitPassenger:exitPassenger,syncPassenger:syncPassenger,
+  callAction:callAction,doCallAction:doCallAction,
+  mpBuildScene:mpBuildScene,mpApplyScene:mpApplyScene,
+  mpApplyActors:mpApplyActors,mpOnSceneEvent:mpOnSceneEvent,
+  isSceneGuest:isSceneGuest,remoteGhosts:remoteGhosts,
+  passengerSeatFree:passengerSeatFree,
+  setGender:setGender,
+  freeLook:freeLook,recenterFreeLook:recenterFreeLook,updateCamera:updateCamera,
+  livingPlaces:livingPlaces,BUS_STOPS:BUS_STOPS,PLACE_NAMES:PLACE_NAMES,
+  getLivingBus:function(){return livingBus;},
+  getLivingMoto:function(){return livingMoto;},
+  updateLivingPlaces:updateLivingPlaces,buyFrom:buyFrom,
+  getWallet:function(){return wallet;},
+  placeQueues:placeQueues,
+  getBusWaiters:function(){return busWaiters;},
+  getBusPassengers:function(){return busPassengers;},
+  aircraft:aircraft,AIRPORT:AIRPORT,AIR_SPECS:AIR_SPECS,
+  enterAircraft:enterAircraft,exitAircraft:exitAircraft,
+  stepFlight:stepFlight,aircraftLanded:aircraftLanded,
+  busBarState:busBarState,updateRideBars:updateRideBars,
+  getParkedPatrol:function(){return parkedPatrol;},
+  stealPoliceCar:stealPoliceCar,toggleSiren:toggleSiren,
+  updateRollDynamics:updateRollDynamics,
+  collideGenericVehicle:collideGenericVehicle,
+  vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
+  getLivingBus2:function(){return livingBus;},
+  perfStats:perfStats,airportGuideInfo:airportGuideInfo,
+  updateFlightMarkers:updateFlightMarkers,
+  COMM:typeof COMM!=="undefined"?COMM:null,
+  commGroundY:typeof commGroundY!=="undefined"?commGroundY:null,
+  WRECKS:typeof WRECKS!=="undefined"?WRECKS:null,
+  treasures:typeof treasures!=="undefined"?treasures:null,
+  setDiveLevel:setDiveLevel,diveToBottom:diveToBottom,surfaceDive:surfaceDive,
+  doDiveShop:doDiveShop,collectTreasure:collectTreasure,busHonk:busHonk,
+  voice:typeof VOICE!=="undefined"?VOICE:null,toggleVoice:toggleVoice,
+  updateUnderwater:typeof updateUnderwater!=="undefined"?updateUnderwater:null,
+  VALE:typeof VALE!=="undefined"?VALE:null,
+  WEAPON:typeof WEAPON!=="undefined"?WEAPON:null,
+  valeHostile:typeof valeHostile!=="undefined"?valeHostile:null,
+  playerShoot:typeof playerShoot!=="undefined"?playerShoot:null,
+  toggleWeapon:typeof toggleWeapon!=="undefined"?toggleWeapon:null,
+  restartFromArrest:typeof restartFromArrest!=="undefined"?restartFromArrest:null,
+  BANK:typeof BANK!=="undefined"?BANK:null,
+  HEIST:typeof HEIST!=="undefined"?HEIST:null,
+  ARMORED:typeof ARMORED!=="undefined"?ARMORED:null,
+  openBigMap:typeof openBigMap!=="undefined"?openBigMap:null,
+  closeBigMap:typeof closeBigMap!=="undefined"?closeBigMap:null,
+  setWaypoint:typeof setWaypoint!=="undefined"?setWaypoint:null,
+  clearWaypoint:typeof clearWaypoint!=="undefined"?clearWaypoint:null,
+  getWaypoint:function(){return typeof WAYPOINT!=="undefined"?WAYPOINT:null;},
+  startBankRobbery:typeof startBankRobbery!=="undefined"?startBankRobbery:null,
+  startTruckRobbery:typeof startTruckRobbery!=="undefined"?startTruckRobbery:null,
+  updateHeistWorld:typeof updateHeistWorld!=="undefined"?updateHeistWorld:null,
+  FIGHT:typeof FIGHT!=="undefined"?FIGHT:null,
+  playerPunch:typeof playerPunch!=="undefined"?playerPunch:null,
+  fightTargetNear:typeof fightTargetNear!=="undefined"?fightTargetNear:null,
+  updateStreetFight:typeof updateStreetFight!=="undefined"?updateStreetFight:null,
+  camera:camera,renderer:renderer};
+</script>
+</body>
+</html>

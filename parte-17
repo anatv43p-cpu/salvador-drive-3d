@@ -1,4 +1,183 @@
-var baseNpc=(NPC_QUALITY[cfg.quality]||NPC_QUALITY.med).radius;
+0,1);
+    var vyTarget=0;
+    if(airborne||(S.airSpeed>=spec.rotate&&input.up)){
+      if(input.up)vyTarget=spec.climb*lift*power;
+      else if(input.down)vyTarget=-spec.descend;
+      else vyTarget=(lift-0.72)*5.2; /* cruzeiro quase nivelado */
+      if(S.airSpeed<spec.rotate*0.78)vyTarget=Math.min(vyTarget,-4.2); /* estol suave */
+    }
+    S.vy=lerp(S.vy,vyTarget,Math.min(1,dt*(airborne?1.9:3.2)));
+    S.airPitch=lerp(S.airPitch||0,clamp(S.vy/16,-0.32,0.34)+
+      (input.up&&airborne?0.1:0),Math.min(1,dt*2.6));
+    S.airRoll=lerp(S.airRoll||0,steer*(airborne?0.52:0.05),Math.min(1,dt*3));
+    if(!airborne&&S.airSpeed>=spec.rotate&&input.up&&!S.tookOffToast){
+      S.tookOffToast=true;
+      if(typeof toast==="function")
+        toast("Decolou! Sobe e olha a Barra, Ondina e o Rio Vermelho de cima.");
+    }
+    if(!airborne&&S.airSpeed<3)S.tookOffToast=false;
+  }
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  var r={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
+  var lateral=S.mode==="heli"?steer*clamp(S.airSpeed/18,0,1)*2.4:0;
+  S.vel.x=f.x*S.airSpeed+r.x*lateral;
+  S.vel.z=f.z*S.airSpeed+r.z*lateral;
+  var prevAirX=S.pos.x,prevAirZ=S.pos.z;
+  S.pos.x+=S.vel.x*dt;
+  S.pos.z+=S.vel.z*dt;
+  S.alt+=S.vy*dt;
+  /* teto e limites suaves do mundo */
+  if(S.alt>185){S.alt=185;S.vy=Math.min(S.vy,0);}
+  S.pos.x=clamp(S.pos.x,-760,820);
+  S.pos.z=clamp(S.pos.z,-420,700);
+  /* Colisão com prédios/torre/hangar/terminal: caixa de verdade com
+     altura real do prédio, contato varrido (jatinho a 17 FPS anda
+     ~5 m/quadro), desliza pela parede e o impacto conta UMA vez com
+     espera — antes repetia a cada quadro dentro do raio, cortando a
+     velocidade e somando dano até parecer que explodiu. Sem empurrão
+     p/ cima e sem explodir: bate, perde velocidade conforme o ângulo
+     e contorna ou desce. */
+  surf=surfaceHeightAt(S.pos.x,S.pos.z);
+  groundY=surf+spec.gearY;
+  S.airHitCd=Math.max(0,(S.airHitCd||0)-dt);
+  var airRad=clamp(spec.wid*0.38,2.1,5.0);
+  var airHit=function(nx,nz,label){
+    var vn=S.vel.x*nx+S.vel.z*nz;
+    if(vn>=-0.4)return; /* já afastando ou só raspando de leve */
+    if(S.airHitCd>0)return; /* deslizando na parede: não repete o impacto */
+    var impact=-vn;
+    var spd=Math.max(Math.abs(S.airSpeed),0.1);
+    /* de frente perde quase tudo; de raspão mantém e desliza */
+    S.airSpeed*=clamp(1-(impact/spd)*0.78,0.22,1);
+    S.vel.x=Math.sin(S.heading)*S.airSpeed;
+    S.vel.z=Math.cos(S.heading)*S.airSpeed;
+    if(S.airHitCd<=0){
+      S.airHitCd=1.6;
+      S.shake=Math.min(0.55,0.14+impact*0.011);
+      ac.damage=Math.min(100,(ac.damage||0)+Math.min(14,impact*0.32));
+      if(typeof thud==="function")thud(Math.min(8,1.5+impact*0.28));
+      if(typeof toast==="function"&&
+         (!S.airHitAt||performance.now()-S.airHitAt>3500)){
+        S.airHitAt=performance.now();
+        toast("Bateu em "+label+"! Perdeu velocidade — sobe e contorna, "+
+          "a aeronave não atravessa prédio nem explode no encostão.");
+      }
+    }
+  };
+  if(S.alt<46){
+    nearBoxColliders(S.pos.x,S.pos.z,function(b){
+      if(!b.h||b.maxX-b.minX<7||b.maxZ-b.minZ<7)return;
+      if(S.alt>=b.h)return; /* passou por cima do telhado de verdade */
+      var minX=b.minX-airRad,maxX=b.maxX+airRad;
+      var minZ=b.minZ-airRad,maxZ=b.maxZ+airRad;
+      var inside=S.pos.x>minX&&S.pos.x<maxX&&S.pos.z>minZ&&S.pos.z<maxZ;
+      if(!inside){
+        /* varredura do segmento: cruzou o canto entre quadros? */
+        var dxs=S.pos.x-prevAirX,dzs=S.pos.z-prevAirZ;
+        var t0=0,t1=1,hitAxis=0,okSeg=true;
+        if(Math.abs(dxs)<1e-6){if(prevAirX<minX||prevAirX>maxX)okSeg=false;}
+        else{
+          var ta=(minX-prevAirX)/dxs,tb=(maxX-prevAirX)/dxs;
+          var tNear=Math.min(ta,tb);
+          if(tNear>t0){t0=tNear;hitAxis=1;}
+          t1=Math.min(t1,Math.max(ta,tb));
+        }
+        if(Math.abs(dzs)<1e-6){if(prevAirZ<minZ||prevAirZ>maxZ)okSeg=false;}
+        else{
+          var tc=(minZ-prevAirZ)/dzs,td=(maxZ-prevAirZ)/dzs;
+          var tNearZ=Math.min(tc,td);
+          if(tNearZ>t0){t0=tNearZ;hitAxis=2;}
+          t1=Math.min(t1,Math.max(tc,td));
+        }
+        if(!okSeg||t0>t1||t0<=0||t0>1)return;
+        S.pos.x=prevAirX+dxs*t0;S.pos.z=prevAirZ+dzs*t0;
+        if(hitAxis===1){
+          var nx1=dxs>0?-1:1;S.pos.x+=nx1*0.05;airHit(nx1,0,"o prédio");
+        }else{
+          var nz1=dzs>0?-1:1;S.pos.z+=nz1*0.05;airHit(0,nz1,"o prédio");
+        }
+        return;
+      }
+      /* dentro da caixa expandida: sai pelo lado mais perto */
+      var dl=S.pos.x-minX,dr=maxX-S.pos.x,dn=S.pos.z-minZ,ds=maxZ-S.pos.z;
+      var mm=Math.min(dl,dr,dn,ds);
+      if(mm===dl){S.pos.x=minX-0.05;airHit(-1,0,"o prédio");}
+      else if(mm===dr){S.pos.x=maxX+0.05;airHit(1,0,"o prédio");}
+      else if(mm===dn){S.pos.z=minZ-0.05;airHit(0,-1,"o prédio");}
+      else{S.pos.z=maxZ+0.05;airHit(0,1,"o prédio");}
+    });
+  }
+  airObstacles.forEach(function(o){
+    if(S.alt>=o.h)return;
+    var dx=S.pos.x-o.x,dz=S.pos.z-o.z,d=Math.hypot(dx,dz);
+    var rr=o.r; /* raio já generoso no cadastro do obstáculo */
+    if(d>=rr||d<0.01)return;
+    var nx=dx/d,nz=dz/d;
+    S.pos.x=o.x+nx*(rr+0.05);S.pos.z=o.z+nz*(rr+0.05);
+    airHit(nx,nz,o.label);
+  });
+  /* pouso: pista, heliponto, grama, prédio seguro ou água flutuando */
+  if(S.alt<=groundY){
+    var hard=S.vy<-(S.mode==="heli"?6.5:8.5);
+    S.alt=groundY;
+    if(hard){
+      S.shake=0.6;ac.damage=Math.min(100,(ac.damage||0)+18);
+      if(typeof thud==="function")thud(8);
+      if(typeof toast==="function")
+        toast(surfaceIsWater(S.pos.x,S.pos.z)
+          ?"Pouso forçado na água! Ele flutua — para e desce nadando."
+          :"Pouso duro! Da próxima desce mais devagarinho, segurando DESCER aos poucos.");
+      S.vy=1.1; /* quica de leve, sem explodir nem travar */
+      S.airSpeed*=0.55;
+    }else{
+      if(airborne&&typeof toast==="function"&&Math.abs(S.vy)>0.8)
+        toast(surfaceIsWater(S.pos.x,S.pos.z)
+          ?"Pousou na água e tá flutuando. Para e toca SAIR p/ nadar."
+          :onAirport(S.pos.x,S.pos.z)
+          ?"Pousou no Aeroporto da Baía. FREIO até parar e SAIR p/ descer."
+          :"Pousou! FREIO até parar e SAIR p/ descer.");
+      S.vy=0;
+      if(S.mode!=="heli"&&!input.gas)
+        S.airSpeed*=Math.exp(-dt*(input.brake||input.hand?2.6:0.55));
+      if(S.mode==="heli"&&!input.up)
+        S.airSpeed*=Math.exp(-dt*1.7);
+      if(onAirport(S.pos.x,S.pos.z)&&Math.abs(S.airSpeed)<2&&ac.fuel<99){
+        ac.fuel=Math.min(100,ac.fuel+dt*22);
+        if(ac.fuel>=99&&!S.refueledToast){
+          S.refueledToast=true;
+          if(typeof toast==="function")toast("Tanque cheio de novo, cortesia do aeroporto.");
+        }
+      }
+      if(ac.fuel<90)S.refueledToast=false;
+    }
+  }
+  S.pos.y=S.alt;
+  S.speedKmh=Math.abs(S.airSpeed)*3.6;
+  S.gear=S.airSpeed>0.6?1:0;
+  S.rpm=clamp(0.22+(S.spool||0)*0.55+clamp(Math.abs(S.airSpeed)/spec.top,0,1)*0.28,0.15,1);
+  S.throttle=input.gas||input.up?1:0;
+  S.drift=0;
+  ac.x=S.pos.x;ac.y=S.alt;ac.z=S.pos.z;ac.heading=S.heading;
+  ac.vx=S.vel.x;ac.vz=S.vel.z;ac.vy=S.vy;ac.airSpeed=S.airSpeed;
+  ac.roll=S.airRoll||0;ac.pitch=S.airPitch||0;ac.spool=S.spool||0;
+  return S.airSpeed;
+}
+function syncAircraft(dt,t){
+  if(!aircraft.length)return;
+  airLodT-=dt;
+  if(airLodT<0){
+    airLodT=0.4;
+    var dAir=Math.hypot(S.pos.x-AIRPORT.x,S.pos.z-AIRPORT.z);
+    var detailDist=cfg.quality==="ultra"?700:cfg.quality==="high"?520:
+      cfg.quality==="med"?400:280;
+    /* de cima a ilha, a pista e as aeronaves continuam visíveis; o
+       detalhe miúdo de terminal/hangar/torre só chegando perto */
+    if(airportDetail)airportDetail.visible=dAir<detailDist;
+    /* voo alto no A32: gente e folhagem miúda somem de longe (voltam
+       descendo/pousando), cidade/ilhas/aeronaves continuam visíveis */
+    var highFlight=isAirMode(S.mode)&&(S.alt||0)>42;
+    if(typeof npcRadius!=="undefined"){
+      var baseNpc=(NPC_QUALITY[cfg.quality]||NPC_QUALITY.med).radius;
       npcRadius=highFlight?Math.min(baseNpc,cfg.quality==="med"?52:baseNpc):baseNpc;
     }
     if(typeof vegMeshes!=="undefined"&&vegMeshes&&vegMeshes.fronds){
@@ -1961,156 +2140,4 @@ function buildPlaceNPCs(look){
     mat(0x8a6d4a,0.9));
   cocoPole.position.y=1.95;cocoCart.add(cocoPole);
   var cocos=[];
-  for(var ci=0;ci<8;ci++)cocos.push({x:-0.55+(ci%4)*0.36,y:1.62,
-    z:-0.22+Math.floor(ci/4)*0.44,sx:0.32,sy:0.34,sz:0.32,c:0x4d7c2e});
-  instSpheres(cocoCart,cocos);
-  [-0.62,0.62].forEach(function(off){
-    var wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.1,12),
-      mat(0x22262b,0.9));
-    wheel.rotation.z=Math.PI/2;wheel.position.set(off,0.3,0.58);cocoCart.add(wheel);
-  });
-  P("Seu Jorge, do coco","coco","walk",-58,17.8,Math.PI/2,L.coco,
-    look(0xf4f6f8,0x14532d,"shorts",
-      {gender:"m",skin:0x6b4423,cap:0x1d9e57,apron:0xf2ead8,beard:true}),
-    {friendly:true,speed:1.05,vehicle:cocoCart,
-     waypoints:[[58,17.8],[-70,17.8]],
-     vendor:{item:"Água de coco gelada",price:8,
-       thanks:"Geladinha, direto do coco! Refresca que é uma beleza."}});
-  /* barzinho da Ondina: bartender, garçom circulando e turma sentada */
-  P("Téo, do bar","bar","work",274.6,26.6,Math.PI,L.bar,
-    look(0x0e6f8e,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
-    {friendly:true,vendor:{item:"Suco e petisco do barzinho",price:18,
-      thanks:"Saindo um suco gelado e petisco da casa. Senta e aproveita a brisa!"}});
-  P("Bia, garçonete","bar","walk",278,20,0,L.bar,
-    look(0xffb703,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0x17303c}),
-    {speed:1.35,waypoints:[[273.4,19.2],[278.6,18.9],[283.6,19.4],[281.4,23],[278,20]]});
-  [["Larissa",273.4,21.42,Math.PI,0xe63946],["Pedro H.",273.4,19.38,0,0x457b9d],
-   ["Amanda",278.6,18.88,0,0x2a9d8f]].forEach(function(p){
-    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
-      look(p[4],0x33566b,"shorts",{hairStyle:p[0]==="Pedro H."?"short":"long"}));
-  });
-  /* padaria da Ondina: padeiro no forno, atendente e fila do café */
-  P("Seu Antônio, padeiro","padaria","work",309.6,24.6,Math.PI,L.padaria,
-    look(0xf4f6f8,0x5b4a36,"pants",
-      {gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",apron:0xffffff,beard:true}));
-  P("Gisele, da padaria","padaria","work",316.4,24.4,Math.PI,L.padaria,
-    look(0xe76f51,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xfff3e0}),
-    {friendly:true,vendor:{item:"Pão quentinho e café",price:10,
-      thanks:"Pão saindo do forno e café coado. Bom dia, Ondina!"}});
-  var filaPadaria=[
-    P("Dona Cleusa","padaria","queue",316.4,21.8,0,L.padaria,
-      look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"})),
-    P("Marcos Vinícius","padaria","queue",316.4,20.6,0,L.padaria,
-      look(0x2a9d8f,0x22262b,"shorts",{gender:"m",cap:0x17303c})),
-    P("Aline, da Ondina","padaria","queue",316.4,19.4,0,L.padaria,
-      look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}))
-  ];
-  makeQueue(filaPadaria,[[316.4,21.8,0],[316.4,20.6,0],[316.4,19.4,0]],
-    [312.5,18.6,0]);
-  /* feirinha do Rio Vermelho: feirantes chamando e clientes */
-  var feirantes=[
-    ["Seu Beto, das frutas",389.6,0xe63946,"Fruta e verdura da feira",10,
-     "Fruta doce e fresquinha, escolhe aí, freguês!"],
-    ["Dona Nalva, do tempero",395.2,0xffb703,"Tempero da feira",9,
-     "Tempero cheiroso p/ deixar a comida com gosto da Bahia!"],
-    ["Iara, das flores",400.8,0xef476f,"Flores da feirinha",12,
-     "Flor bonita p/ alegrar a casa, meu bem!"]
-  ];
-  feirantes.forEach(function(f,i){
-    P(f[0],"feirante","work",f[1],25.6,Math.PI,L.feira,
-      look(f[2],0x33566b,i===1?"skirt":"pants",
-        {gender:i===0?"m":"f",hairStyle:i===0?"short":"long",
-         apron:0xf2ead8,cap:i===0?0xe63946:null,bodyType:"soft"}),
-      {friendly:true,vendor:{item:f[3],price:f[4],thanks:f[5]}});
-  });
-  P("Vanessa, da feira","feirante","walk",392,20.6,0,L.feira,
-    look(0x2ec4b6,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
-    {speed:0.95,waypoints:[[389.6,20.6],[395.2,20.6],[400.8,20.6],[406.4,20.6],[395.2,20.6]]});
-  P("Seu Paulo, da feira","feirante","walk",404,20.6,0,L.feira,
-    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}),
-    {speed:0.8,waypoints:[[406.4,20.6],[400.8,20.6],[389.6,20.6],[400.8,20.6]]});
-  /* bar do Rio Vermelho: turma da noite chegando cedo */
-  P("Rafa, do bar","bar","work",430.6,26.6,Math.PI,L.bar,
-    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
-    {friendly:true,vendor:{item:"Petisco do bar do Rio Vermelho",price:18,
-      thanks:"Petisco saindo! Rio Vermelho é isso: mesa, conversa e brisa do mar."}});
-  P("Ju, garçonete","bar","walk",434,20,0,L.bar,
-    look(0xef476f,0x22262b,"pants",{gender:"f",hairStyle:"curlyLong",apron:0x17303c}),
-    {speed:1.35,waypoints:[[429.4,19.2],[434.6,18.9],[439.6,19.4],[437.4,23],[434,20]]});
-  [["Thiago R.",429.4,21.42,Math.PI,0x2a9d8f],["Mariana R.",429.4,19.38,0,0xe76f51],
-   ["Felipe R.",439.6,19.38,0,0xffb703]].forEach(function(p){
-    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
-      look(p[4],0x22262b,"shorts",{hairStyle:p[0]==="Mariana R."?"long":"short"}));
-  });
-  /* dominó do Rio Vermelho */
-  var dominoRV=[
-    ["Seu Nestor",456,19.25,0],["Seu Djalma",456,21.75,Math.PI],
-    ["Dona Lourdes",454.75,20.5,Math.PI/2],["Seu Everaldo",457.25,20.5,-Math.PI/2]
-  ];
-  dominoRV.forEach(function(d,i){
-    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
-      look([0x8a6d4a,0xf2ead8,0x2a9d8f,0x457b9d][i],
-        [0x33566b,0x5b4a36,0xf4f6f8,0x22262b][i],
-        i===2?"skirt":"pants",
-        {gender:i===2?"f":"m",elderly:true,hair:0xe8e2d4,
-         hairStyle:i===2?"bun":"buzz",bodyType:"soft"}));
-  });
-  /* pontos de ônibus: quem espera em cada ponto + passageiros */
-  var waiterLooks=[
-    [0xe76f51,"skirt","long"],[0x457b9d,"pants","short"],
-    [0x2a9d8f,"shorts","curlyLong"],[0xffb703,"pants","short"],
-    [0x7b2d8b,"pants","long"],[0xf4f6f8,"shorts","short"]
-  ];
-  var waiterNames=["Cris, no ponto","Eduardo, no ponto","Tainá, no ponto",
-    "Jorge, no ponto","Michele, no ponto","Alan, no ponto"];
-  BUS_STOPS.forEach(function(stop,i){
-    var wl=waiterLooks[i];
-    var npc=P(waiterNames[i],"ônibus","waitBus",stop.waitX,stop.waitZ,
-      stop.dir>0?Math.PI:0,L.onibus,
-      look(wl[0],0x33566b,wl[1],{hairStyle:wl[2]}),
-      {friendly:i%2===0,busStop:i});
-    busWaiters[i]=npc;
-  });
-  [["Dona Rita, no ônibus",0xf3d9d7,"skirt","bun"],
-   ["Seu Carlos, no ônibus",0x33566b,"pants","short"]].forEach(function(p,i){
-    var npc=P(p[0],"ônibus","onBus",-120,8.2,Math.PI/2,L.onibus,
-      look(p[1],0x5b4a36,p[2],{hairStyle:p[3],
-        elderly:i===0,hair:i===0?0xe8e2d4:0x2e1d12}));
-    busPassengers.push(npc);
-  });
-}
-
-function buildPeopleAndRideables(){
-  buildRideables();
-  buildAnimals();
-  buildNPCs();
-  spawnAvatar();
-}
-
-
-/* ---- rotinas por horário e lugar ---- */
-var societyTimer=0;
-function updateSociety(dt,t){
-  gameClock.minutes+=dt*0.5;               /* 1 minuto do jogo a cada 2 s */
-  if(gameClock.minutes>18.6*60)gameClock.minutes=9.5*60; /* vira p/ manhã seguinte */
-  societyTimer-=dt;
-  if(societyTimer<0){
-    societyTimer=4;
-    setTrafficQuality();                   /* trânsito muda com o horário */
-    var period=clockPeriod();
-    /* luz do dia acompanha o relógio: fim de tarde dourado na baía */
-    if(period==="fimdetarde"){sun.color.setHex(0xffd9a8);sun.intensity=2.35;}
-    else if(period==="entardecer"){sun.color.setHex(0xffb37a);sun.intensity=2.0;}
-    else{sun.color.setHex(0xfff2d8);sun.intensity=2.6;}
-    npcs.forEach(function(npc){
-      if(npc.state==="talk"||npc.state==="cross"||npc.state==="ride"||
-         npc.state==="toCar"||npc.state==="rideRemote"||npc.state==="hit"||
-         npc.state==="getup"||npc.state==="fleeHit"||npc.state==="helpUnflip")return;
-      var distP=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
-      if(npc.role==="corredor"){
-        /* corre de manhã, caminha no resto do dia */
-        if(period==="manha"){npc.state="run";npc.speed=3.4;}
-        else if(npc.state==="run"){npc.state="walk";npc.speed=1.6;}
-      }
-      if(npc.role==="banhista"&&period==="entardecer"&&distP>40&&npc.state==="swim"){
-        npc.sta
+  for(var ci=0;ci<8

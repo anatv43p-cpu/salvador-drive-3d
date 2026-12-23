@@ -458,6 +458,73 @@
   @media (max-width:430px){
     #mpChip{top:calc(92px + env(safe-area-inset-top,0px));font-size:11.5px;padding:5px 9px}
     .mpBox p{font-size:12.5px}}
+
+  /* mapa grande com marcação + seta de destino + aviso do assalto */
+  #navChip{margin-top:6px;margin-left:auto;display:flex;align-items:center;gap:7px;
+    max-width:min(62vw,230px);padding:7px 8px 7px 12px;cursor:pointer;
+    font-weight:800;font-size:12.5px;color:#ffd166;text-align:left}
+  #navChip.hidden{display:none}
+  #navArrow{display:inline-block;font-size:19px;line-height:1;color:#ffb703;
+    transition:transform .15s linear}
+  #navText{flex:1;min-width:0;line-height:1.15}
+  #navClear{flex:0 0 auto;width:36px;height:36px;border:0;border-radius:10px;
+    background:rgba(255,255,255,.16);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  #heistChip{pointer-events:none;left:50%;transform:translateX(-50%);
+    bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    padding:7px 16px;font-weight:800;font-size:13px;letter-spacing:.4px;
+    color:#ffd166;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #heistChip.hidden{display:none}
+  #bigMapOverlay{position:fixed;inset:0;z-index:20;display:grid;
+    grid-template-rows:auto 1fr auto auto;gap:8px;
+    background:rgba(5,26,38,.97);padding:10px;
+    padding-top:calc(10px + env(safe-area-inset-top,0px));
+    padding-bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #bigMapOverlay.hidden{display:none}
+  #bigMapHead{display:flex;align-items:center;gap:10px}
+  #bigMapHead h2{margin:0;flex:1;min-width:0;font-size:19px;letter-spacing:.3px}
+  #bigMapHead h2 span{color:#ffb703}
+  #bigMapClose{flex:0 0 auto;width:52px;height:52px;border:0;border-radius:15px;
+    background:#ffb703;color:#17303c;font-size:20px;font-weight:800;cursor:pointer}
+  #bigMap{width:100%;height:100%;min-height:0;display:block;border-radius:16px;
+    border:1.5px solid rgba(255,255,255,.4);background:#0e6f8e;
+    touch-action:none;cursor:pointer}
+  #bigMapInfo{font-weight:700;font-size:13.5px;color:#cfe9ef;min-height:19px}
+  #bigMapChips{display:flex;flex-wrap:wrap;gap:7px;max-height:24vh;
+    overflow-y:auto;touch-action:pan-y;padding:2px}
+  .mapChip{min-height:46px;padding:8px 13px;border-radius:999px;
+    border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);
+    color:#fff;font-weight:750;font-size:13.5px;cursor:pointer;touch-action:manipulation}
+  .mapChip:active{background:#ffb703;color:#17303c}
+  #bigMapBtns{display:flex;gap:9px}
+  #bigMapBtns button{flex:1;min-height:56px;border-radius:15px;border:0;
+    font-size:15.5px;font-weight:800;cursor:pointer;padding:9px}
+  #bigMapClose2{background:#ffb703;color:#17303c}
+  #bigMapClear{background:rgba(255,255,255,.14);color:#fff;
+    border:1.5px solid rgba(255,255,255,.45)}
+  @media (max-height:520px){
+    #bigMapChips{max-height:17vh}
+    #bigMapHead h2{font-size:16px}
+    #bigMapClose{width:46px;height:46px}
+    #bigMapBtns button{min-height:50px}
+    #heistChip{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+
+
+  /* briga de rua: SOCAR/EMPURRAR na borda esquerda, centro livre */
+  #fightPad{position:fixed;z-index:7;left:10px;display:flex;gap:8px;
+    bottom:calc(142px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #fightPad.hidden{display:none}
+  #btnPunch{background:rgba(180,30,45,.94);color:#fff;border-color:#ffd6e3;
+    width:70px;height:62px;font-size:13px;line-height:1.12;text-shadow:none}
+  #btnPunch small{font-size:9.5px;max-width:64px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  #btnPush{background:rgba(255,183,3,.94);color:#17303c;border-color:#fff;
+    width:66px;height:62px;font-size:11.5px;line-height:1.12;text-shadow:none}
+  @media (max-width:640px) and (orientation:portrait){
+    #fightPad{left:8px;bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  @media (max-height:520px){
+    #fightPad{left:8px;bottom:calc(126px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #btnPunch,#btnPush{height:54px}}
+
 </style>
 </head>
 <body>
@@ -473,7 +540,7 @@
 <div class="hud plate" id="place"><small id="clockLabel">BARRA · 10:00</small><span id="placeName">Orla da Barra</span></div>
 
 <div class="hud" id="mapWrap">
-  <canvas id="minimap" width="264" height="192" title="Minimapa — gira com o carro, direção para cima; toque para ampliar"></canvas>
+  <canvas id="minimap" width="264" height="192" title="Minimapa — gira com o carro, direção para cima; toque p/ abrir o mapa grande e marcar destino"></canvas>
   <div id="btnCol">
     <button class="iconBtn" id="btnCamera" aria-label="Trocar câmera">
       <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>CÂMERA</button>
@@ -485,6 +552,10 @@
       <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>FALAR</button>
     <button class="iconBtn hidden" id="btnVoice" aria-label="Voz na sala">
       <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>VOZ</button>
+  </div>
+  <div class="plate hidden" id="navChip" role="status" title="Destino marcado — toque p/ abrir o mapa grande">
+    <span id="navArrow">↑</span><span id="navText"></span>
+    <button id="navClear" aria-label="Limpar marcação">✕</button>
   </div>
 </div>
 
@@ -589,6 +660,27 @@
 </div>
 <div id="mpLabels"></div>
 
+<div class="hud hidden" id="fightPad">
+  <button class="ctl" id="btnPunch" aria-label="Socar a pessoa perto">SOCAR<small id="btnPunchLabel"></small></button>
+  <button class="ctl" id="btnPush" aria-label="Empurrar a pessoa perto">EMPURRAR<small>sem soco</small></button>
+</div>
+<div class="hud plate hidden" id="heistChip" role="status"></div>
+<div id="bigMapOverlay" class="hidden" role="dialog" aria-label="Mapa grande com marcação de destino">
+  <div id="bigMapHead">
+    <h2>Mapa de Salvador <span>· marca o destino</span></h2>
+    <button id="bigMapClose" aria-label="Fechar mapa grande">✕</button>
+  </div>
+  <canvas id="bigMap" title="Mapa grande — toque num lugar p/ marcar"></canvas>
+  <div>
+    <div id="bigMapInfo"></div>
+    <div id="bigMapChips"></div>
+  </div>
+  <div id="bigMapBtns">
+    <button id="bigMapClear">Limpar marcação</button>
+    <button id="bigMapClose2">Fechar e seguir a seta</button>
+  </div>
+</div>
+
 <div class="overlay" id="startOverlay">
   <div class="sheet">
     <span class="stageTag">BARRA · ONDINA · RIO VERMELHO</span>
@@ -662,6 +754,31 @@
       vendo a cidade de cima, pousa na pista ou na água e leva outro jogador de passageiro.
       E a <b>viatura da PMBA</b> estacionada na orla dá p/ <b>pegar e sair correndo</b>,
       com sirene e giroflex — as outras viaturas vêm atrás.</p>
+      <b>Mapa grande:</b> toca no <b>minimapa</b> lá de cima e abre o mapa
+      na tela toda — Barra, Ondina, Rio Vermelho, Comunidade do Vale,
+      aeroporto, ilhas, os três naufrágios, loja de arma, <b>banco</b> e
+      <b>carro-forte</b>. Toca num lugar (ou num nome) p/ <b>marcar o
+      destino</b>: uma <b>seta com a distância</b> guia até lá, com botão
+      p/ fechar e limpar a marcação. Dinheiro fictício também vem de
+      assalto: o <b>Banco da Baía</b> na orla (marcador <b>$ verde</b>) tem
+      cofre, gerente, vigia e alarme — entra <b>armado, de arma na mão</b>,
+      espera o cofre abrir, pega as bolsas e foge. O <b>carro-forte</b>
+      (marcador <b>$ dourado</b>) circula pela orla <b>com escolta</b>:
+      para ele de arma na mão ou no <b>cofre de trás</b>, pega as bolsas
+      e foge. Estrela sobe, a polícia vem atrás: despista e fica com o
+      dinheiro fictício p/ arma e compras, ou é preso e recomeça do
+      início perdendo tudo. Sem sangue gráfico.</p>
+      A pé, perto de gente, aparece <b>SOCAR</b> e <b>EMPURRAR</b> igual
+      jogo de mundo aberto — mas o povo <b>percebe a maldade</b> e reage
+      pela personalidade: uns <b>fogem gritando e chamam a polícia</b>,
+      uns <b>tiram satisfação</b> com balão de fala e empurram de volta,
+      os mais fortes <b>lutam com soco e defesa</b>, <b>amigo da vítima
+      entra</b>, multidão <b>filma e se afasta</b>. No Vale, morador e
+      olheiro reagem pior e chamam o grupo. Polícia que vê aborda e a
+      estrela sobe; tua vida cai e tu pode cair e recomeçar. Pedestre
+      caído levanta e foge, <b>sem sangue e sem morte gráfica</b>, e
+      criança nunca é alvo. Empurrão, arma sacada e carro quase
+      atropelando também geram medo, raiva, fuga e denúncia.</p>
       <button class="bigBtn alt hidden" id="btnInstall">Instalar o jogo no celular</button>
       <div class="mpBox">
         <div class="mpTitle">JOGAR JUNTO · SALA PRIVADA</div>
@@ -732,7 +849,7 @@
         <button class="bigBtn alt" id="btnStartTilt">Sozinho · inclinação invertida</button>
       </div>
       <p class="hint">Todas as configurações estão aqui e também na pausa, durante o jogo.
-      No computador: setas ou WASD, X = ré, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
+      No computador: setas ou WASD, X = ré, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
       Qualidade abre sozinha no nível que teu aparelho aguenta: Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra (ultra alta) p/ celular avançado e topo de linha com mais resolução, sombra, distância, gente, carros e peixes, até 60/120 FPS quando o aparelho aguentar — detecção automática com escolha manual sempre disponível.</p>
     </div>
   </div>
@@ -3204,6 +3321,15 @@ function vehicleObstacles(except){
   }
   if(typeof livingMoto!=="undefined"&&livingMoto&&livingMoto!==except)
     out.push({x:livingMoto.x,z:livingMoto.z,r:0.95,ref:livingMoto,spec:MOTO_SPEC,mass:210});
+  if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group){
+    var af={x:Math.sin(ARMORED.heading),z:Math.cos(ARMORED.heading)};
+    [-2.2,0,2.2].forEach(function(off){
+      out.push({x:ARMORED.x+af.x*off,z:ARMORED.z+af.z*off,r:1.55,
+        ref:ARMORED,spec:{id:"armored",len:6.6,wid:2.55,h:3},mass:9000});
+    });
+    out.push({x:ARMORED.escortX,z:ARMORED.escortZ,r:2.05,ref:ARMORED,
+      spec:CARS[2],mass:2200});
+  }
   return out;
 }
 /* ---- pedestre: percepção, pulo, impacto, rolamento e fuga ---- */
@@ -4908,6 +5034,10 @@ function updateTraffic(dt,t){
         obstacle(livingBus.x,livingBus.z,10.5);
       if(typeof livingMoto!=="undefined"&&livingMoto)
         obstacle(livingMoto.x,livingMoto.z,5.2);
+      if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group){
+        obstacle(ARMORED.x,ARMORED.z,9.5);
+        obstacle(ARMORED.escortX,ARMORED.escortZ,7.5);
+      }
       /* qualquer pedestre na frente: freia e desvia, não só na faixa */
       for(var ni=0;ni<npcs.length;ni++){
         var npc=npcs[ni];
@@ -6017,6 +6147,7 @@ function updateNPCs(dt,t){
     var pose="idle",speedNow=0;
     var physPose=pedThreatAndHit(npc,dt,t);
     if(physPose)continue;
+    if(npc.state==="fightReact")continue; /* briga de rua comanda */
     /* reação: veículo rápido perto = sai da frente */
     if(S.started&&(S.mode==="car"||S.mode==="moto")&&S.speedKmh>20&&distP<7.5&&
        npc.state!=="swim"&&npc.state!=="sit"&&npc.state!=="lie"&&npc.state!=="aside"&&
@@ -7515,6 +7646,10 @@ function currentAction(){
     var valeAct=valeActionCandidate();
     if(valeAct)candidates.push(valeAct);
   }
+  if(typeof heistActionCandidate==="function"){
+    var heistAct=heistActionCandidate();
+    if(heistAct)candidates.push(heistAct);
+  }
   var near=nearestNPC(3.3);
   if(near)candidates.push({type:"talk",npc:near.npc,dist:near.dist,
     label:"FALAR",sub:"com "+near.npc.name.split(",")[0]});
@@ -7586,6 +7721,7 @@ function doAction(){
   else if(action.type==="exitAirPassenger")exitAirPassenger(false);
   else if(action.type==="stealPolice")stealPoliceCar(action.police);
   else if(typeof valeDoAction==="function"&&valeDoAction(action)){}
+  else if(typeof heistDoAction==="function"&&heistDoAction(action)){}
   else if(action.type==="diveShop")doDiveShop();
   else if(action.type==="treasure")collectTreasure(action.treasure);
   lastActionLabel="";updateActionUI();
@@ -12383,6 +12519,41 @@ function drawMinimap(){
       g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
     }
   });
+  /* banco, carro-forte e destino marcado no minimapa */
+  if(typeof BANK!=="undefined"&&BANK&&
+     Math.hypot(S.pos.x-BANK.x,S.pos.z-BANK.z)<320){
+    var bkpt=proj(BANK.x,BANK.z);
+    if(bkpt[0]>-10&&bkpt[0]<W+10&&bkpt[1]>-10&&bkpt[1]<H+10){
+      g.fillStyle="#1d9e57";g.strokeStyle="#ffffff";g.lineWidth=1.8;
+      g.beginPath();g.arc(bkpt[0],bkpt[1],7,0,7);g.fill();g.stroke();
+      g.fillStyle="#ffffff";g.font="900 9px Arial";g.textAlign="center";
+      g.fillText("$",bkpt[0],bkpt[1]+0.5);
+      if(big){g.font="800 9.5px Arial";g.fillText("BANCO",bkpt[0],bkpt[1]+15);}
+    }
+  }
+  if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group&&
+     Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z)<340){
+    var afpt=proj(ARMORED.x,ARMORED.z);
+    afpt=[clamp(afpt[0],11,W-11),clamp(afpt[1],11,H-11)];
+    g.fillStyle="#17303c";g.strokeStyle="#ffd166";g.lineWidth=2;
+    g.beginPath();g.arc(afpt[0],afpt[1],7.5,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffd166";g.font="900 9px Arial";g.textAlign="center";
+    g.fillText("$",afpt[0],afpt[1]+0.5);
+    g.font="800 8.5px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
+    g.strokeText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
+    g.fillStyle="#ffd166";
+    g.fillText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
+  }
+  if(typeof WAYPOINT!=="undefined"&&WAYPOINT){
+    var wpt=proj(WAYPOINT.x,WAYPOINT.z);
+    var wx2=clamp(wpt[0],13,W-13),wy2=clamp(wpt[1],13,H-13);
+    g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=2.6;g.setLineDash([6,5]);
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
+    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.8;
+    g.beginPath();g.moveTo(wx2,wy2+7);g.lineTo(wx2-6,wy2-6);
+    g.lineTo(wx2+6,wy2-6);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.arc(wx2,wy2-9,4.6,0,7);g.fill();g.stroke();
+  }
   /* bússola: o N gira e mostra p/ onde ficou o norte */
   var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
   var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
@@ -12403,10 +12574,7 @@ function drawMinimap(){
   g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
 }
 $("minimap").addEventListener("click",function(){
-  this.classList.toggle("big");
-  if(this.classList.contains("big")){this.width=480;this.height=360;}
-  else{this.width=264;this.height=192;}
-  drawMinimap();
+  if(typeof openBigMap==="function")openBigMap();
 });
 
 /* ============ HUD / avisos ============ */
@@ -12644,7 +12812,13 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
-  if(e.code==="Escape"&&S.started)togglePause();
+  if(e.code==="KeyJ"&&!e.repeat&&typeof playerPunch==="function")playerPunch(false);
+  if(e.code==="KeyK"&&!e.repeat&&typeof playerPunch==="function")playerPunch(true);
+  if(e.code==="KeyM"&&!e.repeat&&typeof openBigMap==="function"){
+    if(typeof bigMapOpen!=="undefined"&&bigMapOpen)closeBigMap();
+    else openBigMap();}
+  if(e.code==="Escape"&&typeof bigMapOpen!=="undefined"&&bigMapOpen)closeBigMap();
+  else if(e.code==="Escape"&&S.started)togglePause();
 });
 window.addEventListener("keyup",function(e){
   if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
@@ -12985,7 +13159,9 @@ function frame(now){
     if(!S.paused){updateAnimals(dt,t);
       if(typeof updateUnderwater==="function")updateUnderwater(dt,t);
       if(typeof updateCommunity==="function")updateCommunity(dt,t);
-      if(typeof updateValeWorld==="function")updateValeWorld(dt,t);}
+      if(typeof updateValeWorld==="function")updateValeWorld(dt,t);
+      if(typeof updateHeistWorld==="function")updateHeistWorld(dt,t);
+      if(typeof updateStreetFight==="function")updateStreetFight(dt,t);}
     S.shake*=Math.exp(-dt*7);
     /* vida do cenário */
     if(seaUniforms)seaUniforms.uTime.value=t;
@@ -16726,6 +16902,8 @@ function restartFromArrest(){
     VALE.ownerMoto.heading=VALE.ownerMoto.homeHeading;
   }
   if(typeof wallet!=="undefined")wallet=0;
+  if(typeof heistReset==="function")heistReset();
+  if(typeof fightReset==="function")fightReset();
   clearPolice();
   wanted.stars=0;updateWantedUI();
   S.mode="car";S.ride=null;S.seated=null;S.passengerHost=null;
@@ -16783,15 +16961,28 @@ function playerShoot(){
     var score=d*(2-dot);
     if(score<bestScore){bestScore=score;best=a;}
   });
+  if(typeof HEIST!=="undefined"&&HEIST.guards)HEIST.guards.forEach(function(a){
+    if(a.down||a.state==="vehicle")return;
+    var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
+    if(d>75)return;
+    var dot=(dx*fx+dz*fz)/(d||1);
+    if(dot<0.965)return;
+    var score=d*(2-dot);
+    if(score<bestScore){bestScore=score;best=a;}
+  });
   if(best){
     tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,best.x,
       valeGround(best.x,best.z)+1.15,best.z);
-    best.down=true;best.state="down";best.aiming=false;
-    best.p.group.rotation.x=-Math.PI/2;
-    best.gun.visible=false;
-    VALE.dropped={x:best.x,z:best.z,ammo:best.rifle?10:6};
-    toast(best.name+" caiu e largou a arma no chão — chega perto e pega, sem sangue gráfico.");
-    valeHostile("Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
+    if(best.isGuard&&typeof heistGuardDown==="function"){
+      heistGuardDown(best);
+    }else{
+      best.down=true;best.state="down";best.aiming=false;
+      best.p.group.rotation.x=-Math.PI/2;
+      best.gun.visible=false;
+      VALE.dropped={x:best.x,z:best.z,ammo:best.rifle?10:6};
+      toast(best.name+" caiu e largou a arma no chão — chega perto e pega, sem sangue gráfico.");
+      valeHostile("Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
+    }
   }else{
     tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,
       S.pos.x+fx*46,py-0.4,S.pos.z+fz*46);
@@ -17115,6 +17306,1448 @@ function updateValeWorld(dt,t){
   updateWeaponUI();
 }
 
+
+/* ============ mapa grande com marcação + banco e carro-forte ============
+   Pedido do Jefferson: clicar no minimapa abre o mapa grande na tela
+   toda (Barra, Ondina, Rio Vermelho, Comunidade do Vale, aeroporto,
+   ilhas, três naufrágios, loja de arma, banco e carro-forte), tocar
+   num lugar marca o destino e uma seta com distância guia até lá.
+   Banco na orla com cofre e carro-forte circulando com escolta p/
+   assaltar no jogo: dinheiro fictício na carteira da sessão, alarme,
+   estrela subindo, polícia atrás, fugir e despistar ou ser preso e
+   recomeçar perdendo tudo. Sem sangue gráfico. Adicional sobre a
+   base oficial: nada removido, qualidades e A32 intactos (mapa
+   grande só desenha aberto; banco/carro-forte são poucos objetos). */
+var BANK={x:112,z:-11,name:"Banco da Baía · agência da orla"};
+var HEIST={built:false,guards:[],bankPeople:[],bankBags:[],truckBags:[],
+  bankState:"normal",bankVaultT:0,bankBagsLeft:3,bankCooldown:0,
+  bankAlarm:false,alarmT:0,truckState:"route",truckBagsLeft:2,
+  truckCooldown:0,truckOpenT:0,loot:0,prevStars:0,hintBank:false,
+  hintTruck:false,chipText:""};
+var ARMORED={x:-60,z:4.5,heading:Math.PI/2,speed:0,s:120,group:null,
+  wheels:[],doors:[],beacon:null,marker:null,escort:null,escortWheels:[]};
+var ARMORED_ROUTE=[[-170,4.5],[448,4.5],[448,-0.5],[-170,-0.5]];
+var ARMORED_SEGS=[],ARMORED_LEN=0;
+(function(){
+  for(var i=0;i<ARMORED_ROUTE.length;i++){
+    var a=ARMORED_ROUTE[i],b=ARMORED_ROUTE[(i+1)%ARMORED_ROUTE.length];
+    var len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    ARMORED_SEGS.push({a:a,b:b,len:len,start:ARMORED_LEN});
+    ARMORED_LEN+=len;
+  }
+})();
+function armoredPosAt(s){
+  s=((s%ARMORED_LEN)+ARMORED_LEN)%ARMORED_LEN;
+  for(var i=0;i<ARMORED_SEGS.length;i++){
+    var sg=ARMORED_SEGS[i];
+    if(s<=sg.start+sg.len||i===ARMORED_SEGS.length-1){
+      var u=sg.len?clamp((s-sg.start)/sg.len,0,1):0;
+      return {x:lerp(sg.a[0],sg.b[0],u),z:lerp(sg.a[1],sg.b[1],u),
+        heading:Math.atan2(sg.b[0]-sg.a[0],sg.b[1]-sg.a[1])};
+    }
+  }
+  return {x:ARMORED_ROUTE[0][0],z:ARMORED_ROUTE[0][1],heading:Math.PI/2};
+}
+var WAYPOINT=null,bigMapOpen=false,bigMapWasPaused=false,bigMapRedrawT=0;
+function mapPOIs(){
+  return [
+    {name:"Farol da Barra",short:"FAROL",x:-202,z:40,icon:"★",c:"#ffb703",lx:0,ly:-16},
+    {name:"Porto da Barra",short:"PORTO",x:-82,z:46,icon:"★",c:"#ffb703",lx:0,ly:-16},
+    {name:"Banco da Baía (orla)",short:"BANCO $",x:BANK.x,z:BANK.z,icon:"$",c:"#1d9e57",lx:0,ly:-17},
+    {name:"Ondina",short:"ONDINA",x:296,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
+    {name:"Rio Vermelho",short:"RIO VERMELHO",x:424,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
+    {name:"Comunidade do Vale",short:"VALE",x:300,z:-152,icon:"★",c:"#e76f51",lx:0,ly:-17},
+    {name:"Loja de arma legal",short:"ARMA LEGAL",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,icon:"A",c:"#ffd166",lx:-6,ly:19},
+    {name:"Arma no beco",short:"ARMA NO BECO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"A",c:"#ef476f",lx:0,ly:-17},
+    {name:"Carro-forte",short:"CARRO-FORTE $",x:ARMORED.x,z:ARMORED.z,icon:"$",c:"#17303c",follow:"armored",lx:0,ly:-17},
+    {name:"Aeroporto da Baía",short:"AEROPORTO",x:238,z:352,icon:"✈",c:"#1d3557",lx:0,ly:-18},
+    {name:"Ilha da Baía",short:"ILHA",x:-30,z:232,icon:"★",c:"#2a9d8f",lx:0,ly:-16},
+    {name:"Praia da Mata",short:"PRAIA DA MATA",x:-345,z:315,icon:"★",c:"#2a9d8f",lx:0,ly:-17},
+    {name:"Galeão do Rio Vermelho",short:"GALEÃO",x:430,z:118,icon:"⚓",c:"#0b3b4f",lx:0,ly:-17},
+    {name:"Navio de ferro do Farol",short:"NAVIO DE FERRO",x:-238,z:116,icon:"⚓",c:"#0b3b4f",lx:0,ly:-17},
+    {name:"Ferry recife",short:"FERRY RECIFE",x:505,z:288,icon:"⚓",c:"#0b3b4f",lx:0,ly:-17},
+    {name:"Escola de mergulho",short:"MERGULHO",x:-107,z:30,icon:"★",c:"#0e6f8e",lx:0,ly:18}
+  ];
+}
+function setWaypoint(x,z,name,follow){
+  WAYPOINT={x:x,z:z,name:name||"Destino marcado",follow:follow||null};
+  updateNavChip(true);
+  if(bigMapOpen){drawBigMap();bigMapInfo();}
+}
+function clearWaypoint(msg){
+  if(!WAYPOINT)return;
+  WAYPOINT=null;updateNavChip(true);
+  if(msg)toast(msg);
+  if(bigMapOpen){drawBigMap();bigMapInfo();}
+}
+function waypointDist(){
+  if(!WAYPOINT)return 0;
+  return Math.hypot(WAYPOINT.x-S.pos.x,WAYPOINT.z-S.pos.z);
+}
+function updateNavChip(force){
+  var chip=$("navChip");if(!chip)return;
+  if(!WAYPOINT){chip.classList.add("hidden");return;}
+  if(WAYPOINT.follow==="armored"){WAYPOINT.x=ARMORED.x;WAYPOINT.z=ARMORED.z;}
+  var d=waypointDist();
+  chip.classList.remove("hidden");
+  var bearing=Math.atan2(WAYPOINT.x-S.pos.x,WAYPOINT.z-S.pos.z);
+  var rel=bearing-S.heading;
+  var arrow=$("navArrow");
+  if(arrow)arrow.style.transform="rotate("+(-rel)+"rad)";
+  var txt=WAYPOINT.name+" · "+Math.round(d)+" m";
+  if(force||chip._txt!==txt){chip._txt=txt;$("navText").textContent=txt;}
+}
+function bigMapInfo(){
+  var el=$("bigMapInfo");if(!el)return;
+  el.textContent=WAYPOINT?
+    "Marcado: "+WAYPOINT.name+" · "+Math.round(waypointDist())+
+      " m — fecha o mapa e segue a seta do minimapa.":
+    "Toca num lugar do mapa ou num nome abaixo p/ marcar o destino. A seta e a distância guiam até lá.";
+}
+var BIGMAP_BOUNDS={minX:-440,maxX:600,minZ:-280,maxZ:450};
+function bigMapProj(W,H){
+  var b=BIGMAP_BOUNDS,pad=14;
+  var s=Math.min((W-pad*2)/(b.maxX-b.minX),(H-pad*2)/(b.maxZ-b.minZ));
+  var ox=(W-(b.maxX-b.minX)*s)/2,oy=(H-(b.maxZ-b.minZ)*s)/2;
+  return {s:s,ox:ox,oy:oy,
+    px:function(x){return ox+(x-b.minX)*s;},
+    py:function(z){return oy+(z-b.minZ)*s;},
+    wx:function(px){return b.minX+(px-ox)/s;},
+    wz:function(py){return b.minZ+(py-oy)/s;}};
+}
+function drawBigMap(){
+  var cv=$("bigMap");if(!cv||!bigMapOpen)return;
+  var rect=cv.getBoundingClientRect();
+  if(rect.width<40||rect.height<40)return;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  var W=Math.round(rect.width*dpr),H=Math.round(rect.height*dpr);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  var g=cv.getContext("2d"),p=bigMapProj(W,H);
+  function X(x){return p.px(x);}function Y(z){return p.py(z);}
+  function poly(pts,fill){
+    g.fillStyle=fill;g.beginPath();
+    pts.forEach(function(pt,i){
+      if(i===0)g.moveTo(X(pt[0]),Y(pt[1]));else g.lineTo(X(pt[0]),Y(pt[1]));});
+    g.closePath();g.fill();
+  }
+  function line(pts,style,w,dash){
+    g.strokeStyle=style;g.lineWidth=w;g.lineCap="round";g.lineJoin="round";
+    g.setLineDash(dash||[]);g.beginPath();
+    pts.forEach(function(pt,i){
+      if(i===0)g.moveTo(X(pt[0]),Y(pt[1]));else g.lineTo(X(pt[0]),Y(pt[1]));});
+    g.stroke();g.setLineDash([]);
+  }
+  g.fillStyle="#0e6f8e";g.fillRect(0,0,W,H);                 /* mar */
+  poly([[-440,-280],[600,-280],[600,40],[520,44],[440,56],[300,58],
+    [150,60],[40,66],[-60,70],[-135,66],[-168,58],[-188,62],[-212,86],
+    [-248,66],[-255,25],[-440,8]],"#cfe0c8");               /* terra */
+  line([[-172,44],[-60,55],[120,49],[330,42],[470,38],[590,28]],
+    "#ecd9a8",Math.max(5,15*p.s));                          /* areia */
+  if(typeof ISLAND!=="undefined"){
+    [[ISLAND.x,ISLAND.z,ISLAND.sandR],[FAR_ISLAND.x,FAR_ISLAND.z,FAR_ISLAND.sandR]]
+    .concat(BACKDROP_ISLANDS.map(function(b){return [b.x,b.z,b.sandR];}))
+    .forEach(function(isl){
+      g.fillStyle="#ecd9a8";g.beginPath();
+      g.arc(X(isl[0]),Y(isl[1]),isl[2]*p.s,0,7);g.fill();
+      g.fillStyle="#8fc97e";g.beginPath();
+      g.arc(X(isl[0]),Y(isl[1]),isl[2]*0.78*p.s,0,7);g.fill();
+    });
+  }
+  if(typeof COMM!=="undefined"){
+    g.fillStyle="rgba(110,175,95,.9)";g.beginPath();
+    g.ellipse(X(COMM.x),Y(COMM.z),92*p.s,72*p.s,0,0,7);g.fill();
+  }
+  if(typeof AIRPORT!=="undefined"){
+    g.fillStyle="#ecd9a8";g.beginPath();
+    g.ellipse(X(AIRPORT.x),Y(AIRPORT.z),AIRPORT.rx*p.s,AIRPORT.rz*p.s,0,0,7);g.fill();
+    g.fillStyle="#8fc97e";g.beginPath();
+    g.ellipse(X(AIRPORT.x),Y(AIRPORT.z),AIRPORT.plateauRx*p.s,AIRPORT.plateauRz*p.s,0,0,7);g.fill();
+    g.fillStyle="#4a5058";
+    g.fillRect(X(AIRPORT.x-AIRPORT.runwayLen/2),Y(AIRPORT.z-AIRPORT.runwayWid/2),
+      AIRPORT.runwayLen*p.s,AIRPORT.runwayWid*p.s);
+  }
+  var roadW=Math.max(3,11*p.s);
+  line([[-232,2],[468,2]],"#4a5058",roadW);                 /* orla */
+  line([[-168,MID_Z],[238,MID_Z]],"#4a5058",roadW*0.8);
+  line([[-182,-87],[238,-87]],"#4a5058",roadW*0.8);
+  CROSS.forEach(function(cx){line([[cx,9],[cx,-92]],"#4a5058",roadW*0.75);});
+  line([[258,-12],[262,-48],[270,-82],[280,-112],[290,-132],[300,-152]],
+    "#8a8d90",Math.max(2.5,6*p.s));                         /* ladeira do Vale */
+  line([[-82,30],[-82,100]],"#a9825a",Math.max(2,5*p.s));  /* píer */
+  /* destino marcado: linha tracejada + pin */
+  if(WAYPOINT){
+    if(WAYPOINT.follow==="armored"){WAYPOINT.x=ARMORED.x;WAYPOINT.z=ARMORED.z;}
+    g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=Math.max(2,2.4*dpr);
+    g.setLineDash([7*dpr,6*dpr]);g.beginPath();
+    g.moveTo(X(S.pos.x),Y(S.pos.z));g.lineTo(X(WAYPOINT.x),Y(WAYPOINT.z));
+    g.stroke();g.setLineDash([]);
+  }
+  /* lugares: ícone + nome, toque fácil */
+  var fs=Math.max(10,Math.min(15,rect.width*0.032))*dpr;
+  g.textAlign="center";g.textBaseline="middle";
+  mapPOIs().forEach(function(poi){
+    var px=X(poi.x),py=Y(poi.z),r=Math.max(11,13*dpr);
+    var sel=WAYPOINT&&WAYPOINT.name===poi.name;
+    g.fillStyle=poi.c;g.strokeStyle=sel?"#ffb703":"#ffffff";
+    g.lineWidth=sel?3.4*dpr:2*dpr;
+    g.beginPath();g.arc(px,py,r,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 "+Math.round(r*1.05)+"px Arial";
+    g.fillText(poi.icon,px,py+0.5);
+    var major=["FAROL","BANCO $","VALE","CARRO-FORTE $","AEROPORTO",
+      "ILHA","GALEÃO","FERRY RECIFE","PRAIA DA MATA","RIO VERMELHO"]
+      .indexOf(poi.short)>=0;
+    if(rect.width>=560||major){
+      g.font="800 "+Math.round(fs)+"px Arial";
+      g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
+      g.strokeText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
+      g.fillStyle="#0b3b4f";
+      g.fillText(poi.short,px+(poi.lx||0)*dpr,py+(poi.ly||-16)*dpr);
+    }
+  });
+  if(WAYPOINT){
+    var wx=X(WAYPOINT.x),wy=Y(WAYPOINT.z);
+    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2*dpr;
+    g.beginPath();g.moveTo(wx,wy);g.lineTo(wx-8*dpr,wy-20*dpr);
+    g.lineTo(wx+8*dpr,wy-20*dpr);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.arc(wx,wy-23*dpr,7*dpr,0,7);g.fill();g.stroke();
+  }
+  policeCars.forEach(function(pc){
+    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.strokeStyle="#ffffff";g.lineWidth=1.6*dpr;
+    g.beginPath();g.arc(X(pc.x),Y(pc.z),5*dpr,0,7);g.fill();g.stroke();
+  });
+  /* você: seta na direção que está indo (norte p/ cima) */
+  var ux=X(S.pos.x),uy=Y(S.pos.z),a=11*dpr;
+  g.save();g.translate(ux,uy);g.rotate(-S.heading);
+  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.4*dpr;
+  g.lineJoin="round";g.beginPath();
+  g.moveTo(0,a*1.5);g.lineTo(a*0.85,-a);g.lineTo(0,-a*0.4);
+  g.lineTo(-a*0.85,-a);g.closePath();g.fill();g.stroke();g.restore();
+  g.font="800 "+Math.round(fs)+"px Arial";
+  g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=3.5*dpr;
+  g.strokeText("VOCÊ",ux,uy+18*dpr);
+  g.fillStyle="#0b3b4f";g.fillText("VOCÊ",ux,uy+18*dpr);
+  /* norte */
+  g.fillStyle="rgba(7,34,46,.75)";g.beginPath();
+  g.arc(W-24*dpr,24*dpr,16*dpr,0,7);g.fill();
+  g.fillStyle="#ffffff";g.font="900 "+Math.round(14*dpr)+"px Arial";
+  g.fillText("N ↑",W-24*dpr,24*dpr);
+}
+function openBigMap(){
+  if(bigMapOpen)return;
+  bigMapOpen=true;
+  bigMapWasPaused=S.paused;
+  if(S.started&&S.playing&&!S.paused)S.paused=true; /* marca com calma */
+  $("bigMapOverlay").classList.remove("hidden");
+  buildBigMapChips();bigMapInfo();
+  requestAnimationFrame(drawBigMap);
+}
+function closeBigMap(){
+  if(!bigMapOpen)return;
+  bigMapOpen=false;
+  $("bigMapOverlay").classList.add("hidden");
+  if(!bigMapWasPaused&&$("pauseOverlay").classList.contains("hidden"))
+    S.paused=false;
+  drawMinimap();
+}
+function buildBigMapChips(){
+  var box=$("bigMapChips");if(!box||box._built)return;
+  box._built=true;
+  mapPOIs().forEach(function(poi){
+    var b=document.createElement("button");
+    b.className="mapChip";b.textContent=poi.icon+" "+poi.name;
+    b.addEventListener("click",function(){
+      var p=poi.follow==="armored"?
+        {x:ARMORED.x,z:ARMORED.z}:poi;
+      setWaypoint(p.x,p.z,poi.name,poi.follow);
+      toast("Destino marcado: "+poi.name+". Fecha o mapa e segue a seta.");
+    });
+    box.appendChild(b);
+  });
+}
+function bigMapTap(e){
+  var cv=$("bigMap"),rect=cv.getBoundingClientRect();
+  var cx=(e.clientX-rect.left),cy=(e.clientY-rect.top);
+  var p=bigMapProj(rect.width,rect.height);
+  var wx=p.wx(cx),wz=p.wz(cy);
+  var best=null,bestPx=44;
+  mapPOIs().forEach(function(poi){
+    var d=Math.hypot(p.px(poi.x)-cx,p.py(poi.z)-cy);
+    if(d<bestPx){bestPx=d;best=poi;}
+  });
+  if(best){
+    var q=best.follow==="armored"?{x:ARMORED.x,z:ARMORED.z}:best;
+    setWaypoint(q.x,q.z,best.name,best.follow);
+    toast("Destino marcado: "+best.name+". Fecha o mapa e segue a seta.");
+  }else{
+    setWaypoint(clamp(wx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX),
+      clamp(wz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ),"Destino marcado",null);
+    toast("Destino marcado no mapa. Fecha e segue a seta.");
+  }
+}
+/* ---- banco e carro-forte ---- */
+function heistPerson(x,z,heading,look,name,role){
+  var person=buildPerson(look);
+  person.group.position.set(x,0,z);person.group.rotation.y=heading;
+  scene.add(person.group);
+  return {p:person,name:name,role:role,x:x,z:z,heading:heading,
+    home:{x:x,z:z,heading:heading},phase:Math.random()*6.28,
+    down:false,state:"post",cool:1.4+Math.random(),aiming:false,
+    gun:null,rifle:false,isGuard:false};
+}
+function heistGuard(x,z,heading,name,role){
+  var a=heistPerson(x,z,heading,
+    {skin:SKIN[Math.floor(Math.random()*SKIN.length)],top:0x1d3557,
+     bottom:0x1c2126,bottomType:"pants",gender:"m",
+     hair:HAIR[0],hairStyle:"buzz",bodyType:"strong",smile:false,
+     shoes:0x1c2126,cap:0x1d3557,sunglasses:true},name,role);
+  a.isGuard=true;
+  a.gun=gunMesh(false,false);a.gun.visible=false;scene.add(a.gun);
+  HEIST.guards.push(a);return a;
+}
+function moneyBag(parent,x,y,z){
+  var g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+  var sack=new THREE.Mesh(new THREE.SphereGeometry(0.42,12,9),
+    mat(0x2a7a4b,0.9));
+  sack.scale.set(1,0.78,1);sack.position.y=0.3;sack.castShadow=true;g.add(sack);
+  var knot=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.2,0.24,9),
+    mat(0x1d5c38,0.9));
+  knot.position.y=0.68;g.add(knot);
+  signBoard("$","#14532d","#ffd166",0.5,0,0.34,0.4,g,0);
+  return g;
+}
+function buildBank(){
+  var g=new THREE.Group();g.position.set(BANK.x,0,BANK.z);scene.add(g);
+  var wall=mat(0xe8eef2,0.85),trim=mat(0x14532d,0.8),
+      glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.2,
+        metalness:0.3,transparent:true,opacity:0.55});
+  var floor=box(18,0.14,8,mat(0xd8cfb8,0.95),0,0.07,0,g,false);
+  floor.receiveShadow=true;
+  box(18,4.6,0.4,wall,0,2.3,-4,g);                       /* fundo */
+  box(0.4,4.6,8,wall,-9,2.3,0,g);box(0.4,4.6,8,wall,9,2.3,0,g);
+  /* frente de vidro com porta aberta no meio */
+  box(7.4,4.6,0.35,glass,-5.3,2.3,4,g,false);
+  box(7.4,4.6,0.35,glass,5.3,2.3,4,g,false);
+  box(3.4,1.1,0.4,trim,0,4.05,4,g);
+  box(18.6,0.35,8.8,trim,0,4.8,0,g);
+  signBoard("BANCO DA BAÍA · AGÊNCIA DA ORLA","#14532d","#ffd166",
+    13,0,4.05,4.28,g,0);
+  signBoard("$","#ffd166","#14532d",1.4,-8,3.4,4.28,g,0);
+  addBoxCollider(BANK.x,BANK.z-4,18,0.8);
+  addBoxCollider(BANK.x-9,BANK.z,0.8,8);
+  addBoxCollider(BANK.x+9,BANK.z,0.8,8);
+  addBoxCollider(BANK.x-5.3,BANK.z+4,7.4,0.8);
+  addBoxCollider(BANK.x+5.3,BANK.z+4,7.4,0.8);
+  /* balcão com passagem no lado do cofre */
+  box(10.5,1.1,0.8,mat(0x5b4632,0.85),3.2,0.55,-0.8,g);
+  box(10.5,0.12,1.05,mat(0xf4f6f8,0.6),3.2,1.16,-0.8,g,false);
+  addBoxCollider(BANK.x+3.2,BANK.z-0.8,10.5,1);
+  /* caixas eletrônicos na parede */
+  [-6.5,-4.8].forEach(function(off){
+    box(1.1,1.7,0.55,mat(0x2b3a46,0.7,0.3),off,0.85,3.55,g);
+    box(0.8,0.55,0.06,new THREE.MeshStandardMaterial({color:0x0e2a38,
+      emissive:0x1d7a8c,emissiveIntensity:0.9}),off,1.25,3.26,g,false);
+    addBoxCollider(BANK.x+off,BANK.z+3.55,1.2,0.7);
+  });
+  /* cofre redondo no fundo, porta que abre no assalto */
+  var vaultRing=new THREE.Mesh(new THREE.TorusGeometry(1.35,0.22,10,28),
+    mat(0x8a94a0,0.35,0.8));
+  vaultRing.position.set(-6.2,1.55,-3.75);g.add(vaultRing);
+  var vaultDoor=new THREE.Mesh(new THREE.CylinderGeometry(1.28,1.28,0.28,26),
+    mat(0x5b6b7a,0.4,0.75));
+  vaultDoor.rotation.x=Math.PI/2;
+  vaultDoor.position.set(-6.2,1.55,-3.72);vaultDoor.castShadow=true;g.add(vaultDoor);
+  var wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.06,8,20),
+    mat(0xffd166,0.4,0.6));
+  wheel.position.set(-6.2,1.55,-3.5);g.add(wheel);
+  HEIST.vaultDoor=vaultDoor;HEIST.vaultWheel=wheel;
+  signBoard("COFRE","#17303c","#ffd166",2.2,-6.2,3.35,-3.72,g,0);
+  /* bolsas do cofre: só aparecem com o cofre aberto */
+  HEIST.bankBags=[moneyBag(g,-7.3,0.1,-2.7),moneyBag(g,-6.1,0.1,-2.5),
+    moneyBag(g,-5,0.1,-2.8)];
+  HEIST.bankBags.forEach(function(b){b.visible=false;});
+  /* luzes do alarme */
+  HEIST.alarmLights=[];
+  [-8.2,8.2].forEach(function(off){
+    var lamp=new THREE.Mesh(new THREE.SphereGeometry(0.24,12,9),
+      new THREE.MeshStandardMaterial({color:0x7a1220,
+        emissive:0xe63946,emissiveIntensity:0.15}));
+    lamp.position.set(off,4.15,4.25);g.add(lamp);
+    HEIST.alarmLights.push(lamp);
+  });
+  /* marcador $ sobre a agência */
+  var marker=new THREE.Group();
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.09,8,26),
+    new THREE.MeshBasicMaterial({color:0x1d9e57,transparent:true,opacity:0.95}));
+  ring.rotation.x=Math.PI/2;marker.add(ring);
+  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,12),
+    new THREE.MeshBasicMaterial({color:0x1d9e57}));
+  pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
+  marker.position.set(BANK.x,7,BANK.z);scene.add(marker);
+  HEIST.bankMarker=marker;
+  /* gente do banco: gerente, caixa, clientes na fila e vigia */
+  var looks=[
+    {skin:SKIN[2],top:0x1d3557,bottom:0x2b3a46,bottomType:"pants",gender:"m",hair:HAIR[1],hairStyle:"short",bodyType:"regular",smile:true,shoes:0x1c2126},
+    {skin:SKIN[4],top:0xf4f6f8,bottom:0x7b2d8b,bottomType:"skirt",gender:"f",hair:HAIR[0],hairStyle:"long",bodyType:"regular",smile:true,shoes:0x1c2126},
+    {skin:SKIN[1],top:0xe76f51,bottom:0x33566b,bottomType:"pants",gender:"m",hair:HAIR[2],hairStyle:"curly",bodyType:"soft",smile:true,shoes:0xf4f6f8},
+    {skin:SKIN[5],top:0xffb703,bottom:0x2a9d8f,bottomType:"skirt",gender:"f",hair:HAIR[3],hairStyle:"curlyLong",bodyType:"regular",smile:true,shoes:0xf4f6f8},
+    {skin:SKIN[3],top:0x457b9d,bottom:0x1c2126,bottomType:"pants",gender:"m",hair:HAIR[0],hairStyle:"buzz",bodyType:"slim",smile:false,shoes:0xf4f6f8}];
+  HEIST.bankPeople.push(heistPerson(BANK.x-3.6,BANK.z-2.2,0.6,looks[0],
+    "Gerente do banco","gerente"));
+  HEIST.bankPeople.push(heistPerson(BANK.x+3,BANK.z-1.9,0,looks[1],
+    "Caixa do banco","caixa"));
+  HEIST.bankPeople.push(heistPerson(BANK.x+3,BANK.z+0.6,Math.PI,looks[2],
+    "Cliente do banco","cliente"));
+  HEIST.bankPeople.push(heistPerson(BANK.x+4.6,BANK.z+1.8,Math.PI,looks[3],
+    "Cliente do banco","cliente"));
+  HEIST.bankPeople.push(heistPerson(BANK.x+6.2,BANK.z+0.9,Math.PI,looks[4],
+    "Cliente do banco","cliente"));
+  HEIST.bankGuard=heistGuard(BANK.x+7.6,BANK.z+2.8,-0.5,
+    "Vigia do banco","banco");
+  PLACE_NAMES.push({name:"Banco da Baía · agência da orla",
+    x:BANK.x,z:BANK.z,r:20});
+}
+function buildArmoredTruck(){
+  var g=new THREE.Group();g.rotation.order="YXZ";scene.add(g);
+  var bodyMat=mat(0x2b3a46,0.55,0.35),dark=mat(0x1c2126,0.8),
+      stripe=mat(0xffd166,0.6);
+  /* baú blindado + cabine, frente p/ +z local */
+  box(2.55,2.5,4.7,bodyMat,0,1.75,-0.85,g);
+  box(2.6,0.34,4.75,stripe,0,2.35,-0.85,g,false);
+  box(2.35,1.55,1.7,bodyMat,0,1.25,2.3,g);
+  box(2.1,0.75,0.12,new THREE.MeshStandardMaterial({color:0x1a3442,
+    roughness:0.15,metalness:0.4}),0,1.62,3.16,g,false);
+  box(2.4,0.4,0.25,dark,0,0.55,3.2,g);
+  [-1,1].forEach(function(s){
+    box(0.5,0.22,0.1,new THREE.MeshStandardMaterial({color:0xfff6d8,
+      emissive:0xffe9a8,emissiveIntensity:0.9}),s*0.82,0.95,3.18,g,false);
+    box(0.16,0.5,0.7,dark,s*1.28,1.55,2.75,g,false);   /* espelhos */
+    signBoard("VALORES DA BAÍA","#17303c","#ffd166",3.6,
+      s*1.3,1.75,-0.85,g,s>0?Math.PI/2:-Math.PI/2);
+  });
+  signBoard("$","#ffd166","#17303c",0.9,0,2.6,1.56,g,0);
+  /* portas de trás com dobradiça: abrem no assalto */
+  ARMORED.doors=[];
+  [-1,1].forEach(function(s){
+    var hinge=new THREE.Group();
+    hinge.position.set(s*1.24,1.75,-3.2);g.add(hinge);
+    var door=box(1.2,2.3,0.14,bodyMat,-s*0.6,0,0,hinge);
+    box(0.5,0.5,0.06,dark,-s*0.6,0.55,-0.1,hinge,false);
+    ARMORED.doors.push({hinge:hinge,side:s});
+  });
+  box(2.3,2.2,0.2,dark,0,1.7,-3.05,g,false);           /* fundo escuro */
+  HEIST.truckBags=[moneyBag(g,-0.55,0.55,-2.85),
+    moneyBag(g,0.55,0.55,-2.85)];
+  HEIST.truckBags.forEach(function(b){b.visible=false;});
+  var beacon=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),
+    new THREE.MeshStandardMaterial({color:0x7a4a00,
+      emissive:0xffb703,emissiveIntensity:0.25}));
+  beacon.position.set(0,3.2,0.6);g.add(beacon);
+  ARMORED.beacon=beacon;
+  var wheelGeo=new THREE.CylinderGeometry(0.5,0.5,0.34,16);
+  wheelGeo.rotateZ(Math.PI/2);
+  ARMORED.wheels=[];
+  [[-1,2.35],[1,2.35],[-1,-2.2],[1,-2.2]].forEach(function(p){
+    var w=new THREE.Mesh(wheelGeo,mat(0x14171a,0.95));
+    w.position.set(p[0]*1.12,0.5,p[1]);w.castShadow=true;g.add(w);
+    ARMORED.wheels.push(w);
+  });
+  ARMORED.group=g;
+  var marker=new THREE.Group();
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.95,0.08,8,24),
+    new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.95}));
+  ring.rotation.x=Math.PI/2;marker.add(ring);
+  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.38,0.95,12),
+    new THREE.MeshBasicMaterial({color:0xffd166}));
+  pin.rotation.x=Math.PI;pin.position.y=0.78;marker.add(pin);
+  scene.add(marker);ARMORED.marker=marker;
+  /* escolta: SUV escuro atrás + dois vigias dentro */
+  var escort=buildCar(CARS[2],0x1c2126,false);
+  scene.add(escort.group);
+  ARMORED.escort=escort.group;ARMORED.escortWheels=escort.wheels;
+  ARMORED.escortX=ARMORED.x-16;ARMORED.escortZ=ARMORED.z;
+  ARMORED.escortHeading=ARMORED.heading;
+  HEIST.escortGuards=[
+    heistGuard(0,-60,0,"Vigia da escolta","escolta"),
+    heistGuard(0,-62,0,"Vigia da escolta","escolta")];
+  HEIST.escortGuards.forEach(function(gr){
+    gr.p.group.visible=false;gr.state="vehicle";});
+  var start=armoredPosAt(ARMORED.s);
+  ARMORED.x=start.x;ARMORED.z=start.z;ARMORED.heading=start.heading;
+  syncArmoredMesh(0);
+}
+function syncArmoredMesh(dt){
+  if(!ARMORED.group)return;
+  ARMORED.group.position.set(ARMORED.x,0,ARMORED.z);
+  ARMORED.group.rotation.y=ARMORED.heading;
+  ARMORED.wheels.forEach(function(w){
+    w.rotation.x+=ARMORED.speed/0.5*dt;});
+  if(ARMORED.marker){
+    var md=Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z);
+    ARMORED.marker.visible=md<340;
+    ARMORED.marker.position.set(ARMORED.x,
+      5.2+Math.sin(performance.now()/450)*0.3,ARMORED.z);
+    ARMORED.marker.rotation.y=performance.now()/700;
+  }
+  var ep=armoredPosAt(ARMORED.s-16);
+  var stopped=HEIST.truckState!=="route";
+  if(!stopped){
+    ARMORED.escortX=ep.x;ARMORED.escortZ=ep.z;
+    ARMORED.escortHeading=ep.heading;
+  }
+  if(ARMORED.escort){
+    ARMORED.escort.position.set(ARMORED.escortX,0,ARMORED.escortZ);
+    ARMORED.escort.rotation.y=ARMORED.escortHeading;
+    ARMORED.escortWheels.forEach(function(w){
+      w.rotation.x+=ARMORED.speed/0.34*dt;});
+  }
+}
+function buildHeistWorld(){
+  if(HEIST.built)return;
+  HEIST.built=true;
+  buildBank();buildArmoredTruck();
+}
+function alarmBeep(){
+  if(!AC||!cfg.sound)return;
+  try{
+    [880,660].forEach(function(fr,i){
+      var o=AC.createOscillator(),g=AC.createGain();
+      var t0=AC.currentTime+i*0.16;
+      o.type="square";o.frequency.value=fr;
+      g.gain.setValueAtTime(0.035,t0);
+      g.gain.exponentialRampToValueAtTime(0.001,t0+0.14);
+      o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+0.16);
+    });
+  }catch(e){}
+}
+function heistChip(txt){
+  var chip=$("heistChip");if(!chip)return;
+  if(!txt){chip.classList.add("hidden");HEIST.chipText="";return;}
+  chip.classList.remove("hidden");
+  if(HEIST.chipText!==txt){HEIST.chipText=txt;chip.textContent=txt;}
+}
+function inBank(x,z){
+  return x>BANK.x-9.2&&x<BANK.x+9.2&&z>BANK.z-4.2&&z<BANK.z+4.6;
+}
+function startBankRobbery(why){
+  if(HEIST.bankState!=="normal")return;
+  if(HEIST.bankBagsLeft<=0){
+    toast("Cofre vazio: o banco já foi assaltado e ainda não repôs o dinheiro. Volta mais tarde.");
+    return;
+  }
+  HEIST.bankState="opening";HEIST.bankVaultT=7;HEIST.bankAlarm=true;
+  wantedAdd(Math.max(0,2-wanted.stars));
+  toast("ASSALTO AO BANCO! Alarme disparado, gerente abrindo o cofre — pega as bolsas e foge, a polícia vem atrás!");
+  showBubble({name:"Gerente do banco",x:BANK.x-3.6,z:BANK.z-2.2,scale:1},
+    "Calma! Tô abrindo o cofre, ninguém se machuca!",3.6);
+  alarmBeep();lastActionLabel="";updateActionUI();
+}
+function startTruckRobbery(why){
+  if(HEIST.truckState!=="route")return;
+  if(HEIST.truckBagsLeft<=0){
+    toast("Carro-forte vazio: já levaram as bolsas e ele ainda não recarregou.");
+    return;
+  }
+  HEIST.truckState="opening";HEIST.truckOpenT=5;
+  wantedAdd(Math.max(0,2-wanted.stars));
+  /* escolta para atrás e os vigias descem */
+  var ep=armoredPosAt(ARMORED.s-13);
+  ARMORED.escortX=ep.x;ARMORED.escortZ=ep.z;ARMORED.escortHeading=ep.heading;
+  HEIST.escortGuards.forEach(function(gr,i){
+    var rx=-Math.cos(ARMORED.heading),rz=Math.sin(ARMORED.heading);
+    gr.x=ARMORED.x+rx*(i===0?2.6:-2.6)-Math.sin(ARMORED.heading)*2;
+    gr.z=ARMORED.z+rz*(i===0?2.6:-2.6)-Math.cos(ARMORED.heading)*2;
+    gr.heading=Math.atan2(S.pos.x-gr.x,S.pos.z-gr.z);
+    gr.state="aim";gr.down=false;gr.p.group.visible=true;
+    gr.p.group.rotation.x=0;
+  });
+  toast("CARRO-FORTE PARADO! Escolta desceu armada e o cofre de trás tá abrindo — pega as bolsas e foge!");
+  alarmBeep();lastActionLabel="";updateActionUI();
+}
+function heistGuardDown(gr){
+  gr.down=true;gr.state="down";gr.aiming=false;
+  gr.p.group.rotation.x=-Math.PI/2;
+  if(gr.gun)gr.gun.visible=false;
+  toast(gr.name+" caiu e largou a arma, sem sangue gráfico.");
+  if(gr.role==="banco")startBankRobbery("tiro");
+  else startTruckRobbery("tiro");
+}
+function guardShoot(gr,dist){
+  shotSound(dist);
+  var gy=1.42,py=S.mode==="foot"?1.25:1.15;
+  var spread=(Math.random()-0.5)*(4+dist*0.14);
+  var speed=Math.hypot(S.vel.x,S.vel.z);
+  var hit=Math.random()<clamp(0.4-dist*0.006-speed*0.014,0.04,0.4);
+  tracer(gr.x+Math.sin(gr.heading)*0.7,gy,gr.z+Math.cos(gr.heading)*0.7,
+    S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
+  if(hit){
+    VALE.health-=8;S.shake=Math.min(1,(S.shake||0)+0.5);
+    toast("A escolta acertou em ti! Saúde "+
+      Math.max(0,Math.round(VALE.health))+"% — foge, se esconde ou revida.");
+    if(VALE.health<=0)playerDown("Você caiu no assalto");
+  }
+}
+function heistActionCandidate(){
+  if(!HEIST.built||S.mode!=="foot")return null;
+  var out=[];
+  /* banco: balcão, cofre abrindo e bolsas */
+  var dCounter=Math.hypot(S.pos.x-(BANK.x+3),S.pos.z-(BANK.z+0.4));
+  if(dCounter<3.4&&HEIST.bankState==="normal")
+    out.push({type:"bankInfo",dist:dCounter-0.8,label:"BANCO",
+      sub:"saldo fictício R$ "+wallet});
+  var dVault=Math.hypot(S.pos.x-(BANK.x-6.2),S.pos.z-(BANK.z-2.4));
+  if(dVault<3.6){
+    if(HEIST.bankState==="opening")
+      out.push({type:"bankWait",dist:dVault-1,label:"AGUARDAR COFRE",
+        sub:"gerente abrindo · "+Math.ceil(HEIST.bankVaultT)+"s"});
+    else if(HEIST.bankState==="open"&&HEIST.bankBagsLeft>0)
+      out.push({type:"bankLoot",dist:dVault-1.2,label:"PEGAR DINHEIRO",
+        sub:"bolsa R$ 150 · restam "+HEIST.bankBagsLeft});
+  }
+  /* carro-forte: cofre de trás */
+  var fx=Math.sin(ARMORED.heading),fz=Math.cos(ARMORED.heading);
+  var rearX=ARMORED.x-fx*3.7,rearZ=ARMORED.z-fz*3.7;
+  var dRear=Math.hypot(S.pos.x-rearX,S.pos.z-rearZ);
+  if(dRear<3.8&&Math.abs(ARMORED.speed)<1.4){
+    if(HEIST.truckState==="opening")
+      out.push({type:"truckWait",dist:dRear-1,label:"AGUARDAR",
+        sub:"cofre de trás abrindo · "+Math.ceil(HEIST.truckOpenT)+"s"});
+    else if(HEIST.truckState==="open"&&HEIST.truckBagsLeft>0)
+      out.push({type:"truckLoot",dist:dRear-1.2,label:"PEGAR BOLSA",
+        sub:"R$ 150 · restam "+HEIST.truckBagsLeft});
+    else if(HEIST.truckState==="route")
+      out.push({type:"truckOpen",dist:dRear-1,label:"ABRIR COFRE",
+        sub:WEAPON.has?(WEAPON.drawn?"carro-forte · agora!":
+          "carro-forte · saque a arma"):"carro-forte · precisa de arma"});
+  }
+  out.sort(function(a,b){return a.dist-b.dist;});
+  return out[0]||null;
+}
+function heistDoAction(action){
+  if(!action)return false;
+  if(action.type==="bankInfo"){
+    toast("Banco da Baía: teu saldo fictício é R$ "+wallet+
+      ". Entrar armado e sacar a arma aqui dentro é assalto: alarme, estrela e polícia atrás.");
+    return true;
+  }
+  if(action.type==="bankWait"){
+    toast("Gerente abrindo o cofre: faltam "+
+      Math.ceil(HEIST.bankVaultT)+" segundos. Alarme tocando e a polícia vindo!");
+    return true;
+  }
+  if(action.type==="bankLoot"){
+    HEIST.bankBagsLeft--;HEIST.loot+=150;wallet+=150;
+    var bag=HEIST.bankBags[HEIST.bankBagsLeft];
+    if(bag)bag.visible=false;
+    if(wanted.stars<3)wantedAdd(1);
+    toast("Pegou R$ 150 fictícios do cofre! Carteira R$ "+wallet+
+      (HEIST.bankBagsLeft>0?". Restam "+HEIST.bankBagsLeft+" bolsas.":
+       ". Cofre vazio — FOGE e despista a polícia!"));
+    if(HEIST.bankBagsLeft<=0){
+      HEIST.bankState="done";HEIST.bankCooldown=240;
+    }
+    lastActionLabel="";updateActionUI();
+    return true;
+  }
+  if(action.type==="truckWait"){
+    toast("Cofre de trás abrindo: faltam "+
+      Math.ceil(HEIST.truckOpenT)+" segundos. Escolta armada e polícia vindo!");
+    return true;
+  }
+  if(action.type==="truckOpen"){
+    if(!WEAPON.has){
+      toast("Sem arma a escolta não abre. Arma tem na loja legal da Ondina (marcador amarelo) e no beco do Vale (rosa) — abre o mapa grande no minimapa.");
+      return true;
+    }
+    if(!WEAPON.drawn){
+      toast("Saque a arma primeiro (botão SACAR) e chega no cofre de trás p/ parar o carro-forte.");
+      return true;
+    }
+    startTruckRobbery("cofre");
+    return true;
+  }
+  if(action.type==="truckLoot"){
+    HEIST.truckBagsLeft--;HEIST.loot+=150;wallet+=150;
+    var tbag=HEIST.truckBags[HEIST.truckBagsLeft];
+    if(tbag)tbag.visible=false;
+    if(wanted.stars<3)wantedAdd(1);
+    toast("Pegou a bolsa: R$ 150 fictícios! Carteira R$ "+wallet+
+      (HEIST.truckBagsLeft>0?". Resta "+HEIST.truckBagsLeft+" bolsa.":
+       ". Carro-forte vazio — FOGE e despista a polícia!"));
+    if(HEIST.truckBagsLeft<=0){
+      HEIST.truckState="done";HEIST.truckCooldown=300;
+    }
+    lastActionLabel="";updateActionUI();
+    return true;
+  }
+  return false;
+}
+function heistReset(){
+  HEIST.bankState="normal";HEIST.bankAlarm=false;HEIST.bankBagsLeft=3;
+  HEIST.bankCooldown=0;HEIST.truckState="route";HEIST.truckBagsLeft=2;
+  HEIST.truckCooldown=0;HEIST.loot=0;
+  HEIST.bankBags.forEach(function(b){b.visible=false;});
+  HEIST.truckBags.forEach(function(b){b.visible=false;});
+  if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=BANK.x-6.2-BANK.x;
+  ARMORED.doors.forEach(function(d){d.hinge.rotation.y=0;});
+  HEIST.guards.forEach(function(gr){
+    gr.down=false;gr.aiming=false;gr.p.group.rotation.x=0;
+    if(gr.role==="escolta"){gr.state="vehicle";gr.p.group.visible=false;}
+    else{gr.state="post";gr.x=gr.home.x;gr.z=gr.home.z;
+      gr.heading=gr.home.heading;gr.p.group.visible=true;}
+    if(gr.gun)gr.gun.visible=false;
+  });
+  heistChip("");
+}
+function updateHeistWorld(dt,t){
+  /* marcação: seta, distância e chegada */
+  if(WAYPOINT){
+    updateNavChip(false);
+    var arriveR=WAYPOINT.follow==="armored"?16:13;
+    if(S.started&&waypointDist()<arriveR){
+      var arrivedName=WAYPOINT.name;
+      clearWaypoint(null);
+      radioBeep();
+      toast("Chegou: "+arrivedName+".");
+    }
+  }
+  if(bigMapOpen){
+    bigMapRedrawT-=dt;
+    if(bigMapRedrawT<=0){bigMapRedrawT=0.4;drawBigMap();bigMapInfo();}
+  }
+  if(!HEIST.built)return;
+  var dBank=Math.hypot(S.pos.x-BANK.x,S.pos.z-BANK.z);
+  var dTruck=Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z);
+  /* despistou depois do assalto: fica com o dinheiro */
+  if(HEIST.loot>0&&HEIST.prevStars>0&&wanted.stars===0&&S.started){
+    toast("Despistou a polícia! Ficou com R$ "+HEIST.loot+
+      " fictícios do assalto. Carteira R$ "+wallet+".");
+    HEIST.loot=0;HEIST.bankAlarm=false;
+  }
+  HEIST.prevStars=wanted.stars;
+  /* ---- banco ---- */
+  if(HEIST.bankMarker){
+    HEIST.bankMarker.visible=dBank<340;
+    HEIST.bankMarker.position.y=7+Math.sin(t*2.2)*0.3;
+    HEIST.bankMarker.rotation.y=t*1.4;
+  }
+  if(S.started&&S.playing&&!HEIST.hintBank&&dBank<26){
+    HEIST.hintBank=true;
+    toast("Banco da Baía na orla, marcador $ verde. Entra a pé p/ ver o saldo — armado e de arma na mão vira assalto, com alarme e polícia.");
+  }
+  if(S.mode==="foot"&&inBank(S.pos.x,S.pos.z)&&WEAPON.has&&WEAPON.drawn)
+    startBankRobbery("arma na mão");
+  if(HEIST.bankState==="opening"){
+    HEIST.bankVaultT-=dt;
+    heistChip("ASSALTO AO BANCO · cofre abrindo em "+
+      Math.ceil(Math.max(0,HEIST.bankVaultT))+"s · alarme tocando");
+    if(HEIST.bankVaultT<=0){
+      HEIST.bankState="open";
+      HEIST.bankBags.forEach(function(b,i){
+        b.visible=i<HEIST.bankBagsLeft;});
+      if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=-8.1;
+      toast("Cofre aberto! Chega nas bolsas e toca PEGAR DINHEIRO — depois foge!");
+      lastActionLabel="";updateActionUI();
+    }
+  }else if(HEIST.bankState==="open"&&HEIST.bankBagsLeft>0){
+    heistChip("COFRE ABERTO · "+HEIST.bankBagsLeft+
+      " bolsas de R$ 150 · pega e foge");
+  }else if(HEIST.truckState==="opening"){
+    heistChip("CARRO-FORTE PARADO · cofre de trás abrindo em "+
+      Math.ceil(Math.max(0,HEIST.truckOpenT))+"s");
+  }else if(HEIST.truckState==="open"&&HEIST.truckBagsLeft>0){
+    heistChip("COFRE DO CARRO-FORTE ABERTO · "+
+      HEIST.truckBagsLeft+" bolsas de R$ 150 · pega e foge");
+  }else heistChip("");
+  if(HEIST.bankState==="done"||HEIST.bankBagsLeft<=0){
+    HEIST.bankCooldown-=dt;
+    if(HEIST.bankCooldown<=0&&HEIST.bankState!=="normal"){
+      HEIST.bankState="normal";HEIST.bankBagsLeft=3;HEIST.bankAlarm=false;
+      if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=-6.2;
+      HEIST.guards.forEach(function(gr){
+        if(gr.role==="banco"&&gr.down){
+          gr.down=false;gr.state="post";gr.p.group.rotation.x=0;
+          gr.x=gr.home.x;gr.z=gr.home.z;}});
+    }
+  }
+  if(HEIST.bankAlarm){
+    HEIST.alarmT-=dt;
+    var flash=Math.sin(t*9)>0;
+    HEIST.alarmLights.forEach(function(l){
+      l.material.emissiveIntensity=flash?2.6:0.15;});
+    if(HEIST.alarmT<=0){HEIST.alarmT=1.1;if(dBank<80)alarmBeep();}
+    if(dBank>70&&HEIST.bankState!=="opening")HEIST.bankAlarm=false;
+  }else HEIST.alarmLights.forEach(function(l){
+    l.material.emissiveIntensity=0.15;});
+  /* gente do banco: rotina ou mãos p/ cima no assalto */
+  var bankVisible=dBank<190;
+  HEIST.bankPeople.forEach(function(person){
+    person.p.group.visible=bankVisible;
+    if(!bankVisible)return;
+    person.p.group.position.set(person.x,0,person.z);
+    person.p.group.rotation.y=person.heading;
+    var robbing=HEIST.bankState==="opening"||HEIST.bankState==="open";
+    posePerson(person.p,robbing?"idle":"chat",t,person.phase,0);
+    if(robbing){
+      person.p.armL.rotation.z=-2.65;person.p.armR.rotation.z=2.65;
+      person.p.armL.rotation.x=0;person.p.armR.rotation.x=0;
+    }
+  });
+  /* ---- carro-forte em rota, com escolta ---- */
+  if(S.started&&S.playing&&!HEIST.hintTruck&&dTruck<60){
+    HEIST.hintTruck=true;
+    toast("Carro-forte circulando pela orla com escolta, marcador $ dourado. P/ assaltar: arma na mão na frente dele ou no cofre de trás — alarme, escolta e polícia reagem.");
+  }
+  if(S.mode==="foot"&&WEAPON.has&&WEAPON.drawn&&dTruck<23&&
+     HEIST.truckState==="route")
+    startTruckRobbery("arma na mão");
+  var desired=0;
+  if(HEIST.truckState==="route"){
+    desired=7.4;
+    var fx=Math.sin(ARMORED.heading),fz=Math.cos(ARMORED.heading);
+    var rx=-Math.cos(ARMORED.heading),rz=Math.sin(ARMORED.heading);
+    function truckObstacle(ox,oz,stopDist){
+      var relx=ox-ARMORED.x,relz=oz-ARMORED.z;
+      var fwd=relx*fx+relz*fz,lat=relx*rx+relz*rz;
+      if(fwd>0&&fwd<17&&Math.abs(lat)<2.7)
+        desired=Math.min(desired,clamp((fwd-stopDist)*0.85,0,7.4));
+    }
+    if(dTruck<70){
+      truckObstacle(S.pos.x,S.pos.z,S.mode==="foot"?6.4:7.6);
+      trafficCars.forEach(function(c){
+        if(c.active)truckObstacle(c.x,c.z,8.2);});
+      if(typeof livingBus!=="undefined"&&livingBus)
+        truckObstacle(livingBus.x,livingBus.z,11);
+    }
+    /* semáforo da orla, igual ao trânsito */
+    if(Math.abs(Math.sin(ARMORED.heading))>0.7&&
+       ARMORED.z>-8&&ARMORED.z<12){
+      var dir=Math.sign(Math.sin(ARMORED.heading));
+      CROSS.forEach(function(cx,ci){
+        var stopX=dir>0?cx-6.4:cx+6.4;
+        var dd=(stopX-ARMORED.x)*dir;
+        if(dd>1.2&&dd<18&&lightState(ci,t).horiz!=="green")
+          desired=Math.min(desired,clamp((dd-2.4)*0.8,0,7.4));
+      });
+    }
+  }
+  ARMORED.speed+=clamp(desired-ARMORED.speed,-6.5*dt,2.4*dt);
+  if(ARMORED.speed<0.02&&desired===0)ARMORED.speed=0;
+  if(ARMORED.speed>0){
+    ARMORED.s+=ARMORED.speed*dt;
+    var pos=armoredPosAt(ARMORED.s);
+    ARMORED.x=pos.x;ARMORED.z=pos.z;
+    ARMORED.heading+=angleDiff(pos.heading,ARMORED.heading)*
+      Math.min(1,dt*3.2);
+  }
+  if(HEIST.truckState==="opening"){
+    HEIST.truckOpenT-=dt;
+    if(HEIST.truckOpenT<=0){
+      HEIST.truckState="open";
+      HEIST.truckBags.forEach(function(b,i){
+        b.visible=i<HEIST.truckBagsLeft;});
+      toast("Cofre de trás aberto! Chega atrás e toca PEGAR BOLSA — depois foge!");
+      lastActionLabel="";updateActionUI();
+    }
+  }
+  var doorTarget=(HEIST.truckState==="open"||HEIST.truckState==="done")?1:0;
+  ARMORED.doors.forEach(function(d){
+    var target=d.side*doorTarget*1.9;
+    d.hinge.rotation.y+=(target-d.hinge.rotation.y)*Math.min(1,dt*2.4);
+  });
+  if(ARMORED.beacon)
+    ARMORED.beacon.material.emissiveIntensity=
+      HEIST.truckState!=="route"?(Math.sin(t*9)>0?2.8:0.3):0.25;
+  if(HEIST.truckState==="done"||HEIST.truckBagsLeft<=0){
+    HEIST.truckCooldown-=dt;
+    if(dTruck>85&&HEIST.truckState==="done"){
+      HEIST.truckState="route"; /* vazio, volta a circular */
+      HEIST.escortGuards.forEach(function(gr){
+        gr.state="vehicle";gr.p.group.visible=false;
+        if(gr.gun)gr.gun.visible=false;});
+    }
+    if(HEIST.truckCooldown<=0&&HEIST.truckBagsLeft<=0){
+      HEIST.truckBagsLeft=2;
+      HEIST.escortGuards.forEach(function(gr){
+        gr.down=false;gr.p.group.rotation.x=0;});
+    }
+  }
+  /* fugiu p/ longe com o cofre aberto: escolta volta e ele segue */
+  if((HEIST.truckState==="open"||HEIST.truckState==="opening")&&
+     dTruck>95&&wanted.stars===0){
+    HEIST.truckState=HEIST.truckBagsLeft>0?"route":"done";
+    HEIST.truckBags.forEach(function(b){b.visible=false;});
+    HEIST.escortGuards.forEach(function(gr){
+      if(!gr.down){gr.state="vehicle";gr.p.group.visible=false;}
+      if(gr.gun)gr.gun.visible=false;});
+  }
+  syncArmoredMesh(dt);
+  /* vigias: banco e escolta miram e atiram sem sangue gráfico */
+  HEIST.guards.forEach(function(gr){
+    if(gr.down||gr.state==="vehicle"){
+      if(gr.gun)gr.gun.visible=false;
+      if(gr.down){gr.p.group.position.set(gr.x,0.25,gr.z);}
+      return;
+    }
+    var active=(gr.role==="banco"&&
+        (HEIST.bankState==="opening"||HEIST.bankState==="open"))||
+      (gr.role==="escolta"&&HEIST.truckState!=="route");
+    var dP=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
+    gr.p.group.visible=gr.role==="banco"?bankVisible:dTruck<220;
+    if(!gr.p.group.visible){if(gr.gun)gr.gun.visible=false;return;}
+    if(active&&S.started&&dP<60){
+      gr.heading=Math.atan2(S.pos.x-gr.x,S.pos.z-gr.z);
+      gr.aiming=true;
+      /* escolta mantém distância de tiro, sem colar no jogador */
+      if(gr.role==="escolta"&&dP>17){
+        var step=Math.min(dP-14,3.1*dt);
+        gr.x+=Math.sin(gr.heading)*step;
+        gr.z+=Math.cos(gr.heading)*step;
+        gr.phase+=dt*9;
+        posePerson(gr.p,"run",t,gr.phase,3.1);
+      }else posePerson(gr.p,"idle",t,gr.phase,0);
+      gr.p.armR.rotation.x=-1.42;gr.p.foreR.rotation.x=-0.12;
+      gr.cool-=dt;
+      if(gr.cool<=0&&dP<42&&!VALE.arrested){
+        gr.cool=1.7+Math.random()*1.1;
+        guardShoot(gr,dP);
+      }
+    }else{
+      gr.aiming=false;
+      posePerson(gr.p,"idle",t,gr.phase,0);
+    }
+    gr.p.group.position.set(gr.x,0,gr.z);
+    gr.p.group.rotation.y=gr.heading;
+    if(gr.gun){
+      gr.gun.visible=!!gr.aiming;
+      if(gr.aiming){
+        gr.gun.position.set(gr.x+Math.sin(gr.heading)*0.55+
+          Math.cos(gr.heading)*0.18,1.38,
+          gr.z+Math.cos(gr.heading)*0.55-Math.sin(gr.heading)*0.18);
+        gr.gun.rotation.y=gr.heading;
+      }
+    }
+  });
+}
+(function(){
+  var cv=$("bigMap");
+  if(cv)cv.addEventListener("pointerdown",function(e){
+    e.preventDefault();bigMapTap(e);});
+  var closeBtn=$("bigMapClose");
+  if(closeBtn)closeBtn.addEventListener("click",closeBigMap);
+  var closeBtn2=$("bigMapClose2");
+  if(closeBtn2)closeBtn2.addEventListener("click",closeBigMap);
+  var clearBtn=$("bigMapClear");
+  if(clearBtn)clearBtn.addEventListener("click",function(){
+    clearWaypoint("Marcação limpa.");});
+  var navClear=$("navClear");
+  if(navClear)navClear.addEventListener("click",function(e){
+    e.stopPropagation();clearWaypoint("Marcação limpa.");});
+  var chip=$("navChip");
+  if(chip)chip.addEventListener("click",openBigMap);
+  window.addEventListener("resize",function(){
+    if(bigMapOpen)drawBigMap();});
+})();
+
+
+
+/* ============ briga de rua inteligente, sem sangue gráfico ============
+   Pedido do Jefferson: bater nas pessoas na rua igual GTA, mas com
+   reação pensada. Botão SOCAR (e EMPURRAR) perto de pedestre a pé.
+   Cada pessoa tem personalidade (coragem, força, temperamento):
+   uns fogem gritando e chamam a polícia, uns tiram satisfação com
+   balão de fala e empurram de volta, os mais fortes lutam com soco
+   e defesa, amigo da vítima entra, multidão filma e se afasta.
+   Na Comunidade do Vale morador e olheiro reagem pior e chamam o
+   grupo. Polícia que vê aborda e a estrela sobe. Vida do jogador
+   cai e ele pode cair e recomeçar; pedestre caído levanta e foge,
+   sem morte gráfica. Medo/raiva/fuga/denúncia também p/ empurrão,
+   arma sacada e carro quase atropelando. Criança nunca é alvo. */
+var FIGHT={cool:0,punchT:0,punchArm:1,target:null,scanT:0,
+  incidentHits:0,incidentT:0,policeCd:0,gunReactCd:0,hint:false};
+function fightHash(name){
+  var h=0;for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%9973;
+  return h/9973;
+}
+function fightPersonality(npc){
+  if(npc._pers)return npc._pers;
+  var h=fightHash(npc.name||"pessoa");
+  var role=npc.role||"";
+  var courage=0.15+h*0.8,temper=fightHash((npc.name||"")+"t"),
+      strength=0.35+fightHash((npc.name||"")+"s")*0.6;
+  if(role==="pescador"||role==="corredor"||role==="salva-vidas"){
+    courage+=0.22;strength+=0.3;}
+  if(role==="família"||role==="banhista"||role==="criança"){
+    courage-=0.3;strength-=0.15;}
+  if(role==="vendedor"||role==="amigos"){temper+=0.2;courage+=0.08;}
+  if(npc.scale&&npc.scale>1.02)strength+=0.15;
+  if(npc.scale&&npc.scale<0.82){strength-=0.18;courage-=0.12;}
+  npc._pers={courage:clamp(courage,0.02,0.98),
+    temper:clamp(temper,0,1),strength:clamp(strength,0.1,1.15)};
+  return npc._pers;
+}
+function fightEligible(npc){
+  if(!npc||npc.role==="criança")return false;
+  if(["swim","sit","lie","ride","rideRemote","onBus","board","alight",
+      "hit","getup","work","train","domino","queue","waitBus","toCar"]
+      .indexOf(npc.state)>=0)return false;
+  if(npc===npcPassenger||npc===npcComing)return false;
+  return true;
+}
+function fightTargetNear(maxDist){
+  var best=null,bestD=maxDist||3.1;
+  npcs.forEach(function(npc){
+    if(!fightEligible(npc))return;
+    if(npc.fight&&npc.fight.mode==="down")return;
+    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+    if(d<bestD){bestD=d;best={kind:"npc",npc:npc,x:npc.x,z:npc.z,
+      name:npc.name.split(",")[0],dist:d};}
+  });
+  if(typeof VALE!=="undefined"&&VALE.built){
+    VALE.residents.forEach(function(r){
+      if(r.fight&&r.fight.mode==="down")return;
+      var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+      if(d<bestD){bestD=d;best={kind:"resident",npc:r,x:r.x,z:r.z,
+        name:r.name,dist:d};}
+    });
+    VALE.actors.forEach(function(a){
+      if(a.down)return;
+      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+      if(d<bestD){bestD=d;best={kind:"actor",npc:a,x:a.x,z:a.z,
+        name:a.name,dist:d};}
+    });
+  }
+  return best;
+}
+function thumpSound(strong){
+  if(!AC||!cfg.sound)return;
+  try{
+    var t0=AC.currentTime,len=0.13;
+    var buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++)
+      d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.8);
+    var src=AC.createBufferSource();src.buffer=buf;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.value=strong?420:650;
+    var g=AC.createGain();g.gain.value=strong?0.5:0.32;
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+  }catch(e){}
+}
+function fightBubble(who,text,secs){
+  showBubble({name:who.name,x:who.x,z:who.z,scale:who.scale||0.95},
+    text,secs||2.8);
+}
+function fightPoliceSaw(reason){
+  if(FIGHT.policeCd>0)return;
+  var seen=false,who=null;
+  policeCars.forEach(function(p){
+    if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<42){seen=true;who=p;}});
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z)<38)
+    seen=true;
+  if(seen){
+    FIGHT.policeCd=22;
+    wantedAdd(1);
+    toast("A polícia viu a confusão e vem abordar! Estrela subiu — para ou foge.");
+  }
+}
+function fightWitnessCall(npc,chance){
+  if(FIGHT.policeCd>0||Math.random()>chance)return;
+  FIGHT.policeCd=22;
+  wantedAdd(1);
+  fightBubble(npc,"Alô, polícia! Tem um cara batendo no povo aqui na orla!",3.4);
+}
+function fightStartIncident(victim,kind){
+  FIGHT.incidentHits++;
+  FIGHT.incidentT=18;
+  /* multidão em volta: filma, se afasta, grita, alguns denunciam */
+  var witnesses=[];
+  npcs.forEach(function(n){
+    if(n===victim||!fightEligible(n))return;
+    var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+    if(d<19)witnesses.push({n:n,d:d});
+  });
+  witnesses.sort(function(a,b){return a.d-b.d;});
+  witnesses.slice(0,8).forEach(function(w,i){
+    var n=w.n;
+    if(n.fight&&(n.fight.mode==="fight"||n.fight.mode==="down"))return;
+    var friend=n.partner===victim||n.leader===victim||
+      (victim&&victim.leader===n)||
+      (victim&&n.role===victim.role&&w.d<9);
+    var pers=fightPersonality(n);
+    if(friend&&pers.courage>0.45&&FIGHT.incidentHits>=1&&i<3){
+      n.fight={mode:"fight",t:14,hp:55,cool:0.7+Math.random()*0.6,
+        helper:true,returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
+    }else if(i%3===0){
+      n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
+    }else if(w.d<8){
+      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
+    }
+  });
+  fightPoliceSaw(kind);
+  if(FIGHT.incidentHits>=3)
+    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z},0.55);
+}
+function fightReact(victim,kind){
+  /* kind: soco | empurrao — decide pela personalidade e pelo lugar */
+  var inVale=typeof valeInArea==="function"&&valeInArea(victim.x,victim.z);
+  var pers=fightPersonality(victim);
+  if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
+    victim.fight={mode:"confront",t:10,hp:34+pers.strength*42,cool:0.8,
+      hits:0,returnState:victim.returnState||victim.homeState||victim.state};
+  var f=victim.fight;
+  f.hits=(f.hits||0)+1;f.t=Math.max(f.t,11);
+  if(victim.state!=="fightReact"){
+    f.returnState=victim.returnState||victim.homeState||victim.state;
+    victim.state="fightReact";
+  }
+  if(typeof closeDialog==="function")closeDialog();
+  if(inVale&&typeof valeAlert==="function"){
+    valeAlert(kind==="soco"?38:24);
+    if(f.hits===1)
+      fightBubble(victim,"Tu tá maluco? Aqui no Vale não! Vou chamar o pessoal!",3.4);
+  }
+  var pushOnly=kind==="empurrao"&&f.hits<2;
+  if(pers.courage<0.34||victim.role==="família"||victim.role==="banhista"){
+    f.mode="flee";f.t=7;
+    fightBubble(victim,kind==="soco"?
+      ["Ai! Socorro! Ele tá me batendo!","Para! Vou chamar a polícia!"]
+      [Math.floor(Math.random()*2)]:
+      "Ei! Não me empurra! Socorro!",3.2);
+    if(kind==="soco")setTimeout(function(){
+      fightWitnessCall(victim,0.65);},1400);
+  }else if(pushOnly||(pers.courage<0.62&&f.hits<2)){
+    f.mode="confront";
+    fightBubble(victim,[
+      "Qual foi, rapaz? Tá procurando confusão?",
+      "Me empurrou por quê? Pede desculpa aí!",
+      "Olha o respeito! Quer tirar satisfação é?"]
+      [Math.floor(Math.random()*3)],3.2);
+    /* empurra de volta: jogador recua e sente */
+    var dx=S.pos.x-victim.x,dz=S.pos.z-victim.z,d=Math.hypot(dx,dz)||1;
+    S.pos.x+=dx/d*0.85;S.pos.z+=dz/d*0.85;
+    S.shake=Math.min(1,(S.shake||0)+0.35);
+    thumpSound(false);
+  }else{
+    f.mode="fight";
+    fightBubble(victim,[
+      "Ah é? Então vem! Não vou apanhar calado!",
+      "Tu mexeu com a pessoa errada, parceiro!",
+      "Quer briga? Então aguenta!"]
+      [Math.floor(Math.random()*3)],3.2);
+  }
+  fightStartIncident(victim,kind);
+}
+function playerPunch(push){
+  if(!S.started||!S.playing||S.paused||S.mode!=="foot")return;
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    toast("Na sala, quem simula a cena é o anfitrião — a briga é com ele.");
+    return;
+  }
+  if(FIGHT.cool>0)return;
+  var target=fightTargetNear(3.1);
+  if(!target){
+    toast("Chega perto de uma pessoa p/ socar ou empurrar. Criança não é alvo.");
+    return;
+  }
+  FIGHT.cool=push?0.5:0.46;
+  FIGHT.punchT=0.34;FIGHT.punchArm*=-1;
+  S.heading=Math.atan2(target.x-S.pos.x,target.z-S.pos.z);
+  initAudio();thumpSound(!push);
+  var victim=target.npc;
+  var dx=victim.x-S.pos.x,dz=victim.z-S.pos.z,d=Math.hypot(dx,dz)||1;
+  if(target.kind==="actor"){
+    /* olheiro: reage pior, chama o grupo e pode cair e largar a arma */
+    victim.fightHp=(victim.fightHp==null?62:victim.fightHp)-
+      (push?7:22);
+    victim.x+=dx/d*(push?0.5:0.8);victim.z+=dz/d*(push?0.5:0.8);
+    fightBubble(victim,push?"Me empurrou, maluco?":"Tu me bateu?! Agora tu vai ver!",3);
+    if(typeof valeHostile==="function")
+      valeHostile("Bateu no olheiro: o grupo do Vale vem atrás, armado. Foge p/ fora da comunidade!");
+    if(victim.fightHp<=0&&!victim.down){
+      victim.down=true;victim.state="down";victim.aiming=false;
+      victim.p.group.rotation.x=-Math.PI/2;
+      if(victim.gun)victim.gun.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
+      toast(victim.name+" caiu na porrada e largou a arma — sem sangue gráfico. O grupo vem atrás!");
+    }
+    fightStartIncident(null,push?"empurrao":"soco");
+    return;
+  }
+  if(target.kind==="resident"){
+    victim.x+=dx/d*(push?0.5:0.85);victim.z+=dz/d*(push?0.5:0.85);
+    victim.flee=true;
+    fightReact(victim,push?"empurrao":"soco");
+    if(!push)fightDamage(victim,20);
+    return;
+  }
+  victim.x+=dx/d*(push?0.55:0.9);victim.z+=dz/d*(push?0.55:0.9);
+  fightReact(victim,push?"empurrao":"soco");
+  if(!push)fightDamage(victim,17+Math.random()*9);
+  else if(victim.fight&&victim.fight.hits>=3)fightDamage(victim,6);
+}
+function fightDamage(victim,amount){
+  var f=victim.fight;if(!f||f.mode==="down")return;
+  var pers=fightPersonality(victim);
+  /* defesa: quem luta bloqueia parte dos socos */
+  if(f.mode==="fight"&&Math.random()<0.28+pers.strength*0.22){
+    amount*=0.3;
+    fightBubble(victim,"Bloqueei! Só isso?",1.9);
+    thumpSound(false);
+  }
+  f.hp-=amount;
+  if(f.hp<=0){
+    f.mode="down";f.t=4.5+Math.random()*2.5;
+    victim.p.group.rotation.x=-Math.PI/2;
+    fightBubble(victim,"Ai… chega… não aguento mais…",3);
+    toast(victim.name.split(",")[0]+
+      " caiu na briga. Sem sangue: daqui a pouco levanta e foge. Testemunha pode chamar a polícia.");
+    fightWitnessCall(victim,0.7);
+    fightPoliceSaw("queda");
+  }else if(f.hp<16&&f.mode==="fight"&&pers.courage<0.8){
+    f.mode="flee";f.t=7;
+    fightBubble(victim,"Chega! Tu venceu, me deixa ir!",2.8);
+  }
+}
+function fightEnd(npc){
+  var f=npc.fight;npc.fight=null;
+  npc.p.group.rotation.x=0;npc.p.group.rotation.z=0;
+  if(npc.route){npc.flee=false;return;} /* morador do Vale */
+  npc.state=(f&&f.returnState)||npc.homeState||"idle";
+  if(npc.state==="fightReact")npc.state=npc.homeState||"idle";
+  if(npc.state==="cross"){npc.crossing=false;npc.timer=3;}
+  if(npc.state==="idle"||npc.state==="phone"||npc.state==="chat")
+    npc.home={x:npc.x,z:npc.z};
+  npc.greetCooldown=Math.max(npc.greetCooldown||0,20);
+  if(npc.memory){npc.memory.mood=-2;npc.trust=Math.max(0,(npc.trust||0.3)-0.25);}
+}
+function fightPoseArms(p,t,mode,phase){
+  if(mode==="fight"){
+    /* guarda alta, soco alternado */
+    var punch=Math.max(0,Math.sin(t*7+phase));
+    p.armL.rotation.x=-1.15-punch*0.55;p.foreL.rotation.x=-0.5+punch*0.45;
+    p.armR.rotation.x=-1.15-(1-punch)*0.55;p.foreR.rotation.x=-0.5+(1-punch)*0.45;
+    p.body.rotation.x=0.14;p.body.rotation.z=Math.sin(t*7+phase)*0.09;
+  }else if(mode==="confront"){
+    p.armL.rotation.x=-0.7+Math.sin(t*5+phase)*0.25;
+    p.armR.rotation.x=-0.7+Math.cos(t*5.4+phase)*0.25;
+    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.4;
+    p.body.rotation.x=0.1;
+  }else if(mode==="film"){
+    p.armR.rotation.x=-1.25;p.foreR.rotation.x=-0.15;
+    p.armL.rotation.x=-0.2;p.headG.rotation.x=0.05;
+  }else if(mode==="watch"){
+    p.armL.rotation.z=-0.65;p.armR.rotation.z=0.65;
+    p.armL.rotation.x=-0.5;p.armR.rotation.x=-0.5;
+  }
+}
+function updateFightPerson(npc,dt,t,isResident){
+  var f=npc.fight;if(!f)return;
+  if(!isResident&&["hit","getup","fleeHit"].indexOf(npc.state)>=0){
+    npc.fight=null;return;}
+  f.t-=dt;
+  var dxP=S.pos.x-npc.x,dzP=S.pos.z-npc.z;
+  var distP=Math.hypot(dxP,dzP);
+  var gy=isResident&&typeof valeGround==="function"?
+    valeGround(npc.x,npc.z):
+    (npc.onGround?groundYAt(npc.x,npc.z):0);
+  if(f.mode==="down"){
+    npc.p.group.position.set(npc.x,gy+0.22,npc.z);
+    npc.p.group.rotation.y=npc.heading;
+    npc.p.group.rotation.x=-Math.PI/2;
+    posePerson(npc.p,"lie",t,npc.phase,0);
+    if(f.t<=0){
+      f.mode="flee";f.t=6;f.hp=26;
+      npc.p.group.rotation.x=0;
+      fightBubble(npc,"Levantei… vou sair daqui antes que piore!",3);
+    }
+    return;
+  }
+  npc.p.group.rotation.x=0;
+  if(f.mode==="flee"){
+    var awayX=npc.x-S.pos.x,awayZ=npc.z-S.pos.z;
+    var ad=Math.hypot(awayX,awayZ)||1;
+    var tx=npc.x+awayX/ad*14,tz=npc.z+awayZ/ad*14;
+    if(!isResident&&Math.abs(npc.z)<16)tz=npc.z>2?19.5:-12.5;
+    npcMoveToward(npc,tx,tz,4.4,dt);
+    posePerson(npc.p,"panic",t,npc.phase,4.4);
+    if(f.t<=0||distP>46){fightEnd(npc);return;}
+  }else if(f.mode==="fight"){
+    var pers=fightPersonality(npc);
+    /* circula, aproxima, soca com defesa e recuo */
+    var strafe=Math.sin(t*1.7+npc.phase)*1.15;
+    var rx=-Math.cos(Math.atan2(dxP,dzP)),rz=Math.sin(Math.atan2(dxP,dzP));
+    var want=1.25;
+    var tx2=S.pos.x-dxP/(distP||1)*want+rx*strafe*0.4;
+    var tz2=S.pos.z-dzP/(distP||1)*want+rz*strafe*0.4;
+    if(distP>want+0.25){
+      npcMoveToward(npc,tx2,tz2,3.15,dt);
+      posePerson(npc.p,"run",t,npc.phase,3.15);
+    }else{
+      npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),
+        -6*dt,6*dt);
+      posePerson(npc.p,"idle",t,npc.phase,0);
+    }
+    fightPoseArms(npc.p,t,"fight",npc.phase);
+    f.cool-=dt;
+    if(f.cool<=0&&distP<1.85&&S.mode==="foot"&&!VALE.arrested){
+      f.cool=0.95+Math.random()*0.55-pers.strength*0.18;
+      thumpSound(true);
+      var dmg=4.5+pers.strength*6.5;
+      /* jogador correndo/defendendo de costas toma menos */
+      if(Math.abs(S.footSpeed)>3.2)dmg*=0.55;
+      VALE.health-=dmg;
+      S.shake=Math.min(1,(S.shake||0)+0.45);
+      S.pos.x-=dxP/(distP||1)*0.45;S.pos.z-=dzP/(distP||1)*0.45;
+      toast(npc.name.split(",")[0]+" te acertou! Saúde "+
+        Math.max(0,Math.round(VALE.health))+
+        "% — revida, corre ou sai da briga.");
+      if(VALE.health<=0){playerDown("Você caiu na briga");return;}
+    }
+    if(f.t<=0||distP>42||S.mode!=="foot"){
+      if(distP>20||S.mode!=="foot")fightEnd(npc);
+      else{f.mode="confront";f.t=6;}
+      return;
+    }
+  }else if(f.mode==="confront"){
+    npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),
+      -5*dt,5*dt);
+    if(distP>2.1&&distP<13){
+      npcMoveToward(npc,S.pos.x,S.pos.z,1.9,dt);
+      posePerson(npc.p,"walk",t,npc.phase,1.9);
+    }else posePerson(npc.p,"chat",t,npc.phase,0);
+    fightPoseArms(npc.p,t,"confront",npc.phase);
+    if(f.t<=0||distP>30){fightEnd(npc);return;}
+  }else if(f.mode==="film"||f.mode==="watch"){
+    npc.heading+=clamp(angleDiff(Math.atan2(dxP,dzP),npc.heading),
+      -4*dt,4*dt);
+    if(distP<5.5){
+      var bx=npc.x-dxP/(distP||1)*3.4*dt*2,
+          bz=npc.z-dzP/(distP||1)*3.4*dt*2;
+      npc.x=bx;npc.z=bz;
+    }
+    posePerson(npc.p,f.mode==="film"?"phone":"idle",t,npc.phase,0);
+    fightPoseArms(npc.p,t,f.mode,npc.phase);
+    if(f.t<=0||distP>34){fightEnd(npc);return;}
+  }
+  npc.p.group.position.set(npc.x,gy,npc.z);
+  npc.p.group.rotation.y=npc.heading;
+  npc.p.group.visible=true;
+}
+function fightReset(){
+  npcs.forEach(function(n){if(n.fight)fightEnd(n);});
+  if(typeof VALE!=="undefined"&&VALE.residents)
+    VALE.residents.forEach(function(r){
+      if(r.fight){r.fight=null;r.flee=false;
+        r.p.group.rotation.x=0;}});
+  FIGHT.incidentHits=0;FIGHT.incidentT=0;
+}
+function updateStreetFight(dt,t){
+  FIGHT.cool=Math.max(0,FIGHT.cool-dt);
+  FIGHT.policeCd=Math.max(0,FIGHT.policeCd-dt);
+  FIGHT.gunReactCd=Math.max(0,FIGHT.gunReactCd-dt);
+  if(FIGHT.incidentT>0){FIGHT.incidentT-=dt;
+    if(FIGHT.incidentT<=0)FIGHT.incidentHits=0;}
+  /* botão SOCAR/EMPURRAR só a pé, perto de gente */
+  FIGHT.scanT-=dt;
+  if(FIGHT.scanT<=0){
+    FIGHT.scanT=0.14;
+    var pad=$("fightPad");
+    var guest=typeof isSceneGuest==="function"&&isSceneGuest();
+    var show=S.started&&S.playing&&!S.paused&&S.mode==="foot"&&!guest&&
+      !(S.waterDepth>0.4);
+    FIGHT.target=show?fightTargetNear(3.1):null;
+    if(pad){
+      pad.classList.toggle("hidden",!FIGHT.target);
+      if(FIGHT.target){
+        var lbl=$("btnPunchLabel");
+        if(lbl)lbl.textContent=FIGHT.target.name;
+      }
+    }
+    if(FIGHT.target&&!FIGHT.hint){
+      FIGHT.hint=true;
+      toast("Perto de gente aparece SOCAR e EMPURRAR. Mas o povo reage: uns fogem e chamam a polícia, uns tiram satisfação, os fortes lutam — e amigo entra junto.");
+    }
+  }
+  /* animação do soco do jogador */
+  if(FIGHT.punchT>0){
+    FIGHT.punchT-=dt;
+    if(typeof avatar!=="undefined"&&avatar&&S.mode==="foot"&&
+       cfg.camera!=="driver"){
+      var k=Math.sin(clamp(1-FIGHT.punchT/0.34,0,1)*Math.PI);
+      var arm=FIGHT.punchArm>0?avatar.armR:avatar.armL;
+      var fore=FIGHT.punchArm>0?avatar.foreR:avatar.foreL;
+      arm.rotation.x=-1.5*k-0.25;fore.rotation.x=-0.15*k;
+      avatar.body.rotation.z=FIGHT.punchArm*0.14*k;
+      avatar.body.rotation.x=0.16*k;
+    }
+  }
+  if(!S.started)return;
+  /* arma sacada na rua: medo, fuga, filmagem e denúncia */
+  if(WEAPON.has&&WEAPON.drawn&&S.mode==="foot"&&FIGHT.gunReactCd<=0&&
+     !(typeof valeInArea==="function"&&valeInArea(S.pos.x,S.pos.z))){
+    FIGHT.gunReactCd=9;
+    var scared=0;
+    npcs.forEach(function(n){
+      if(scared>=6||!fightEligible(n))return;
+      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+      if(d>17||n.fight)return;
+      scared++;
+      var pers=fightPersonality(n);
+      n.fight={mode:pers.courage<0.55?"flee":
+        (scared%2?"film":"watch"),
+        t:7,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(scared===1)fightBubble(n,"Ele tá armado! Sai da frente, chama a polícia!",3.2);
+      if(scared===2)fightWitnessCall(n,0.5);
+    });
+    if(scared)fightPoliceSaw("arma");
+  }
+  /* carro quase atropelando: depois do susto vem raiva e denúncia */
+  if(S.mode==="car"||S.mode==="moto"){
+    npcs.forEach(function(n){
+      if(!n.fearT||n.fearT<3.2||n._nearMissCd>0)return;
+      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+      if(d>9&&d<34){
+        n._nearMissCd=25;
+        var pers=fightPersonality(n);
+        if(S.speedKmh>42){
+          fightBubble(n,"Quase me atropelou, maluco! Vou denunciar!",3.2);
+          fightWitnessCall(n,0.45);
+        }else if(pers.temper>0.55){
+          fightBubble(n,"Olha por onde anda! Quase me pegou!",2.8);
+        }else{
+          fightBubble(n,"Ufa… passou raspando. Cuidado aí!",2.6);
+        }
+      }
+    });
+  }
+  npcs.forEach(function(n){
+    if(n._nearMissCd>0)n._nearMissCd-=dt;
+    if(n.fight)updateFightPerson(n,dt,t,false);
+  });
+  if(typeof VALE!=="undefined"&&VALE.residents)
+    VALE.residents.forEach(function(r){
+      if(r.fight)updateFightPerson(r,dt,t,true);
+    });
+}
+(function(){
+  var bp=$("btnPunch"),bs=$("btnPush");
+  if(bp)bp.addEventListener("click",function(){playerPunch(false);});
+  if(bs)bs.addEventListener("click",function(){playerPunch(true);});
+})();
+
+
 /* ============ montagem progressiva da etapa 1 ============ */
 var buildSteps=[
   ["Mar, praia e calçadão…",buildGroundAndSea],
@@ -17130,6 +18763,7 @@ var buildSteps=[
   ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
   ["Moradores do Vale, becos, olheiros, armas e naufrágios…",function(){
     buildCommunityNPCs();buildValeExpansion();buildUnderwaterWorld();}],
+  ["Mapa grande, Banco da Baía e carro-forte com escolta…",function(){buildHeistWorld();}],
   ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
   ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
 ];
@@ -17239,6 +18873,21 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   playerShoot:typeof playerShoot!=="undefined"?playerShoot:null,
   toggleWeapon:typeof toggleWeapon!=="undefined"?toggleWeapon:null,
   restartFromArrest:typeof restartFromArrest!=="undefined"?restartFromArrest:null,
+  BANK:typeof BANK!=="undefined"?BANK:null,
+  HEIST:typeof HEIST!=="undefined"?HEIST:null,
+  ARMORED:typeof ARMORED!=="undefined"?ARMORED:null,
+  openBigMap:typeof openBigMap!=="undefined"?openBigMap:null,
+  closeBigMap:typeof closeBigMap!=="undefined"?closeBigMap:null,
+  setWaypoint:typeof setWaypoint!=="undefined"?setWaypoint:null,
+  clearWaypoint:typeof clearWaypoint!=="undefined"?clearWaypoint:null,
+  getWaypoint:function(){return typeof WAYPOINT!=="undefined"?WAYPOINT:null;},
+  startBankRobbery:typeof startBankRobbery!=="undefined"?startBankRobbery:null,
+  startTruckRobbery:typeof startTruckRobbery!=="undefined"?startTruckRobbery:null,
+  updateHeistWorld:typeof updateHeistWorld!=="undefined"?updateHeistWorld:null,
+  FIGHT:typeof FIGHT!=="undefined"?FIGHT:null,
+  playerPunch:typeof playerPunch!=="undefined"?playerPunch:null,
+  fightTargetNear:typeof fightTargetNear!=="undefined"?fightTargetNear:null,
+  updateStreetFight:typeof updateStreetFight!=="undefined"?updateStreetFight:null,
   camera:camera,renderer:renderer};
 </script>
 </body>

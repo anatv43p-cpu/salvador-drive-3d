@@ -458,6 +458,73 @@
   @media (max-width:430px){
     #mpChip{top:calc(92px + env(safe-area-inset-top,0px));font-size:11.5px;padding:5px 9px}
     .mpBox p{font-size:12.5px}}
+
+  /* mapa grande com marcação + seta de destino + aviso do assalto */
+  #navChip{margin-top:6px;margin-left:auto;display:flex;align-items:center;gap:7px;
+    max-width:min(62vw,230px);padding:7px 8px 7px 12px;cursor:pointer;
+    font-weight:800;font-size:12.5px;color:#ffd166;text-align:left}
+  #navChip.hidden{display:none}
+  #navArrow{display:inline-block;font-size:19px;line-height:1;color:#ffb703;
+    transition:transform .15s linear}
+  #navText{flex:1;min-width:0;line-height:1.15}
+  #navClear{flex:0 0 auto;width:36px;height:36px;border:0;border-radius:10px;
+    background:rgba(255,255,255,.16);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  #heistChip{pointer-events:none;left:50%;transform:translateX(-50%);
+    bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    padding:7px 16px;font-weight:800;font-size:13px;letter-spacing:.4px;
+    color:#ffd166;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #heistChip.hidden{display:none}
+  #bigMapOverlay{position:fixed;inset:0;z-index:20;display:grid;
+    grid-template-rows:auto 1fr auto auto;gap:8px;
+    background:rgba(5,26,38,.97);padding:10px;
+    padding-top:calc(10px + env(safe-area-inset-top,0px));
+    padding-bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #bigMapOverlay.hidden{display:none}
+  #bigMapHead{display:flex;align-items:center;gap:10px}
+  #bigMapHead h2{margin:0;flex:1;min-width:0;font-size:19px;letter-spacing:.3px}
+  #bigMapHead h2 span{color:#ffb703}
+  #bigMapClose{flex:0 0 auto;width:52px;height:52px;border:0;border-radius:15px;
+    background:#ffb703;color:#17303c;font-size:20px;font-weight:800;cursor:pointer}
+  #bigMap{width:100%;height:100%;min-height:0;display:block;border-radius:16px;
+    border:1.5px solid rgba(255,255,255,.4);background:#0e6f8e;
+    touch-action:none;cursor:pointer}
+  #bigMapInfo{font-weight:700;font-size:13.5px;color:#cfe9ef;min-height:19px}
+  #bigMapChips{display:flex;flex-wrap:wrap;gap:7px;max-height:24vh;
+    overflow-y:auto;touch-action:pan-y;padding:2px}
+  .mapChip{min-height:46px;padding:8px 13px;border-radius:999px;
+    border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);
+    color:#fff;font-weight:750;font-size:13.5px;cursor:pointer;touch-action:manipulation}
+  .mapChip:active{background:#ffb703;color:#17303c}
+  #bigMapBtns{display:flex;gap:9px}
+  #bigMapBtns button{flex:1;min-height:56px;border-radius:15px;border:0;
+    font-size:15.5px;font-weight:800;cursor:pointer;padding:9px}
+  #bigMapClose2{background:#ffb703;color:#17303c}
+  #bigMapClear{background:rgba(255,255,255,.14);color:#fff;
+    border:1.5px solid rgba(255,255,255,.45)}
+  @media (max-height:520px){
+    #bigMapChips{max-height:17vh}
+    #bigMapHead h2{font-size:16px}
+    #bigMapClose{width:46px;height:46px}
+    #bigMapBtns button{min-height:50px}
+    #heistChip{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+
+
+  /* briga de rua: SOCAR/EMPURRAR na borda esquerda, centro livre */
+  #fightPad{position:fixed;z-index:7;left:10px;display:flex;gap:8px;
+    bottom:calc(142px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #fightPad.hidden{display:none}
+  #btnPunch{background:rgba(180,30,45,.94);color:#fff;border-color:#ffd6e3;
+    width:70px;height:62px;font-size:13px;line-height:1.12;text-shadow:none}
+  #btnPunch small{font-size:9.5px;max-width:64px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  #btnPush{background:rgba(255,183,3,.94);color:#17303c;border-color:#fff;
+    width:66px;height:62px;font-size:11.5px;line-height:1.12;text-shadow:none}
+  @media (max-width:640px) and (orientation:portrait){
+    #fightPad{left:8px;bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  @media (max-height:520px){
+    #fightPad{left:8px;bottom:calc(126px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #btnPunch,#btnPush{height:54px}}
+
 </style>
 </head>
 <body>
@@ -473,7 +540,7 @@
 <div class="hud plate" id="place"><small id="clockLabel">BARRA · 10:00</small><span id="placeName">Orla da Barra</span></div>
 
 <div class="hud" id="mapWrap">
-  <canvas id="minimap" width="264" height="192" title="Minimapa — gira com o carro, direção para cima; toque para ampliar"></canvas>
+  <canvas id="minimap" width="264" height="192" title="Minimapa — gira com o carro, direção para cima; toque p/ abrir o mapa grande e marcar destino"></canvas>
   <div id="btnCol">
     <button class="iconBtn" id="btnCamera" aria-label="Trocar câmera">
       <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>CÂMERA</button>
@@ -485,6 +552,10 @@
       <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>FALAR</button>
     <button class="iconBtn hidden" id="btnVoice" aria-label="Voz na sala">
       <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>VOZ</button>
+  </div>
+  <div class="plate hidden" id="navChip" role="status" title="Destino marcado — toque p/ abrir o mapa grande">
+    <span id="navArrow">↑</span><span id="navText"></span>
+    <button id="navClear" aria-label="Limpar marcação">✕</button>
   </div>
 </div>
 
@@ -552,73 +623,4 @@
   <div class="sheet">
     <span class="stageTag">POLÍCIA MILITAR DA BAHIA</span>
     <h1>Você foi preso</h1>
-    <p class="desc" id="arrestText">Abordagem concluída, algema e viatura. A arma e o dinheiro fictício da sessão ficaram apreendidos, as estrelas zeraram e o jogo recomeça do início, na Barra.</p>
-    <button class="bigBtn" id="btnArrestRestart">Recomeçar do início</button>
-  </div>
-</div>
-<div class="hud" id="tiltBar"><div id="tiltDot"></div></div>
-<div class="hud plate" id="toast"></div>
-<div id="bubble" role="status"></div>
-<div id="bubbleMe" role="status"></div>
-<div class="hud plate" id="wanted" role="status"></div>
-<div id="dialog" role="dialog" aria-label="Conversa">
-  <div id="dialogHead">
-    <div id="dialogName"></div>
-    <button id="dialogMin" aria-label="Minimizar conversa">–</button>
-    <button id="dialogClose" aria-label="Encerrar conversa">✕</button>
-  </div>
-  <div id="dialogText"></div>
-  <div id="dialogChoices"></div>
-  <div id="dialogRow">
-    <input id="dialogInput" type="text" maxlength="90" placeholder="Fala algo pra pessoa…" autocomplete="off">
-    <button id="dialogSend">Falar</button>
-  </div>
-</div>
-
-<button class="hud plate" id="mpChip" aria-label="Sala multiplayer: toque para copiar o código"></button>
-<div id="mpChat" role="dialog" aria-label="Conversa na sala">
-  <div id="mpChatHead">
-    <div id="mpChatTitle">Conversa na sala</div>
-    <button id="mpChatClose" aria-label="Fechar conversa">✕</button>
-  </div>
-  <div id="mpQuick"></div>
-  <div id="mpChatRow">
-    <input id="mpChatInput" type="text" maxlength="120" placeholder="Fala algo… aparece no balãozinho" autocomplete="off">
-    <button id="mpChatSend">Enviar</button>
-  </div>
-</div>
-<div id="mpLabels"></div>
-
-<div class="overlay" id="startOverlay">
-  <div class="sheet">
-    <span class="stageTag">BARRA · ONDINA · RIO VERMELHO</span>
-    <h1>Salvador Drive <span>3D</span></h1>
-    <p id="loadMsg">Montando a Barra…</p>
-    <div id="loadBar"><div id="loadFill"></div></div>
-    <div id="startBody" class="hidden">
-      <p class="desc">Dirija livre pela Barra viva: <b>trânsito circulando</b> e parando no <b>semáforo</b> e na
-      <b>faixa de pedestre</b>, famílias passeando rumo ao <b>Farol</b>, banho de mar calmo e transparente no
-      <b>Porto da Barra</b>. <b>Desça do carro</b>, ande a pé, <b>converse</b> com as pessoas escolhendo o que falar
-      (ou escrevendo), pegue <b>moto, patinete ou qualquer carro</b> parado, <b>sente</b> nos bancos do calçadão, nas cadeiras de praia e nas mesas do quiosque.
-      De carro, pare perto de alguém e toque <b>CHAMAR</b>: a pessoa pode aceitar a <b>carona</b> ou recusar.
-      Na sala, dá pra subir na <b>garupa</b> da moto, do jet e da lancha do outro jogador.
-      Se tomar o carro de alguém e não correr logo, o <b>dono tenta tomar de volta</b>; fugindo, ele chama a
-      <b>Polícia Militar da Bahia</b> — patrulha <b>cáqui</b> e, na perseguição forte, a
-      <b>viatura marrom chocolate da RONDESP</b> — que persegue, encosta e só te pega na
-      <b>abordagem a pé</b> se você parar.
-      Cada veículo tem seu som. No <b>píer do Porto</b> tem <b>jet ski e lancha</b>: segue as
-      <b>boias verde e vermelha</b> até a <b>Ilha da Baía</b>, dá a volta nela, acelera na
-      <b>área de jet</b> ou navega pela costa até o <b>Rio Vermelho</b> e a <b>Praia da Mata</b>,
-      encosta e explora a pé. Tem <b>cachorro que late</b>, <b>gatinhos</b> nas casas e na ilha,
-      cabra, galinhas, tartaruga, <b>golfinho</b> pulando, <b>baleia</b> ao longe e no fundo
-      perto das ilhas, e um trecho de <b>água cristalina com peixes</b> coloridos embaixo.
-      Chega perto de um bichinho e toca <b>CARINHO</b>. Todo cachorro, gato, cabra e galinha tem
-      <b>dono, casa e pote de ração e água</b> — nas ilhas, quem cuida é o povo da
-      <b>aldeia de pescadores</b>, com casinhas, rede secando, varal e fogueira.
-      Árvores grandes de verdade, com tronco, galhos e copa cheia, e coqueiros de praia com coco.
-      Ilha, píer, pedra e banco de areia são <b>sólidos</b>: encosta e para, sem atravessar.
-      Baleia e golfinho <b>desviam e mergulham</b> quando o jet chega perto.
-      A pé, entra no mar andando: a água sobe na <b>cintura e no peito</b>, o corpo
-      abaixa, e no fundo você <b>boia, nada com braçada e pernada</b>: toca
-      <b>MERGULHAR</b> p/ descer um nível, <b>MAIS FUNDO</b> (ou segura o botão) p/
-      descer mais e <b>SUBIR</
+    <p class="desc" id="arrestText">Abordagem concluída, algema e viatura. A arma e o dinheiro fictício da

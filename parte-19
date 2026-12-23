@@ -1,4 +1,241 @@
-uem entra também viajam de volta (atores), p/
+ride.h;
+      r.jetBuilt.group.position.set(jx,Math.sin(t*2.1)*0.06,jz);
+      r.jetBuilt.group.rotation.y=jh;
+      r.jetBuilt.group.rotation.order="YXZ";
+      r.jetBuilt.group.rotation.z=r.mode==="jet"
+        ?(r.troll||0)-r.st*clamp(speed/20,0,1)*0.34:Math.sin(t*1.3+jz)*0.03;
+      r.jetBuilt.group.rotation.x=r.mode==="jet"?(r.tpitch||0):0;
+      if(r.jetBuilt.wake)r.jetBuilt.wake.material.opacity=
+        r.mode==="jet"?clamp((speed-2.5)/16,0,1)*0.5:0;
+    }
+  }
+  if(r.lanchaBuilt){
+    r.lanchaBuilt.group.visible=!!showLancha;
+    if(showLancha){
+      var lx=r.mode==="lancha"?r.x:r.ride.x,lz=r.mode==="lancha"?r.z:r.ride.z;
+      var lh=r.mode==="lancha"?r.heading:r.ride.h;
+      r.lanchaBuilt.group.position.set(lx,Math.sin(t*1.7)*0.06,lz);
+      r.lanchaBuilt.group.rotation.y=lh;
+      r.lanchaBuilt.group.rotation.order="YXZ";
+      r.lanchaBuilt.group.rotation.z=r.mode==="lancha"
+        ?(r.troll||0)-r.st*clamp(speed/14,0,1)*0.12:Math.sin(t*1.3+lz)*0.03;
+      r.lanchaBuilt.group.rotation.x=r.mode==="lancha"?(r.tpitch||0):0;
+      if(r.lanchaBuilt.wake)r.lanchaBuilt.wake.material.opacity=
+        r.mode==="lancha"?clamp((speed-2.5)/13,0,1)*0.5:0;
+    }
+  }
+  if(!r.person)return;
+  var p=r.person;
+  p.group.visible=r.mode!=="car";
+  if(r.mode==="car")return;
+  if(r.mode==="busPassenger"){
+    p.group.position.set(r.x,0.55,r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"sit",t,0,0);
+    p.hips.position.y=0.58;
+    p.armL.rotation.x=-0.42;p.armR.rotation.x=-0.42;
+    p.foreL.rotation.x=-0.42;p.foreR.rotation.x=-0.42;
+    p.headG.rotation.y=-0.65+Math.sin(t*0.6)*0.18;
+    return;
+  }
+  if(r.mode==="airPassenger"||(typeof isAirMode==="function"&&isAirMode(r.mode))){
+    var airType2=r.mode==="airPassenger"?(r.passengerVehicle||"heli"):r.mode;
+    var bx2=r.x,bz2=r.z,bh2=r.heading,by2=r.y||0;
+    if(r.mode==="airPassenger"&&r.seatHost===MP.id){
+      bx2=S.pos.x;bz2=S.pos.z;bh2=S.heading;by2=S.alt||0;airType2=S.mode;
+    }else if(r.mode==="airPassenger"&&r.seatHost&&MP.remotes[r.seatHost]){
+      var hostA=MP.remotes[r.seatHost];
+      bx2=hostA.x;bz2=hostA.z;bh2=hostA.heading;by2=hostA.y||0;airType2=hostA.mode;
+    }
+    var arx=-Math.cos(bh2),arz=Math.sin(bh2);
+    var sideA=r.mode==="airPassenger"?0.55:-0.42;
+    p.group.rotation.order="YXZ";
+    p.group.position.set(bx2+arx*sideA,
+      by2+(airType2==="heli"?0.72:airType2==="jetplane"?1.05:0.82),bz2+arz*sideA);
+    p.group.rotation.y=bh2;
+    p.group.rotation.z=r.troll||0;p.group.rotation.x=-(r.tpitch||0);
+    posePerson(p,"sit",t,0,0);
+    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
+    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.4;
+    return;
+  }
+  if(r.mode==="passenger"){
+    /* carona no carro, garupa na moto/jet, banco na lancha */
+    var bx=r.x,bz=r.z,bh=r.heading,vmode="car";
+    if(r.seatHost===MP.id){bx=S.pos.x;bz=S.pos.z;bh=S.heading;vmode=S.mode;}
+    else if(r.seatHost&&MP.remotes[r.seatHost]){
+      var hostR=MP.remotes[r.seatHost];
+      bx=hostR.x;bz=hostR.z;bh=hostR.heading;vmode=hostR.mode;
+    }
+    var brx=-Math.cos(bh),brz=Math.sin(bh);
+    var bfx=Math.sin(bh),bfz=Math.cos(bh);
+    p.group.rotation.order="YXZ";
+    p.group.rotation.y=bh;
+    p.group.rotation.z=hostR&&hostR.troll?hostR.troll:
+      (r.seatHost===MP.id?S.rollAngle||0:0);
+    if(vmode==="moto"||vmode==="jet"){
+      var back2=vmode==="jet"?1.35:0.85;
+      p.group.position.set(bx-bfx*back2,vmode==="jet"?0.55:0.42,bz-bfz*back2);
+      posePerson(p,"idle",t,0,0);
+      p.hips.position.y=vmode==="jet"?0.62:0.58;
+      p.legL.rotation.x=-1.1;p.legR.rotation.x=-1.1;
+      p.shinL.rotation.x=1.15;p.shinR.rotation.x=1.15;
+      p.armL.rotation.x=-0.85;p.armR.rotation.x=-0.85;
+      p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.55;
+      p.body.rotation.x=0.2;
+    }else if(vmode==="lancha"){
+      p.group.position.set(bx-brx*0.48-bfx*0.62,0.68,bz-brz*0.48-bfz*0.62);
+      posePerson(p,"sit",t,0,0);
+      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
+      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
+    }else{
+      p.group.position.set(bx+brx*0.42-bfx*0.05,groundLift(bx,bz)+0.12,bz+brz*0.42-bfz*0.05);
+      posePerson(p,"sit",t,0,0);
+      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
+      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
+      p.headG.rotation.y=-0.45+Math.sin(t*0.7)*0.2;
+    }
+    return;
+  }
+  if(r.mode==="moto"&&r.fall){
+    var rrx=-Math.cos(r.heading),rrz=Math.sin(r.heading);
+    var rside=Math.sign(r.troll||1)||1;
+    p.group.position.set(r.x+rrx*rside*1.05,0.08,r.z+rrz*rside*1.05);
+    p.group.rotation.order="YXZ";p.group.rotation.y=r.heading;
+    p.group.rotation.z=rside*1.25;p.group.rotation.x=0.25;
+    posePerson(p,"panic",t,r.wp,0);return;
+  }
+  if(r.mode==="moto"){
+    p.group.position.set(r.x-f.x*0.22,groundLift(r.x,r.z)+0.3,r.z-f.z*0.22);
+    p.group.rotation.y=r.heading;
+    p.group.rotation.z=(r.troll||0)-r.st*clamp(speed/26,0,1)*0.4;
+    posePerson(p,"idle",t,0,0);
+    p.hips.position.y=0.56;
+    p.legL.rotation.x=-1.18;p.legR.rotation.x=-1.18;
+    p.shinL.rotation.x=1.25;p.shinR.rotation.x=1.25;
+    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
+    p.armL.rotation.x=-0.92;p.armR.rotation.x=-0.92;
+    p.body.rotation.x=0.22;
+  }else if(r.mode==="scooter"){
+    p.group.position.set(r.x-f.x*0.08,groundLift(r.x,r.z)+0.2,r.z-f.z*0.08);
+    p.group.rotation.y=r.heading;
+    p.group.rotation.z=-r.st*clamp(speed/8,0,1)*0.18;
+    posePerson(p,"idle",t,0,0);
+    p.legL.rotation.x=-0.22;
+    p.legR.rotation.x=speed>0.6?0.5:0.18;
+    p.shinL.rotation.x=0.3;p.shinR.rotation.x=0.35;
+    p.foreL.rotation.x=-0.3;p.foreR.rotation.x=-0.3;
+    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
+    p.body.rotation.x=0.1;
+  }else if(r.mode==="jet"||r.mode==="lancha"){
+    var seaOff=r.mode==="jet"?0.55:0.35;
+    p.group.position.set(r.x-f.x*seaOff,r.mode==="jet"?0.42:0.62,r.z-f.z*seaOff);
+    p.group.rotation.y=r.heading;
+    p.group.rotation.z=-r.st*clamp(speed/20,0,1)*(r.mode==="jet"?0.32:0.1);
+    posePerson(p,"idle",t,0,0);
+    p.hips.position.y=r.mode==="jet"?0.58:0.66;
+    p.legL.rotation.x=-1.0;p.legR.rotation.x=-1.0;
+    p.shinL.rotation.x=1.1;p.shinR.rotation.x=1.1;
+    p.armL.rotation.x=-0.95;p.armR.rotation.x=-0.95;
+    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
+    p.body.rotation.x=0.15;
+  }else if(r.seated){
+    p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"sit",t,0,0);
+  }else{
+    /* outro jogador entrando no mar igual: abaixa, boia, nada, mergulha */
+    var rDepth=(typeof waterDepthAt==="function")?waterDepthAt(r.x,r.z):0;
+    p.group.position.set(r.x,avatarWaterY(r.x,r.z,t,r.dv||0),r.z);
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    var moving=Math.abs(r.fs)>0.25;
+    if(p.shadow)p.shadow.visible=rDepth<0.35;
+    if(rDepth>1.38){
+      posePerson(p,moving?"swim":"float",t,r.wp,Math.abs(r.fs));
+      p.body.rotation.x=(moving?0.52:0.34)+(r.dv||0)*0.42;
+    }else if(rDepth>0.35){
+      posePerson(p,moving?"walk":"idle",t,r.wp,Math.abs(r.fs));
+      p.body.rotation.x=0.1+rDepth*0.06;
+      p.armL.rotation.z=-0.45-rDepth*0.3;
+      p.armR.rotation.z=0.45+rDepth*0.3;
+    }else{
+      posePerson(p,moving?(Math.abs(r.fs)>3.2?"run":"walk"):"idle",
+        t,r.wp,Math.abs(r.fs));
+      if(r.fs<-0.25){p.legL.rotation.x*=-1;p.legR.rotation.x*=-1;}
+    }
+  }
+}
+function mpUpdate(dt,t){
+  /* lembra onde a moto/patinete ficou ao descer, p/ o outro ver */
+  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha"||
+     (typeof isAirMode==="function"&&isAirMode(S.mode))){
+    MP.lastRide={type:S.mode,x:Math.round(S.pos.x*100)/100,
+      z:Math.round(S.pos.z*100)/100,h:Math.round(S.heading*100)/100,
+      y:Math.round((S.alt||0)*100)/100};
+  }
+  if(MP.joined&&S.started){
+    MP.sendT-=dt;
+    if(MP.sendT<=0){
+      mpSendPos(false);
+      var moving=S.speedKmh>1.5||Math.abs(S.footSpeed)>0.3;
+      MP.sendT=moving?0.1:0.45;
+    }
+  }
+  var now=performance.now();
+  if(MP.joined&&S.started&&Object.keys(MP.remotes).length){
+    if(MP.created){
+      MP.sceneT-=dt;
+      if(MP.sceneT<=0){MP.sceneT=0.2;mpBroadcast("scene",mpBuildScene());}
+    }else{
+      MP.actorT-=dt;
+      if(MP.actorT<=0){MP.actorT=0.2;mpSendActors();}
+    }
+  }
+  Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    if(now-r.lastSeen>16000&&!MP.presence[id]){
+      mpRemoveRemote(id,true);
+      return;
+    }
+    /* interpolação com um tiquinho de previsão: sem teleportar */
+    var predict=Math.min((now-r.lastSeen)/1000,0.25);
+    var gx=r.tx+r.vx*predict,gz=r.tz+r.vz*predict;
+    var k=1-Math.exp(-dt*(r.mode==="car"?7:10));
+    r.x+=(gx-r.x)*k;
+    r.z+=(gz-r.z)*k;
+    r.y=((r.y||0)+((r.ty||0)-(r.y||0))*k);
+    r.heading+=angleDiff(r.th,r.heading)*Math.min(1,dt*9);
+    if(r.mode==="foot"&&!r.seated)r.wp+=dt*Math.abs(r.fs)*3.3;
+    mpPoseRemote(r,t);
+    var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
+    var labelY=(r.y||0)+groundLift(r.x,r.z)+(r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
+      r.mode==="passenger"?2.05:(r.seated?1.8:
+      (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22)));
+    var inAirLabel=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+      S.mode==="airPassenger";
+    if(!S.started||S.paused||dist>(inAirLabel?1200:175)){
+      r.nameEl.style.display="none";
+      r.bubbleEl.style.display="none";
+    }else{
+      if(inAirLabel){
+        var rMode=isAirMode(r.mode)?AIR_SPECS[r.mode].name:r.mode;
+        r.nameEl.textContent=r.name+" · "+rMode+" · "+Math.round(dist)+" m";
+      }else if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
+      mpPlace(r.nameEl,r.x,labelY,r.z,52);
+      if(now<r.bubbleUntil)mpPlace(r.bubbleEl,r.x,labelY+0.62,r.z,80);
+      else r.bubbleEl.style.display="none";
+    }
+  });
+  if(typeof syncPassenger==="function")syncPassenger();
+  if(typeof syncAirPassenger==="function")syncAirPassenger();
+  mpUpdateGhosts(dt,t);
+}
+
+/* ---- cena sincronizada: quem cria a sala é a fonte ----
+   Pessoas da rua e trânsito perto dos jogadores, polícia e dono do
+   carro tomado viajam resumidos 5x/s e são interpolados do outro
+   lado. Quem entra com o código vê a mesma Barra; detalhe só perto.
+   Polícia/dono de quem entra também viajam de volta (atores), p/
    quem criou ver a perseguição do outro. Leve p/ o Galaxy A32. */
 var NPC_STATE_CODES=["idle","walk","run","chat","sit","lie","swim","phone",
   "play","cross","scooter","talk","greet","aside","toCar","ride","rideRemote",
@@ -1903,221 +2140,4 @@ function buildFerry(w){
     for(var p=0;p<9;p++){
       var win=uwBox(g,0.14,0.85,1.25,p%3?0x1a3442:0xffd166,
         s*4.95,2.85,-13+p*3.1,0,0,0,0.4);
-      if(p%3===0)win.material=uwMat(0xffd166,0.4,0,
-        {emissive:0xcc8800,emissiveIntensity:0.45});
-    }
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.16,8,18),
-      uwMat(0xf4f6f8,0.7));
-    ring.position.set(s*5.05,4.9,6);ring.rotation.y=Math.PI/2;g.add(ring);
-    var ring2=ring.clone();ring2.position.z=-7;g.add(ring2);
-  });
-  var bow=new THREE.Mesh(new THREE.ConeGeometry(4.4,8.5,4),uwMat(hull,0.65,0.25));
-  bow.scale.set(1.08,1,0.46);bow.rotation.set(Math.PI/2,Math.PI/4,0);
-  bow.position.set(0,2.1,19.5);g.add(bow);
-  /* convés de carros aberto na popa: entrar nadando pela rampa */
-  uwBox(g,8.6,0.35,7.5,0x5b6b73,0,0.72,-19.5,0.16,0,0,0.8,0.25);
-  uwBox(g,9.2,3.4,0.5,white,0,2.4,-16.8,0,0,0,0.85);
-  uwBox(g,3.6,2.5,0.2,0x14202a,0,1.85,-16.5,0,0,0,0.6);
-  signBoard("FERRY DA BAÍA","#0b3b4f","#ffd166",7.6,0,4.55,-16.45,g,Math.PI);
-  /* dois andares de passageiros e ponte de comando */
-  uwBox(g,8.4,2.9,24,white,0,5.7,-1,0,0,0,0.85);
-  [-1,1].forEach(function(s){
-    for(var p=0;p<8;p++)
-      uwBox(g,0.14,1.05,1.7,0x9fd4e8,s*4.28,5.95,-10.5+p*2.9,0,0,0,0.35);
-  });
-  uwBox(g,9.0,0.42,25,trim,0,7.35,-1,0,0,0,0.7);
-  uwBox(g,7.4,2.6,7,white,0,8.7,7.5,0,0,0,0.85);
-  uwBox(g,7.8,0.4,7.6,hull,0,10.15,7.5,0,0,0,0.7);
-  [-2.4,-0.8,0.8,2.4].forEach(function(x){
-    uwBox(g,1.25,1.15,0.16,0x14384d,x,9.0,11.08,0,0,0,0.35);});
-  uwCyl(g,0.09,0.14,5.5,0x5b6b73,0,12.4,7.5,0,0,0,7,0.7,0.3);
-  uwCyl(g,1.15,1.35,5.6,0xe63946,0,9.4,-7.5,0.18,0,0,14,0.7);
-  uwCyl(g,1.18,1.18,0.8,0x2b2f36,0,12.05,-8.0,0.18,0,0,14,0.7);
-  /* carros antigos parados no convés, cobertos de coral */
-  [[-2.3,-9,0xe76f51],[2.3,-4,0x457b9d],[-2.3,2,0xf2c230]].forEach(function(c){
-    uwBox(g,1.75,0.62,4.1,c[2],c[0],1.05,c[1],0,0.04,0,0.7,0.2);
-    uwBox(g,1.55,0.58,2.1,0x9fd4e8,c[0],1.62,c[1]-0.15,0,0.04,0,0.4);
-    [[-0.8,-1.35],[0.8,-1.35],[-0.8,1.35],[0.8,1.35]].forEach(function(wh){
-      uwCyl(g,0.34,0.34,0.22,0x22262b,c[0]+wh[0],0.72,c[1]+wh[1],
-        0,0,Math.PI/2,12,0.85);});
-  });
-  uwGroups.push({g:g,x:w.x,z:w.z,dist:460});
-  addTreasure("ferry","Placa do ferry recife",0,1.15,-13.5,"plaque");
-  addTreasure("ferry","Chave da ponte de comando",1.9,1.0,6.5,"key");
-  addTreasure("ferry","Moeda do recife artificial",-2.0,0.95,-1.5,"coin");
-}
-
-function buildDiveShop(){
-  var g=new THREE.Group();g.position.set(DIVE_SHOP.x,0,DIVE_SHOP.z);
-  g.rotation.y=0.18;scene.add(g);
-  box(6.4,0.22,4.6,mat(0xd8cfb8,0.95),0,0.11,0,g,false).receiveShadow=true;
-  box(6.4,3.1,0.35,mat(0x0e6f8e,0.9),0,1.65,-2.1,g);
-  box(0.35,3.1,4.6,mat(0x0e6f8e,0.9),-3.05,1.65,0,g);
-  box(0.35,3.1,4.6,mat(0x0e6f8e,0.9),3.05,1.65,0,g);
-  box(7.1,0.28,5.3,mat(0xffb703,0.9),0,3.35,0,g);
-  box(6.4,0.85,0.35,mat(0x0e6f8e,0.9),0,2.85,2.1,g);
-  signBoard("ESCOLA DE MERGULHO · CILINDRO","#0b3b4f","#ffd166",
-    6.1,0,2.85,2.36,g,0);
-  signBoard("GALEÃO · NAVIO DE FERRO · FERRY RECIFE","#14532d","#ffffff",
-    5.8,0,0.62,2.36,g,0);
-  var awn=box(6.0,0.1,2.2,stripeMat("#0e6f8e","#f4f6f8"),0,2.28,3.0,g);
-  awn.rotation.x=0.3;
-  /* suporte com cilindros, máscaras e nadadeiras esperando */
-  box(3.8,0.16,0.9,mat(0x5b4a36,0.9),-0.9,0.55,1.35,g);
-  [-2.2,-1.25,-0.3,0.65].forEach(function(x,i){
-    var tank=new THREE.Mesh(new THREE.CapsuleGeometry(0.24,0.85,4,10),
-      uwMat([0xf2c230,0x2ec4b6,0xe63946,0x457b9d][i],0.4,0.35));
-    tank.position.set(x,1.22,1.35);tank.castShadow=true;g.add(tank);
-    uwCyl(g,0.07,0.07,0.24,0xb9bcbe,x,1.95,1.35,0,0,0,8,0.35,0.65);
-  });
-  [1.65,2.35].forEach(function(x){
-    var mask=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.09,8,16),
-      uwMat(0x17303c,0.6));
-    mask.position.set(x,1.55,1.72);mask.scale.set(1.25,0.72,1);g.add(mask);
-    box(0.62,0.34,0.06,mat(0x9fd4e8,0.25),x,1.55,1.74,g,false);
-    [-0.16,0.16].forEach(function(off){
-      var fin=box(0.24,0.06,0.95,mat(0xffb703,0.7),x+off,0.72,1.75,g);
-      fin.rotation.x=-0.35;
-    });
-  });
-  box(4.4,1.02,0.8,mat(0x14532d,0.85),0.4,0.72,2.15,g);
-  addBoxCollider(DIVE_SHOP.x,DIVE_SHOP.z-1.2,6.6,3.2);
-  circleColliders.push({x:DIVE_SHOP.x-2.6,z:DIVE_SHOP.z+2.2,r:0.55});
-  PLACE_NAMES.push({name:"Escola de mergulho do Porto",x:DIVE_SHOP.x,
-    z:DIVE_SHOP.z,r:13});
-  /* instrutora: explica cilindro, ar e os três naufrágios */
-  var npc=addNPC({name:"Marina, instrutora de mergulho",role:"mergulho",
-    state:"work",x:DIVE_SHOP.x+2.2,z:DIVE_SHOP.z+3.1,heading:0.35,
-    friendly:true,
-    lines:["Pega o cilindro aqui: com ele tu desce fundo e fica vendo os naufrágios. Sem cilindro, mergulho livre é curtinho.",
-      "O medidor de ar fica na tela. Acabando, sobe devagar com SUBIR — nunca fica sem ar de repente.",
-      "São três naufrágios: galeão no Rio Vermelho, navio de ferro perto do Farol e ferry recife longe. Segue a boia laranja de cada um."],
-    look:{skin:0x7d4e2d,top:0x0e6f8e,bottom:0x17303c,bottomType:"shorts",
-      gender:"f",hair:0x241610,hairStyle:"bun",smile:true,shoes:0xf4f6f8}});
-  npc.onGround=true;
-}
-function ensureDiveGearVisual(){
-  if(!avatar)return;
-  if(avatar.diveGearParts){
-    avatar.diveGearParts.forEach(function(p){p.visible=!!S.diveGear;});
-    return;
-  }
-  var parts=[];
-  /* cilindro nas costas, preso no tronco */
-  var tankG=new THREE.Group();tankG.position.set(0,0.38,-0.31);
-  avatar.hips.add(tankG);
-  var tank=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.58,4,12),
-    uwMat(0xf2c230,0.38,0.4));
-  tank.castShadow=true;tankG.add(tank);
-  uwCyl(tankG,0.05,0.05,0.18,0xb9bcbe,0,0.48,0,0,0,0,8,0.35,0.65);
-  uwBox(tankG,0.4,0.12,0.08,0x17303c,0,0.18,0.13,0,0,0,0.7);
-  uwBox(tankG,0.4,0.12,0.08,0x17303c,0,-0.22,0.13,0,0,0,0.7);
-  var hosePts=[new THREE.Vector3(0.08,0.5,-0.02),
-    new THREE.Vector3(0.34,0.62,0.12),new THREE.Vector3(0.3,0.82,0.34),
-    new THREE.Vector3(0.08,0.92,0.42)];
-  var hose=new THREE.Mesh(new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3(hosePts),12,0.032,6),uwMat(0x22262b,0.7));
-  tankG.add(hose);
-  parts.push(tankG);
-  /* máscara no rosto, por cima dos óculos */
-  var maskG=new THREE.Group();maskG.position.set(0,0.14,0.13);
-  avatar.headG.add(maskG);
-  var frame=new THREE.Mesh(new THREE.TorusGeometry(0.145,0.038,8,18),
-    uwMat(0x0e6f8e,0.55));
-  frame.scale.set(1.28,0.78,1);maskG.add(frame);
-  var glass=new THREE.Mesh(new THREE.CircleGeometry(0.145,18),
-    new THREE.MeshStandardMaterial({color:0x9fd4e8,transparent:true,
-      opacity:0.42,roughness:0.15,metalness:0.2,side:THREE.DoubleSide}));
-  glass.scale.set(1.28,0.78,1);glass.position.z=0.012;maskG.add(glass);
-  var strap=new THREE.Mesh(new THREE.TorusGeometry(0.165,0.026,7,18),
-    uwMat(0x17303c,0.7));
-  strap.rotation.x=Math.PI/2;strap.position.z=-0.1;maskG.add(strap);
-  uwCyl(maskG,0.045,0.055,0.16,0x22262b,0.05,-0.16,0.1,0.7,0,0,8,0.6);
-  parts.push(maskG);
-  /* nadadeiras nos pés */
-  [avatar.shinL,avatar.shinR].forEach(function(shin){
-    var fin=new THREE.Mesh(new THREE.ConeGeometry(0.15,0.72,8),
-      uwMat(0xffb703,0.6));
-    fin.scale.set(1,1,0.22);
-    fin.position.set(0,-0.5,0.34);fin.rotation.x=Math.PI/2.15;
-    shin.add(fin);parts.push(fin);
-  });
-  avatar.diveGearParts=parts;
-  parts.forEach(function(p){p.visible=!!S.diveGear;});
-}
-function breathSound(){
-  if(!AC||!cfg.sound)return;
-  var t=AC.currentTime,len=Math.floor(AC.sampleRate*0.55);
-  var buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
-  for(var i=0;i<len;i++)
-    d[i]=(Math.random()*2-1)*Math.sin(i/len*Math.PI);
-  var src=AC.createBufferSource();src.buffer=buf;
-  var f=AC.createBiquadFilter();f.type="bandpass";f.frequency.value=850;f.Q.value=0.7;
-  var g=AC.createGain();g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(0.07,t+0.12);
-  g.gain.exponentialRampToValueAtTime(0.001,t+0.52);
-  src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t);
-}
-function bellSound(){
-  if(!AC||!cfg.sound)return;
-  var t=AC.currentTime;
-  [523,784,1046].forEach(function(freq,i){
-    var o=AC.createOscillator(),g=AC.createGain();
-    o.type="sine";o.frequency.value=freq;
-    g.gain.setValueAtTime(0.09/(i+1),t);
-    g.gain.exponentialRampToValueAtTime(0.001,t+2.6-i*0.5);
-    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+2.7);
-  });
-}
-function coinSound(){
-  if(!AC||!cfg.sound)return;
-  var t=AC.currentTime;
-  [1318,1760].forEach(function(freq,i){
-    var o=AC.createOscillator(),g=AC.createGain();
-    o.type="triangle";o.frequency.value=freq;
-    g.gain.setValueAtTime(0.0001,t+i*0.09);
-    g.gain.exponentialRampToValueAtTime(0.08,t+i*0.09+0.02);
-    g.gain.exponentialRampToValueAtTime(0.001,t+i*0.09+0.42);
-    o.connect(g);g.connect(AC.destination);
-    o.start(t+i*0.09);o.stop(t+i*0.09+0.45);
-  });
-}
-function buildUnderwaterWorld(){
-  buildDiveShop();
-  coralSite(CLEAR_COVE.x,CLEAR_COVE.z,42,777,-2.55);
-  lightRaysAt(CLEAR_COVE.x,CLEAR_COVE.z);
-  WRECKS.forEach(function(w,i){
-    coralSite(w.x,w.z,i===2?34:30,900+i*37,w.y-0.15);
-    lightRaysAt(w.x,w.z);
-    wreckBuoy(w);
-    PLACE_NAMES.push({name:w.name+" · naufrágio",x:w.x,z:w.z,r:30});
-  });
-  buildGaleao(WRECKS[0]);
-  buildNavioFerro(WRECKS[1]);
-  buildFerry(WRECKS[2]);
-  /* luz estranha longe do ferry: some quando chega perto */
-  strangeLight=new THREE.Group();scene.add(strangeLight);
-  var orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,14,10),
-    new THREE.MeshBasicMaterial({color:0xbfefff,transparent:true,opacity:0.9}));
-  strangeLight.add(orb);
-  var halo=new THREE.Mesh(new THREE.SphereGeometry(1.15,14,10),
-    new THREE.MeshBasicMaterial({color:0x66d9ff,transparent:true,
-      opacity:0.22,blending:THREE.AdditiveBlending,depthWrite:false}));
-  strangeLight.add(halo);
-  strangeLight.position.set(WRECKS[2].x+34,-1.7,WRECKS[2].z+22);
-  /* lanterna do mergulhador no fundo */
-  diveLight=new THREE.PointLight(0xbfefff,0,26,1.6);
-  scene.add(diveLight);
-  /* bolhas da respiração */
-  var N=54,positions=new Float32Array(N*3);
-  for(var i=0;i<N;i++){
-    uwBubbleData.push({x:0,y:-99,z:0,sp:0.7+Math.random()*0.8,
-      ph:Math.random()*6.28});
-    positions[i*3+1]=-99;
-  }
-  var bg=new THREE.BufferGeometry();
-  bg.setAttribute("position",new THREE.BufferAttribute(positions,3));
-  uwBubbles=new THREE.Points(bg,new THREE.PointsMaterial({
-    color:0xe8fbff,size:0.14,transparent:true,opacity:0.75,
-    depthWrite:false,sizeAttenuation:true}));
-  uwBubbles.frustumCulled=false;uwBubbles.visible=f
+      if(p%3===0)win.material=uwMat(0

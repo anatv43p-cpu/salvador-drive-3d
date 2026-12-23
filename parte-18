@@ -1,4 +1,156 @@
-te="sit";                   /* saiu do mar p/ ver o pôr do sol */
+;ci++)cocos.push({x:-0.55+(ci%4)*0.36,y:1.62,
+    z:-0.22+Math.floor(ci/4)*0.44,sx:0.32,sy:0.34,sz:0.32,c:0x4d7c2e});
+  instSpheres(cocoCart,cocos);
+  [-0.62,0.62].forEach(function(off){
+    var wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.1,12),
+      mat(0x22262b,0.9));
+    wheel.rotation.z=Math.PI/2;wheel.position.set(off,0.3,0.58);cocoCart.add(wheel);
+  });
+  P("Seu Jorge, do coco","coco","walk",-58,17.8,Math.PI/2,L.coco,
+    look(0xf4f6f8,0x14532d,"shorts",
+      {gender:"m",skin:0x6b4423,cap:0x1d9e57,apron:0xf2ead8,beard:true}),
+    {friendly:true,speed:1.05,vehicle:cocoCart,
+     waypoints:[[58,17.8],[-70,17.8]],
+     vendor:{item:"Água de coco gelada",price:8,
+       thanks:"Geladinha, direto do coco! Refresca que é uma beleza."}});
+  /* barzinho da Ondina: bartender, garçom circulando e turma sentada */
+  P("Téo, do bar","bar","work",274.6,26.6,Math.PI,L.bar,
+    look(0x0e6f8e,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Suco e petisco do barzinho",price:18,
+      thanks:"Saindo um suco gelado e petisco da casa. Senta e aproveita a brisa!"}});
+  P("Bia, garçonete","bar","walk",278,20,0,L.bar,
+    look(0xffb703,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0x17303c}),
+    {speed:1.35,waypoints:[[273.4,19.2],[278.6,18.9],[283.6,19.4],[281.4,23],[278,20]]});
+  [["Larissa",273.4,21.42,Math.PI,0xe63946],["Pedro H.",273.4,19.38,0,0x457b9d],
+   ["Amanda",278.6,18.88,0,0x2a9d8f]].forEach(function(p){
+    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
+      look(p[4],0x33566b,"shorts",{hairStyle:p[0]==="Pedro H."?"short":"long"}));
+  });
+  /* padaria da Ondina: padeiro no forno, atendente e fila do café */
+  P("Seu Antônio, padeiro","padaria","work",309.6,24.6,Math.PI,L.padaria,
+    look(0xf4f6f8,0x5b4a36,"pants",
+      {gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",apron:0xffffff,beard:true}));
+  P("Gisele, da padaria","padaria","work",316.4,24.4,Math.PI,L.padaria,
+    look(0xe76f51,0x22262b,"pants",{gender:"f",hairStyle:"bun",apron:0xfff3e0}),
+    {friendly:true,vendor:{item:"Pão quentinho e café",price:10,
+      thanks:"Pão saindo do forno e café coado. Bom dia, Ondina!"}});
+  var filaPadaria=[
+    P("Dona Cleusa","padaria","queue",316.4,21.8,0,L.padaria,
+      look(0xf3d9d7,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"})),
+    P("Marcos Vinícius","padaria","queue",316.4,20.6,0,L.padaria,
+      look(0x2a9d8f,0x22262b,"shorts",{gender:"m",cap:0x17303c})),
+    P("Aline, da Ondina","padaria","queue",316.4,19.4,0,L.padaria,
+      look(0xffb703,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}))
+  ];
+  makeQueue(filaPadaria,[[316.4,21.8,0],[316.4,20.6,0],[316.4,19.4,0]],
+    [312.5,18.6,0]);
+  /* feirinha do Rio Vermelho: feirantes chamando e clientes */
+  var feirantes=[
+    ["Seu Beto, das frutas",389.6,0xe63946,"Fruta e verdura da feira",10,
+     "Fruta doce e fresquinha, escolhe aí, freguês!"],
+    ["Dona Nalva, do tempero",395.2,0xffb703,"Tempero da feira",9,
+     "Tempero cheiroso p/ deixar a comida com gosto da Bahia!"],
+    ["Iara, das flores",400.8,0xef476f,"Flores da feirinha",12,
+     "Flor bonita p/ alegrar a casa, meu bem!"]
+  ];
+  feirantes.forEach(function(f,i){
+    P(f[0],"feirante","work",f[1],25.6,Math.PI,L.feira,
+      look(f[2],0x33566b,i===1?"skirt":"pants",
+        {gender:i===0?"m":"f",hairStyle:i===0?"short":"long",
+         apron:0xf2ead8,cap:i===0?0xe63946:null,bodyType:"soft"}),
+      {friendly:true,vendor:{item:f[3],price:f[4],thanks:f[5]}});
+  });
+  P("Vanessa, da feira","feirante","walk",392,20.6,0,L.feira,
+    look(0x2ec4b6,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
+    {speed:0.95,waypoints:[[389.6,20.6],[395.2,20.6],[400.8,20.6],[406.4,20.6],[395.2,20.6]]});
+  P("Seu Paulo, da feira","feirante","walk",404,20.6,0,L.feira,
+    look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}),
+    {speed:0.8,waypoints:[[406.4,20.6],[400.8,20.6],[389.6,20.6],[400.8,20.6]]});
+  /* bar do Rio Vermelho: turma da noite chegando cedo */
+  P("Rafa, do bar","bar","work",430.6,26.6,Math.PI,L.bar,
+    look(0x5b2a86,0x22262b,"pants",{gender:"m",apron:0x17303c,beard:true}),
+    {friendly:true,vendor:{item:"Petisco do bar do Rio Vermelho",price:18,
+      thanks:"Petisco saindo! Rio Vermelho é isso: mesa, conversa e brisa do mar."}});
+  P("Ju, garçonete","bar","walk",434,20,0,L.bar,
+    look(0xef476f,0x22262b,"pants",{gender:"f",hairStyle:"curlyLong",apron:0x17303c}),
+    {speed:1.35,waypoints:[[429.4,19.2],[434.6,18.9],[439.6,19.4],[437.4,23],[434,20]]});
+  [["Thiago R.",429.4,21.42,Math.PI,0x2a9d8f],["Mariana R.",429.4,19.38,0,0xe76f51],
+   ["Felipe R.",439.6,19.38,0,0xffb703]].forEach(function(p){
+    P(p[0],"bar","sit",p[1],p[2],p[3],L.bar,
+      look(p[4],0x22262b,"shorts",{hairStyle:p[0]==="Mariana R."?"long":"short"}));
+  });
+  /* dominó do Rio Vermelho */
+  var dominoRV=[
+    ["Seu Nestor",456,19.25,0],["Seu Djalma",456,21.75,Math.PI],
+    ["Dona Lourdes",454.75,20.5,Math.PI/2],["Seu Everaldo",457.25,20.5,-Math.PI/2]
+  ];
+  dominoRV.forEach(function(d,i){
+    P(d[0],"dominó","domino",d[1],d[2],d[3],L.domino,
+      look([0x8a6d4a,0xf2ead8,0x2a9d8f,0x457b9d][i],
+        [0x33566b,0x5b4a36,0xf4f6f8,0x22262b][i],
+        i===2?"skirt":"pants",
+        {gender:i===2?"f":"m",elderly:true,hair:0xe8e2d4,
+         hairStyle:i===2?"bun":"buzz",bodyType:"soft"}));
+  });
+  /* pontos de ônibus: quem espera em cada ponto + passageiros */
+  var waiterLooks=[
+    [0xe76f51,"skirt","long"],[0x457b9d,"pants","short"],
+    [0x2a9d8f,"shorts","curlyLong"],[0xffb703,"pants","short"],
+    [0x7b2d8b,"pants","long"],[0xf4f6f8,"shorts","short"]
+  ];
+  var waiterNames=["Cris, no ponto","Eduardo, no ponto","Tainá, no ponto",
+    "Jorge, no ponto","Michele, no ponto","Alan, no ponto"];
+  BUS_STOPS.forEach(function(stop,i){
+    var wl=waiterLooks[i];
+    var npc=P(waiterNames[i],"ônibus","waitBus",stop.waitX,stop.waitZ,
+      stop.dir>0?Math.PI:0,L.onibus,
+      look(wl[0],0x33566b,wl[1],{hairStyle:wl[2]}),
+      {friendly:i%2===0,busStop:i});
+    busWaiters[i]=npc;
+  });
+  [["Dona Rita, no ônibus",0xf3d9d7,"skirt","bun"],
+   ["Seu Carlos, no ônibus",0x33566b,"pants","short"]].forEach(function(p,i){
+    var npc=P(p[0],"ônibus","onBus",-120,8.2,Math.PI/2,L.onibus,
+      look(p[1],0x5b4a36,p[2],{hairStyle:p[3],
+        elderly:i===0,hair:i===0?0xe8e2d4:0x2e1d12}));
+    busPassengers.push(npc);
+  });
+}
+
+function buildPeopleAndRideables(){
+  buildRideables();
+  buildAnimals();
+  buildNPCs();
+  spawnAvatar();
+}
+
+
+/* ---- rotinas por horário e lugar ---- */
+var societyTimer=0;
+function updateSociety(dt,t){
+  gameClock.minutes+=dt*0.5;               /* 1 minuto do jogo a cada 2 s */
+  if(gameClock.minutes>18.6*60)gameClock.minutes=9.5*60; /* vira p/ manhã seguinte */
+  societyTimer-=dt;
+  if(societyTimer<0){
+    societyTimer=4;
+    setTrafficQuality();                   /* trânsito muda com o horário */
+    var period=clockPeriod();
+    /* luz do dia acompanha o relógio: fim de tarde dourado na baía */
+    if(period==="fimdetarde"){sun.color.setHex(0xffd9a8);sun.intensity=2.35;}
+    else if(period==="entardecer"){sun.color.setHex(0xffb37a);sun.intensity=2.0;}
+    else{sun.color.setHex(0xfff2d8);sun.intensity=2.6;}
+    npcs.forEach(function(npc){
+      if(npc.state==="talk"||npc.state==="cross"||npc.state==="ride"||
+         npc.state==="toCar"||npc.state==="rideRemote"||npc.state==="hit"||
+         npc.state==="getup"||npc.state==="fleeHit"||npc.state==="helpUnflip")return;
+      var distP=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+      if(npc.role==="corredor"){
+        /* corre de manhã, caminha no resto do dia */
+        if(period==="manha"){npc.state="run";npc.speed=3.4;}
+        else if(npc.state==="run"){npc.state="walk";npc.speed=1.6;}
+      }
+      if(npc.role==="banhista"&&period==="entardecer"&&distP>40&&npc.state==="swim"){
+        npc.state="sit";                   /* saiu do mar p/ ver o pôr do sol */
         npc.z=46;npc.home.z=46;
       }
       if(npc.role==="banhista"&&period==="manha"&&distP>40&&npc.state==="sit"){
@@ -736,6 +888,41 @@ function drawMinimap(){
       g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
     }
   });
+  /* banco, carro-forte e destino marcado no minimapa */
+  if(typeof BANK!=="undefined"&&BANK&&
+     Math.hypot(S.pos.x-BANK.x,S.pos.z-BANK.z)<320){
+    var bkpt=proj(BANK.x,BANK.z);
+    if(bkpt[0]>-10&&bkpt[0]<W+10&&bkpt[1]>-10&&bkpt[1]<H+10){
+      g.fillStyle="#1d9e57";g.strokeStyle="#ffffff";g.lineWidth=1.8;
+      g.beginPath();g.arc(bkpt[0],bkpt[1],7,0,7);g.fill();g.stroke();
+      g.fillStyle="#ffffff";g.font="900 9px Arial";g.textAlign="center";
+      g.fillText("$",bkpt[0],bkpt[1]+0.5);
+      if(big){g.font="800 9.5px Arial";g.fillText("BANCO",bkpt[0],bkpt[1]+15);}
+    }
+  }
+  if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group&&
+     Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z)<340){
+    var afpt=proj(ARMORED.x,ARMORED.z);
+    afpt=[clamp(afpt[0],11,W-11),clamp(afpt[1],11,H-11)];
+    g.fillStyle="#17303c";g.strokeStyle="#ffd166";g.lineWidth=2;
+    g.beginPath();g.arc(afpt[0],afpt[1],7.5,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffd166";g.font="900 9px Arial";g.textAlign="center";
+    g.fillText("$",afpt[0],afpt[1]+0.5);
+    g.font="800 8.5px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
+    g.strokeText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
+    g.fillStyle="#ffd166";
+    g.fillText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
+  }
+  if(typeof WAYPOINT!=="undefined"&&WAYPOINT){
+    var wpt=proj(WAYPOINT.x,WAYPOINT.z);
+    var wx2=clamp(wpt[0],13,W-13),wy2=clamp(wpt[1],13,H-13);
+    g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=2.6;g.setLineDash([6,5]);
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
+    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.8;
+    g.beginPath();g.moveTo(wx2,wy2+7);g.lineTo(wx2-6,wy2-6);
+    g.lineTo(wx2+6,wy2-6);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.arc(wx2,wy2-9,4.6,0,7);g.fill();g.stroke();
+  }
   /* bússola: o N gira e mostra p/ onde ficou o norte */
   var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
   var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
@@ -756,10 +943,7 @@ function drawMinimap(){
   g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
 }
 $("minimap").addEventListener("click",function(){
-  this.classList.toggle("big");
-  if(this.classList.contains("big")){this.width=480;this.height=360;}
-  else{this.width=264;this.height=192;}
-  drawMinimap();
+  if(typeof openBigMap==="function")openBigMap();
 });
 
 /* ============ HUD / avisos ============ */
@@ -997,7 +1181,13 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
-  if(e.code==="Escape"&&S.started)togglePause();
+  if(e.code==="KeyJ"&&!e.repeat&&typeof playerPunch==="function")playerPunch(false);
+  if(e.code==="KeyK"&&!e.repeat&&typeof playerPunch==="function")playerPunch(true);
+  if(e.code==="KeyM"&&!e.repeat&&typeof openBigMap==="function"){
+    if(typeof bigMapOpen!=="undefined"&&bigMapOpen)closeBigMap();
+    else openBigMap();}
+  if(e.code==="Escape"&&typeof bigMapOpen!=="undefined"&&bigMapOpen)closeBigMap();
+  else if(e.code==="Escape"&&S.started)togglePause();
 });
 window.addEventListener("keyup",function(e){
   if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
@@ -1338,7 +1528,9 @@ function frame(now){
     if(!S.paused){updateAnimals(dt,t);
       if(typeof updateUnderwater==="function")updateUnderwater(dt,t);
       if(typeof updateCommunity==="function")updateCommunity(dt,t);
-      if(typeof updateValeWorld==="function")updateValeWorld(dt,t);}
+      if(typeof updateValeWorld==="function")updateValeWorld(dt,t);
+      if(typeof updateHeistWorld==="function")updateHeistWorld(dt,t);
+      if(typeof updateStreetFight==="function")updateStreetFight(dt,t);}
     S.shake*=Math.exp(-dt*7);
     /* vida do cenário */
     if(seaUniforms)seaUniforms.uTime.value=t;
@@ -1938,241 +2130,4 @@ function mpPoseRemote(r,t){
     r.jetBuilt.group.visible=!!showJet;
     if(showJet){
       var jx=r.mode==="jet"?r.x:r.ride.x,jz=r.mode==="jet"?r.z:r.ride.z;
-      var jh=r.mode==="jet"?r.heading:r.ride.h;
-      r.jetBuilt.group.position.set(jx,Math.sin(t*2.1)*0.06,jz);
-      r.jetBuilt.group.rotation.y=jh;
-      r.jetBuilt.group.rotation.order="YXZ";
-      r.jetBuilt.group.rotation.z=r.mode==="jet"
-        ?(r.troll||0)-r.st*clamp(speed/20,0,1)*0.34:Math.sin(t*1.3+jz)*0.03;
-      r.jetBuilt.group.rotation.x=r.mode==="jet"?(r.tpitch||0):0;
-      if(r.jetBuilt.wake)r.jetBuilt.wake.material.opacity=
-        r.mode==="jet"?clamp((speed-2.5)/16,0,1)*0.5:0;
-    }
-  }
-  if(r.lanchaBuilt){
-    r.lanchaBuilt.group.visible=!!showLancha;
-    if(showLancha){
-      var lx=r.mode==="lancha"?r.x:r.ride.x,lz=r.mode==="lancha"?r.z:r.ride.z;
-      var lh=r.mode==="lancha"?r.heading:r.ride.h;
-      r.lanchaBuilt.group.position.set(lx,Math.sin(t*1.7)*0.06,lz);
-      r.lanchaBuilt.group.rotation.y=lh;
-      r.lanchaBuilt.group.rotation.order="YXZ";
-      r.lanchaBuilt.group.rotation.z=r.mode==="lancha"
-        ?(r.troll||0)-r.st*clamp(speed/14,0,1)*0.12:Math.sin(t*1.3+lz)*0.03;
-      r.lanchaBuilt.group.rotation.x=r.mode==="lancha"?(r.tpitch||0):0;
-      if(r.lanchaBuilt.wake)r.lanchaBuilt.wake.material.opacity=
-        r.mode==="lancha"?clamp((speed-2.5)/13,0,1)*0.5:0;
-    }
-  }
-  if(!r.person)return;
-  var p=r.person;
-  p.group.visible=r.mode!=="car";
-  if(r.mode==="car")return;
-  if(r.mode==="busPassenger"){
-    p.group.position.set(r.x,0.55,r.z);
-    p.group.rotation.y=r.heading;p.group.rotation.z=0;
-    posePerson(p,"sit",t,0,0);
-    p.hips.position.y=0.58;
-    p.armL.rotation.x=-0.42;p.armR.rotation.x=-0.42;
-    p.foreL.rotation.x=-0.42;p.foreR.rotation.x=-0.42;
-    p.headG.rotation.y=-0.65+Math.sin(t*0.6)*0.18;
-    return;
-  }
-  if(r.mode==="airPassenger"||(typeof isAirMode==="function"&&isAirMode(r.mode))){
-    var airType2=r.mode==="airPassenger"?(r.passengerVehicle||"heli"):r.mode;
-    var bx2=r.x,bz2=r.z,bh2=r.heading,by2=r.y||0;
-    if(r.mode==="airPassenger"&&r.seatHost===MP.id){
-      bx2=S.pos.x;bz2=S.pos.z;bh2=S.heading;by2=S.alt||0;airType2=S.mode;
-    }else if(r.mode==="airPassenger"&&r.seatHost&&MP.remotes[r.seatHost]){
-      var hostA=MP.remotes[r.seatHost];
-      bx2=hostA.x;bz2=hostA.z;bh2=hostA.heading;by2=hostA.y||0;airType2=hostA.mode;
-    }
-    var arx=-Math.cos(bh2),arz=Math.sin(bh2);
-    var sideA=r.mode==="airPassenger"?0.55:-0.42;
-    p.group.rotation.order="YXZ";
-    p.group.position.set(bx2+arx*sideA,
-      by2+(airType2==="heli"?0.72:airType2==="jetplane"?1.05:0.82),bz2+arz*sideA);
-    p.group.rotation.y=bh2;
-    p.group.rotation.z=r.troll||0;p.group.rotation.x=-(r.tpitch||0);
-    posePerson(p,"sit",t,0,0);
-    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
-    p.foreL.rotation.x=-0.4;p.foreR.rotation.x=-0.4;
-    return;
-  }
-  if(r.mode==="passenger"){
-    /* carona no carro, garupa na moto/jet, banco na lancha */
-    var bx=r.x,bz=r.z,bh=r.heading,vmode="car";
-    if(r.seatHost===MP.id){bx=S.pos.x;bz=S.pos.z;bh=S.heading;vmode=S.mode;}
-    else if(r.seatHost&&MP.remotes[r.seatHost]){
-      var hostR=MP.remotes[r.seatHost];
-      bx=hostR.x;bz=hostR.z;bh=hostR.heading;vmode=hostR.mode;
-    }
-    var brx=-Math.cos(bh),brz=Math.sin(bh);
-    var bfx=Math.sin(bh),bfz=Math.cos(bh);
-    p.group.rotation.order="YXZ";
-    p.group.rotation.y=bh;
-    p.group.rotation.z=hostR&&hostR.troll?hostR.troll:
-      (r.seatHost===MP.id?S.rollAngle||0:0);
-    if(vmode==="moto"||vmode==="jet"){
-      var back2=vmode==="jet"?1.35:0.85;
-      p.group.position.set(bx-bfx*back2,vmode==="jet"?0.55:0.42,bz-bfz*back2);
-      posePerson(p,"idle",t,0,0);
-      p.hips.position.y=vmode==="jet"?0.62:0.58;
-      p.legL.rotation.x=-1.1;p.legR.rotation.x=-1.1;
-      p.shinL.rotation.x=1.15;p.shinR.rotation.x=1.15;
-      p.armL.rotation.x=-0.85;p.armR.rotation.x=-0.85;
-      p.foreL.rotation.x=-0.55;p.foreR.rotation.x=-0.55;
-      p.body.rotation.x=0.2;
-    }else if(vmode==="lancha"){
-      p.group.position.set(bx-brx*0.48-bfx*0.62,0.68,bz-brz*0.48-bfz*0.62);
-      posePerson(p,"sit",t,0,0);
-      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
-      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
-    }else{
-      p.group.position.set(bx+brx*0.42-bfx*0.05,groundLift(bx,bz)+0.12,bz+brz*0.42-bfz*0.05);
-      posePerson(p,"sit",t,0,0);
-      p.armL.rotation.x=-0.4;p.armR.rotation.x=-0.4;
-      p.foreL.rotation.x=-0.45;p.foreR.rotation.x=-0.45;
-      p.headG.rotation.y=-0.45+Math.sin(t*0.7)*0.2;
-    }
-    return;
-  }
-  if(r.mode==="moto"&&r.fall){
-    var rrx=-Math.cos(r.heading),rrz=Math.sin(r.heading);
-    var rside=Math.sign(r.troll||1)||1;
-    p.group.position.set(r.x+rrx*rside*1.05,0.08,r.z+rrz*rside*1.05);
-    p.group.rotation.order="YXZ";p.group.rotation.y=r.heading;
-    p.group.rotation.z=rside*1.25;p.group.rotation.x=0.25;
-    posePerson(p,"panic",t,r.wp,0);return;
-  }
-  if(r.mode==="moto"){
-    p.group.position.set(r.x-f.x*0.22,groundLift(r.x,r.z)+0.3,r.z-f.z*0.22);
-    p.group.rotation.y=r.heading;
-    p.group.rotation.z=(r.troll||0)-r.st*clamp(speed/26,0,1)*0.4;
-    posePerson(p,"idle",t,0,0);
-    p.hips.position.y=0.56;
-    p.legL.rotation.x=-1.18;p.legR.rotation.x=-1.18;
-    p.shinL.rotation.x=1.25;p.shinR.rotation.x=1.25;
-    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
-    p.armL.rotation.x=-0.92;p.armR.rotation.x=-0.92;
-    p.body.rotation.x=0.22;
-  }else if(r.mode==="scooter"){
-    p.group.position.set(r.x-f.x*0.08,groundLift(r.x,r.z)+0.2,r.z-f.z*0.08);
-    p.group.rotation.y=r.heading;
-    p.group.rotation.z=-r.st*clamp(speed/8,0,1)*0.18;
-    posePerson(p,"idle",t,0,0);
-    p.legL.rotation.x=-0.22;
-    p.legR.rotation.x=speed>0.6?0.5:0.18;
-    p.shinL.rotation.x=0.3;p.shinR.rotation.x=0.35;
-    p.foreL.rotation.x=-0.3;p.foreR.rotation.x=-0.3;
-    p.armL.rotation.x=-0.72;p.armR.rotation.x=-0.72;
-    p.body.rotation.x=0.1;
-  }else if(r.mode==="jet"||r.mode==="lancha"){
-    var seaOff=r.mode==="jet"?0.55:0.35;
-    p.group.position.set(r.x-f.x*seaOff,r.mode==="jet"?0.42:0.62,r.z-f.z*seaOff);
-    p.group.rotation.y=r.heading;
-    p.group.rotation.z=-r.st*clamp(speed/20,0,1)*(r.mode==="jet"?0.32:0.1);
-    posePerson(p,"idle",t,0,0);
-    p.hips.position.y=r.mode==="jet"?0.58:0.66;
-    p.legL.rotation.x=-1.0;p.legR.rotation.x=-1.0;
-    p.shinL.rotation.x=1.1;p.shinR.rotation.x=1.1;
-    p.armL.rotation.x=-0.95;p.armR.rotation.x=-0.95;
-    p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
-    p.body.rotation.x=0.15;
-  }else if(r.seated){
-    p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
-    p.group.rotation.y=r.heading;p.group.rotation.z=0;
-    posePerson(p,"sit",t,0,0);
-  }else{
-    /* outro jogador entrando no mar igual: abaixa, boia, nada, mergulha */
-    var rDepth=(typeof waterDepthAt==="function")?waterDepthAt(r.x,r.z):0;
-    p.group.position.set(r.x,avatarWaterY(r.x,r.z,t,r.dv||0),r.z);
-    p.group.rotation.y=r.heading;p.group.rotation.z=0;
-    var moving=Math.abs(r.fs)>0.25;
-    if(p.shadow)p.shadow.visible=rDepth<0.35;
-    if(rDepth>1.38){
-      posePerson(p,moving?"swim":"float",t,r.wp,Math.abs(r.fs));
-      p.body.rotation.x=(moving?0.52:0.34)+(r.dv||0)*0.42;
-    }else if(rDepth>0.35){
-      posePerson(p,moving?"walk":"idle",t,r.wp,Math.abs(r.fs));
-      p.body.rotation.x=0.1+rDepth*0.06;
-      p.armL.rotation.z=-0.45-rDepth*0.3;
-      p.armR.rotation.z=0.45+rDepth*0.3;
-    }else{
-      posePerson(p,moving?(Math.abs(r.fs)>3.2?"run":"walk"):"idle",
-        t,r.wp,Math.abs(r.fs));
-      if(r.fs<-0.25){p.legL.rotation.x*=-1;p.legR.rotation.x*=-1;}
-    }
-  }
-}
-function mpUpdate(dt,t){
-  /* lembra onde a moto/patinete ficou ao descer, p/ o outro ver */
-  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha"||
-     (typeof isAirMode==="function"&&isAirMode(S.mode))){
-    MP.lastRide={type:S.mode,x:Math.round(S.pos.x*100)/100,
-      z:Math.round(S.pos.z*100)/100,h:Math.round(S.heading*100)/100,
-      y:Math.round((S.alt||0)*100)/100};
-  }
-  if(MP.joined&&S.started){
-    MP.sendT-=dt;
-    if(MP.sendT<=0){
-      mpSendPos(false);
-      var moving=S.speedKmh>1.5||Math.abs(S.footSpeed)>0.3;
-      MP.sendT=moving?0.1:0.45;
-    }
-  }
-  var now=performance.now();
-  if(MP.joined&&S.started&&Object.keys(MP.remotes).length){
-    if(MP.created){
-      MP.sceneT-=dt;
-      if(MP.sceneT<=0){MP.sceneT=0.2;mpBroadcast("scene",mpBuildScene());}
-    }else{
-      MP.actorT-=dt;
-      if(MP.actorT<=0){MP.actorT=0.2;mpSendActors();}
-    }
-  }
-  Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    if(now-r.lastSeen>16000&&!MP.presence[id]){
-      mpRemoveRemote(id,true);
-      return;
-    }
-    /* interpolação com um tiquinho de previsão: sem teleportar */
-    var predict=Math.min((now-r.lastSeen)/1000,0.25);
-    var gx=r.tx+r.vx*predict,gz=r.tz+r.vz*predict;
-    var k=1-Math.exp(-dt*(r.mode==="car"?7:10));
-    r.x+=(gx-r.x)*k;
-    r.z+=(gz-r.z)*k;
-    r.y=((r.y||0)+((r.ty||0)-(r.y||0))*k);
-    r.heading+=angleDiff(r.th,r.heading)*Math.min(1,dt*9);
-    if(r.mode==="foot"&&!r.seated)r.wp+=dt*Math.abs(r.fs)*3.3;
-    mpPoseRemote(r,t);
-    var dist=Math.hypot(r.x-S.pos.x,r.z-S.pos.z);
-    var labelY=(r.y||0)+groundLift(r.x,r.z)+(r.mode==="car"?2.35:r.mode==="busPassenger"?2.45:
-      r.mode==="passenger"?2.05:(r.seated?1.8:
-      (r.mode==="foot"&&waterDepthAt(r.x,r.z)>1.38?1.25:2.22)));
-    var inAirLabel=(typeof isAirMode==="function"&&isAirMode(S.mode))||
-      S.mode==="airPassenger";
-    if(!S.started||S.paused||dist>(inAirLabel?1200:175)){
-      r.nameEl.style.display="none";
-      r.bubbleEl.style.display="none";
-    }else{
-      if(inAirLabel){
-        var rMode=isAirMode(r.mode)?AIR_SPECS[r.mode].name:r.mode;
-        r.nameEl.textContent=r.name+" · "+rMode+" · "+Math.round(dist)+" m";
-      }else if(r.nameEl.textContent!==r.name)r.nameEl.textContent=r.name;
-      mpPlace(r.nameEl,r.x,labelY,r.z,52);
-      if(now<r.bubbleUntil)mpPlace(r.bubbleEl,r.x,labelY+0.62,r.z,80);
-      else r.bubbleEl.style.display="none";
-    }
-  });
-  if(typeof syncPassenger==="function")syncPassenger();
-  if(typeof syncAirPassenger==="function")syncAirPassenger();
-  mpUpdateGhosts(dt,t);
-}
-
-/* ---- cena sincronizada: quem cria a sala é a fonte ----
-   Pessoas da rua e trânsito perto dos jogadores, polícia e dono do
-   carro tomado viajam resumidos 5x/s e são interpolados do outro
-   lado. Quem entra com o código vê a mesma Barra; detalhe só perto.
-   Polícia/dono de q
+      var jh=r.mode==="jet"?r.heading:r.

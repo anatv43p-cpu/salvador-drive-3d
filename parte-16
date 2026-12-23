@@ -1,4 +1,172 @@
-bel:r.mode==="car"?"CARONA":"GARUPA",
+   toast(host.name+" desceu do carro. Você pode assumir o volante ou descer da carona.",
+          "Assumir o volante",function(){assumeWheel();});
+      }
+      lastActionLabel="";updateActionUI();
+    }
+  }
+}
+/* botão CHAMAR: carona de pessoa da rua, deixar descer, assumir */
+function callAction(){
+  if(!S.started||S.paused)return null;
+  if(S.mode==="car"&&isOverturned(S)&&S.speedKmh<=14){
+    var helper=nearestUnflipHelper(S.pos.x,S.pos.z);
+    return{type:"unflip",label:"TENTAR DESVIRAR",
+      sub:helper?("com ajuda de "+helper.name):"chamar guincho"};
+  }
+  if(S.mode==="moto"&&S.riderFall)
+    return{type:"standMoto",label:"LEVANTAR",sub:"a moto caída"};
+  if(S.mode==="busPassenger")
+    return{type:"talkBus",label:"CONVERSAR",sub:"no ônibus"};
+  if(S.mode==="car"&&S.stolenPolice)
+    return{type:"siren",label:S.sirenOn?"SIRENE":"SIRENE",
+      sub:S.sirenOn?"desligar":"ligar giroflex"};
+  if(S.mode==="passenger"&&S.passengerOffer)
+    return{type:"assume",label:"ASSUMIR",sub:"o volante"};
+  if(S.mode!=="car")return null;
+  if(npcComing)
+    return{type:"waiting",label:"AGUARDA",sub:npcComing.name.split(",")[0]+" entrar"};
+  if(npcPassenger){
+    if(S.speedKmh<=12)
+      return{type:"dropNpc",label:"DEIXAR",sub:npcPassenger.name.split(",")[0]+" descer"};
+    if(npcPassenger.wantsOut)
+      return{type:"stopForNpc",label:"PARAR",sub:"pra ela descer"};
+    return null;
+  }
+  if(S.speedKmh>20||remotePassengerInMyCar())return null;
+  var best=null,bestD=7.5;
+  for(var i=0;i<npcs.length;i++){
+    var npc=npcs[i];
+    if(npc.state==="swim"||npc.state==="cross"||npc.state==="scooter"||
+       npc.state==="ride"||npc.state==="toCar"||npc.state==="talk"||
+       npc.state==="work"||npc.state==="queue"||npc.state==="train"||
+       npc.state==="domino"||npc.state==="waitBus"||npc.state==="onBus"||
+       npc.state==="board"||npc.state==="alight"||npc.state==="hit"||
+       npc.state==="getup"||npc.state==="helpUnflip"||
+       npc.state==="rideRemote")continue;
+    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+    if(d<bestD){bestD=d;best=npc;}
+  }
+  if(best)return{type:"invite",npc:best,label:"CHAMAR",
+    sub:best.name.split(",")[0]+" p/ carona"};
+  return null;
+}
+var lastCallLabel="";
+function updateCallUI(){
+  var btn=$("btnCall");if(!btn)return;
+  var action=S.playing?callAction():null;
+  if(!action){btn.classList.add("hidden");lastCallLabel="";return;}
+  btn.classList.remove("hidden");
+  btn.classList.add("ready");
+  var label=action.label+"|"+action.sub;
+  if(label!==lastCallLabel){
+    lastCallLabel=label;
+    btn.innerHTML=escHtml(action.label)+"<br>"+escHtml(action.sub);
+    btn.setAttribute("aria-label",action.label+" "+action.sub);
+  }
+}
+function doCallAction(){
+  if(!S.playing||S.paused)return;
+  var action=callAction();
+  if(!action)return;
+  initAudio();
+  if(action.type==="unflip")tryUnflip();
+  else if(action.type==="standMoto"){
+    if(S.speedKmh>7)toast("Espera a moto parar de deslizar.");
+    else{S.rollAngle=0;S.rollVel=0;S.pitchAngle=0;S.pitchVel=0;
+      S.riderFall=0;S.vel.set(0,0,0);toast("Você levantou a moto. Confere se tá tudo bem e segue devagar.");}
+  }
+  else if(action.type==="talkBus")talkOnBus();
+  else if(action.type==="siren")toggleSiren();
+  else if(action.type==="assume")assumeWheel();
+  else if(action.type==="invite")inviteNpcToRide(action.npc,false);
+  else if(action.type==="dropNpc")dropNpcPassenger(false);
+  else if(action.type==="waiting")
+    toast("Espera parado: "+npcComing.name.split(",")[0]+" tá vindo pro banco do carona.");
+  else if(action.type==="stopForNpc")
+    toast("Para num lugar seguro que "+npcPassenger.name.split(",")[0]+" desce.");
+  lastCallLabel="";updateCallUI();
+}
+
+function currentAction(){
+  if(!S.started)return null;
+  if(S.mode==="foot"&&typeof livingBus!=="undefined"&&livingBus&&busStoppedAtStop()){
+    var bd0=busDoorPos(),bs0=busNextStop();
+    if(Math.hypot(S.pos.x-bd0.x,S.pos.z-bd0.z)<8||
+       (bs0&&Math.hypot(S.pos.x-bs0.waitX,S.pos.z-bs0.waitZ)<7))
+      return{type:"enterBus",label:"ENTRAR ÔNIBUS",sub:"sentar na janela"};
+  }
+  if(S.seated)return{type:"stand",label:"LEVANTAR",sub:S.seated.sub};
+  if(S.mode==="busPassenger"){
+    if(busStoppedAtStop()){
+      var bst=busNextStop();
+      return{type:"exitBus",label:"DESCER",sub:"em "+(bst?bst.name:"ponto")};
+    }
+    var nst=busNextStop();
+    return{type:"requestBusStop",
+      label:S.busStopRequested?"PARADA":"PEDIR PARADA",
+      sub:S.busStopRequested?"pedida · "+(nst?nst.name:""):"próx. "+(nst?nst.name:"ponto")};
+  }
+  if(S.mode==="passenger")
+    return{type:"exit",label:"DESCER",sub:"da carona de "+(S.passengerName||"")};
+  if(S.mode==="airPassenger")
+    return{type:"exitAirPassenger",label:"SAIR",
+      sub:"do "+AIR_SPECS[S.passengerVehicle].name};
+  if(typeof isAirMode==="function"&&isAirMode(S.mode))
+    return{type:"exitAir",label:"SAIR",
+      sub:aircraftLanded()?"descer do "+S.aircraft.name:"pousa primeiro"};
+  if(S.mode==="car")return{type:"exit",label:"DESCER",
+    sub:S.stolenPolice?"estacionar a viatura":
+      isOverturned(S)?(isRoofRest(S)?"do carro de cabeça p/ baixo":"do carro virado"):"do carro"};
+  if(S.mode==="moto"||S.mode==="scooter"||S.mode==="jet"||S.mode==="lancha")
+    return{type:"exit",label:"DESCER",
+      sub:S.mode==="moto"?"da moto":S.mode==="jet"?"do jet ski":
+        S.mode==="lancha"?"da lancha":"do patinete"};
+  var candidates=[];
+  if(typeof livingBus!=="undefined"&&livingBus&&typeof BUS_STOPS!=="undefined"){
+    var bDoor=busDoorPos(),bStop=busNextStop();
+    var dDoor=Math.hypot(S.pos.x-bDoor.x,S.pos.z-bDoor.z);
+    var dStop=bStop?Math.min(
+      Math.hypot(S.pos.x-bStop.waitX,S.pos.z-bStop.waitZ),
+      Math.hypot(S.pos.x-bStop.shelterX,S.pos.z-bStop.shelterZ)):99;
+    if(busStoppedAtStop()&&(dDoor<8||dStop<7))
+      candidates.push({type:"enterBus",label:"ENTRAR ÔNIBUS",
+        sub:"sentar na janela",dist:Math.min(dDoor,dStop)-2.2});
+    else if(dStop<5.5)
+      candidates.push({type:"waitBus",label:"ESPERAR",
+        sub:"ônibus · "+(bStop?bStop.name:"ponto"),dist:dStop-0.6});
+  }
+  /* banco, cadeira ou mesa por perto: SENTAR */
+  seatSpots.forEach(function(seat){
+    var d=Math.hypot(S.pos.x-seat.x,S.pos.z-seat.z);
+    if(d<2.1)candidates.push({type:"sit",seat:seat,dist:d-0.35,
+      label:"SENTAR",sub:seat.sub});
+  });
+  var dCar=Math.hypot(S.pos.x-S.parkedCar.x,S.pos.z-S.parkedCar.z);
+  if(dCar<4.6&&Math.abs(wrapPi(S.parkedCar.roll||0))>0.85&&!myCarTakenByRemote()){
+    var helper2=nearestUnflipHelper(S.parkedCar.x,S.parkedCar.z);
+    candidates.push({type:"unflip",label:"TENTAR DESVIRAR",
+      sub:helper2?("com ajuda de "+helper2.name):"chamar guincho",dist:dCar-0.8});
+  }else if(dCar<3.8&&!myCarTakenByRemote())
+    candidates.push({type:"car",label:"ENTRAR",sub:"no carro",dist:dCar});
+  /* carro do outro jogador: motorista dentro = carona;
+     parado sem ninguém = quem entrar primeiro dirige */
+  if(typeof MP!=="undefined"&&MP&&MP.remotes){
+    Object.keys(MP.remotes).forEach(function(id){
+      var r=MP.remotes[id];
+      if(typeof isAirMode==="function"&&isAirMode(r.mode)){
+        var da2=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+        var hs2=Math.hypot(r.vx||0,r.vz||0);
+        var alt2=(r.y||0)-surfaceHeightAt(r.x,r.z);
+        if(da2<8&&hs2<6&&alt2<4)
+          candidates.push({type:"airPassenger",remote:r,dist:da2-0.6,
+            label:"PASSAGEIRO",
+            sub:"no "+AIR_SPECS[r.mode].name+" de "+r.name});
+      }else if(r.mode==="car"||r.mode==="moto"||r.mode==="jet"||r.mode==="lancha"){
+        var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+        var hs=Math.hypot(r.vx||0,r.vz||0);
+        if(d<4.6&&hs<4.5&&!r.occ)
+          candidates.push({type:"passenger",remote:r,dist:d-0.3,
+            label:r.mode==="car"?"CARONA":"GARUPA",
             sub:(r.mode==="moto"?"na moto de ":r.mode==="jet"?"no jet de ":
               r.mode==="lancha"?"na lancha de ":"com ")+r.name});
       }else{
@@ -74,6 +242,10 @@ bel:r.mode==="car"?"CARONA":"GARUPA",
     var valeAct=valeActionCandidate();
     if(valeAct)candidates.push(valeAct);
   }
+  if(typeof heistActionCandidate==="function"){
+    var heistAct=heistActionCandidate();
+    if(heistAct)candidates.push(heistAct);
+  }
   var near=nearestNPC(3.3);
   if(near)candidates.push({type:"talk",npc:near.npc,dist:near.dist,
     label:"FALAR",sub:"com "+near.npc.name.split(",")[0]});
@@ -145,6 +317,7 @@ function doAction(){
   else if(action.type==="exitAirPassenger")exitAirPassenger(false);
   else if(action.type==="stealPolice")stealPoliceCar(action.police);
   else if(typeof valeDoAction==="function"&&valeDoAction(action)){}
+  else if(typeof heistDoAction==="function"&&heistDoAction(action)){}
   else if(action.type==="diveShop")doDiveShop();
   else if(action.type==="treasure")collectTreasure(action.treasure);
   lastActionLabel="";updateActionUI();
@@ -1910,183 +2083,4 @@ function stepFlight(dt){
     var turnAuthority=airborne?clamp(S.airSpeed/spec.rotate,0.25,1):
       clamp(S.airSpeed/7,0,1)*0.55;
     S.heading-=steer*spec.yaw*turnAuthority*dt;
-    var lift=clamp((S.airSpeed-spec.rotate*0.82)/(spec.rotate*0.55),0,1);
-    var vyTarget=0;
-    if(airborne||(S.airSpeed>=spec.rotate&&input.up)){
-      if(input.up)vyTarget=spec.climb*lift*power;
-      else if(input.down)vyTarget=-spec.descend;
-      else vyTarget=(lift-0.72)*5.2; /* cruzeiro quase nivelado */
-      if(S.airSpeed<spec.rotate*0.78)vyTarget=Math.min(vyTarget,-4.2); /* estol suave */
-    }
-    S.vy=lerp(S.vy,vyTarget,Math.min(1,dt*(airborne?1.9:3.2)));
-    S.airPitch=lerp(S.airPitch||0,clamp(S.vy/16,-0.32,0.34)+
-      (input.up&&airborne?0.1:0),Math.min(1,dt*2.6));
-    S.airRoll=lerp(S.airRoll||0,steer*(airborne?0.52:0.05),Math.min(1,dt*3));
-    if(!airborne&&S.airSpeed>=spec.rotate&&input.up&&!S.tookOffToast){
-      S.tookOffToast=true;
-      if(typeof toast==="function")
-        toast("Decolou! Sobe e olha a Barra, Ondina e o Rio Vermelho de cima.");
-    }
-    if(!airborne&&S.airSpeed<3)S.tookOffToast=false;
-  }
-  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  var r={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
-  var lateral=S.mode==="heli"?steer*clamp(S.airSpeed/18,0,1)*2.4:0;
-  S.vel.x=f.x*S.airSpeed+r.x*lateral;
-  S.vel.z=f.z*S.airSpeed+r.z*lateral;
-  var prevAirX=S.pos.x,prevAirZ=S.pos.z;
-  S.pos.x+=S.vel.x*dt;
-  S.pos.z+=S.vel.z*dt;
-  S.alt+=S.vy*dt;
-  /* teto e limites suaves do mundo */
-  if(S.alt>185){S.alt=185;S.vy=Math.min(S.vy,0);}
-  S.pos.x=clamp(S.pos.x,-760,820);
-  S.pos.z=clamp(S.pos.z,-420,700);
-  /* Colisão com prédios/torre/hangar/terminal: caixa de verdade com
-     altura real do prédio, contato varrido (jatinho a 17 FPS anda
-     ~5 m/quadro), desliza pela parede e o impacto conta UMA vez com
-     espera — antes repetia a cada quadro dentro do raio, cortando a
-     velocidade e somando dano até parecer que explodiu. Sem empurrão
-     p/ cima e sem explodir: bate, perde velocidade conforme o ângulo
-     e contorna ou desce. */
-  surf=surfaceHeightAt(S.pos.x,S.pos.z);
-  groundY=surf+spec.gearY;
-  S.airHitCd=Math.max(0,(S.airHitCd||0)-dt);
-  var airRad=clamp(spec.wid*0.38,2.1,5.0);
-  var airHit=function(nx,nz,label){
-    var vn=S.vel.x*nx+S.vel.z*nz;
-    if(vn>=-0.4)return; /* já afastando ou só raspando de leve */
-    if(S.airHitCd>0)return; /* deslizando na parede: não repete o impacto */
-    var impact=-vn;
-    var spd=Math.max(Math.abs(S.airSpeed),0.1);
-    /* de frente perde quase tudo; de raspão mantém e desliza */
-    S.airSpeed*=clamp(1-(impact/spd)*0.78,0.22,1);
-    S.vel.x=Math.sin(S.heading)*S.airSpeed;
-    S.vel.z=Math.cos(S.heading)*S.airSpeed;
-    if(S.airHitCd<=0){
-      S.airHitCd=1.6;
-      S.shake=Math.min(0.55,0.14+impact*0.011);
-      ac.damage=Math.min(100,(ac.damage||0)+Math.min(14,impact*0.32));
-      if(typeof thud==="function")thud(Math.min(8,1.5+impact*0.28));
-      if(typeof toast==="function"&&
-         (!S.airHitAt||performance.now()-S.airHitAt>3500)){
-        S.airHitAt=performance.now();
-        toast("Bateu em "+label+"! Perdeu velocidade — sobe e contorna, "+
-          "a aeronave não atravessa prédio nem explode no encostão.");
-      }
-    }
-  };
-  if(S.alt<46){
-    nearBoxColliders(S.pos.x,S.pos.z,function(b){
-      if(!b.h||b.maxX-b.minX<7||b.maxZ-b.minZ<7)return;
-      if(S.alt>=b.h)return; /* passou por cima do telhado de verdade */
-      var minX=b.minX-airRad,maxX=b.maxX+airRad;
-      var minZ=b.minZ-airRad,maxZ=b.maxZ+airRad;
-      var inside=S.pos.x>minX&&S.pos.x<maxX&&S.pos.z>minZ&&S.pos.z<maxZ;
-      if(!inside){
-        /* varredura do segmento: cruzou o canto entre quadros? */
-        var dxs=S.pos.x-prevAirX,dzs=S.pos.z-prevAirZ;
-        var t0=0,t1=1,hitAxis=0,okSeg=true;
-        if(Math.abs(dxs)<1e-6){if(prevAirX<minX||prevAirX>maxX)okSeg=false;}
-        else{
-          var ta=(minX-prevAirX)/dxs,tb=(maxX-prevAirX)/dxs;
-          var tNear=Math.min(ta,tb);
-          if(tNear>t0){t0=tNear;hitAxis=1;}
-          t1=Math.min(t1,Math.max(ta,tb));
-        }
-        if(Math.abs(dzs)<1e-6){if(prevAirZ<minZ||prevAirZ>maxZ)okSeg=false;}
-        else{
-          var tc=(minZ-prevAirZ)/dzs,td=(maxZ-prevAirZ)/dzs;
-          var tNearZ=Math.min(tc,td);
-          if(tNearZ>t0){t0=tNearZ;hitAxis=2;}
-          t1=Math.min(t1,Math.max(tc,td));
-        }
-        if(!okSeg||t0>t1||t0<=0||t0>1)return;
-        S.pos.x=prevAirX+dxs*t0;S.pos.z=prevAirZ+dzs*t0;
-        if(hitAxis===1){
-          var nx1=dxs>0?-1:1;S.pos.x+=nx1*0.05;airHit(nx1,0,"o prédio");
-        }else{
-          var nz1=dzs>0?-1:1;S.pos.z+=nz1*0.05;airHit(0,nz1,"o prédio");
-        }
-        return;
-      }
-      /* dentro da caixa expandida: sai pelo lado mais perto */
-      var dl=S.pos.x-minX,dr=maxX-S.pos.x,dn=S.pos.z-minZ,ds=maxZ-S.pos.z;
-      var mm=Math.min(dl,dr,dn,ds);
-      if(mm===dl){S.pos.x=minX-0.05;airHit(-1,0,"o prédio");}
-      else if(mm===dr){S.pos.x=maxX+0.05;airHit(1,0,"o prédio");}
-      else if(mm===dn){S.pos.z=minZ-0.05;airHit(0,-1,"o prédio");}
-      else{S.pos.z=maxZ+0.05;airHit(0,1,"o prédio");}
-    });
-  }
-  airObstacles.forEach(function(o){
-    if(S.alt>=o.h)return;
-    var dx=S.pos.x-o.x,dz=S.pos.z-o.z,d=Math.hypot(dx,dz);
-    var rr=o.r; /* raio já generoso no cadastro do obstáculo */
-    if(d>=rr||d<0.01)return;
-    var nx=dx/d,nz=dz/d;
-    S.pos.x=o.x+nx*(rr+0.05);S.pos.z=o.z+nz*(rr+0.05);
-    airHit(nx,nz,o.label);
-  });
-  /* pouso: pista, heliponto, grama, prédio seguro ou água flutuando */
-  if(S.alt<=groundY){
-    var hard=S.vy<-(S.mode==="heli"?6.5:8.5);
-    S.alt=groundY;
-    if(hard){
-      S.shake=0.6;ac.damage=Math.min(100,(ac.damage||0)+18);
-      if(typeof thud==="function")thud(8);
-      if(typeof toast==="function")
-        toast(surfaceIsWater(S.pos.x,S.pos.z)
-          ?"Pouso forçado na água! Ele flutua — para e desce nadando."
-          :"Pouso duro! Da próxima desce mais devagarinho, segurando DESCER aos poucos.");
-      S.vy=1.1; /* quica de leve, sem explodir nem travar */
-      S.airSpeed*=0.55;
-    }else{
-      if(airborne&&typeof toast==="function"&&Math.abs(S.vy)>0.8)
-        toast(surfaceIsWater(S.pos.x,S.pos.z)
-          ?"Pousou na água e tá flutuando. Para e toca SAIR p/ nadar."
-          :onAirport(S.pos.x,S.pos.z)
-          ?"Pousou no Aeroporto da Baía. FREIO até parar e SAIR p/ descer."
-          :"Pousou! FREIO até parar e SAIR p/ descer.");
-      S.vy=0;
-      if(S.mode!=="heli"&&!input.gas)
-        S.airSpeed*=Math.exp(-dt*(input.brake||input.hand?2.6:0.55));
-      if(S.mode==="heli"&&!input.up)
-        S.airSpeed*=Math.exp(-dt*1.7);
-      if(onAirport(S.pos.x,S.pos.z)&&Math.abs(S.airSpeed)<2&&ac.fuel<99){
-        ac.fuel=Math.min(100,ac.fuel+dt*22);
-        if(ac.fuel>=99&&!S.refueledToast){
-          S.refueledToast=true;
-          if(typeof toast==="function")toast("Tanque cheio de novo, cortesia do aeroporto.");
-        }
-      }
-      if(ac.fuel<90)S.refueledToast=false;
-    }
-  }
-  S.pos.y=S.alt;
-  S.speedKmh=Math.abs(S.airSpeed)*3.6;
-  S.gear=S.airSpeed>0.6?1:0;
-  S.rpm=clamp(0.22+(S.spool||0)*0.55+clamp(Math.abs(S.airSpeed)/spec.top,0,1)*0.28,0.15,1);
-  S.throttle=input.gas||input.up?1:0;
-  S.drift=0;
-  ac.x=S.pos.x;ac.y=S.alt;ac.z=S.pos.z;ac.heading=S.heading;
-  ac.vx=S.vel.x;ac.vz=S.vel.z;ac.vy=S.vy;ac.airSpeed=S.airSpeed;
-  ac.roll=S.airRoll||0;ac.pitch=S.airPitch||0;ac.spool=S.spool||0;
-  return S.airSpeed;
-}
-function syncAircraft(dt,t){
-  if(!aircraft.length)return;
-  airLodT-=dt;
-  if(airLodT<0){
-    airLodT=0.4;
-    var dAir=Math.hypot(S.pos.x-AIRPORT.x,S.pos.z-AIRPORT.z);
-    var detailDist=cfg.quality==="ultra"?700:cfg.quality==="high"?520:
-      cfg.quality==="med"?400:280;
-    /* de cima a ilha, a pista e as aeronaves continuam visíveis; o
-       detalhe miúdo de terminal/hangar/torre só chegando perto */
-    if(airportDetail)airportDetail.visible=dAir<detailDist;
-    /* voo alto no A32: gente e folhagem miúda somem de longe (voltam
-       descendo/pousando), cidade/ilhas/aeronaves continuam visíveis */
-    var highFlight=isAirMode(S.mode)&&(S.alt||0)>42;
-    if(typeof npcRadius!=="undefined"){
-      
+    var lift=clamp((S.airSpeed-spec.rotate*0.82)/(spec.rotate*0.55),
