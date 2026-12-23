@@ -1,4 +1,16 @@
-,name:car.driverName,x:px,z:pz,heading:car.heading,
+76f51,0x457b9d,0xf4f6f8,0x2a9d8f][Math.floor(Math.random()*4)],
+    bottom:0x33566b,bottomType:"pants",gender:female?"f":"m",
+    hair:HAIR[Math.floor(Math.random()*HAIR.length)],
+    hairStyle:female?["long","curlyLong","curly","bun"][Math.floor(Math.random()*4)]
+      :["short","buzz","curly"][Math.floor(Math.random()*3)],
+    bodyType:["slim","regular","soft"][Math.floor(Math.random()*3)],
+    shoes:0xf4f6f8};
+  var person=buildPerson(look);
+  var rx=-Math.cos(car.heading),rz=Math.sin(car.heading);
+  var px=car.x+rx*2.2,pz=car.z+rz*2.2;
+  person.group.position.set(px,0,pz);scene.add(person.group);
+  var bravery=0.3+Math.random()*0.7; /* cada dono reage de um jeito */
+  var flee={p:person,name:car.driverName,x:px,z:pz,heading:car.heading,
     scale:0.95,phase:Math.random()*6,speed:4.3+Math.random()*0.7,
     state:bravery<0.48?"flee":"confront",bravery:bravery,
     specIdx:car.specIdx,colorIdx:car.colorIdx,
@@ -1986,11 +1998,4 @@ var DIALOG_LINES={
     "dominó":["Jogo dominó aqui há anos, com a mesma turma.","Aposentado que é aposentado tem seu lugar na praça."],
     baiana:["Faço acarajé aqui na orla há muitos anos, com orgulho.","Chego cedo, monto o tabuleiro e o azeite esquenta."],
     coco:["Empurro o carrinho pelo calçadão o dia inteiro.","Conheço cada banco e cada sombra dessa orla."],
-    "ônibus":["Pego o ônibus da orla p/ resolver tudo sem carro.","Ele passa parando nos pontos, Barra até Rio Vermelho."],
-    passeio:["Venho passear aqui sempre que posso, renova a alma.","Moro perto e faço esse caminho até o Farol toda semana."]
-  },
-  dica:{
-    salva:["Dica de salva-vidas: banho bom é onde dá pé e perto do posto.","Se o mar puxar, não luta: flutua e levanta a mão."],
-    vendedor:["Dica: acarajé com pimenta pouca pra quem tá começando.","Volta no fim da tarde: pôr do sol e coco gelado."],
-    praia:["Chega cedo que a areia lota. E passa protetor!","Fica até o pôr do sol, é o mais bonito de Salvador."],
-    rua:["Evita o trânsito da orla no fim da tarde, vai a pé pelo calçad
+    "ônibus":["Pego o ôn

@@ -1,4 +1,26 @@
- edge=smooth01(148,186,x)*(1-smooth01(378,398,x))*
+iberado. Confere a permissão do navegador e tenta de novo — o balãozinho segue funcionando.");
+  });
+}
+/* ============ Comunidade do Vale — Etapa 1 (só vida e comércio) ============
+   Comunidade fictícia atrás da Ondina, inspirada no vale/ladeiras reais
+   perto da Barra, sem nome nem facção de verdade. Nesta etapa: ladeira,
+   vale, becos, escadarias, casas coloridas, largo com mercadinho,
+   barbearia, bar com sinuca, baiana, igrejinha, biblioteca, associação,
+   quadra e mirante. Moradores e comércio vivos; nenhum crime, nenhum
+   olheiro armado. Adicional sobre a base ao vivo: nada removido. */
+var COMM={x:302,z:-163,largoX:300,largoZ:-152,largoY:7.6};
+var commDetail=null,commGroup=null,commSeen=false;
+function commGroundY(x,z){
+  if(x<148||x>398||z<-246||z>-88)return null;
+  if(x<212&&z>-128)return null; /* expansão oeste só no vale fundo */
+  var slope=clamp((-z-96)/118,0,1);
+  var y=Math.pow(slope,1.12)*16.5;
+  var side=Math.abs(x-COMM.x)/78;
+  y+=side*side*7.5*slope;                 /* vale: encostas sobem dos lados */
+  var dl=Math.hypot(x-COMM.largoX,z-COMM.largoZ);
+  var flat=1-smooth01(17,34,dl);
+  y=lerp(y,COMM.largoY,flat*0.92);        /* largo plano no meio do vale */
+  var edge=smooth01(148,186,x)*(1-smooth01(378,398,x))*
     smooth01(-246,-226,z)*(1-smooth01(-104,-88,z));
   return y*edge;
 }
@@ -1579,7 +1601,11 @@ var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
    da mão vira a guardada, pega de volta no balcão) ou ao sair, quando
    a conta salva a guardada. GUARDAR atualiza a guardada. */
 var WEAPON={has:false,legal:false,ammo:0,drawn:false,cool:0,
-  storedHas:false,storedLegal:false,storedAmmo:0};
+  storedHas:false,storedLegal:false,storedAmmo:0,
+  list:[],bankList:[],active:0}; /* várias armas na mesma partida:
+  list = com ele agora (escolhe qual usar, botão TROCAR na tela);
+  bankList = esperando no Banco da Baía (preso/sair). has/legal/ammo
+  espelham a arma ativa p/ o resto do jogo. */
 var LEGAL_SHOP={x:246,z:-13.5,price:45,ammoPrice:15,ammoQty:12};
 var ILLEGAL_SPOT={x:328,z:-184,price:20,ammoPrice:8,ammoQty:8};
 var VALE_ENTRANCE={x:264,z:-92};
@@ -2005,33 +2031,4 @@ function awardPrize(kind){
   if(roll<0.35){var ammo=4+streak*2;if(typeof addAmmo==="function")addAmmo(ammo,null);extra=" +"+ammo+" balas";}
   else if(roll<0.55&&VALE.vest<100){giveVest(Math.min(100,VALE.vest+40),null);extra=" +colete reforçado ("+Math.round(VALE.vest)+"%)";}
   var label=kind==="traficante"?"Traficante/olheiro derrubado":"Policial derrubado";
-  var repLabel=kind==="traficante"?"reputação polícia +"+rep:"reputação comunidade +"+rep;
-  toast("🏆 PRÊMIO: "+label+"! +R$ "+money+" fictícios na conta"+extra+" · "+repLabel+(streak>1?" · sequência x"+streak:"")+" · Total de prêmios: R$ "+VALE.prizeTotal+" ("+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is)) · Saldo guardado: R$ "+wallet+".");
-  updateSideUI();
-  if(typeof accSaveNow==="function")accSaveNow();
-  return money;
-}
-function ensureVestVisual(){
-  if(!avatar||!avatar.hips)return;
-  if(VALE.vestMesh&&VALE.vestMesh.parent!==avatar.hips){VALE.vestMesh.parent.remove(VALE.vestMesh);VALE.vestMesh=null;}
-  if(!VALE.vestMesh){
-    var g=new THREE.Group();
-    box(0.52,0.58,0.08,mat(0x1c2126,0.85),0,0.34,0.19,g,false);
-    box(0.52,0.58,0.08,mat(0x232a30,0.85),0,0.34,-0.19,g,false);
-    box(0.54,0.1,0.34,mat(0xffd166,0.7),0,0.58,0,g,false);
-    avatar.hips.add(g);VALE.vestMesh=g;
-  }
-  VALE.vestMesh.visible=VALE.vest>0;
-}
-function giveVest(amount,msg){
-  VALE.vest=clamp(Math.max(VALE.vest,amount||100),0,100);ensureVestVisual();updateSideUI();
-  if(msg)toast(msg+" Colete visível no corpo: "+Math.round(VALE.vest)+"%, segura parte do tiro e gasta a cada acerto.");
-}
-function damagePlayer(amount){
-  var dmg=amount;
-  if(VALE.vest>0){
-    var absorbed=Math.min(VALE.vest,amount*0.68);
-    VALE.vest=Math.max(0,VALE.vest-absorbed*1.15);dmg=amount-absorbed;
-    ensureVestVisual();updateSideUI();
-  }
-  VALE.health-=dmg;retu
+  var rep

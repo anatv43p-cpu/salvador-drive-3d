@@ -1,4 +1,19 @@
-.forEach(function(p,i){if(i===0)sh.moveTo(p[0],p[1]);else sh.lineTo(p[0],p[1]);});
+*5,Math.random()*8);s.scale.y=0.42;cl.add(s);
+    }
+    cl.position.set(cx,cy,cz);scene.add(cl);clouds.push(cl);
+  }
+  /* letreiro de boas-vindas na praça */
+  var welcome=new THREE.Mesh(new THREE.BoxGeometry(13,2.4,0.35),
+    new THREE.MeshStandardMaterial({map:signTex("BARRA · SALVADOR","#ffb703","#17303c"),roughness:0.8}));
+  welcome.position.set(96,3.6,16.5);welcome.castShadow=true;scene.add(welcome);
+  box(0.25,2.6,0.25,mat(0x555c63,0.6,0.4),91,1.3,16.5);
+  box(0.25,2.6,0.25,mat(0x555c63,0.6,0.4),101,1.3,16.5);
+  circleColliders.push({x:96,z:16.5,r:1.2});
+}
+/* ============ carro ============ */
+function extrudeProfile(points,width,material,bevel){
+  var sh=new THREE.Shape();
+  points.forEach(function(p,i){if(i===0)sh.moveTo(p[0],p[1]);else sh.lineTo(p[0],p[1]);});
   sh.closePath();
   var geo=new THREE.ExtrudeGeometry(sh,{depth:width-(bevel||0)*2,bevelEnabled:!!bevel,
     bevelThickness:bevel||0,bevelSize:bevel||0,bevelSegments:2,steps:1});
@@ -2136,16 +2151,4 @@ function restoreOwnCar(spot){
 function spawnFleeingDriver(car){
   var female=Math.random()<0.5;
   var look={skin:SKIN[Math.floor(Math.random()*SKIN.length)],
-    top:[0xe76f51,0x457b9d,0xf4f6f8,0x2a9d8f][Math.floor(Math.random()*4)],
-    bottom:0x33566b,bottomType:"pants",gender:female?"f":"m",
-    hair:HAIR[Math.floor(Math.random()*HAIR.length)],
-    hairStyle:female?["long","curlyLong","curly","bun"][Math.floor(Math.random()*4)]
-      :["short","buzz","curly"][Math.floor(Math.random()*3)],
-    bodyType:["slim","regular","soft"][Math.floor(Math.random()*3)],
-    shoes:0xf4f6f8};
-  var person=buildPerson(look);
-  var rx=-Math.cos(car.heading),rz=Math.sin(car.heading);
-  var px=car.x+rx*2.2,pz=car.z+rz*2.2;
-  person.group.position.set(px,0,pz);scene.add(person.group);
-  var bravery=0.3+Math.random()*0.7; /* cada dono reage de um jeito */
-  var flee={p:person
+    top:[0xe

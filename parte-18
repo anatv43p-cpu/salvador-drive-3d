@@ -1,4 +1,20 @@
-h(new THREE.ConeGeometry(1.75,0.58,10),
+)seatSpots.push({x:x,z:z,heading:heading,hipsY:0.52,
+    recline:0.06,sub:seatSub});
+  return g;
+}
+function tableSet(parent,x,z,umbColor,seatSub,chairColor){
+  var top=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,0.07,14),
+    mat(0xf4f6f8,0.7));
+  top.position.set(x,0.74,z);top.castShadow=true;parent.add(top);
+  var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,0.72,8),
+    mat(0x3c454d,0.5,0.5));
+  leg.position.set(x,0.37,z);parent.add(leg);
+  circleColliders.push({x:x,z:z,r:0.66});
+  if(umbColor){
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.5,7),
+      mat(0x8a6d4a,0.9));
+    pole.position.set(x,1.55,z);parent.add(pole);
+    var umb=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.58,10),
       mat(umbColor,0.88));
     umb.position.set(x,2.72,z);umb.castShadow=true;parent.add(umb);
   }
@@ -1318,6 +1334,10 @@ function chaseDesired(extraDist,extraHeight){
       ?(S.waterDepth>1.38||S.dive>0?0.05-S.dive*1.02:
         S.posture==="prone"?0.45:S.posture==="crouch"?0.95:
         S.posture?0.85:1.15):1.35)
+    /* arma sacada a pé: vista sobe e o boneco desce no quadro —
+       a mira sem zoom fica ACIMA da cabeça dele, não nela */
+    +(S.mode==="foot"&&typeof WEAPON!=="undefined"&&WEAPON.has&&
+      WEAPON.drawn&&!S.posture?0.55:0)
     +clamp(sp*dist*0.4,-2.6,2.6);
   return chaseDes;
 }
@@ -1485,7 +1505,7 @@ function updateCamera(dt,t){
     var aiming=(typeof SCOPE!=="undefined"&&SCOPE.on)||
       (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn&&S.mode==="foot");
     var k=base*(aiming?sensSliderFactor(cfg.sensSliders.aim):sensLookFactor(cfg.sensSliders.look));
-    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.45/SCOPE.zoom; /* luneta: mira fina */
+    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=(SCOPE.holding?0.4:0.95)/SCOPE.zoom; /* luneta: procurar gente ágil; segurando o ar, fino e preciso */
     return k;
   }
   canvas.addEventListener("pointerdown",function(e){
@@ -2038,32 +2058,4 @@ function updateHUD(){
     $("tiltBar").style.display=tiltOn?"block":"none";}
   if(tiltOn){
     /* ponto = direção real das rodas: direita da barra é direita do carro */
-    $("tiltDot").style.left=(50+clamp(S.steer,-1,1)*46)+"%";
-  }
-}
-
-/* ============ controles: toque, teclado, inclinação ============ */
-function bindHold(id,key){
-  var el=$(id),held={};
-  function refresh(){
-    var any=Object.keys(held).length>0;
-    input[key]=any;el.classList.toggle("active",any);
-  }
-  function on(e){
-    e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
-    /* captura: segurar firme com o polegar, mesmo escorregando um pouco
-       da borda do botão, sem soltar nem trocar de lado no meio da curva */
-    try{el.setPointerCapture(e.pointerId);}catch(err){}
-  }
-  function off(e){
-    if(e)e.preventDefault();
-    delete held[e.pointerId];refresh();
-  }
-  el.addEventListener("pointerdown",on);
-  el.addEventListener("pointerup",off);
-  el.addEventListener("pointercancel",off);
-  el.addEventListener("lostpointercapture",off);
-  el.addEventListener("contextmenu",function(e){e.preventDefault();});
-  el._clearHeld=function(){held={};refresh();};
-}
-/* se o app
+    $("t

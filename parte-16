@@ -1,4 +1,11 @@
-ão.","O melhor horário do Porto é de manhã cedinho."],
+ibus da orla p/ resolver tudo sem carro.","Ele passa parando nos pontos, Barra até Rio Vermelho."],
+    passeio:["Venho passear aqui sempre que posso, renova a alma.","Moro perto e faço esse caminho até o Farol toda semana."]
+  },
+  dica:{
+    salva:["Dica de salva-vidas: banho bom é onde dá pé e perto do posto.","Se o mar puxar, não luta: flutua e levanta a mão."],
+    vendedor:["Dica: acarajé com pimenta pouca pra quem tá começando.","Volta no fim da tarde: pôr do sol e coco gelado."],
+    praia:["Chega cedo que a areia lota. E passa protetor!","Fica até o pôr do sol, é o mais bonito de Salvador."],
+    rua:["Evita o trânsito da orla no fim da tarde, vai a pé pelo calçadão.","O melhor horário do Porto é de manhã cedinho."],
     passeio:["Anda até o Farol pelo calçadão, a vista só melhora.","Para no Forte e olha a baía de cima. Vale a pena."]
   },
   farol:{
@@ -2073,18 +2080,4 @@ function pierDeck(cx,z0,z1,label){
     seaSolids.push({x:cx,z:sz,r:2.35,label:"píer"});
   var deck=box(5,0.32,len,mat(0xa9825a,0.95),cx,0.92,cz,g);
   deck.receiveShadow=true;
-  for(var z=z0+2;z<z1;z+=7){
-    [-2.2,2.2].forEach(function(off){
-      var post=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,2.2,7),mat(0x6e5636,1));
-      post.position.set(cx+off,0,z);g.add(post);
-    });
-  }
-  [-2.45,2.45].forEach(function(off){
-    box(0.12,0.12,len,mat(0x8a6d4a,0.9),cx+off,1.85,cz,g);
-    for(var z2=z0+3;z2<z1;z2+=9)box(0.12,0.85,0.12,mat(0x8a6d4a,0.9),cx+off,1.45,z2,g);
-  });
-  if(label){
-    var sign=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.5,0.28),
-      new THREE.MeshStandardMaterial({map:signTex(label,"#0e6f8e","#ffffff"),roughness:0.8}));
-    sign.position.set(cx,3.1,z0+3);sign.castShadow=true;g.add(sign);
-    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx-3,
+  f

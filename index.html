@@ -120,7 +120,12 @@
     font-size:10.5px;line-height:1.15;text-shadow:none;width:68px}
   #btnShoot{background:rgba(180,30,45,.95);color:#fff;border-color:#ffd6e3;
     font-size:12px;line-height:1.15;text-shadow:none;width:68px}
-  #crosshair{position:fixed;z-index:6;left:50%;top:50%;width:34px;height:34px;
+  #btnSwap{background:rgba(91,42,134,.94);color:#fff;border-color:#d8b4fe;
+    font-size:10.5px;line-height:1.15;text-shadow:none;width:76px}
+  #scopeTarget{position:absolute;left:50%;top:calc(50% - 37vmin);
+    transform:translateX(-50%);color:#7bf1c8;font-weight:900;font-size:14px;
+    letter-spacing:.6px;text-shadow:0 2px 6px #000;white-space:nowrap}
+  #crosshair{position:fixed;z-index:6;left:50%;top:41%;width:38px;height:38px;
     transform:translate(-50%,-50%);pointer-events:none;display:none}
   #crosshair:before,#crosshair:after{content:"";position:absolute;background:rgba(255,255,255,.92);
     box-shadow:0 0 3px rgba(0,0,0,.8)}
@@ -721,6 +726,7 @@
   <button class="ctl smallCtl hidden" id="btnScope" aria-label="Mira telescópica: entrar ou sair da luneta">MIRA<small>luneta</small></button>
   <button class="ctl smallCtl hidden" id="btnZoom" aria-label="Zoom da luneta: 2, 4 ou 6 vezes">ZOOM<small>2x</small></button>
   <button class="ctl smallCtl hidden" id="btnBreath" aria-label="Segurar a respiração para firmar a mira">SEGURAR AR<small>firmar</small></button>
+  <button class="ctl smallCtl hidden" id="btnSwap" aria-label="Trocar de arma: escolhe qual das tuas armas usar">TROCAR<small>arma</small></button>
   <button class="ctl smallCtl hidden" id="btnShoot" aria-label="Atirar">ATIRAR<small>mira</small></button>
 </div>
 <div class="hud hidden" id="posturePad" role="group" aria-label="Posturas a pé">
@@ -735,7 +741,7 @@
   <button id="btnElevRoof" aria-label="Elevador: subir para a laje">LAJE<small>subir</small></button>
   <button id="btnElevExit" aria-label="Sair do elevador">SAIR<small>porta</small></button>
 </div>
-<div id="scopeOverlay" aria-hidden="true"><div id="scopeRing"><i></i></div>
+<div id="scopeOverlay" aria-hidden="true"><div id="scopeTarget"></div><div id="scopeRing"><i></i></div>
   <div id="scopeZoomLabel">MIRA 2x</div>
   <div id="scopeBreath"><div id="scopeBreathFill"></div></div></div>
 <div id="joyBase" aria-hidden="true"></div><div id="joyKnob" aria-hidden="true"></div>
@@ -857,7 +863,9 @@
       marcador amarelo no mapa), no <b>contato do beco</b> (barato, sem
       registro, marcador rosa) e <b>caída/tomada no confronto</b> com
       DESARMAR — arma tomada de polícia ou bandido vem <b>direto p/ tua
-      mão, sacada</b>, não vai pro banco; comprada fica escondida,
+      mão, sacada</b>, não vai pro banco; dá p/ pegar <b>várias armas na
+      mesma partida</b>, elas continuam contigo e o botão <b>TROCAR</b>
+      na tela escolhe qual usar, cada uma com sua munição; comprada fica escondida,
       <b>SACAR</b> mostra a mira e <b>ATIRAR</b> atira. <b>Dinheiro, tesouro, arma e munição ficam guardados na conta</b>
       (convidado: neste aparelho) e não somem ao sair e entrar de novo.
       Munição acaba: <b>compra mais na loja legal ou no contato do beco</b>,
@@ -12615,6 +12623,10 @@ function chaseDesired(extraDist,extraHeight){
       ?(S.waterDepth>1.38||S.dive>0?0.05-S.dive*1.02:
         S.posture==="prone"?0.45:S.posture==="crouch"?0.95:
         S.posture?0.85:1.15):1.35)
+    /* arma sacada a pé: vista sobe e o boneco desce no quadro —
+       a mira sem zoom fica ACIMA da cabeça dele, não nela */
+    +(S.mode==="foot"&&typeof WEAPON!=="undefined"&&WEAPON.has&&
+      WEAPON.drawn&&!S.posture?0.55:0)
     +clamp(sp*dist*0.4,-2.6,2.6);
   return chaseDes;
 }
@@ -12782,7 +12794,7 @@ function updateCamera(dt,t){
     var aiming=(typeof SCOPE!=="undefined"&&SCOPE.on)||
       (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn&&S.mode==="foot");
     var k=base*(aiming?sensSliderFactor(cfg.sensSliders.aim):sensLookFactor(cfg.sensSliders.look));
-    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.45/SCOPE.zoom; /* luneta: mira fina */
+    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=(SCOPE.holding?0.4:0.95)/SCOPE.zoom; /* luneta: procurar gente ágil; segurando o ar, fino e preciso */
     return k;
   }
   canvas.addEventListener("pointerdown",function(e){
@@ -13441,6 +13453,10 @@ $("btnWeapon").addEventListener("pointerdown",function(e){
   e.preventDefault();initAudio();
   if(typeof toggleWeapon==="function")toggleWeapon();
 });
+$("btnSwap").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();
+  if(typeof cycleWeapon==="function")cycleWeapon();
+});
 $("btnShoot").addEventListener("pointerdown",function(e){
   e.preventDefault();initAudio();
   if(typeof playerShoot==="function")playerShoot();
@@ -13493,6 +13509,7 @@ window.addEventListener("keydown",function(e){
   if(e.code==="PageDown")input.down=true;
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
+  if(e.code==="KeyX"&&!e.repeat&&typeof cycleWeapon==="function")cycleWeapon();
   if(!e.repeat&&typeof enterPosture==="function"){
     if(e.code==="Digit1")enterPosture("crouch");
     else if(e.code==="Digit2")enterPosture("prone");
@@ -17213,7 +17230,11 @@ var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
    da mão vira a guardada, pega de volta no balcão) ou ao sair, quando
    a conta salva a guardada. GUARDAR atualiza a guardada. */
 var WEAPON={has:false,legal:false,ammo:0,drawn:false,cool:0,
-  storedHas:false,storedLegal:false,storedAmmo:0};
+  storedHas:false,storedLegal:false,storedAmmo:0,
+  list:[],bankList:[],active:0}; /* várias armas na mesma partida:
+  list = com ele agora (escolhe qual usar, botão TROCAR na tela);
+  bankList = esperando no Banco da Baía (preso/sair). has/legal/ammo
+  espelham a arma ativa p/ o resto do jogo. */
 var LEGAL_SHOP={x:246,z:-13.5,price:45,ammoPrice:15,ammoQty:12};
 var ILLEGAL_SPOT={x:328,z:-184,price:20,ammoPrice:8,ammoQty:8};
 var VALE_ENTRANCE={x:264,z:-92};
@@ -17764,17 +17785,19 @@ function showArrest(title,text){
      p/ pegar de volta — é só preso (ou ao sair, salvando na conta)
      que ela fica no banco. Dinheiro guardado NÃO some. */
   var lostHandGun=WEAPON.has;
-  if(WEAPON.has){
-    WEAPON.storedHas=true;WEAPON.storedLegal=!!WEAPON.legal;
-    WEAPON.storedAmmo=clamp(WEAPON.ammo||0,0,999);
+  if(WEAPON.list.length){
+    if(typeof weaponCommit==="function")weaponCommit();
+    WEAPON.bankList=WEAPON.bankList.concat(WEAPON.list);
+    WEAPON.list=[];WEAPON.active=0;
     WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+    if(typeof syncStoredWeapon==="function")syncStoredWeapon();
   }
   if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
   S.posture=null;
   if(typeof toggleScope==="function")toggleScope(false);
   text+=" Guardado continua teu: R$ "+wallet+" fictícios"+
-    (WEAPON.storedHas?(" e a arma guardada ("+WEAPON.storedAmmo+
-      " balas)"+(lostHandGun?" — pega ela de volta no Banco da Baía, marcador $ verde.":".")):
+    (WEAPON.storedHas?(" e "+(WEAPON.bankList.length||1)+" arma(s) guardada(s) ("+WEAPON.storedAmmo+
+      " balas no total)"+(lostHandGun?" — pega de volta no Banco da Baía, marcador $ verde.":".")):
       ".")+
     (typeof ACCOUNT!=="undefined"&&ACCOUNT.mode==="account"?
       " Tudo na tua conta, entra de qualquer celular.":
@@ -17824,26 +17847,80 @@ function restartFromArrest(){
   updateWeaponUI();
   toast("Recomeço na Barra, do início: sem bolsa da fuga e sem estrela. Guardado ficou: R$ "+wallet+" fictícios"+
     (WEAPON.has?(" e tua arma guardada contigo ("+WEAPON.ammo+" balas)."):
-     WEAPON.storedHas?(" e tua arma guardada na conta ("+WEAPON.storedAmmo+
-       " balas) — pega de volta no Banco da Baía, marcador $ verde."):
+     WEAPON.storedHas?(" e "+(WEAPON.bankList.length||1)+" arma(s) guardada(s) no banco ("+WEAPON.storedAmmo+
+       " balas no total) — pega de volta no Banco da Baía, marcador $ verde."):
      ". Munição/arma tem na loja legal da Ondina e no contato do beco."));
   lastActionLabel="";updateActionUI();
   if(typeof mpSendPos==="function")mpSendPos(true);
 }
+function activeWeapon(){return WEAPON.list[WEAPON.active]||null;}
+function weaponCommit(){
+  var w=activeWeapon();
+  if(w){w.ammo=clamp(WEAPON.ammo||0,0,999);w.legal=!!WEAPON.legal;}
+}
+function weaponSyncFromActive(){
+  var w=activeWeapon();
+  WEAPON.has=!!w;WEAPON.legal=w?!!w.legal:false;
+  WEAPON.ammo=w?clamp(w.ammo||0,0,999):0;
+  if(!w)WEAPON.drawn=false;
+}
+function weaponTotalAmmo(list){
+  return (list||[]).reduce(function(t,w){return t+clamp(w.ammo||0,0,999);},0);
+}
 function syncStoredWeapon(){
-  if(WEAPON.has){
-    WEAPON.storedHas=true;WEAPON.storedLegal=!!WEAPON.legal;
-    WEAPON.storedAmmo=clamp(WEAPON.ammo||0,0,999);
+  weaponCommit();
+  var bank=WEAPON.bankList.length?WEAPON.bankList:WEAPON.list;
+  WEAPON.storedHas=bank.length>0;
+  WEAPON.storedLegal=bank.some(function(w){return !!w.legal;});
+  WEAPON.storedAmmo=clamp(weaponTotalAmmo(bank),0,9999);
+}
+function weaponAdd(name,kind,legal,ammo,drawn){
+  /* pega mais uma arma na mesma partida: ela entra no inventário e
+     vira a ativa; as outras continuam com ele p/ trocar na tela */
+  weaponCommit();
+  if(WEAPON.list.length>=8){
+    var w0=activeWeapon();
+    if(w0)w0.ammo=clamp(w0.ammo+ammo,0,999);
+    WEAPON.drawn=!!drawn;weaponSyncFromActive();syncStoredWeapon();
+    return null;
   }
+  var w={name:name||"Arma",kind:kind==="rifle"?"rifle":"pistola",
+    legal:!!legal,ammo:clamp(Math.round(ammo||0),0,999)};
+  WEAPON.list.push(w);WEAPON.active=WEAPON.list.length-1;
+  WEAPON.drawn=!!drawn;weaponSyncFromActive();syncStoredWeapon();
+  return w;
+}
+function cycleWeapon(){
+  if(WEAPON.list.length<2){
+    toast(WEAPON.list.length?"Só tens uma arma contigo agora: "+
+      activeWeapon().name+". Desarma polícia/bandido ou pega arma caída p/ ter mais e trocar aqui.":
+      "Sem arma contigo agora — as guardadas pegam no Banco da Baía.");
+    return;
+  }
+  weaponCommit();
+  WEAPON.active=(WEAPON.active+1)%WEAPON.list.length;
+  weaponSyncFromActive();syncStoredWeapon();updateWeaponUI();
+  var w=activeWeapon();
+  toast("Arma trocada: "+(WEAPON.active+1)+"/"+WEAPON.list.length+" · "+
+    w.name+" · "+w.ammo+" balas"+(WEAPON.drawn?" — já tá na mão, sacada.":
+    " — escondida, toca SACAR.")+" Toca TROCAR de novo p/ outra.");
+  if(typeof accSaveNow==="function")accSaveNow();
 }
 function updateWeaponUI(){
   var pad=$("weaponPad");
   if(!pad)return;
   var show=(WEAPON.has||WEAPON.storedHas)&&S.started&&!VALE.arrested;
   pad.classList.toggle("hidden",!show);
+  var aw=typeof activeWeapon==="function"?activeWeapon():null;
   $("btnWeapon").innerHTML=WEAPON.has?
-    ((WEAPON.drawn?"GUARDAR":"SACAR")+"<small>"+WEAPON.ammo+" balas</small>"):
-    ("ARMA GUARDADA<small>banco · "+WEAPON.storedAmmo+" balas</small>");
+    ((WEAPON.drawn?"GUARDAR":"SACAR")+"<small>"+(aw?aw.name+" · ":"")+
+      WEAPON.ammo+" balas</small>"):
+    ("ARMA GUARDADA<small>banco · "+(WEAPON.bankList.length||1)+
+      " arma(s) · "+WEAPON.storedAmmo+" balas</small>");
+  var bsw=$("btnSwap");
+  if(bsw){bsw.classList.toggle("hidden",WEAPON.list.length<2);
+    if(aw)bsw.innerHTML="TROCAR<small>"+(WEAPON.active+1)+"/"+
+      WEAPON.list.length+" · "+aw.name+"</small>";}
   $("btnShoot").classList.toggle("hidden",!WEAPON.drawn);
   var scopeOn=typeof SCOPE!=="undefined"&&SCOPE.on;
   var bs=$("btnScope");
@@ -17870,7 +17947,7 @@ function toggleWeapon(){
     var onRoofDraw=(S.floorY||0)>=6;
     toast(onRoofDraw?
       "Arma na mão aqui em cima: polícia embaixo não fica sabendo só por pegar/sacar. Só chama atenção se atirar na polícia ou se tiver polícia/testemunha por perto vendo.":
-      "Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar na frente do povo ou da polícia assusta e pode chamar a polícia; escondido, ninguém sabe.");
+      "Arma na mão: "+(activeWeapon()?activeWeapon().name:"")+" ("+WEAPON.ammo+" balas). A mira fica acima da cabeça do boneco — arrasta p/ mirar e toca ATIRAR, MIRA p/ luneta"+(WEAPON.list.length>1?", TROCAR p/ outra das tuas "+WEAPON.list.length+" armas":"")+". Sacar na frente do povo ou da polícia assusta; escondido, ninguém sabe.");
     if(valeInArea(S.pos.x,S.pos.z)&&!onRoofDraw)valeAlert(26);
     else if(S.mode==="foot"&&!onRoofDraw)
       reportToPolice(1,0.55,48,20);
@@ -17888,17 +17965,19 @@ function playerShoot(){
   }
   if(WEAPON.ammo<=0){toast("Sem munição — a arma continua tua. Compra munição na loja legal da Ondina ou no contato do beco, ou toma de olheiro, polícia, escolta ou arma caída.");return;}
   var scoped=typeof SCOPE!=="undefined"&&SCOPE.on&&S.mode==="foot";
-  WEAPON.ammo--;WEAPON.cool=scoped?0.55:0.34;updateWeaponUI();
+  var awKind=activeWeapon()&&activeWeapon().kind==="rifle";
+  WEAPON.ammo--;WEAPON.cool=scoped?(awKind?0.5:0.55):(awKind?0.46:0.32);
+  weaponCommit();updateWeaponUI();
   shotSound(0);S.shake=Math.min(1,(S.shake||0)+(scoped?0.3:0.22));
   var aim=S.heading+freeLook.yaw+(scoped?SCOPE.swayYaw:0);
-  var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0);
+  var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0.085); /* sem zoom a mira fica acima da cabeça: o tiro acompanha */
   var fx=Math.sin(aim),fz=Math.cos(aim);
   var py=groundLift(S.pos.x,S.pos.z)+
     (S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
      S.posture?1.12:scoped?1.55:1.42);
   var ox=S.pos.x+(S.posture?fx*(S.posture==="crouch"?0.5:0.85):0),
       oz=S.pos.z+(S.posture?fz*(S.posture==="crouch"?0.5:0.85):0);
-  var range=scoped?260:75;
+  var range=scoped?(awKind?320:260):(awKind?115:80);
   var best=null,bestScore=1e9;
   function consider(a,kind){
     var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
@@ -17906,9 +17985,9 @@ function playerShoot(){
     var dot=(dx*fx+dz*fz)/d;
     var score;
     if(scoped){
-      if(dot<0.9)return;
+      if(dot<0.82)return;
       var perp=Math.abs(dx*fz-dz*fx);
-      var tol=SCOPE.holding&&SCOPE.breath>0?0.6:1.0;
+      var tol=SCOPE.holding&&SCOPE.breath>0?1.1:1.7; /* luneta perdoa mais: achar e acertar gente fácil, segurar o ar firma */
       if(perp>tol)return;
       var ty=valeGround(a.x,a.z)+1.15;
       var targetPitch=Math.atan2(ty-py,d);
@@ -17918,9 +17997,12 @@ function playerShoot(){
          !scopeLineClear(ox,py,oz,a.x,ty,a.z))return;
       score=perp+Math.abs(pitch-targetPitch)*d;
     }else{
-      if(dot<(S.posture==="prone"?0.945:S.posture==="crouch"?0.955:
-        S.posture?0.96:0.965))return; /* postura firma a mira */
-      score=d*(2-dot);
+      /* ajuda de mira sem zoom: pessoa perto do rumo da mira conta,
+         escolhendo a mais alinhada — postura firma ainda mais */
+      var perp2=Math.abs(dx*fz-dz*fx);
+      var tol2=(S.posture?0.8:1.05)+d*0.035;
+      if(dot<0.88||perp2>tol2)return;
+      score=perp2+d*0.01;
     }
     if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
   }
@@ -17948,7 +18030,7 @@ function playerShoot(){
       var opc=victim.pc;opc.officerDown=true;
       if(opc.officer){opc.officer.group.rotation.x=-Math.PI/2;}
       if(opc.prop)opc.prop.visible=false;
-      VALE.dropped={x:victim.x,z:victim.z,ammo:8};
+      VALE.dropped={x:victim.x,z:victim.z,ammo:8,name:"Pistola do policial",kind:"pistola"};
       toast("Policial caiu e largou a arma no chão — sem sangue gráfico. A polícia vem com tudo!");
       awardPrize("policial");
       VALE.truceT=0;if(VALE.side==="policia")VALE.side="neutro";
@@ -17963,7 +18045,7 @@ function playerShoot(){
       victim.down=true;victim.state="down";victim.aiming=false;
       victim.p.group.rotation.x=-Math.PI/2;
       victim.gun.visible=false;
-      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6,name:victim.rifle?"Rifle do olheiro":"Pistola do olheiro",kind:victim.rifle?"rifle":"pistola"};
       toast(victim.name+" caiu"+(scoped?" com o tiro distante da luneta ("+
         Math.round(best.dist)+" m)":"")+
         " e largou a arma no chão — sem sangue gráfico.");
@@ -18003,48 +18085,43 @@ function playerShoot(){
     toast("Arma sem registro chamou atenção de quem estava por perto.");
 }
 
-function giveWeapon(legal,ammo,msg){
-  if(WEAPON.has&&!legal){
-    /* já tem arma: a tomada vira munição, sem perder a dele */
-    addAmmo(ammo,msg+" A arma que já era tua ficou; a munição somou: "+
-      WEAPON.ammo+" balas guardadas na conta.");
-    return;
-  }
-  var prevAmmo=WEAPON.has?WEAPON.ammo:0;
-  WEAPON.has=true;WEAPON.legal=legal;
-  WEAPON.ammo=clamp(prevAmmo+ammo,0,999);
-  WEAPON.drawn=false;syncStoredWeapon();
-  updateWeaponUI();toast(msg);
+function giveWeapon(legal,ammo,msg,name,kind){
+  /* arma comprada/retirada entra no inventário escondida; as que ele
+     já tinha continuam com ele p/ trocar no botão TROCAR */
+  var w=weaponAdd(name||(legal?"Pistola legal":"Pistola do beco"),
+    kind,legal,ammo,false);
+  updateWeaponUI();
+  toast(msg+(WEAPON.list.length>1?" Agora tens "+WEAPON.list.length+
+    " armas contigo — TROCAR na tela escolhe qual usar.":""));
   if(typeof accSaveNow==="function")accSaveNow(true);
+  return w;
 }
-function takeWeaponInHand(ammo,msg){
+function takeWeaponInHand(ammo,msg,name,kind){
   /* DESARMAR polícia/bandido (e pegar arma caída): a arma tomada vem
      DIRETO P/ MÃO, sacada e pronta p/ atirar — nunca vai pro banco
-     na hora. Munição que ele já tinha (na mão ou guardada) soma.
+     na hora, e as outras armas continuam com ele na mesma partida.
      O banco só entra quando ele é preso ou ao sair (conta salva). */
-  var owned=WEAPON.has?WEAPON.ammo:(WEAPON.storedHas?WEAPON.storedAmmo:0);
-  var ownedLegal=WEAPON.has?WEAPON.legal:
-    (WEAPON.storedHas?WEAPON.storedLegal:false);
-  WEAPON.has=true;WEAPON.legal=!!ownedLegal;
-  WEAPON.ammo=clamp(owned+Math.max(0,Math.round(ammo||0)),0,999);
-  WEAPON.drawn=true;
-  WEAPON.storedHas=true;WEAPON.storedLegal=WEAPON.legal;
-  WEAPON.storedAmmo=WEAPON.ammo;
+  var w=weaponAdd(name||"Arma tomada",kind,false,ammo,true);
   updateWeaponUI();
-  toast(msg+" Arma já tá na tua mão, sacada, com "+WEAPON.ammo+" balas — toca ATIRAR ou GUARDAR p/ esconder.");
+  toast(msg+" Arma já tá na tua mão, sacada: "+
+    (w?w.name:activeWeapon().name)+" com "+WEAPON.ammo+" balas"+
+    (WEAPON.list.length>1?" · tens "+WEAPON.list.length+
+      " armas, TROCAR escolhe qual usar":"")+
+    " — toca ATIRAR ou GUARDAR p/ esconder.");
   if(typeof accSaveNow==="function")accSaveNow(true);
 }
 function addAmmo(qty,msg){
   qty=Math.max(0,Math.round(qty||0));
   if(WEAPON.has){
-    WEAPON.ammo=clamp(WEAPON.ammo+qty,0,999);
-    if(!WEAPON.drawn)syncStoredWeapon();
+    WEAPON.ammo=clamp(WEAPON.ammo+qty,0,999);weaponCommit();
+  }else if(WEAPON.bankList.length){
+    WEAPON.bankList[0].ammo=clamp(WEAPON.bankList[0].ammo+qty,0,999);
   }else if(WEAPON.storedHas){
     WEAPON.storedAmmo=clamp(WEAPON.storedAmmo+qty,0,999);
   }else{
     giveWeapon(false,qty,msg);return;
   }
-  updateWeaponUI();if(msg)toast(msg);
+  syncStoredWeapon();updateWeaponUI();if(msg)toast(msg);
   if(typeof accSaveNow==="function")accSaveNow();
 }
 function valeActionCandidate(){
@@ -18135,7 +18212,7 @@ function valeDoAction(action){
   }
   if(action.type==="legalPickup"){
     VALE.legalReady=false;
-    giveWeapon(true,12,"Arma legal retirada, registrada no teu nome e guardada na tua conta, 12 balas. Fica escondida: toca SACAR quando precisar; munição compra aqui na loja.");
+    giveWeapon(true,12,"Arma legal retirada, registrada no teu nome, 12 balas. Fica escondida: toca SACAR quando precisar; munição compra aqui na loja.","Pistola legal","pistola");
     return true;
   }
   if(action.type==="legalAmmo"){
@@ -18170,7 +18247,7 @@ function valeDoAction(action){
       return true;
     }
     if(typeof wallet!=="undefined")wallet-=ILLEGAL_SPOT.price;
-    giveWeapon(false,8,"Arma do beco contigo, rápida e barata, 8 balas — sem registro, fica escondida: toca SACAR. Se a polícia te prender, ela fica guardada no Banco da Baía p/ pegar de volta.");
+    giveWeapon(false,8,"Arma do beco contigo, rápida e barata, 8 balas — sem registro, fica escondida: toca SACAR. Se a polícia te prender, ela fica guardada no Banco da Baía p/ pegar de volta.","Pistola do beco","pistola");
     valeAlert(14);
     return true;
   }
@@ -18185,8 +18262,9 @@ function valeDoAction(action){
   if(action.type==="sideVale"){setSide("comunidade","beco");return true;}
   if(action.type==="sidePolice"){setSide("policia","base");return true;}
   if(action.type==="pickupGun"){
-    var ammo=VALE.dropped.ammo;VALE.dropped=null;
-    takeWeaponInHand(ammo,"Pegou a arma caída (+"+ammo+" balas).");
+    var ammo=VALE.dropped.ammo,dropName=VALE.dropped.name,dropKind=VALE.dropped.kind;
+    VALE.dropped=null;
+    takeWeaponInHand(ammo,"Pegou a arma caída (+"+ammo+" balas).",dropName,dropKind);
     return true;
   }
   if(action.type==="disarm"){
@@ -18194,7 +18272,8 @@ function valeDoAction(action){
     a.aiming=false;a.state="flee";
     var takeAmmo=a.rifle?10:6;
     takeWeaponInHand(takeAmmo,"DESARMOU "+a.name+
-      " no tempo certo e tomou a arma dele (+"+takeAmmo+" balas)! Ele correu p/ dentro do beco.");
+      " no tempo certo e tomou a arma dele (+"+takeAmmo+" balas)! Ele correu p/ dentro do beco.",
+      a.rifle?"Rifle do olheiro":"Pistola do olheiro",a.rifle?"rifle":"pistola");
     valeAlert(30);
     return true;
   }
@@ -18211,7 +18290,8 @@ function valeDoAction(action){
       if(typeof ensureRondespStrong==="function")ensureRondespStrong();
     }
     takeWeaponInHand(8,"DESARMOU o policial e tomou a arma dele (+8 balas)! "+
-      "Consequência: procura máxima, RONDESP atrás de ti — FOGE e despista!");
+      "Consequência: procura máxima, RONDESP atrás de ti — FOGE e despista!",
+      "Pistola do policial","pistola");
     return true;
   }
   return false;
@@ -18443,8 +18523,12 @@ function updateValeWorld(dt,t){
   });
   /* arma do jogador na mão + pose de mira */
   if(typeof avatar!=="undefined"&&avatar){
-    if(!VALE.playerGun){
-      VALE.playerGun=gunMesh(false,false);
+    var pgKind=(typeof activeWeapon==="function"&&activeWeapon()&&
+      activeWeapon().kind==="rifle")?"rifle":"pistola";
+    if(!VALE.playerGun||VALE.playerGunKind!==pgKind){
+      if(VALE.playerGun)scene.remove(VALE.playerGun);
+      VALE.playerGun=gunMesh(pgKind==="rifle",pgKind==="rifle");
+      VALE.playerGunKind=pgKind;
       VALE.playerGun.visible=false;scene.add(VALE.playerGun);
     }
     var showPlayerGun=WEAPON.drawn&&WEAPON.has&&
@@ -19034,7 +19118,7 @@ function heistGuardDown(gr){
   gr.down=true;gr.state="down";gr.aiming=false;
   gr.p.group.rotation.x=-Math.PI/2;
   if(gr.gun)gr.gun.visible=false;
-  if(typeof VALE!=="undefined")VALE.dropped={x:gr.x,z:gr.z,ammo:6};
+  if(typeof VALE!=="undefined")VALE.dropped={x:gr.x,z:gr.z,ammo:6,name:gr.role==="banco"?"Pistola do vigia":"Pistola da escolta",kind:"pistola"};
   toast(gr.name+" caiu e largou a arma no chão, sem sangue gráfico — chega perto p/ pegar a munição.");
   if(gr.role==="banco")startBankRobbery("tiro");
   else startTruckRobbery("tiro");
@@ -19060,10 +19144,10 @@ function heistActionCandidate(){
   var out=[];
   /* banco: balcão, cofre abrindo e bolsas */
   var dCounter=Math.hypot(S.pos.x-(BANK.x+3),S.pos.z-(BANK.z+0.4));
-  if(dCounter<3.6&&!WEAPON.has&&WEAPON.storedHas)
+  if(dCounter<3.6&&WEAPON.bankList.length)
     out.push({type:"retrieveWeapon",dist:dCounter-1.7,
-      label:"PEGAR ARMA GUARDADA",
-      sub:"da conta · "+WEAPON.storedAmmo+" balas"});
+      label:"PEGAR ARMAS GUARDADAS",
+      sub:WEAPON.bankList.length+" arma(s) · "+WEAPON.storedAmmo+" balas no total"});
   else if(dCounter<3.4&&HEIST.bankState==="normal")
     out.push({type:"bankInfo",dist:dCounter-0.8,label:"BANCO",
       sub:"saldo fictício R$ "+wallet});
@@ -19105,12 +19189,17 @@ function heistActionCandidate(){
 function heistDoAction(action){
   if(!action)return false;
   if(action.type==="retrieveWeapon"){
-    WEAPON.has=true;WEAPON.legal=WEAPON.storedLegal;
-    WEAPON.ammo=WEAPON.storedAmmo;WEAPON.drawn=false;
+    weaponCommit();
+    var got=WEAPON.bankList.length;
+    WEAPON.list=WEAPON.list.concat(WEAPON.bankList);
+    WEAPON.bankList=[];
+    if(!WEAPON.has)WEAPON.active=WEAPON.list.length-got;
+    WEAPON.drawn=false;weaponSyncFromActive();syncStoredWeapon();
     updateWeaponUI();
-    toast("Pegou tua arma guardada da conta no Banco da Baía: "+
-      WEAPON.ammo+" balas, escondida. Toca SACAR quando precisar — "+
-      "guardada ela não some; se for preso com ela, volta p/ cá p/ pegar de novo.");
+    toast("Pegou "+got+" arma(s) guardada(s) no Banco da Baía — agora tens "+
+      WEAPON.list.length+" contigo, escondidas. SACAR p/ usar"+
+      (WEAPON.list.length>1?", TROCAR p/ escolher qual":"")+
+      "; se for preso com elas, voltam p/ cá p/ pegar de novo.");
     if(typeof accSaveNow==="function")accSaveNow(true);
     return true;
   }
@@ -19118,7 +19207,7 @@ function heistDoAction(action){
     var gr=action.guard;
     gr.disarmed=true;gr.aiming=false;
     if(gr.gun)gr.gun.visible=false;
-    takeWeaponInHand(6,"DESARMOU "+gr.name+" e tomou a arma dele (+6 balas)! Alarme e polícia vêm aí — foge!");
+    takeWeaponInHand(6,"DESARMOU "+gr.name+" e tomou a arma dele (+6 balas)! Alarme e polícia vêm aí — foge!",gr.role==="banco"?"Pistola do vigia":"Pistola da escolta","pistola");
     if(gr.role==="banco")startBankRobbery("desarmou o vigia");
     else startTruckRobbery("desarmou a escolta");
     return true;
@@ -19706,7 +19795,7 @@ function playerPunch(push){
       victim.down=true;victim.state="down";victim.aiming=false;
       victim.p.group.rotation.x=-Math.PI/2;
       if(victim.gun)victim.gun.visible=false;
-      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6};
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6,name:victim.rifle?"Rifle do olheiro":"Pistola do olheiro",kind:victim.rifle?"rifle":"pistola"};
       toast(victim.name+" caiu na porrada e largou a arma — sem sangue gráfico. O grupo vem atrás!");
     }
     fightStartIncident(null,push?"empurrao":"soco");
@@ -20057,7 +20146,8 @@ function accStore(k,v){
 function accSnapshot(){
   return [wallet,S.treasures||0,WEAPON.has?1:0,WEAPON.legal?1:0,
     WEAPON.ammo,WEAPON.storedHas?1:0,WEAPON.storedLegal?1:0,
-    WEAPON.storedAmmo,ACCOUNT.carried].join("|");
+    WEAPON.storedAmmo,ACCOUNT.carried,WEAPON.list.length,WEAPON.active,
+    WEAPON.bankList.length].join("|");
 }
 function accProfile(){
   /* servidor (campos sd3d_* existentes) guarda a arma GUARDADA:
@@ -20072,7 +20162,9 @@ function accProfile(){
     current_has:!!WEAPON.has,current_legal:!!WEAPON.legal,
     current_ammo:clamp(WEAPON.ammo||0,0,999),
     stored_has:!!WEAPON.storedHas,stored_legal:!!WEAPON.storedLegal,
-    stored_ammo:clamp(WEAPON.storedAmmo||0,0,999),
+    stored_ammo:clamp(WEAPON.storedAmmo||0,0,9999),
+    weapons_list:(typeof weaponCommit==="function"?(weaponCommit(),WEAPON.list):WEAPON.list),
+    bank_list:WEAPON.bankList,active_weapon:WEAPON.active,
     name:cfg.name||""};
 }
 function accApply(p,merge){
@@ -20116,6 +20208,34 @@ function accApply(p,merge){
     WEAPON.storedAmmo=inStoredAmmo;
     WEAPON.has=inCurHas;WEAPON.legal=inCurLegal;
     WEAPON.ammo=inCurHas?inCurAmmo:0;WEAPON.drawn=false;
+  }
+  /* inventário de várias armas (cache local/conta neste aparelho);
+     servidor guarda a ativa — outro celular recebe ela pelo legado */
+  function cleanList(arr){
+    if(!Array.isArray(arr))return null;
+    return arr.filter(function(w){return w&&typeof w==="object";})
+      .slice(0,8).map(function(w){return {
+        name:String(w.name||"Arma").slice(0,32),
+        kind:w.kind==="rifle"?"rifle":"pistola",
+        legal:!!w.legal,ammo:clamp(parseInt(w.ammo,10)||0,0,999)};});
+  }
+  var inList=cleanList(p.weapons_list),inBank=cleanList(p.bank_list);
+  if(inList||inBank){
+    if(merge){
+      if(inList&&inList.length>WEAPON.list.length)WEAPON.list=inList;
+      if(inBank&&inBank.length>WEAPON.bankList.length)WEAPON.bankList=inBank;
+    }else{
+      WEAPON.list=inList||[];WEAPON.bankList=inBank||[];
+    }
+    WEAPON.active=clamp(parseInt(p.active_weapon,10)||0,0,
+      Math.max(0,WEAPON.list.length-1));
+    WEAPON.drawn=false;weaponSyncFromActive();syncStoredWeapon();
+  }else if(!merge){
+    WEAPON.list=inCurHas?[{name:inCurLegal?"Pistola legal":"Arma guardada",
+      kind:"pistola",legal:inCurLegal,ammo:inCurAmmo}]:[];
+    WEAPON.bankList=(!inCurHas&&inStoredHas)?[{name:"Arma guardada",
+      kind:"pistola",legal:inStoredLegal,ammo:inStoredAmmo}]:[];
+    WEAPON.active=0;weaponSyncFromActive();syncStoredWeapon();
   }
   var nm=(p.display_name||p.username||p.name||"").toString().slice(0,16);
   if(nm){
@@ -20616,7 +20736,31 @@ function updateScope(dt,t){
      S.posture?0.55:1); /* arma apoiada firma: deitado > agachado > sentado */
   SCOPE.swayYaw=Math.sin(t*1.35)*amp;
   SCOPE.swayPitch=Math.sin(t*1.72+1.3)*amp*0.72;
-  if(SCOPE.on)scopeOverlayUpdate();
+  if(SCOPE.on){
+    scopeOverlayUpdate();
+    /* ajuda p/ procurar gente na luneta: direção e distância da
+       pessoa mais perto do rumo da mira, sem tirar a precisão */
+    var st=$("scopeTarget");
+    if(st){
+      var aimT=S.heading+freeLook.yaw,bestT=null,bestD=1e9;
+      function scanT(x,z){
+        var dx=x-S.pos.x,dz=z-S.pos.z,d=Math.hypot(dx,dz);
+        if(d<4||d>320)return;
+        var diff=Math.abs(angleDiff(Math.atan2(dx,dz),aimT));
+        if(diff<0.65&&d<bestD){bestD=d;bestT={diff:diff,
+          side:angleDiff(Math.atan2(dx,dz),aimT)};}
+      }
+      if(typeof VALE!=="undefined")VALE.actors.forEach(function(a){
+        if(!a.down)scanT(a.x,a.z);});
+      if(typeof npcs!=="undefined")npcs.forEach(function(n){
+        if(!(n.fight&&n.fight.mode==="down"))scanT(n.x,n.z);});
+      if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
+        scanT(pc.state==="officer"?pc.ox:pc.x,pc.state==="officer"?pc.oz:pc.z);});
+      st.textContent=bestT?(bestT.diff<0.03?"● pessoa no centro · "+
+        Math.round(bestD)+" m":(bestT.side>0?"◀ ":"▶ ")+"pessoa a "+
+        Math.round(bestD)+" m"):"";
+    }
+  }
 }
 function scopeLineClear(x1,y1,z1,x2,y2,z2){
   var dx=x2-x1,dz=z2-z1,blocked=false;
@@ -21590,6 +21734,7 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   addAmmo:typeof addAmmo!=="undefined"?addAmmo:null,
   giveWeapon:typeof giveWeapon!=="undefined"?giveWeapon:null,
   takeWeaponInHand:typeof takeWeaponInHand!=="undefined"?takeWeaponInHand:null,
+  cycleWeapon:typeof cycleWeapon!=="undefined"?cycleWeapon:null,
   LOOK_SENS:typeof LOOK_SENS!=="undefined"?LOOK_SENS:null,
   standPosture:typeof standPosture!=="undefined"?standPosture:null,
   miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,

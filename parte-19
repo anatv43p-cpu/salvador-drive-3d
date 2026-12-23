@@ -1,4 +1,32 @@
- perde o foco (notificação, troca de tela), nada fica "grudado"
+iltDot").style.left=(50+clamp(S.steer,-1,1)*46)+"%";
+  }
+}
+
+/* ============ controles: toque, teclado, inclinação ============ */
+function bindHold(id,key){
+  var el=$(id),held={};
+  function refresh(){
+    var any=Object.keys(held).length>0;
+    input[key]=any;el.classList.toggle("active",any);
+  }
+  function on(e){
+    e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
+    /* captura: segurar firme com o polegar, mesmo escorregando um pouco
+       da borda do botão, sem soltar nem trocar de lado no meio da curva */
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+  }
+  function off(e){
+    if(e)e.preventDefault();
+    delete held[e.pointerId];refresh();
+  }
+  el.addEventListener("pointerdown",on);
+  el.addEventListener("pointerup",off);
+  el.addEventListener("pointercancel",off);
+  el.addEventListener("lostpointercapture",off);
+  el.addEventListener("contextmenu",function(e){e.preventDefault();});
+  el._clearHeld=function(){held={};refresh();};
+}
+/* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
    acelerando ou virando sozinho ao voltar */
 function clearAllInput(){
   ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
@@ -76,6 +104,10 @@ $("btnWeapon").addEventListener("pointerdown",function(e){
   e.preventDefault();initAudio();
   if(typeof toggleWeapon==="function")toggleWeapon();
 });
+$("btnSwap").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();
+  if(typeof cycleWeapon==="function")cycleWeapon();
+});
 $("btnShoot").addEventListener("pointerdown",function(e){
   e.preventDefault();initAudio();
   if(typeof playerShoot==="function")playerShoot();
@@ -128,6 +160,7 @@ window.addEventListener("keydown",function(e){
   if(e.code==="PageDown")input.down=true;
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
+  if(e.code==="KeyX"&&!e.repeat&&typeof cycleWeapon==="function")cycleWeapon();
   if(!e.repeat&&typeof enterPosture==="function"){
     if(e.code==="Digit1")enterPosture("crouch");
     else if(e.code==="Digit2")enterPosture("prone");
@@ -2245,26 +2278,4 @@ function toggleVoice(){
     toast("Voz ligada! Quem estiver na sala com a voz ligada te ouve. MUTAR MEU MIC silencia só você.");
   }).catch(function(){
     VOICE.starting=false;renderVoicePanel();
-    toast("Microfone não liberado. Confere a permissão do navegador e tenta de novo — o balãozinho segue funcionando.");
-  });
-}
-/* ============ Comunidade do Vale — Etapa 1 (só vida e comércio) ============
-   Comunidade fictícia atrás da Ondina, inspirada no vale/ladeiras reais
-   perto da Barra, sem nome nem facção de verdade. Nesta etapa: ladeira,
-   vale, becos, escadarias, casas coloridas, largo com mercadinho,
-   barbearia, bar com sinuca, baiana, igrejinha, biblioteca, associação,
-   quadra e mirante. Moradores e comércio vivos; nenhum crime, nenhum
-   olheiro armado. Adicional sobre a base ao vivo: nada removido. */
-var COMM={x:302,z:-163,largoX:300,largoZ:-152,largoY:7.6};
-var commDetail=null,commGroup=null,commSeen=false;
-function commGroundY(x,z){
-  if(x<148||x>398||z<-246||z>-88)return null;
-  if(x<212&&z>-128)return null; /* expansão oeste só no vale fundo */
-  var slope=clamp((-z-96)/118,0,1);
-  var y=Math.pow(slope,1.12)*16.5;
-  var side=Math.abs(x-COMM.x)/78;
-  y+=side*side*7.5*slope;                 /* vale: encostas sobem dos lados */
-  var dl=Math.hypot(x-COMM.largoX,z-COMM.largoZ);
-  var flat=1-smooth01(17,34,dl);
-  y=lerp(y,COMM.largoY,flat*0.92);        /* largo plano no meio do vale */
-  var
+    toast("Microfone não l

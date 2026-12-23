@@ -1,4 +1,18 @@
-1.9,z0+3,g);
+or(var z=z0+2;z<z1;z+=7){
+    [-2.2,2.2].forEach(function(off){
+      var post=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,2.2,7),mat(0x6e5636,1));
+      post.position.set(cx+off,0,z);g.add(post);
+    });
+  }
+  [-2.45,2.45].forEach(function(off){
+    box(0.12,0.12,len,mat(0x8a6d4a,0.9),cx+off,1.85,cz,g);
+    for(var z2=z0+3;z2<z1;z2+=9)box(0.12,0.85,0.12,mat(0x8a6d4a,0.9),cx+off,1.45,z2,g);
+  });
+  if(label){
+    var sign=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.5,0.28),
+      new THREE.MeshStandardMaterial({map:signTex(label,"#0e6f8e","#ffffff"),roughness:0.8}));
+    sign.position.set(cx,3.1,z0+3);sign.castShadow=true;g.add(sign);
+    box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx-3,1.9,z0+3,g);
     box(0.22,2.2,0.22,mat(0x555c63,0.6,0.4),cx+3,1.9,z0+3,g);
   }
   return g;
@@ -2060,20 +2074,4 @@ function chairAt(parent,x,z,heading,color,seatSub){
   [[-0.19,-0.18],[0.19,-0.18],[-0.19,0.18],[0.19,0.18]].forEach(function(lp){
     box(0.06,0.46,0.06,mat(0x3c454d,0.5,0.5),lp[0],0.23,lp[1],g);
   });
-  if(seatSub)seatSpots.push({x:x,z:z,heading:heading,hipsY:0.52,
-    recline:0.06,sub:seatSub});
-  return g;
-}
-function tableSet(parent,x,z,umbColor,seatSub,chairColor){
-  var top=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,0.07,14),
-    mat(0xf4f6f8,0.7));
-  top.position.set(x,0.74,z);top.castShadow=true;parent.add(top);
-  var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,0.72,8),
-    mat(0x3c454d,0.5,0.5));
-  leg.position.set(x,0.37,z);parent.add(leg);
-  circleColliders.push({x:x,z:z,r:0.66});
-  if(umbColor){
-    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,2.5,7),
-      mat(0x8a6d4a,0.9));
-    pole.position.set(x,1.55,z);parent.add(pole);
-    var umb=new THREE.Mes
+  if(seatSub
