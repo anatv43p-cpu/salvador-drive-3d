@@ -48,6 +48,13 @@ ure==="prone"?1.15:S.posture?1.55:
       swimming?-1.15:depth>0.45?-0.95:-1.7;
   }else targetSpeed=0;               /* parado no fundo = boiando */
   if(typeof updateSwimUI==="function")updateSwimUI();
+  if(dir>0&&depth<=0.12&&typeof hillGroundY==="function"){
+    var g0=groundLift(S.pos.x,S.pos.z);
+    var g1=groundLift(S.pos.x+Math.sin(S.heading)*2.2,S.pos.z+Math.cos(S.heading)*2.2);
+    var climb=(g1-g0)/2.2; /* subida íngreme cansa, descida ajuda um pouco */
+    if(climb>0.12)targetSpeed*=clamp(1-climb*0.55,0.38,1);
+    else if(climb<-0.12)targetSpeed*=1.12;
+  }
   S.footSpeed=lerp(S.footSpeed,targetSpeed,Math.min(1,dt*7));
   if(Math.abs(S.footSpeed)<0.03&&dir===0)S.footSpeed=0;
   S.vel.x=Math.sin(S.heading)*S.footSpeed;
@@ -1270,6 +1277,15 @@ function avatarWaterY(x,z,t,dive){
   /* boiando/nadando na superfície; mergulho desce o corpo todo */
   return -0.96+Math.sin(t*1.9+x*0.2)*0.05-(dive||0)*1.02;
 }
+var HILLS=[]; /* morros/montanhas sólidos: altura real p/ subir e se esconder */
+function hillGroundY(x,z){
+  var best=null;
+  for(var i=0;i<HILLS.length;i++){var h=HILLS[i];
+    var dx=(x-h.x)/h.rx,dz=(z-h.z)/h.rz,q=dx*dx+dz*dz;
+    if(q<1){var y=h.cy+h.ry*Math.sqrt(1-q);if(best==null||y>best)best=y;}
+  }
+  return best;
+}
 function groundLift(x,z){
   var y=groundYAt(x,z);return y>0?y:0;
 }
@@ -1277,9 +1293,11 @@ function groundYAt(x,z){
   if(typeof miranteGroundY==="function"){
     var my=miranteGroundY(x,z);if(my!=null)return my;
   }
+  var hy0=(typeof hillGroundY==="function")?hillGroundY(x,z):null;
   if(typeof commGroundY==="function"){
-    var cy=commGroundY(x,z);if(cy!=null)return cy;
+    var cy=commGroundY(x,z);if(cy!=null)return hy0!=null?Math.max(cy,hy0):cy;
   }
+  if(hy0!=null&&hy0>0.12)return hy0;
   if(typeof airportGroundY==="function"){
     var agy=airportGroundY(x,z);if(agy!=null)return agy;
   }
@@ -1299,6 +1317,7 @@ function groundYAt(x,z){
     if(bd<b.grassR)return 0.55+(b.grassR-bd)*0.02;
     if(bd<b.sandR)return 0.16;
   }
+  var hy=hillGroundY(x,z);if(hy!=null&&hy>0.12)return hy; /* sobe o morro, não atravessa */
   if(x>=262){return z<58?0.12:(z<68?-0.25:-0.58);}
   var shore=shoreZAt(x);
   if(z<shore-3)return 0;
@@ -1928,6 +1947,7 @@ function buildEastCoast(){
     hill.scale.set(hw,hh,hw*0.55);
     hill.position.set(408+hi*42,-hh*0.32,-118-rnd()*32); /* deslocados p/ leste: o vale da comunidade ocupa atrás da Ondina */
     g.add(hill);
+    HILLS.push({x:hill.position.x,z:hill.position.z,rx:hw,rz:hw*0.55,ry:hh,cy:-hh*0.32});
     for(var ht=0;ht<4;ht++){
       var hx=hill.position.x+(rnd()-0.5)*hw*1.1;
       var hz=hill.position.z+(rnd()-0.5)*hw*0.5;
@@ -2072,29 +2092,4 @@ function airportSeaBlock(boatRad){
     S.vel.x-=vn*nx*1.06;S.vel.z-=vn*nz*1.06;
     S.vel.x*=0.86;S.vel.z*=0.86;
     if(typeof seaToast==="function")
-      seaToast("Areia do Aeroporto da Baía! Encosta no píer norte, entre as boias.");
-  }
-}
-function ellipsePoints(cx,cz,rx,rz,n){
-  var pts=[];
-  for(var i=0;i<n;i++){
-    var a=i/n*Math.PI*2;
-    pts.push([cx+Math.cos(a)*rx,cz+Math.sin(a)*rz]);
-  }
-  return pts;
-}
-function airSign(text,bg,fg,w,x,y,z,parent,rotY){
-  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.6),0.24),
-    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
-  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
-  (parent||scene).add(s);return s;
-}
-function buildHeliMesh(color){
-  var g=new THREE.Group();
-  var bodyMat=mat(color,0.42,0.18),dark=mat(0x1c242c,0.55,0.25);
-  var glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.12,
-    metalness:0.35,transparent:true,opacity:0.82});
-  var cabin=new THREE.Mesh(new THREE.SphereGeometry(1.28,22,16),bodyMat);
-  cabin.scale.set(0.92,0.88,1.55);cabin.position.set(0,1.42,0.45);
-  cabin.castShadow=true;g.add(cabin);
-  var canopy=new THREE.Mesh(new THREE.SphereGeometry(1.08,20,14),gla
+      seaToast("Areia do Aeroporto da Baía! Encosta no pí

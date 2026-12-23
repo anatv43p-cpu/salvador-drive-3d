@@ -1,4 +1,19 @@
-,{gender:"m"}));
+lk",328,-180,0,L.vale,
+    look(0x2a9d8f,0x33566b,"shorts",{gender:"m",cap:0xffb703}),
+    {speed:1.25,waypoints:[[328,-208],[328,-152],[300,-152],[272,-152],[272,-112],[272,-152],[328,-152]]});
+  P("Dona Rosa","comunidade","walk",290,-132,0.6,L.vale,
+    look(0xef476f,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"}),
+    {speed:0.85,waypoints:[[284,-138],[296,-146],[308,-140],[300,-134],[288,-140]]});
+  P("Carlos, mototaxi","comunidade","chat",266,-96,0.5,L.vale,
+    look(0xffb703,0x22262b,"pants",{gender:"m",cap:0x17303c}),{friendly:true});
+  var motoTaxi=buildMoto(0xffb703);
+  motoTaxi.group.position.set(267.6,commGroundY(267.6,-94)||0,-94);
+  motoTaxi.group.rotation.y=0.5;motoTaxi.group.rotation.z=0.09;
+  scene.add(motoTaxi.group);
+  P("Ana Beatriz","comunidade","chat",306,-150,-2.2,L.vale,
+    look(0x2ec4b6,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}),{friendly:true});
+  P("Lucas","comunidade","chat",307.4,-150.8,2.4,L.vale,
+    look(0x457b9d,0x22262b,"shorts",{gender:"m"}));
   P("Seu Antônio","comunidade","sit",297,-222.5,0,L.vale,
     look(0xf2ead8,0x5b4a36,"pants",{gender:"m",elderly:true,hair:0xd8d3c8,hairStyle:"buzz",cap:0xf2ead8}));
   P("Vitória, da quadra","criança","play",296,-124,0,L.vale,
@@ -2055,27 +2070,4 @@ function valeActionCandidate(){
      !parkedPatrol.disarmed&&S.stolenPolice!==parkedPatrol){
     var dpp=Math.hypot(S.pos.x-parkedPatrol.ox,S.pos.z-parkedPatrol.oz);
     if(dpp<3.2)out.push({type:"disarmPolice",police:parkedPatrol,
-      dist:dpp-1.7,label:"DESARMAR",sub:"policial · risco máximo!"});
-  }
-  /* DESARMAR no tempo certo: armado mirando de perto */
-  VALE.actors.forEach(function(a){
-    if(a.down||a.isContact)return;
-    var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
-    if(d<3.4&&(a.aiming||VALE.state==="confronto"))
-      out.push({type:"disarm",actor:a,dist:d-1.4,label:"DESARMAR",
-        sub:a.name+" · agora!"});
-  });
-  out.sort(function(a,b){return a.dist-b.dist;});
-  return out[0]||null;
-}
-function valeDoAction(action){
-  if(!action)return false;
-  if(action.type==="legalBuy"){
-    if(typeof wallet!=="undefined"&&wallet<LEGAL_SHOP.price){
-      toast("Loja registrada: R$ "+LEGAL_SHOP.price+" fictícios e tu tens R$ "+
-        wallet+". Tesouro de naufrágio rende R$ 30 cada — ou o beco vende mais barato, com risco.");
-      return true;
-    }
-    if(typeof wallet!=="undefined")wallet-=LEGAL_SHOP.price;
-    VALE.legalPending=40;
-    toast("Compra legal feita: documento, registro e papelada. Espera a liberaçã
+    

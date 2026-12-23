@@ -1,4 +1,24 @@
-ew Error("auth");
+h.indexOf("type=recovery")<0)return;
+    var m=h.match(/access_token=([^&]+)/);
+    if(!m)return;
+    ACC_RECOVERY_TOKEN=decodeURIComponent(m[1]);
+    ["","2"].forEach(function(suffix){
+      var f=$("accForgot"+suffix);if(f)f.classList.add("open");});
+    accStatus("Link do e-mail confirmado. Escreve a senha nova em “Esqueci minha senha” e toca em “Trocar senha com o código” — pelo link, o código não precisa.");
+    var p=$("accRecPass");if(p)p.focus();
+  }catch(e){}
+}
+function accRecoverByEmailLink(suffix){
+  var p=$("accRecPass"+suffix),pass=p?p.value:"";
+  if(!pass||pass.length<6){accStatus("Senha nova com pelo menos 6 caracteres.");return;}
+  if(ACCOUNT.busy)return;
+  ACCOUNT.busy=true;accStatus("Trocando a senha pelo link do e-mail…");
+  fetch(accAuthBase()+"user",{method:"PUT",
+    headers:{"apikey":MP_KEY,"Authorization":"Bearer "+ACC_RECOVERY_TOKEN,
+      "Content-Type":"application/json"},
+    body:JSON.stringify({password:pass})})
+  .then(function(r){
+    if(!r.ok)throw new Error("auth");
     return fetch(ACC_URL+"sd3d_recover_email",{method:"POST",
       headers:{"apikey":MP_KEY,"Authorization":"Bearer "+ACC_RECOVERY_TOKEN,
         "Content-Type":"application/json"},

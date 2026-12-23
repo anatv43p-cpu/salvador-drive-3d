@@ -1,4 +1,27 @@
-o aqui na loja — arma cara, mas registrada e sem risco com a polícia.");
+  dist:dpp-1.7,label:"DESARMAR",sub:"policial · risco máximo!"});
+  }
+  /* DESARMAR no tempo certo: armado mirando de perto */
+  VALE.actors.forEach(function(a){
+    if(a.down||a.isContact)return;
+    var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+    if(d<3.4&&(a.aiming||VALE.state==="confronto"))
+      out.push({type:"disarm",actor:a,dist:d-1.4,label:"DESARMAR",
+        sub:a.name+" · agora!"});
+  });
+  out.sort(function(a,b){return a.dist-b.dist;});
+  return out[0]||null;
+}
+function valeDoAction(action){
+  if(!action)return false;
+  if(action.type==="legalBuy"){
+    if(typeof wallet!=="undefined"&&wallet<LEGAL_SHOP.price){
+      toast("Loja registrada: R$ "+LEGAL_SHOP.price+" fictícios e tu tens R$ "+
+        wallet+". Tesouro de naufrágio rende R$ 30 cada — ou o beco vende mais barato, com risco.");
+      return true;
+    }
+    if(typeof wallet!=="undefined")wallet-=LEGAL_SHOP.price;
+    VALE.legalPending=40;
+    toast("Compra legal feita: documento, registro e papelada. Espera a liberação aqui na loja — arma cara, mas registrada e sem risco com a polícia.");
     return true;
   }
   if(action.type==="legalWait"){
@@ -2228,24 +2251,4 @@ var ACC_RECOVERY_TOKEN="";
 function accCheckEmailReturn(){
   try{
     var h=window.location.hash||"";
-    if(h.indexOf("type=recovery")<0)return;
-    var m=h.match(/access_token=([^&]+)/);
-    if(!m)return;
-    ACC_RECOVERY_TOKEN=decodeURIComponent(m[1]);
-    ["","2"].forEach(function(suffix){
-      var f=$("accForgot"+suffix);if(f)f.classList.add("open");});
-    accStatus("Link do e-mail confirmado. Escreve a senha nova em “Esqueci minha senha” e toca em “Trocar senha com o código” — pelo link, o código não precisa.");
-    var p=$("accRecPass");if(p)p.focus();
-  }catch(e){}
-}
-function accRecoverByEmailLink(suffix){
-  var p=$("accRecPass"+suffix),pass=p?p.value:"";
-  if(!pass||pass.length<6){accStatus("Senha nova com pelo menos 6 caracteres.");return;}
-  if(ACCOUNT.busy)return;
-  ACCOUNT.busy=true;accStatus("Trocando a senha pelo link do e-mail…");
-  fetch(accAuthBase()+"user",{method:"PUT",
-    headers:{"apikey":MP_KEY,"Authorization":"Bearer "+ACC_RECOVERY_TOKEN,
-      "Content-Type":"application/json"},
-    body:JSON.stringify({password:pass})})
-  .then(function(r){
-    if(!r.ok)throw n
+    if(

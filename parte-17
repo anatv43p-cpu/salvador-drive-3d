@@ -1,4 +1,29 @@
-ss);
+er norte, entre as boias.");
+  }
+}
+function ellipsePoints(cx,cz,rx,rz,n){
+  var pts=[];
+  for(var i=0;i<n;i++){
+    var a=i/n*Math.PI*2;
+    pts.push([cx+Math.cos(a)*rx,cz+Math.sin(a)*rz]);
+  }
+  return pts;
+}
+function airSign(text,bg,fg,w,x,y,z,parent,rotY){
+  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.6),0.24),
+    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
+  (parent||scene).add(s);return s;
+}
+function buildHeliMesh(color){
+  var g=new THREE.Group();
+  var bodyMat=mat(color,0.42,0.18),dark=mat(0x1c242c,0.55,0.25);
+  var glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.12,
+    metalness:0.35,transparent:true,opacity:0.82});
+  var cabin=new THREE.Mesh(new THREE.SphereGeometry(1.28,22,16),bodyMat);
+  cabin.scale.set(0.92,0.88,1.55);cabin.position.set(0,1.42,0.45);
+  cabin.castShadow=true;g.add(cabin);
+  var canopy=new THREE.Mesh(new THREE.SphereGeometry(1.08,20,14),glass);
   canopy.scale.set(0.86,0.78,1.05);canopy.position.set(0,1.62,1.15);g.add(canopy);
   box(2.0,0.32,2.6,mat(0xf4f6f8,0.5,0.1),0,0.78,0.25,g);
   box(2.04,0.2,0.7,mat(0xffb703,0.5),0,1.08,-0.72,g);
@@ -2068,24 +2093,4 @@ function buildBaianaStand(x,z,name){
   var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.34,0.55,14),
     mat(0xb9bcbe,0.35,0.7));
   pot.position.set(x+0.72,1.32,z+0.1);pot.castShadow=true;pl.g.add(pot);
-  var umb=new THREE.Mesh(new THREE.ConeGeometry(2.05,0.6,10),mat(0xffffff,0.9));
-  umb.position.set(x,2.8,z+0.5);umb.castShadow=true;pl.g.add(umb);
-  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.4,7),
-    mat(0x8a6d4a,0.9));
-  pole.position.set(x,1.7,z+0.5);pl.g.add(pole);
-  signBoard("ACARAJÉ DA BAIANA","#ffffff","#9a4a1f",3.4,x,0.58,z-0.82,pl.g,Math.PI);
-  chairAt(pl.g,x-2.1,z-0.9,Math.PI/2,0xe76f51,"do lado da baiana");
-  chairAt(pl.g,x+2.1,z-0.9,-Math.PI/2,0xe76f51,"do lado da baiana");
-  return pl;
-}
-function buildBusShelter(stop){
-  var x=stop.shelterX,z=stop.shelterZ;
-  var pl=placeGroup("Ponto de ônibus · "+stop.name,x,z);
-  var face=stop.dir>0?1:-1; /* abertura virada p/ a avenida */
-  box(7.6,0.16,2.3,mat(0x33555e,0.8),x,2.68,z,pl.g);
-  [-3.5,3.5].forEach(function(off){
-    box(0.18,2.68,0.18,mat(0x555c63,0.6,0.4),x+off,1.34,z-face*0.9,pl.g);
-    circleColliders.push({x:x+off,z:z-face*0.9,r:0.3});
-  });
-  box(6.9,0.12,0.7,mat(0x8a6d4a,0.95),x,0.62,z-face*0.55,pl.g);
-  [-2.1,0,2.1].forEa
+  var umb=new THREE.

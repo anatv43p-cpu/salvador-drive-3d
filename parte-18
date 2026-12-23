@@ -1,4 +1,24 @@
-ch(function(off){
+Mesh(new THREE.ConeGeometry(2.05,0.6,10),mat(0xffffff,0.9));
+  umb.position.set(x,2.8,z+0.5);umb.castShadow=true;pl.g.add(umb);
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.4,7),
+    mat(0x8a6d4a,0.9));
+  pole.position.set(x,1.7,z+0.5);pl.g.add(pole);
+  signBoard("ACARAJÉ DA BAIANA","#ffffff","#9a4a1f",3.4,x,0.58,z-0.82,pl.g,Math.PI);
+  chairAt(pl.g,x-2.1,z-0.9,Math.PI/2,0xe76f51,"do lado da baiana");
+  chairAt(pl.g,x+2.1,z-0.9,-Math.PI/2,0xe76f51,"do lado da baiana");
+  return pl;
+}
+function buildBusShelter(stop){
+  var x=stop.shelterX,z=stop.shelterZ;
+  var pl=placeGroup("Ponto de ônibus · "+stop.name,x,z);
+  var face=stop.dir>0?1:-1; /* abertura virada p/ a avenida */
+  box(7.6,0.16,2.3,mat(0x33555e,0.8),x,2.68,z,pl.g);
+  [-3.5,3.5].forEach(function(off){
+    box(0.18,2.68,0.18,mat(0x555c63,0.6,0.4),x+off,1.34,z-face*0.9,pl.g);
+    circleColliders.push({x:x+off,z:z-face*0.9,r:0.3});
+  });
+  box(6.9,0.12,0.7,mat(0x8a6d4a,0.95),x,0.62,z-face*0.55,pl.g);
+  [-2.1,0,2.1].forEach(function(off){
     seatSpots.push({x:x+off,z:z-face*0.55,heading:face>0?Math.PI:0,
       hipsY:0.66,recline:0.05,sub:"no banco do ônibus"});
   });
@@ -2043,31 +2063,4 @@ function buildOptionGroups(){
       b.addEventListener("click",function(){
         cfg.color=i;
         if(player)player.paint.color.setHex(hex);
-        refreshOptions();
-      });
-      wrap.appendChild(b);
-    });
-  });
-}
-function wireOptGroup(id,fn){
-  var wrap=$(id);
-  Array.prototype.forEach.call(wrap.querySelectorAll(".opt"),function(b){
-    b.addEventListener("click",function(){fn(b.getAttribute("data-v"));refreshOptions();});
-  });
-}
-function setGearbox(v){
-  cfg.gearbox=v;
-  S.gear=v==="manual"?1:1;
-  $("gearBtns").classList.toggle("show",v==="manual"&&S.mode==="car");
-  toast(v==="manual"?"Câmbio manual: botões + e − trocam a marcha (ré abaixo do neutro).":"Câmbio automático.");
-}
-function setSensitivity(v){
-  cfg.sensitivity=v;
-  toast("Sensibilidade da direção: "+SENS[v].label+".");
-}
-function setLookSens(v){
-  cfg.lookSens=(v==="extrasuave"||v==="suave"||v==="rapida")?v:"normal";
-  try{window.localStorage.setItem("sd3d_look_v1",cfg.lookSens);}catch(e){}
-  toast("Olhar ao deslizar na tela: "+
-    (cfg.lookSens==="extrasuave"?"extra suave, o mais lento p/ andar e mirar":cfg.lookSens==="suave"?"suave, bem lento e preciso":
-     cfg.lookSens===
+        refreshOptions(

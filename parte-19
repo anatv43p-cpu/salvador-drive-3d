@@ -1,4 +1,31 @@
-"rapida"?"rápido":"normal, confortável")+
+);
+      });
+      wrap.appendChild(b);
+    });
+  });
+}
+function wireOptGroup(id,fn){
+  var wrap=$(id);
+  Array.prototype.forEach.call(wrap.querySelectorAll(".opt"),function(b){
+    b.addEventListener("click",function(){fn(b.getAttribute("data-v"));refreshOptions();});
+  });
+}
+function setGearbox(v){
+  cfg.gearbox=v;
+  S.gear=v==="manual"?1:1;
+  $("gearBtns").classList.toggle("show",v==="manual"&&S.mode==="car");
+  toast(v==="manual"?"Câmbio manual: botões + e − trocam a marcha (ré abaixo do neutro).":"Câmbio automático.");
+}
+function setSensitivity(v){
+  cfg.sensitivity=v;
+  toast("Sensibilidade da direção: "+SENS[v].label+".");
+}
+function setLookSens(v){
+  cfg.lookSens=(v==="extrasuave"||v==="suave"||v==="rapida")?v:"normal";
+  try{window.localStorage.setItem("sd3d_look_v1",cfg.lookSens);}catch(e){}
+  toast("Olhar ao deslizar na tela: "+
+    (cfg.lookSens==="extrasuave"?"extra suave, o mais lento p/ andar e mirar":cfg.lookSens==="suave"?"suave, bem lento e preciso":
+     cfg.lookSens==="rapida"?"rápido":"normal, confortável")+
     " — escolha guardada.");
 }
 var steerChosen=false; /* direção escolhida nas configurações vence o botão de começar */
@@ -2224,19 +2251,4 @@ function buildCommunityNPCs(){
   P("Maria Clara","comunidade","walk",272,-120,Math.PI,L.vale,
     look(0xe76f51,0xf4f6f8,"skirt",{gender:"f",hairStyle:"long"}),
     {speed:1.05,waypoints:[[272,-108],[272,-152],[300,-152],[328,-152],[328,-196],[328,-152],[272,-152]]});
-  P("João Pedro","comunidade","walk",328,-180,0,L.vale,
-    look(0x2a9d8f,0x33566b,"shorts",{gender:"m",cap:0xffb703}),
-    {speed:1.25,waypoints:[[328,-208],[328,-152],[300,-152],[272,-152],[272,-112],[272,-152],[328,-152]]});
-  P("Dona Rosa","comunidade","walk",290,-132,0.6,L.vale,
-    look(0xef476f,0x7b2d8b,"skirt",{gender:"f",elderly:true,hair:0xe8e2d4,hairStyle:"bun"}),
-    {speed:0.85,waypoints:[[284,-138],[296,-146],[308,-140],[300,-134],[288,-140]]});
-  P("Carlos, mototaxi","comunidade","chat",266,-96,0.5,L.vale,
-    look(0xffb703,0x22262b,"pants",{gender:"m",cap:0x17303c}),{friendly:true});
-  var motoTaxi=buildMoto(0xffb703);
-  motoTaxi.group.position.set(267.6,commGroundY(267.6,-94)||0,-94);
-  motoTaxi.group.rotation.y=0.5;motoTaxi.group.rotation.z=0.09;
-  scene.add(motoTaxi.group);
-  P("Ana Beatriz","comunidade","chat",306,-150,-2.2,L.vale,
-    look(0x2ec4b6,0x33566b,"pants",{gender:"f",hairStyle:"curlyLong"}),{friendly:true});
-  P("Lucas","comunidade","chat",307.4,-150.8,2.4,L.vale,
-    look(0x457b9d,0x22262b,"shorts"
+  P("João Pedro","comunidade","wa
