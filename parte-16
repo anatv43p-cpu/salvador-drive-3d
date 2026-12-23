@@ -1,4 +1,178 @@
-.group.position.set(S.pos.x,bob+(sea?0:groundLift(S.pos.x,S.pos.z))+(S.physY||0),S.pos.z);
+bel:r.mode==="car"?"CARONA":"GARUPA",
+            sub:(r.mode==="moto"?"na moto de ":r.mode==="jet"?"no jet de ":
+              r.mode==="lancha"?"na lancha de ":"com ")+r.name});
+      }else{
+        var d2=Math.hypot(S.pos.x-r.px,S.pos.z-r.pz);
+        if(d2<4.2)
+          candidates.push({type:"driveRemote",remote:r,dist:d2-0.2,
+            label:"ENTRAR",sub:"dirigir carro de "+r.name});
+      }
+    });
+  }
+  rideables.forEach(function(r){
+    var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+    var maxD=(r.type==="jet"||r.type==="lancha")?5.2:3.2;
+    if(d<maxD)candidates.push({type:"ride",ride:r,dist:d,
+      label:"PEGAR",sub:r.type==="moto"?"a moto":r.type==="jet"?"o jet ski":
+        r.type==="lancha"?"a lancha":"o patinete"});
+  });
+  /* aeronaves do Aeroporto da Baía */
+  if(typeof nearestAircraft==="function"){
+    var na=nearestAircraft(8.5);
+    if(na)candidates.push({type:"enterAir",aircraft:na.aircraft,
+      dist:na.dist-1.2,label:"PILOTAR",
+      sub:"o "+na.aircraft.name});
+  }
+  /* viatura parada ou em abordagem: dá p/ pegar e sair correndo */
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&S.stolenPolice!==parkedPatrol){
+    var dp=Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z);
+    if(dp<5)candidates.push({type:"stealPolice",police:parkedPatrol,
+      dist:dp-0.9,label:"PEGAR VIATURA",sub:"e sair correndo"});
+  }
+  policeCars.forEach(function(pc){
+    if(Math.abs(pc.speed||0)>3&&pc.state!=="officer")return;
+    var dpc=Math.hypot(S.pos.x-pc.x,S.pos.z-pc.z);
+    if(dpc<5)candidates.push({type:"stealPolice",police:pc,
+      dist:dpc-0.9,label:"PEGAR VIATURA",
+      sub:pc.state==="officer"?"policial a pé!":"parada na abordagem"});
+  });
+  var nearAnimal=(typeof nearestAnimal==="function")?nearestAnimal(3.1):null;
+  if(nearAnimal)candidates.push({type:"pet",animal:nearAnimal.animal,
+    dist:nearAnimal.dist-0.25,label:"CARINHO",
+    sub:"em "+nearAnimal.animal.name.split(",")[0]});
+  /* qualquer carro parado pode ser pego */
+  parkedCars.forEach(function(c){
+    var d=Math.hypot(S.pos.x-c.x,S.pos.z-c.z);
+    if(d<4.0)candidates.push({type:"take",vehicle:c,dist:d,
+      label:"PEGAR",sub:"o "+CARS[c.specIdx].name+" parado"});
+  });
+  /* carro em circulação: parado no sinal/faixa ou devagar, dá p/ tomar
+     (o motorista desce e a polícia vem atrás p/ recuperar) */
+  trafficCars.forEach(function(c){
+    if(!c.active)return;
+    var d=Math.hypot(S.pos.x-c.x,S.pos.z-c.z);
+    if(d<4.3&&c.speed<6.5)candidates.push({type:"take",vehicle:c,dist:d,
+      label:"TOMAR",sub:"o carro de "+c.driverName});
+  });
+  /* escola de mergulho do Porto: pegar/encher/devolver o cilindro */
+  if(typeof DIVE_SHOP!=="undefined"){
+    var dShop=Math.hypot(S.pos.x-DIVE_SHOP.x,S.pos.z-(DIVE_SHOP.z+2.4));
+    if(dShop<4.6){
+      var shopAct=diveShopAction();
+      candidates.push({type:"diveShop",dist:dShop-1.1,
+        label:shopAct.label,sub:shopAct.sub});
+    }
+  }
+  /* tesouro de naufrágio por perto, mergulhando */
+  if(typeof nearestTreasure==="function"&&(S.waterDepth||0)>0.8){
+    var nearTr=nearestTreasure(3.6);
+    if(nearTr)candidates.push({type:"treasure",treasure:nearTr.treasure,
+      dist:nearTr.dist-0.7,label:"PEGAR TESOURO",
+      sub:nearTr.treasure.name});
+  }
+  if(typeof valeActionCandidate==="function"){
+    var valeAct=valeActionCandidate();
+    if(valeAct)candidates.push(valeAct);
+  }
+  var near=nearestNPC(3.3);
+  if(near)candidates.push({type:"talk",npc:near.npc,dist:near.dist,
+    label:"FALAR",sub:"com "+near.npc.name.split(",")[0]});
+  candidates.sort(function(a,b){return a.dist-b.dist;});
+  return candidates[0]||null;
+}
+var lastActionLabel="";
+function updateActionUI(){
+  var btn=$("btnAction");
+  if((typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"){
+    if(typeof updateRideBars==="function")updateRideBars();
+    return;
+  }
+  var action=S.playing&&!S.paused?currentAction():
+    (S.mode==="car"?{type:"exit",label:"DESCER",sub:"do carro"}:null);
+  if(!action){
+    /* sempre visível: sem nada por perto, ele ensina o que fazer */
+    if(lastActionLabel!=="dim"){
+      lastActionLabel="dim";
+      btn.innerHTML="AÇÃO<br>chega perto";
+      btn.setAttribute("aria-label","Ação: chega perto de uma pessoa, banco, moto, patinete ou do carro");
+    }
+    btn.classList.add("dim");btn.classList.remove("ready");
+    updateCallUI();
+    if(typeof updateRideBars==="function")updateRideBars();
+    return;
+  }
+  btn.classList.remove("dim");
+  var label=action.label+"|"+action.sub;
+  if(label!==lastActionLabel){
+    lastActionLabel=label;
+    btn.innerHTML=escHtml(action.label)+"<br>"+escHtml(action.sub);
+    btn.setAttribute("aria-label",action.label+" "+action.sub);
+  }
+  btn.classList.toggle("ready",action.type==="enterBus"||action.type==="exitBus"||
+    action.type==="requestBusStop"||action.type!=="exit"||S.speedKmh<=12);
+  updateCallUI();
+  if(typeof updateRideBars==="function")updateRideBars();
+}
+function doAction(){
+  if(!S.playing||S.paused)return;
+  var action=currentAction();
+  if(!action){
+    toast("Chega perto de uma pessoa p/ falar, de um bichinho p/ fazer carinho, de um banco p/ sentar, ou de moto, patinete, jet, lancha ou carro p/ pegar/entrar.");
+    return;
+  }
+  initAudio();
+  if(action.type==="enterBus")enterBus();
+  else if(action.type==="waitBus"){
+    var wst=busNextStop();
+    toast("Ponto de "+(wst?wst.name:"")+". Quando o ônibus parar e abrir a porta, aparece ENTRAR ÔNIBUS.");
+  }
+  else if(action.type==="requestBusStop")requestBusStop();
+  else if(action.type==="exitBus")exitBus();
+  else if(action.type==="stand")standUp();
+  else if(action.type==="sit")sitDown(action.seat);
+  else if(action.type==="exit")exitToFoot();
+  else if(action.type==="car")enterCar();
+  else if(action.type==="ride")enterRide(action.ride);
+  else if(action.type==="take")takeCar(action.vehicle);
+  else if(action.type==="passenger")enterPassenger(action.remote);
+  else if(action.type==="driveRemote")driveRemoteCar(action.remote);
+  else if(action.type==="talk")talkTo(action.npc);
+  else if(action.type==="pet")petAnimal(action.animal);
+  else if(action.type==="unflip")tryUnflip();
+  else if(action.type==="enterAir")enterAircraft(action.aircraft);
+  else if(action.type==="exitAir")exitAircraft();
+  else if(action.type==="airPassenger")enterAirPassenger(action.remote);
+  else if(action.type==="exitAirPassenger")exitAirPassenger(false);
+  else if(action.type==="stealPolice")stealPoliceCar(action.police);
+  else if(typeof valeDoAction==="function"&&valeDoAction(action)){}
+  else if(action.type==="diveShop")doDiveShop();
+  else if(action.type==="treasure")collectTreasure(action.treasure);
+  lastActionLabel="";updateActionUI();
+}
+function syncRideables(dt){
+  var vf=S.vel.x*Math.sin(S.heading)+S.vel.z*Math.cos(S.heading);
+  var now=performance.now()/1000;
+  rideables.forEach(function(r){
+    var sea=r.type==="jet"||r.type==="lancha";
+    if(sea)r.group.visible=true; /* nunca some por qualidade/distância */
+    if(r.marker){
+      var md=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+      r.marker.visible=S.ride!==r&&md<320;
+      if(r.marker.visible){
+        r.marker.position.set(r.x,3.1+Math.sin(now*2.2+r.x)*0.28,r.z);
+        r.marker.rotation.y=now*1.4;
+      }
+    }
+    if(r.spray){
+      var spOn=S.ride===r&&cfg.quality!=="low";
+      var spV=spOn?clamp((Math.abs(vf)-4)/17,0,1)*0.75:0;
+      r.spray.forEach(function(sm){sm.material.opacity=spV;});
+    }
+    if(S.ride===r){
+      ensureVehiclePhys(S);
+      var bob=sea?Math.sin(now*2.1)*0.05+clamp(Math.abs(vf)/22,0,1)*0.1:0;
+      r.group.rotation.order="YXZ";
+      r.group.position.set(S.pos.x,bob+(sea?0:groundLift(S.pos.x,S.pos.z))+(S.physY||0),S.pos.z);
       r.group.rotation.y=S.heading;
       var lean2=-S.steer*clamp(Math.abs(vf)/(r.type==="moto"?26:r.type==="jet"?20:8),0,1)*
         (r.type==="moto"?0.42:r.type==="jet"?0.34:r.type==="lancha"?0.12:0.2);
@@ -213,7 +387,7 @@ function syncAvatar(dt,t){
       swimRipple.scale.set(rp,rp,1);
       swimRipple.material.opacity=(moving?0.5:0.3)*(1-S.dive);
     }else if(swimRipple)swimRipple.visible=false;
-    var uw=Math.round(Math.min(0.92,S.dive*0.62)*50)/50;
+    var uw=Math.round(Math.min(0.55,S.dive*0.3)*(S.diveGear?0.55:1)*50)/50;
     if(uw!==underwaterShown){underwaterShown=uw;$("underwater").style.opacity=uw;}
   }
   if(S.mode!=="passenger"&&S.mode!=="busPassenger"&&
@@ -368,7 +542,7 @@ function avatarWaterY(x,z,t,dive){
     return lerp(gy,sunk,smooth01(0.05,0.45,depth));
   }
   /* boiando/nadando na superfície; mergulho desce o corpo todo */
-  return -0.96+Math.sin(t*1.9+x*0.2)*0.05-(dive||0)*1.05;
+  return -0.96+Math.sin(t*1.9+x*0.2)*0.05-(dive||0)*1.02;
 }
 function groundLift(x,z){
   var y=groundYAt(x,z);return y>0?y:0;
@@ -1915,184 +2089,4 @@ function syncAircraft(dt,t){
        descendo/pousando), cidade/ilhas/aeronaves continuam visíveis */
     var highFlight=isAirMode(S.mode)&&(S.alt||0)>42;
     if(typeof npcRadius!=="undefined"){
-      var baseNpc=(NPC_QUALITY[cfg.quality]||NPC_QUALITY.med).radius;
-      npcRadius=highFlight?Math.min(baseNpc,cfg.quality==="med"?52:baseNpc):baseNpc;
-    }
-    if(typeof vegMeshes!=="undefined"&&vegMeshes&&vegMeshes.fronds){
-      var frBase=cfg.quality==="low"?8:cfg.quality==="med"?11:13;
-      vegMeshes.fronds.count=Math.max(1,vegMeshes.np*
-        (highFlight&&cfg.quality==="med"?6:frBase));
-      vegMeshes.canopy.count=Math.max(1,vegMeshes.nt*
-        (highFlight&&cfg.quality==="med"?2:
-          cfg.quality==="low"?3:cfg.quality==="med"?4:5));
-    }
-    /* de cima a cidade inteira aparece: neblina abre só voando alto */
-    var wantFar=isAirMode(S.mode)&&(S.alt||0)>32;
-    if(wantFar&&!S.airFar){
-      S.airFar=true;
-      camera.far=Math.max(camera.far,980);camera.updateProjectionMatrix();
-      scene.fog.near=280;scene.fog.far=1050;
-    }else if(!wantFar&&S.airFar&&!isAirMode(S.mode)){
-      S.airFar=false;
-      if(typeof applyQuality==="function")applyQuality();
-    }
-  }
-  if(windsock){
-    windsock.rotation.y=0.7+Math.sin(t*0.6)*0.35;
-    windsock.rotation.z=Math.sin(t*2.3)*0.06;
-  }
-  aircraft.forEach(function(ac){
-    if(!ac.group)return;
-    var mine=S.aircraft===ac;
-    var remoteFlying=false;
-    if(typeof MP!=="undefined"&&MP.remotes&&!mine){
-      Object.keys(MP.remotes).forEach(function(id){
-        if(MP.remotes[id].mode===ac.type)remoteFlying=true;
-      });
-    }
-    ac.group.visible=!remoteFlying;
-    if(ac.marker){
-      var md=Math.hypot(S.pos.x-ac.x,S.pos.z-ac.z);
-      ac.marker.visible=!mine&&!remoteFlying&&md<420;
-      if(ac.marker.visible){
-        ac.marker.position.set(ac.x,ac.y+4.6+Math.sin(t*2.2+ac.x)*0.3,ac.z);
-        ac.marker.rotation.y=t*1.4;
-      }
-    }
-    ac.group.rotation.order="YXZ";
-    ac.group.position.set(ac.x,ac.y,ac.z);
-    ac.group.rotation.y=ac.heading;
-    ac.group.rotation.z=ac.roll||0;
-    ac.group.rotation.x=-(ac.pitch||0);
-    var spool=mine?(S.spool||0):(ac.spool||0);
-    if(ac.rotor){
-      ac.rotor.rotation.y+=dt*(2+spool*38);
-      if(ac.tailRotor)ac.tailRotor.rotation.x+=dt*(3+spool*52);
-      if(ac.disc)ac.disc.material.opacity=spool*0.16;
-    }
-    if(ac.prop){
-      ac.prop.rotation.z+=dt*(2+spool*46);
-      if(ac.prop.userData.disc)
-        ac.prop.userData.disc.material.opacity=spool*0.14;
-    }
-    if(ac.gear){
-      var surf=surfaceHeightAt(ac.x,ac.z);
-      var agl=ac.y-surf-(AIR_SPECS[ac.type].gearY);
-      ac.gear.visible=agl<28||!mine;
-    }
-    if(ac.beacon)
-      ac.beacon.material.color.setHex(Math.sin(t*6+ac.x)>0?0xef476f:0x5c1020);
-  });
-}
-function busBarState(){
-  if(S.mode!=="busPassenger")return null;
-  var stopped=typeof busStoppedAtStop==="function"&&busStoppedAtStop();
-  var stop=typeof busNextStop==="function"?busNextStop():null;
-  return {stopped:stopped,
-    stopLabel:S.busStopRequested?"PARADA PEDIDA":"PEDIR PARADA",
-    stopSub:stop?stop.name:"próximo ponto",
-    exitLabel:"DESCER",
-    exitSub:stopped?("em "+(stop?stop.name:"ponto")):"no próximo ponto",
-    exitReady:stopped};
-}
-function airportGuideInfo(){
-  var dx=AIRPORT.x-S.pos.x,dz=AIRPORT.z-S.pos.z;
-  var dist=Math.hypot(dx,dz);
-  var desired=Math.atan2(dx,dz);
-  var rel=angleDiff(desired,S.heading);
-  var compass=Math.round((90-desired*180/Math.PI+360)%360);
-  var runway=S.pos.x<AIRPORT.x?"09 · leste":"27 · oeste";
-  return {dist:dist,rel:rel,compass:compass,runway:runway,
-    arrowDeg:Math.round(-rel*180/Math.PI)};
-}
-var flightMarkerPool=[],flightMarkerTick=0;
-function updateFlightMarkers(){
-  var wrap=$("flightMarkers");if(!wrap)return;
-  var inAir=(isAirMode(S.mode)||S.mode==="airPassenger")&&S.playing&&!S.paused;
-  if(!inAir){
-    flightMarkerPool.forEach(function(el){el.style.display="none";});
-    return;
-  }
-  if((flightMarkerTick++%3)!==0)return;
-  var targets=[];
-  if(S.airportGuide!==false)
-    targets.push({label:"Aeroporto · pista",x:AIRPORT.x,y:AIRPORT.runwayY+8,
-      z:AIRPORT.z,airport:true});
-  if(typeof MP!=="undefined"&&MP.remotes)Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    var modeLabel=isAirMode(r.mode)?AIR_SPECS[r.mode].name:
-      r.mode==="airPassenger"?"passageiro voo":r.mode==="car"?"carro":
-      r.mode==="busPassenger"?"ônibus":r.mode;
-    targets.push({label:(r.name||"Jogador")+" · "+modeLabel,
-      x:r.x,y:(r.y||0)+2.4,z:r.z});
-  });
-  aircraft.forEach(function(ac){
-    if(S.aircraft===ac)return;
-    var remoteFlying=false;
-    if(typeof MP!=="undefined"&&MP.remotes)Object.keys(MP.remotes).forEach(function(id){
-      if(MP.remotes[id].mode===ac.type)remoteFlying=true;
-    });
-    if(!remoteFlying)targets.push({label:ac.name,x:ac.x,y:ac.y+3.2,z:ac.z});
-  });
-  while(flightMarkerPool.length<Math.min(10,targets.length)){
-    var el=document.createElement("div");el.className="flightMarker";
-    wrap.appendChild(el);flightMarkerPool.push(el);
-  }
-  var W=window.innerWidth,H=window.innerHeight;
-  var camDir=new THREE.Vector3();camera.getWorldDirection(camDir);
-  targets.slice(0,10).forEach(function(t,i){
-    var el=flightMarkerPool[i];
-    var dx=t.x-S.pos.x,dz=t.z-S.pos.z,dist=Math.hypot(dx,dz);
-    var desired=Math.atan2(dx,dz),rel=angleDiff(desired,S.heading);
-    var v=new THREE.Vector3(t.x,t.y,t.z);
-    var behind=camDir.dot(v.clone().sub(camera.position))<0;
-    v.project(camera);
-    var sx=(v.x*0.5+0.5)*W,sy=(-v.y*0.5+0.5)*H;
-    if(behind){sx=W-sx;sy=H-150;}
-    var onScreen=!behind&&sx>64&&sx<W-64&&sy>112&&sy<H-205;
-    /* perto e na tela: o nome 3D/minimapa já mostra; marcador é p/
-       achar quem está longe, fora do quadro ou atrás, sem poluir */
-    if(onScreen&&dist<210&&!t.airport){el.style.display="none";return;}
-    var edgeX=clamp(sx,62,W-62),edgeY=clamp(sy,118,Math.max(150,H-205));
-    if(behind||sx<62||sx>W-62||sy<118||sy>H-205){
-      var ang=Math.atan2(edgeY-H*0.46,edgeX-W/2);
-      edgeX=clamp(W/2+Math.cos(ang)*(W/2-62),62,W-62);
-      edgeY=clamp(H*0.46+Math.sin(ang)*Math.max(90,H*0.30),118,Math.max(150,H-205));
-    }
-    el.className="flightMarker"+(t.airport?" airport":"");
-    el.innerHTML="<span class=\"mArrow\" style=\"transform:rotate("+
-      Math.round(-rel*180/Math.PI)+"deg)\">↑</span>"+
-      escHtml(t.label)+" · "+Math.round(dist)+" m";
-    el.style.left=edgeX+"px";el.style.top=edgeY+"px";el.style.display="block";
-  });
-  for(var j=targets.length;j<flightMarkerPool.length;j++)
-    flightMarkerPool[j].style.display="none";
-}
-function updateRideBars(){
-  var busBar=$("busBar"),flightBar=$("flightBar"),rideHud=$("rideHud");
-  if(!busBar||!flightBar)return;
-  var inBus=S.mode==="busPassenger";
-  var inAir=isAirMode(S.mode)||S.mode==="airPassenger";
-  busBar.classList.toggle("hidden",!inBus||!S.playing);
-  flightBar.classList.toggle("hidden",!inAir||!S.playing);
-  if(inBus){
-    var st=busBarState();
-    if(st){
-      $("btnBusStop").innerHTML=escHtml(st.stopLabel)+"<small>"+
-        escHtml(st.stopSub)+"</small>";
-      $("btnBusStop").classList.toggle("ready",!S.busStopRequested);
-      var exitBtn=$("btnBusExit");
-      exitBtn.innerHTML="DESCER<small>"+escHtml(st.exitSub)+"</small>";
-      exitBtn.classList.toggle("ready",st.exitReady);
-      exitBtn.classList.toggle("dim",!st.exitReady);
-      exitBtn.setAttribute("aria-label","Descer do ônibus "+st.exitSub);
-    }
-  }
-  if(inAir){
-    var canExit=S.mode==="airPassenger"
-      ?((S.alt-surfaceHeightAt(S.pos.x,S.pos.z))<=4&&Math.abs(S.airSpeed)<=6.5)
-      :aircraftLanded();
-    var flyExit=$("btnFlyExit");
-    flyExit.innerHTML="SAIR<small>"+(canExit?"descer agora":"pousa primeiro")+"</small>";
-    flyExit.classList.toggle("ready",canExit);
-    flyExit.classList.toggle("dim
+      

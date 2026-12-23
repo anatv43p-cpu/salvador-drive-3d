@@ -1,4 +1,257 @@
-
+uem entra também viajam de volta (atores), p/
+   quem criou ver a perseguição do outro. Leve p/ o Galaxy A32. */
+var NPC_STATE_CODES=["idle","walk","run","chat","sit","lie","swim","phone",
+  "play","cross","scooter","talk","greet","aside","toCar","ride","rideRemote",
+  "queue","work","train","domino","waitBus","board","onBus","alight",
+  "hit","getup","fleeHit","helpUnflip"];
+function npcStateCode(st){
+  var i=NPC_STATE_CODES.indexOf(st);return i<0?0:i;
+}
+function isSceneGuest(){
+  return typeof MP!=="undefined"&&!!MP&&MP.joined&&!MP.created&&
+    MP.lastSceneAt>0&&performance.now()-MP.lastSceneAt<4500;
+}
+function mpSceneEvent(ev){
+  if(!MP.joined)return;
+  ev.i=MP.id;ev.n=cfg.name||"Jogador";
+  mpBroadcast("sceneEvent",ev);
+}
+function mpActorsPayload(){
+  var r1=function(v){return Math.round(v*10)/10;};
+  return {
+    police:policeCars.map(function(p){
+      return [r1(p.x),r1(p.z),Math.round(p.heading*100)/100,r1(p.speed),
+        p.state==="officer"?1:0,r1(p.ox),r1(p.oz),
+        Math.round(p.oh*100)/100,p.officerPhase==="aim"?1:0,
+        p.kind==="rondesp"?1:0,Math.round((p.rollAngle||0)*100)/100,
+        Math.round((p.pitchAngle||0)*100)/100];
+    }),
+    owners:fleeingPeople.map(function(f){
+      return [r1(f.x),r1(f.z),Math.round(f.heading*100)/100,f.state,f.name];
+    }),
+    wanted:wanted.stars};
+}
+function mpParkedList(onlyMine){
+  return parkedCars.filter(function(c){
+    if(onlyMine)return c.id&&c.id.indexOf(MP.id+":")===0;
+    return c.id&&(c.id.indexOf("world:")===0||c.id.indexOf(MP.id+":")===0);
+  }).map(function(c){
+    return [c.id,Math.round(c.x*10)/10,Math.round(c.z*10)/10,
+      Math.round(c.heading*100)/100,c.specIdx,c.colorIdx];
+  });
+}
+function mpBuildScene(){
+  var r1=function(v){return Math.round(v*10)/10;};
+  var points=[{x:S.pos.x,z:S.pos.z}];
+  Object.keys(MP.remotes).forEach(function(id){
+    points.push({x:MP.remotes[id].x,z:MP.remotes[id].z});
+  });
+  var cand=[];
+  for(var i=0;i<npcs.length;i++){
+    var npc=npcs[i];
+    if(npc.state==="rideRemote"&&npc!==npcPassenger)continue;
+    var md=1e9;
+    points.forEach(function(pt){
+      md=Math.min(md,Math.hypot(pt.x-npc.x,pt.z-npc.z));
+    });
+    if(md<108)cand.push({i:i,npc:npc,md:md});
+  }
+  cand.sort(function(a,b){return a.md-b.md;});
+  var actors=mpActorsPayload();
+  return {i:MP.id,lt:performance.now()/1000,
+    npcs:cand.slice(0,30).map(function(c){
+      return [c.i,r1(c.npc.x),r1(c.npc.z),
+        Math.round(c.npc.heading*100)/100,npcStateCode(c.npc.state),
+        r1(c.npc.py||0),Math.round((c.npc.spin||0)*100)/100];
+    }),
+    traffic:trafficCars.filter(function(c){return c.active;}).map(function(c){
+      return [c.id,r1(c.x),r1(c.z),Math.round(c.heading*100)/100,r1(c.speed),
+        Math.round((c.rollAngle||0)*100)/100,Math.round((c.pitchAngle||0)*100)/100];
+    }),
+    parked:mpParkedList(false),
+    animals:(typeof animals!=="undefined")?animals.map(function(a,ai){
+      return [ai,r1(a.x),r1(a.z),Math.round(a.heading*100)/100,
+        Math.max(0,ANIMAL_STATES.indexOf(a.state))];
+    }):[],
+    police:actors.police,owners:actors.owners,wanted:actors.wanted,
+    living:(typeof livingBus!=="undefined"&&livingBus&&livingMoto)?[
+      r1(livingBus.x),r1(livingBus.z),Math.round(livingBus.heading*100)/100,
+      Math.round(livingBus.doorOpen*100)/100,r1(livingBus.speed),
+      r1(livingMoto.x),r1(livingMoto.z),Math.round(livingMoto.heading*100)/100,
+      r1(livingMoto.speed),livingBus.stopIdx,r1(livingBus.dwell),
+      Math.round((livingBus.rollAngle||0)*100)/100,
+      Math.round((livingBus.pitchAngle||0)*100)/100,
+      Math.round((livingMoto.rollAngle||0)*100)/100]:null};
+}
+function mpReconcileParked(sender,list,hostPacket){
+  if(!list)return;
+  var seen={};
+  list.forEach(function(e){
+    seen[e[0]]=true;
+    var found=null;
+    parkedCars.forEach(function(c){if(c.id===e[0])found=c;});
+    if(!found){
+      found=registerParkedCar(e[4],e[5],e[1],e[2],e[3],false,e[0]);
+      found.remoteOwner=sender;
+    }else if(found.remoteOwner===sender||hostPacket){
+      found.x=e[1];found.z=e[2];found.heading=e[3];
+      found.group.position.set(e[1],0,e[2]);
+      found.group.rotation.y=e[3];
+    }
+  });
+  parkedCars.slice().forEach(function(c){
+    if(seen[c.id])return;
+    var mine=c===S.ownEntry||c===S.lastParkedEntry;
+    if(mine)return;
+    var fromSender=c.remoteOwner===sender||
+      (hostPacket&&c.id&&c.id.indexOf("world:")===0);
+    if(fromSender){
+      parkedCars.splice(parkedCars.indexOf(c),1);
+      removeCollider(c.collider);scene.remove(c.group);
+    }
+  });
+}
+function mpApplyScene(d){
+  if(!d||d.i===MP.id)return;
+  MP.lastSceneAt=performance.now();
+  if(d.lt)MP.lightOffset=d.lt-performance.now()/1000;
+  var trafficSeen={};
+  (d.traffic||[]).forEach(function(e){
+    trafficSeen[e[0]]=true;
+    var car=null;
+    trafficCars.forEach(function(c){if(c.id===e[0])car=c;});
+    if(!car){
+      var built=buildCar(CARS[1],0xf4f6f8,false);
+      scene.add(built.group);
+      car={kind:"traffic",id:e[0],specIdx:1,colorIdx:1,x:e[1],z:e[2],
+        heading:e[3],speed:e[4],cruise:8.6,route:TRAFFIC_ROUTES[0],wpIndex:1,
+        group:built.group,wheels:built.wheels,tailMat:built.tailMat,
+        driverName:"Motorista",active:true,keepActive:true,blockedT:0,
+        honkCooldown:0,hitCooldown:0,braking:false};
+      trafficCars.push(car);
+    }
+    car.active=true;car.group.visible=true;
+    car.tx=e[1];car.tz=e[2];car.th=e[3];
+    car.braking=e[4]<(car.speed||0)-1.2;
+    car.speed=e[4];car.troll=e[5]||0;car.tpitch=e[6]||0;
+    if(Math.hypot(car.tx-car.x,car.tz-car.z)>30){
+      car.x=car.tx;car.z=car.tz;car.heading=car.th;
+    }
+  });
+  trafficCars.forEach(function(c){
+    if(!trafficSeen[c.id]){c.active=false;c.group.visible=false;}
+  });
+  (d.npcs||[]).forEach(function(e){
+    var npc=npcs[e[0]];if(!npc)return;
+    npc.tx=e[1];npc.tz=e[2];npc.th=e[3];
+    npc.sceneState=NPC_STATE_CODES[e[4]]||"idle";
+    npc.tpy=e[5]||0;npc.tspin=e[6]||0;
+    npc.sceneAt=performance.now();
+    if(npc.tx!=null&&Math.hypot(npc.tx-npc.x,npc.tz-npc.z)>30){
+      npc.x=npc.tx;npc.z=npc.tz;npc.heading=npc.th;
+    }
+  });
+  mpReconcileParked(d.i,d.parked,true);
+  (d.animals||[]).forEach(function(e){
+    var a=(typeof animals!=="undefined")?animals[e[0]]:null;if(!a)return;
+    a.tx2=e[1];a.tz2=e[2];a.th=e[3];
+    a.guestState=ANIMAL_STATES[e[4]]||"idle";
+    a.sceneAt=performance.now();
+    if(Math.hypot(a.tx2-a.x,a.tz2-a.z)>30){a.x=a.tx2;a.z=a.tz2;a.heading=a.th;}
+  });
+  mpApplyActors(d.i,d.police,d.owners);
+  if(d.living&&typeof livingBus!=="undefined"&&livingBus&&livingMoto){
+    livingBus.tx=d.living[0];livingBus.tz=d.living[1];livingBus.th=d.living[2];
+    livingBus.doorOpen=d.living[3];livingBus.speed=d.living[4];
+    if(d.living.length>10){livingBus.stopIdx=d.living[9];livingBus.dwell=d.living[10];}
+    livingBus.troll=d.living[11]||0;livingBus.tpitch=d.living[12]||0;
+    livingMoto.troll=d.living[13]||0;
+    if(Math.hypot(livingBus.tx-livingBus.x,livingBus.tz-livingBus.z)>42){
+      livingBus.x=livingBus.tx;livingBus.z=livingBus.tz;
+      livingBus.heading=livingBus.th;
+    }
+    livingMoto.tx=d.living[5];livingMoto.tz=d.living[6];livingMoto.th=d.living[7];
+    livingMoto.speed=d.living[8];
+    if(Math.hypot(livingMoto.tx-livingMoto.x,livingMoto.tz-livingMoto.z)>42){
+      livingMoto.x=livingMoto.tx;livingMoto.z=livingMoto.tz;
+      livingMoto.heading=livingMoto.th;
+    }
+  }
+}
+function mpSendActors(){
+  var actors=mpActorsPayload();
+  var parked=mpParkedList(true);
+  var sig=JSON.stringify([actors.police.length,actors.owners.length,
+    parked.map(function(e){return e[0];})]);
+  if(!actors.police.length&&!actors.owners.length&&sig===MP.lastActorSig)return;
+  MP.lastActorSig=sig;
+  mpBroadcast("actors",{i:MP.id,police:actors.police,owners:actors.owners,
+    wanted:actors.wanted,parked:parked});
+}
+function mpOnSceneEvent(d){
+  if(!d||d.i===MP.id)return;
+  if(d.type==="removeTraffic"){
+    for(var i=trafficCars.length-1;i>=0;i--){
+      if(trafficCars[i].id===d.id){
+        scene.remove(trafficCars[i].group);
+        trafficCars.splice(i,1);
+      }
+    }
+    if(d.driverName)toast(d.n+" tomou o carro de "+d.driverName+"!");
+  }else if(d.type==="removeParked"){
+    parkedCars.slice().forEach(function(c){
+      if(c.id===d.id){
+        parkedCars.splice(parkedCars.indexOf(c),1);
+        removeCollider(c.collider);scene.remove(c.group);
+      }
+    });
+  }else if(d.type==="busBoard"&&MP.created){
+    if(livingBus&&livingBus.dwell>0)livingBus.dwell=Math.max(livingBus.dwell,4.2);
+    toast(d.n+" entrou no ônibus e sentou na janela!");
+  }else if(d.type==="unflipHelp"){
+    toast(d.n+" tá desvirando o carro com ajuda da sala!");
+  }else if(d.type==="npcRide"&&MP.created){
+    var npc=npcs[d.index];
+    if(npc&&npc!==npcPassenger){
+      npc.state="rideRemote";npc.rideHost=d.i;
+      toast(d.n+" chamou "+npc.name.split(",")[0]+" pra carona — ela aceitou!");
+    }
+  }else if(d.type==="npcDrop"&&MP.created){
+    var npc2=npcs[d.index];
+    if(npc2&&npc2.state==="rideRemote"){
+      npc2.x=d.x;npc2.z=d.z;npc2.home={x:d.x,z:d.z};
+      npc2.state=npc2.waypoints?"walk":"idle";npc2.rideHost=null;
+    }
+  }
+}
+/* fantasmas da polícia/dono do outro jogador: mesma cena pros dois */
+var remoteGhosts={police:[],owners:[]};
+function mpClearGhosts(){
+  remoteGhosts.police.forEach(function(g){
+    scene.remove(g.car.group);scene.remove(g.car.officer.group);
+  });
+  remoteGhosts.owners.forEach(function(g){scene.remove(g.person.group);});
+  remoteGhosts={police:[],owners:[]};
+}
+function mpApplyActors(sender,police,owners){
+  if(!sender||sender===MP.id)return;
+  police=police||[];owners=owners||[];
+  while(remoteGhosts.police.length<police.length){
+    var car=buildPoliceCar();
+    remoteGhosts.police.push({car:car,x:0,z:0,heading:0,tx:0,tz:0,th:0,
+      speed:0,officer:false,ox:0,oz:0,oh:0,aim:false});
+  }
+  remoteGhosts.police.forEach(function(g,i){
+    var e=police[i];
+    if(e){ /* mesma viatura dos dois lados: cáqui ou chocolate RONDESP */
+      var kind=e[9]?"rondesp":"patrulha";
+      if(g.car.kind!==kind){
+        scene.remove(g.car.group);scene.remove(g.car.officer.group);
+        g.car=buildPoliceCar(kind);
+        g.car.group.position.set(g.x,0,g.z);
+        g.car.group.rotation.y=g.heading;
+      }
+    }
     g.car.group.visible=!!e;
     if(!e){g.car.officer.group.visible=false;return;}
     if(Math.hypot(e[0]-g.x,e[1]-g.z)>30){g.x=e[0];g.z=e[1];g.heading=e[2];}
@@ -589,7 +842,8 @@ function toggleVoice(){
 var COMM={x:302,z:-163,largoX:300,largoZ:-152,largoY:7.6};
 var commDetail=null,commGroup=null,commSeen=false;
 function commGroundY(x,z){
-  if(x<212||x>398||z<-242||z>-88)return null;
+  if(x<148||x>398||z<-246||z>-88)return null;
+  if(x<212&&z>-128)return null; /* expansão oeste só no vale fundo */
   var slope=clamp((-z-96)/118,0,1);
   var y=Math.pow(slope,1.12)*16.5;
   var side=Math.abs(x-COMM.x)/78;
@@ -597,8 +851,8 @@ function commGroundY(x,z){
   var dl=Math.hypot(x-COMM.largoX,z-COMM.largoZ);
   var flat=1-smooth01(17,34,dl);
   y=lerp(y,COMM.largoY,flat*0.92);        /* largo plano no meio do vale */
-  var edge=smooth01(212,232,x)*(1-smooth01(378,398,x))*
-    smooth01(-242,-224,z)*(1-smooth01(-104,-88,z));
+  var edge=smooth01(148,186,x)*(1-smooth01(378,398,x))*
+    smooth01(-246,-226,z)*(1-smooth01(-104,-88,z));
   return y*edge;
 }
 /* ---- comunidade etapa 1: vale atrás da Ondina, só vida e comércio ---- */
@@ -1122,13 +1376,13 @@ function buildFish(){
   /* cardumes de peixe desenhado nos lugares de mergulho: água
      cristalina, píer, ilha, praia leste e os três naufrágios */
   var centers=[
-    {x:CLEAR_COVE.x,z:CLEAR_COVE.z,r:30,y:-1.25,n:22},
-    {x:PIER.x,z:112,r:16,y:-1.15,n:10},
-    {x:ISLAND.x,z:ISLAND.z-52,r:18,y:-1.2,n:10},
-    {x:EAST_BEACH.x,z:96,r:18,y:-1.2,n:10},
-    {x:WRECKS[0].x,z:WRECKS[0].z,r:17,y:-1.7,n:14},
-    {x:WRECKS[1].x,z:WRECKS[1].z,r:16,y:-1.6,n:14},
-    {x:WRECKS[2].x,z:WRECKS[2].z,r:20,y:-1.8,n:16}
+    {x:CLEAR_COVE.x,z:CLEAR_COVE.z,r:15,y:-1.45,n:22},
+    {x:PIER.x,z:112,r:9,y:-1.35,n:10},
+    {x:ISLAND.x,z:ISLAND.z-52,r:10,y:-1.4,n:10},
+    {x:EAST_BEACH.x,z:96,r:10,y:-1.4,n:10},
+    {x:WRECKS[0].x,z:WRECKS[0].z,r:10,y:-2.0,n:14},
+    {x:WRECKS[1].x,z:WRECKS[1].z,r:9,y:-1.9,n:14},
+    {x:WRECKS[2].x,z:WRECKS[2].z,r:11,y:-2.1,n:16}
   ];
   var speciesKeys=Object.keys(FISH_SPECIES);
   var bySpecies={};speciesKeys.forEach(function(k){bySpecies[k]=[];});
@@ -1138,7 +1392,7 @@ function buildFish(){
       var key=speciesKeys[(idx+ci)%(speciesKeys.length-1)]; /* badejo é solo */
       bySpecies[key].push({
         cx:c.x,cz:c.z,cy:c.y+(rnd()-0.5)*0.9,
-        r:3.5+rnd()*c.r,a:rnd()*6.28,
+        r:2.5+rnd()*c.r,a:rnd()*6.28,
         sp:(0.14+rnd()*0.2)*(rnd()<0.5?1:-1),
         ph:rnd()*6.28,scale:0.75+rnd()*0.75,center:ci});
       idx++;
@@ -1866,256 +2120,4 @@ function buildUnderwaterWorld(){
   uwBubbles=new THREE.Points(bg,new THREE.PointsMaterial({
     color:0xe8fbff,size:0.14,transparent:true,opacity:0.75,
     depthWrite:false,sizeAttenuation:true}));
-  uwBubbles.frustumCulled=false;uwBubbles.visible=false;
-  scene.add(uwBubbles);
-}
-function nearestTreasure(maxDist){
-  var best=null,bestD=maxDist;
-  treasures.forEach(function(tr){
-    if(tr.taken)return;
-    var d=Math.hypot(S.pos.x-tr.x,S.pos.z-tr.z);
-    if(d<bestD){bestD=d;best=tr;}
-  });
-  return best?{treasure:best,dist:bestD}:null;
-}
-function collectTreasure(tr){
-  if(!tr||tr.taken)return;
-  tr.taken=true;tr.group.visible=false;
-  S.treasures=(S.treasures||0)+1;
-  coinSound();
-  var total=treasures.length;
-  if(tr.kind==="bottle"){
-    mapFound=true;
-    toast("Mapa rasgado na garrafa! Ele marca um ferry afundado longe da costa, virando recife — procura a boia laranja FERRY RECIFE no minimapa. Tesouros: "+S.treasures+"/"+total+".");
-  }else{
-    toast("Tesouro colecionado: "+tr.name+". Coleção da sessão: "+S.treasures+"/"+total+" — não vira dinheiro infinito, é história guardada.");
-  }
-  var left=treasures.filter(function(x){
-    return x.wreckId===tr.wreckId&&!x.taken;}).length;
-  if(left===0&&!wreckDone[tr.wreckId]){
-    wreckDone[tr.wreckId]=true;
-    var w=WRECKS.filter(function(x){return x.id===tr.wreckId;})[0];
-    setTimeout(function(){toast(w.name+" completo! "+w.story);},3600);
-  }
-  lastActionLabel="";updateActionUI();
-}
-function diveShopAction(){
-  if(!S.diveGear)return{label:"PEGAR CILINDRO",sub:"R$ 15 · escola de mergulho"};
-  if(S.air<85)return{label:"ENCHER CILINDRO",sub:"ar em "+Math.round(S.air)+"%"};
-  return{label:"DEVOLVER",sub:"cilindro cheio"};
-}
-function doDiveShop(){
-  initAudio();
-  if(!S.diveGear){
-    var paid=false;
-    if(typeof wallet!=="undefined"&&wallet>=15){wallet-=15;paid=true;}
-    S.diveGear=true;S.air=100;airWarned=0;
-    ensureDiveGearVisual();
-    toast("Cilindro nas costas, máscara e nadadeira colocados"+(paid?
-      " · aluguel fictício R$ 15, restam R$ "+wallet:" · a escola emprestou na confiança")+
-      ". Com ele o MAIS FUNDO desce até os naufrágios e o ar dura muito mais. Segue a boia laranja de cada naufrágio.");
-  }else if(S.air<85){
-    S.air=100;airWarned=0;
-    toast("Cilindro cheio de novo: ar em 100%. Bom mergulho — volta antes de acabar.");
-  }else{
-    S.diveGear=false;S.air=100;airWarned=0;
-    ensureDiveGearVisual();
-    toast("Cilindro devolvido na escola. Mergulho livre continua, só que curtinho.");
-  }
-  lastActionLabel="";updateActionUI();
-}
-
-function updateUnderwater(dt,t){
-  var diving=S.mode==="foot"&&(S.waterDepth||0)>1.38;
-  var under=diving&&(S.dive||0)>0.12;
-  /* cardumes: peixe desenhado nadando em volta dos lugares de mergulho,
-     e um grupinho curioso acompanhando o mergulhador na profundidade dele */
-  var qualityCount={low:0.45,med:0.75,high:1,ultra:1}[cfg.quality]||0.75;
-  var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
-    v=new THREE.Vector3(),sc=new THREE.Vector3();
-  fishSchools.forEach(function(school){
-    var visibleCount=Math.max(3,Math.round(school.list.length*qualityCount));
-    school.mesh.count=visibleCount;
-    var anyNear=false;
-    school.list.forEach(function(f,i){
-      if(i>=visibleCount)return;
-      f.a+=dt*f.sp*(16/Math.max(7,f.r));
-      var fx=f.cx+Math.cos(f.a)*f.r;
-      var fz=f.cz+Math.sin(f.a)*f.r*0.86;
-      var fy=f.cy+Math.sin(t*1.7+f.ph)*0.24;
-      var heading=Math.atan2(-Math.sin(f.a)*Math.sign(f.sp),
-        Math.cos(f.a)*0.86*Math.sign(f.sp));
-      if(diving&&i<7){
-        /* acompanha o mergulhador em qualquer praia, ilha ou naufrágio */
-        var rr=2.7+(i%4)*0.9;
-        var aa=t*0.55+i*0.9+f.ph;
-        fx=S.pos.x+Math.cos(aa)*rr;
-        fz=S.pos.z+Math.sin(aa)*rr;
-        fy=-0.72-(S.dive||0)*1.02+Math.sin(t*2+f.ph)*0.22;
-        heading=Math.atan2(-Math.sin(aa),Math.cos(aa));
-      }
-      if(Math.hypot(S.pos.x-fx,S.pos.z-fz)<360)anyNear=true;
-      /* ondulação do corpo: guinada e rolamento ritmados, cauda empurrando */
-      e.set(Math.sin(t*5.2+f.ph)*0.07,
-        heading+Math.sin(t*6.4+f.ph)*0.22,
-        Math.sin(t*6.4+f.ph)*0.16);
-      q.setFromEuler(e);v.set(fx,fy,fz);
-      sc.setScalar(f.scale);
-      m4.compose(v,q,sc);school.mesh.setMatrixAt(i,m4);
-    });
-    school.mesh.visible=anyNear||diving;
-    if(school.mesh.visible)school.mesh.instanceMatrix.needsUpdate=true;
-  });
-  /* criaturas grandes e escondidas */
-  heroSea.forEach(function(h){
-    var distP=Math.hypot(S.pos.x-h.cx,S.pos.z-h.cz);
-    h.group.visible=distP<380;
-    if(!h.group.visible)return;
-    if(h.r>0){
-      h.a+=dt*h.sp*(18/Math.max(8,h.r));
-      var hx=h.cx+Math.cos(h.a)*h.r;
-      var hz=h.cz+Math.sin(h.a)*h.r*0.86;
-      var hy=h.cy+Math.sin(t*0.9+h.ph)*0.28;
-      h.group.position.set(hx,hy,hz);
-      h.group.rotation.y=Math.atan2(-Math.sin(h.a)*Math.sign(h.sp),
-        Math.cos(h.a)*0.86*Math.sign(h.sp));
-      h.group.rotation.z=Math.sin(t*1.4+h.ph)*0.06;
-    }
-    if(h.kind==="turtle"&&h.flippers)
-      h.flippers.forEach(function(f,i){
-        f.rotation.z=(i%2?1:-1)*Math.sin(t*2.1+(i<2?0:1.2))*0.5;});
-    if(h.kind==="ray"&&h.wings)
-      h.wings.forEach(function(wg,i){
-        wg.rotation.z=(i?1:-1)*Math.sin(t*2.6)*0.38;});
-    if(h.kind==="octopus"){
-      h.group.position.y=h.cy+Math.sin(t*1.1)*0.05;
-      if(h.skinMat)h.skinMat.color.setHSL(
-        0.05+0.05*Math.sin(t*0.35),0.62,0.42+0.08*Math.sin(t*0.5));
-      h.arms.forEach(function(arm){
-        arm.pivot.rotation.x=Math.sin(t*1.6+arm.ph)*0.16;
-        arm.tip.rotation.z=Math.sin(t*2.1+arm.ph)*0.4;
-      });
-    }
-    if(h.kind==="seahorse"){
-      h.group.position.y=h.cy+Math.sin(t*1.8+h.ph)*0.14;
-      h.group.rotation.y=Math.sin(t*0.4)*0.7;
-      if(h.fin)h.fin.rotation.y=Math.sin(t*16)*0.85;
-    }
-    if(h.kind==="moray"){
-      h.headG.rotation.x=Math.sin(t*0.9+h.ph)*0.16;
-      h.headG.position.z=0.95+Math.max(0,Math.sin(t*0.55+h.ph))*0.3;
-      if(h.jaw)h.jaw.rotation.x=0.25+Math.max(0,Math.sin(t*1.7+h.ph))*0.4;
-    }
-  });
-  /* alga balançando, raio de sol e cáustica só perto / mergulhando */
-  algaeBlades.forEach(function(al){
-    al.mesh.rotation.z=Math.sin(t*1.25+al.ph)*0.17;
-    al.mesh.rotation.x=Math.cos(t*0.95+al.ph)*0.1;
-  });
-  lightRays.forEach(function(ray){
-    var d=Math.hypot(S.pos.x-ray.x,S.pos.z-ray.z);
-    ray.mesh.visible=under&&d<150;
-    if(ray.mesh.visible)
-      ray.mesh.material.opacity=(0.08+0.05*Math.sin(t*0.7+ray.ph))*
-        clamp(1-d/150,0,1)*(S.dive||0);
-  });
-  causticTexs.forEach(function(tex,i){
-    tex.offset.set(Math.sin(t*0.05+i)*0.08,t*0.012+i*0.13);
-  });
-  uwGroups.forEach(function(u){
-    var d=Math.hypot(S.pos.x-u.x,S.pos.z-u.z);
-    var show=d<u.dist;
-    if(u.buoy&&u.wreckId==="ferry"&&!mapFound&&d>130)show=false;
-    u.g.visible=show;
-    if(u.buoy&&show){
-      u.g.position.y=Math.sin(t*1.5+u.x)*0.14;
-      u.g.rotation.z=Math.sin(t*1.1+u.z)*0.06;
-    }
-  });
-  /* tesouro brilhando e girando devagar */
-  treasures.forEach(function(tr){
-    if(tr.taken)return;
-    var d=Math.hypot(S.pos.x-tr.x,S.pos.z-tr.z);
-    tr.group.visible=d<260;
-    if(tr.group.visible){
-      tr.group.position.y=tr.y+Math.sin(t*1.6+tr.ph)*0.09;
-      tr.group.rotation.y=t*0.55+tr.ph;
-      tr.glow.scale.setScalar(1+Math.sin(t*2.6+tr.ph)*0.16);
-      tr.glow.material.opacity=0.55+0.35*Math.sin(t*2.6+tr.ph);
-    }
-  });
-  /* sino do navio de ferro toca uma vez, sozinho, quando chega perto */
-  if(!bellRung&&under){
-    var db=Math.hypot(S.pos.x-WRECKS[1].x,S.pos.z-WRECKS[1].z);
-    if(db<20){
-      bellRung=true;bellSound();
-      toast("O sino do navio de ferro tocou uma vez, sozinho, debaixo d'água… e parou. A tartaruga mora aí dentro.");
-    }
-  }
-  /* luz estranha do ferry: foge e some quando tenta chegar nela */
-  if(strangeLight){
-    var ds=Math.hypot(S.pos.x-strangeLight.position.x,
-      S.pos.z-strangeLight.position.z);
-    strangeLight.visible=under&&ds<190;
-    if(strangeLight.visible){
-      strangeLight.position.y=-1.7+Math.sin(t*1.3)*0.3;
-      strangeLight.children[0].material.opacity=
-        0.55+0.4*Math.sin(t*2.2);
-      if(ds<24){
-        var ang=Math.atan2(strangeLight.position.x-S.pos.x,
-          strangeLight.position.z-S.pos.z)+0.9;
-        strangeLight.position.x=S.pos.x+Math.sin(ang)*46;
-        strangeLight.position.z=S.pos.z+Math.cos(ang)*46;
-        if(performance.now()-uwHintAt>14000){
-          uwHintAt=performance.now();
-          toast("A luz estranha se afastou e sumiu na água azul… ela não quer ser alcançada.");
-        }
-      }
-    }
-  }
-  /* ar: sem cilindro é fôlego curto; com cilindro dura e desce fundo.
-     Acabando avisa, e no zero sobe devagar — nunca morre afogado. */
-  if(S.mode==="foot"&&(S.diveLevel||0)>0&&diving&&S.started&&!S.paused){
-    var drain=S.diveGear?(100/175)*(S.diveLevel>=2?1.22:1):100/38;
-    S.air=clamp((S.air==null?100:S.air)-drain*dt,0,100);
-    breathT-=dt;
-    if(breathT<0){breathT=S.diveGear?3.4:2.2;breathSound();}
-    if(S.air<32&&airWarned<1){
-      airWarned=1;
-      toast(S.diveGear?"Ar do cilindro baixando: "+Math.round(S.air)+"%. Planeja a volta ou sobe com SUBIR."
-        :"Fôlego acabando: sobe com SUBIR p/ boiar, ou pega o cilindro na escola de mergulho do Porto.");
-    }
-    if(S.air<15&&airWarned<2){
-      airWarned=2;
-      toast("Ar quase no fim! Toca SUBIR agora e sobe devagar p/ superfície.");
-    }
-    if(S.air<=0){
-      surfaceDive();
-      toast("Sem ar, o corpo subiu devagar p/ superfície. Respira, e se for fundo de novo pega/encha o cilindro na escola do Porto.");
-    }
-  }else if(!S.diveGear&&S.mode==="foot"&&(S.diveLevel||0)===0){
-    S.air=clamp((S.air==null?100:S.air)+dt*30,0,100);
-    if(S.air>60)airWarned=0;
-  }
-  /* medidor de ar + coleção */
-  var airHud=$("airHud");
-  if(airHud){
-    var showAir=S.started&&S.mode==="foot"&&
-      ((S.waterDepth||0)>0.8||S.diveGear||(S.treasures||0)>0);
-    airHud.style.display=showAir?"block":"none";
-    if(showAir){
-      var pct=Math.round(S.air==null?100:S.air);
-      $("airLabel").textContent=(S.diveGear?"AR · CILINDRO ":"FÔLEGO ")+pct+"%"+
-        ((S.treasures||0)?" · TESOUROS "+S.treasures+"/"+treasures.length:"");
-      var fill=$("airFill");
-      fill.style.width=pct+"%";
-      fill.style.background=pct<18?"#ef476f":pct<38?"#ffb703":"#2ec4b6";
-    }
-  }
-  /* bolhas subindo da respiração */
-  if(uwBubbles){
-    uwBubbles.visible=under;
-    if(under){
-      var posAttr=uwBubbles.geometry.attributes.position;
-      uwBubbleData.forEach(function(b,i){
-        b.y+=dt*b.s
+  uwBubbles.frustumCulled=false;uwBubbles.visible=f

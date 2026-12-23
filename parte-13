@@ -1,4 +1,180 @@
-nkGeo,
+      var lit=Math.random();
+        g.fillStyle=lit<0.16?"#d7edf5":(lit<0.26?"#7fa8ba":win);g.fillRect(x,y,w2,h2);
+        g.fillStyle="rgba(255,255,255,.4)";g.fillRect(x,y,w2,4);
+        g.fillStyle="rgba(20,34,44,.55)";g.fillRect(x+w2/2-1,y,2,h2); /* caixilho */
+        if(Math.random()<0.3){ /* aparelho de ar-condicionado */
+          g.fillStyle="#cfd6da";g.fillRect(x+w2-7,y+h2+4,9,7);
+          g.fillStyle="rgba(0,0,0,.3)";g.fillRect(x+w2-6,y+h2+6,7,1.6);
+        }
+      }
+    }
+    /* térreo: vidro de loja/portaria e marquise */
+    g.fillStyle="rgba(24,44,56,.9)";g.fillRect(6,h-44,w-12,38);
+    g.fillStyle="rgba(190,225,238,.55)";
+    for(var s=0;s<cols;s++)g.fillRect(12+s*cw,h-40,cw-12,30);
+    g.fillStyle="rgba(0,0,0,.28)";g.fillRect(0,h-50,w,6);
+  });
+}
+var FACADES=[
+ facadeTex("#f2ead8","#33566b",8,13),facadeTex("#ffffff","#2c4a63",9,16),
+ facadeTex("#f6cfa8","#3a5a70",7,11),facadeTex("#bcd6e4","#2c4a63",9,17),
+ facadeTex("#f3d9d7","#46657a",8,14),facadeTex("#dfe8d8","#33566b",9,12),
+ facadeTex("#fdf6e3","#2c4a63",10,18),facadeTex("#e8b4a0","#3a5a70",7,11)
+];
+function signTex(text,bg,fg){
+  return canvasTex(512,112,function(g,w,h){
+    g.fillStyle=bg;g.fillRect(0,0,w,h);
+    g.fillStyle=fg;g.textAlign="center";g.textBaseline="middle";
+    var fs=54;g.font="800 "+fs+"px Arial";
+    while(g.measureText(text).width>w-28&&fs>20){fs-=3;g.font="800 "+fs+"px Arial";}
+    g.fillText(text,w/2,h/2+2);
+  });
+}
+
+/* colisores: caixas {minX,maxX,minZ,maxZ} e círculos {x,z,r} */
+var colliders=[],circleColliders=[];
+var seatSpots=[]; /* bancos, cadeiras e mesas onde dá p/ SENTAR a pé */
+function addBoxCollider(cx,cz,w,d,h){
+  var c={minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2,h:h||0};
+  colliders.push(c);return c;
+}
+function removeCollider(c){
+  var i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);
+}
+var UNIT_BOX=null;
+function box(w,h,d,material,x,y,z,parent,shadow){
+  /* uma geometria só p/ todas as caixas, escalada por mesh */
+  if(!UNIT_BOX)UNIT_BOX=new THREE.BoxGeometry(1,1,1);
+  var m=new THREE.Mesh(UNIT_BOX,material);
+  m.scale.set(w,h,d);
+  m.position.set(x,y,z);if(shadow!==false){m.castShadow=true;m.receiveShadow=true;}
+  (parent||scene).add(m);return m;
+}
+/* grade espacial de colisores: física só olha o quarteirão perto,
+   não a cidade inteira a cada veículo e a cada passo */
+var COLLIDER_GRID=null,COLLIDER_GRID_N=-1,CIRCLE_GRID=null,CIRCLE_GRID_N=-1;
+function buildColliderGrid(){
+  COLLIDER_GRID={};COLLIDER_GRID_N=colliders.length;
+  var cell=26;
+  colliders.forEach(function(b){
+    var x0=Math.floor(b.minX/cell),x1=Math.floor(b.maxX/cell);
+    var z0=Math.floor(b.minZ/cell),z1=Math.floor(b.maxZ/cell);
+    for(var gx=x0;gx<=x1;gx++)for(var gz=z0;gz<=z1;gz++){
+      var k=gx+","+gz;
+      (COLLIDER_GRID[k]||(COLLIDER_GRID[k]=[])).push(b);
+    }
+  });
+  CIRCLE_GRID={};CIRCLE_GRID_N=circleColliders.length;
+  circleColliders.forEach(function(c){
+    var k=Math.floor(c.x/cell)+","+Math.floor(c.z/cell);
+    (CIRCLE_GRID[k]||(CIRCLE_GRID[k]=[])).push(c);
+  });
+}
+function nearBoxColliders(x,z,fn){
+  if(!COLLIDER_GRID||COLLIDER_GRID_N!==colliders.length)buildColliderGrid();
+  var cell=26,gx=Math.floor(x/cell),gz=Math.floor(z/cell),seen=[];
+  for(var ix=gx-1;ix<=gx+1;ix++)for(var iz=gz-1;iz<=gz+1;iz++){
+    var bucket=COLLIDER_GRID[ix+","+iz];if(!bucket)continue;
+    for(var i=0;i<bucket.length;i++){
+      if(seen.indexOf(bucket[i])>=0)continue;
+      seen.push(bucket[i]);fn(bucket[i]);
+    }
+  }
+}
+function nearCircleColliders(x,z,fn){
+  if(!CIRCLE_GRID||CIRCLE_GRID_N!==circleColliders.length)buildColliderGrid();
+  var cell=26,gx=Math.floor(x/cell),gz=Math.floor(z/cell);
+  for(var ix=gx-1;ix<=gx+1;ix++)for(var iz=gz-1;iz<=gz+1;iz++){
+    var bucket=CIRCLE_GRID[ix+","+iz];if(!bucket)continue;
+    for(var i=0;i<bucket.length;i++)fn(bucket[i]);
+  }
+}
+function flatShape(points,material,y){
+  var sh=new THREE.Shape();
+  points.forEach(function(p,i){if(i===0)sh.moveTo(p[0],-p[1]);else sh.lineTo(p[0],-p[1]);});
+  var geo=new THREE.ShapeGeometry(sh);
+  /* UV em metros do mundo (1 ladrilho de textura a cada ~16 m) */
+  var uv=geo.attributes.uv;
+  for(var i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/16,uv.getY(i)/16);
+  if(material.map){material.map.wrapS=material.map.wrapT=THREE.RepeatWrapping;}
+  /* frente e verso: a ordem dos pontos da costa deixava areia/terra
+     invisíveis de cima (face virada p/ baixo) — a praia sumia */
+  material.side=THREE.DoubleSide;
+  var m=new THREE.Mesh(geo,material);
+  m.rotation.x=-Math.PI/2;m.position.y=y;m.receiveShadow=true;scene.add(m);return m;
+}
+/* ============ vegetação de verdade, leve p/ o Galaxy A32 ============
+   Árvore com tronco de casca texturizada, galhos e copa cheia de
+   vários tufos arredondados em tons de verde; coqueiro de praia com
+   tronco anelado inclinado, folhas serrilhadas e cocos. Tudo
+   instanciado (poucas chamadas de desenho) e com LOD por qualidade:
+   Simples corta galhos/tufos/folhas de todas as árvores por igual,
+   sem sumir com nenhuma. Os lugares são registrados durante a
+   construção e montados de uma vez no fim do mar. */
+var treeSpots=[],palmSpotsSea=[],vegMeshes=null;
+function addTreeSpot(x,z,s,y){
+  treeSpots.push({x:x,z:z,s:s||1,y:y,seed:treeSpots.length*37+11});
+  circleColliders.push({x:x,z:z,r:0.62*(s||1)});
+}
+function addPalmSpot(x,z,h,y){
+  palmSpotsSea.push({x:x,z:z,h:h||6.4,y:y,seed:palmSpotsSea.length*53+7});
+  circleColliders.push({x:x,z:z,r:0.55});
+}
+var barkTex=canvasTex(128,256,function(g,w,h){
+  g.fillStyle="#7a5c3d";g.fillRect(0,0,w,h);
+  for(var i=0;i<90;i++){
+    var x=Math.random()*w;
+    g.strokeStyle=Math.random()<0.5?"rgba(46,32,18,.55)":"rgba(168,132,92,.5)";
+    g.lineWidth=1.5+Math.random()*3.5;
+    g.beginPath();g.moveTo(x,-6);
+    g.bezierCurveTo(x+7,h*0.33,x-7,h*0.66,x+4,h+6);g.stroke();
+  }
+  for(var k=0;k<9;k++){ /* nós da madeira */
+    var kx=Math.random()*w,ky=Math.random()*h;
+    g.strokeStyle="rgba(40,26,14,.7)";g.lineWidth=2;
+    g.beginPath();g.ellipse(kx,ky,4.5,7,0,0,7);g.stroke();
+  }
+},2,2);
+var palmTrunkTex=canvasTex(96,256,function(g,w,h){
+  g.fillStyle="#9a7c55";g.fillRect(0,0,w,h);
+  for(var y=0;y<h;y+=17){ /* anéis do coqueiro */
+    g.fillStyle="rgba(70,50,30,.55)";g.fillRect(0,y,w,4);
+    g.fillStyle="rgba(210,182,138,.4)";g.fillRect(0,y+4,w,3);
+  }
+  for(var i=0;i<260;i++){
+    g.fillStyle=Math.random()<0.5?"rgba(60,42,24,.35)":"rgba(220,196,152,.3)";
+    g.fillRect(Math.random()*w,Math.random()*h,3,5);
+  }
+},2,3);
+function frondGeometry(len){
+  /* folha de coqueiro: curva p/ baixo e serrilhada dos dois lados */
+  var sh=new THREE.Shape();
+  var N=14,top=[],bot=[];
+  for(var i=0;i<=N;i++){
+    var t=i/N,x=t*len;
+    var y=Math.sin(t*2.15)*len*0.30-t*t*len*0.34;
+    var wdt=Math.sin(Math.min(1,t*1.15)*Math.PI)*len*0.105*(i%2?0.55:1);
+    top.push([x,y+wdt]);bot.push([x,y-wdt]);
+  }
+  sh.moveTo(0,0);
+  top.forEach(function(p){sh.lineTo(p[0],p[1]);});
+  bot.reverse().forEach(function(p){sh.lineTo(p[0],p[1]);});
+  sh.closePath();
+  return new THREE.ShapeGeometry(sh);
+}
+function seededRnd(seed){
+  var s=seed%2147483647;if(s<=0)s+=2147483646;
+  return function(){s=(s*16807)%2147483647;return s/2147483647;};
+}
+function buildVegetation(){
+  if(vegMeshes)return;
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  var col=new THREE.Color();
+  /* ---- árvores de sombra/mata ---- */
+  var NT=treeSpots.length;
+  var trunkGeo=new THREE.CylinderGeometry(0.2,0.46,1,8);
+  trunkGeo.translate(0,0.5,0);
+  var trunks=new THREE.InstancedMesh(trunkGeo,
     new THREE.MeshStandardMaterial({map:barkTex,roughness:1}),Math.max(1,NT));
   var branchGeo=new THREE.CylinderGeometry(0.045,0.12,1,6);
   branchGeo.translate(0,0.5,0);
@@ -1869,186 +2045,4 @@ function pedThreatAndHit(npc,dt,t){
       npc.state="fleeHit";npc.timer=4.5;
       npc.p.group.rotation.x=0;npc.p.group.rotation.z=0;
     }
-    npc.p.group.position.set(npc.x,npc.py,npc.z);
-    npc.p.group.rotation.y=npc.heading;
-    posePerson(npc.p,"getup",t,npc.phase,0);
-    return "getup";
-  }
-  if(npc.state==="fleeHit"){
-    npc.timer-=dt;
-    var awayX=npc.x-S.pos.x,awayZ=npc.z-S.pos.z;
-    var ad=Math.hypot(awayX,awayZ)||1;
-    /* foge p/ calçada mais próxima: sul do calçadão ou norte das lojas */
-    var safeZ=npc.z>2?19.5:-12.5;
-    npcMoveToward(npc,npc.x+awayX/ad*9,safeZ,4.35,dt);
-    npc.p.group.position.set(npc.x,npc.onGround?groundYAt(npc.x,npc.z):0,npc.z);
-    npc.p.group.rotation.y=npc.heading;
-    npc.p.group.rotation.x=0;npc.p.group.rotation.z=0;
-    posePerson(npc.p,"panic",t,npc.phase,4.35);
-    if(npc.timer<0){
-      npc.state=npc.returnState||npc.homeState;
-      if(npc.state==="cross"){npc.crossing=false;npc.timer=3;}
-      npc.home={x:npc.x,z:npc.z};
-    }
-    return "panic";
-  }
-  if(!pedCanReact(npc))return null;
-  var vehicles=pedVehicleList(t);
-  for(var i=0;i<vehicles.length;i++){
-    var v=vehicles[i],speed=Math.hypot(v.vx,v.vz);
-    if(speed<0.65)continue;
-    var dx=npc.x-v.x,dz=npc.z-v.z,dist=Math.hypot(dx,dz);
-    if(dist>30)continue;
-    var fx=Math.sin(v.heading),fz=Math.cos(v.heading);
-    var rx=-Math.cos(v.heading),rz=Math.sin(v.heading);
-    var fwd=dx*fx+dz*fz,lat=dx*rx+dz*rz;
-    var halfL=v.spec.len/2+0.38,halfW=v.spec.wid/2+0.34;
-    /* contato de verdade com a carroceria orientada, varrido entre o
-       quadro anterior e este: a 17 FPS carro rápido anda >1 m/quadro
-       e o teste só no ponto final deixava passar pelo pedestre */
-    var prevDx=dx+v.vx*dt,prevDz=dz+v.vz*dt;
-    var pf=prevDx*fx+prevDz*fz,pl=prevDx*rx+prevDz*rz;
-    var swept=false;
-    if(npc.hitCd<=0){
-      var df=fwd-pf,dl=lat-pl,t0=0,t1=1,okSeg=true;
-      if(Math.abs(df)<1e-6){if(Math.abs(pf)>halfL)okSeg=false;}
-      else{
-        var ta=(-halfL-pf)/df,tb=(halfL-pf)/df;
-        t0=Math.max(t0,Math.min(ta,tb));t1=Math.min(t1,Math.max(ta,tb));
-      }
-      if(Math.abs(dl)<1e-6){if(Math.abs(pl)>halfW)okSeg=false;}
-      else{
-        var tc=(-halfW-pl)/dl,td=(halfW-pl)/dl;
-        t0=Math.max(t0,Math.min(tc,td));t1=Math.min(t1,Math.max(tc,td));
-      }
-      swept=okSeg&&t0<=t1&&t1>=0&&t0<=1;
-    }
-    if(swept){
-      var closing=(v.vx*dx+v.vz*dz)/(dist||1);
-      if(closing>-0.4||speed<2.6){
-        launchPedestrian(npc,v,{fwd:fwd,lat:lat});
-        return updatePedHit(npc,dt,t);
-      }
-    }
-    /* percepção humana: prevê a trajetória, demora um instante,
-       grita, levanta os braços e pula p/ o lado mais seguro */
-    if(fwd>halfL&&fwd<speed*1.2+4&&Math.abs(lat)<halfW+1.15&&speed>3.1){
-      var tHit=(fwd-halfL)/Math.max(speed,0.1);
-      if(tHit<1.05){
-        npc.reactT+=dt;
-        /* reação humana: percebe, demora e pula — carro muito rápido
-           ou surgindo de perto acerta antes do pulo terminar */
-        var reactionDelay=(npc.scale<0.75?0.22:0.34)+
-          ((npc.name.charCodeAt(0)*37)%10)/100+
-          clamp((speed-13)*0.012,0,0.22);
-        if(npc.reactT>reactionDelay&&npc.state!=="aside"){
-          if(npc.state!=="aside")npc.returnState=npc.state;
-          npc.state="aside";npc.timer=1.05;npc.fearT=5;
-          var side=lat>=0?1:-1;
-          /* se um lado é parede/pista, escolhe o outro */
-          var candZ=npc.z+rz*side*3.4;
-          if(candZ>-7&&candZ<11&&Math.abs(lat)<0.5)side=-side;
-          npc.asideDir=side;npc.asideFrom={x:v.x,z:v.z,heading:v.heading};
-          if(npc.greetCooldown<0){
-            showBubble(npc,speed>12?"Cuidado!! Sai da frente!":"Opa! Quase!",1.9);
-            npc.greetCooldown=7;
-          }
-        }
-      }
-    }else if(dist>12)npc.reactT=0;
-  }
-  return null;
-}
-function nearestUnflipHelper(x,z){
-  var best=null,bestD=7;
-  npcs.forEach(function(npc){
-    ensurePedPhys(npc);
-    if(["swim","lie","sit","ride","onBus","hit","getup"].indexOf(npc.state)>=0)return;
-    var d=Math.hypot(npc.x-x,npc.z-z);
-    if(d<bestD){bestD=d;best={type:"npc",npc:npc,name:npc.name.split(",")[0],dist:d};}
-  });
-  if(typeof MP!=="undefined"&&MP&&MP.remotes){
-    Object.keys(MP.remotes).forEach(function(id){
-      var r=MP.remotes[id],d=Math.hypot(r.x-x,r.z-z);
-      if(d<bestD){bestD=d;best={type:"remote",remote:r,name:r.name,dist:d};}
-    });
-  }
-  return best;
-}
-function spawnTowTruck(x,z,heading){
-  if(towTruck)scene.remove(towTruck);
-  var g=new THREE.Group();
-  var cab=box(1.9,1.45,2.0,mat(0xffb703,0.55,0.15),0,1.05,1.55,g);
-  box(2.0,0.55,3.4,mat(0x2b343c,0.75,0.2),0,0.72,-1.15,g);
-  box(0.18,2.0,0.18,mat(0x39434c,0.6,0.35),0,1.75,-0.25,g);
-  var arm=box(0.16,0.16,2.5,mat(0x39434c,0.6,0.35),0,2.45,-1.35,g);
-  arm.rotation.x=0.42;
-  [[-0.92,1.55],[0.92,1.55],[-0.92,-1.75],[0.92,-1.75]].forEach(function(w){
-    var tyre=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.3,14),
-      mat(0x17191d,0.95));
-    tyre.rotation.z=Math.PI/2;tyre.position.set(w[0],0.42,w[1]);
-    tyre.castShadow=true;g.add(tyre);
-  });
-  var rx=-Math.cos(heading),rz=Math.sin(heading);
-  g.position.set(x+rx*4.6,0,z+rz*4.6);
-  g.rotation.y=heading;
-  scene.add(g);towTruck=g;
-  return g;
-}
-function tryUnflip(){
-  var inCar=S.mode==="car";
-  var x=inCar?S.pos.x:S.parkedCar.x,z=inCar?S.pos.z:S.parkedCar.z;
-  var heading=inCar?S.heading:S.parkedCar.heading;
-  var roll=inCar?S.rollAngle:(S.parkedCar.roll||0);
-  if(Math.abs(wrapPi(roll))<0.85&&Math.abs(wrapPi(inCar?S.pitchAngle:(S.parkedCar.pitch||0)))<0.85){
-    toast("O carro já tá nas rodas.");return;
-  }
-  if(inCar&&S.speedKmh>7){toast("Espera o carro parar de rolar p/ tentar desvirar.");return;}
-  var helper=nearestUnflipHelper(x,z);
-  if(!inCar){
-    S.mode="car";S.ride=null;S.seated=null;
-    S.pos.set(x,0,z);S.heading=heading;S.vel.set(0,0,0);
-    S.rollAngle=roll;S.pitchAngle=S.parkedCar.pitch||0;
-    S.rollVel=0;S.pitchVel=0;updateModeUI();
-  }
-  ensureVehiclePhys(S);
-  S.unflipT=2.35;
-  S.unflipTarget=wrapPi(S.rollAngle)>0?Math.PI*2:-Math.PI*2;
-  if(Math.abs(wrapPi(S.rollAngle))<Math.PI/2+0.25)
-    S.unflipTarget=0;
-  if(helper&&helper.type==="npc"){
-    var npc=helper.npc;
-    npc.returnState=npc.state;npc.state="helpUnflip";npc.timer=2.6;
-    npc.helpTarget={x:x,z:z,heading:heading};
-    showBubble(npc,"Segura aí! Vou ajudar a desvirar!",3);
-    toast(helper.name+" veio ajudar a empurrar o carro de volta p/ as rodas.");
-  }else if(helper&&helper.type==="remote"){
-    toast(helper.name+" tá do lado ajudando a desvirar o carro.");
-    if(typeof mpSceneEvent==="function")mpSceneEvent({type:"unflipHelp"});
-  }else{
-    spawnTowTruck(x,z,heading);
-    if(typeof wallet!=="undefined"&&wallet>=40)wallet-=40;
-    toast("Guincho chamado: ele puxa o carro devagar até voltar p/ as rodas."+
-      (typeof wallet!=="undefined"?" Tarifa fictícia R$ 40.":""));
-    setTimeout(function(){
-      if(towTruck){scene.remove(towTruck);towTruck=null;}
-    },4200);
-  }
-  scrapeSound(4.5);
-  if(typeof mpSendPos==="function")mpSendPos(true);
-  lastActionLabel="";updateActionUI();
-}
-function updatePlayerPhys(dt){
-  ensureVehiclePhys(S);
-  physHitWantedCd=Math.max(0,physHitWantedCd-dt);
-  if(S.mode==="car"||S.mode==="moto"||S.mode==="scooter"||
-     S.mode==="jet"||S.mode==="lancha"){
-    var spec=currentSpec();
-    var speed=Math.hypot(S.vel.x,S.vel.z);
-    updateRollDynamics(S,dt,spec,speed,S.steer);
-    S.pos.y=S.physY;
-    if(S.mode==="moto"&&Math.abs(wrapPi(S.rollAngle))>1.02&&speed>2){
-      if(!S.riderFall){S.riderFall=1;S.fallSide=Math.sign(wrapPi(S.rollAngle))||1;
-        toast("A moto caiu! Você rolou p/ o lado — levanta quando ela parar.");}
-    }
-  
+    npc.p.group.positio

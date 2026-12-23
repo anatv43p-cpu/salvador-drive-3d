@@ -1,4 +1,253 @@
-p;
+alse;
+  scene.add(uwBubbles);
+}
+function nearestTreasure(maxDist){
+  var best=null,bestD=maxDist;
+  treasures.forEach(function(tr){
+    if(tr.taken)return;
+    var d=Math.hypot(S.pos.x-tr.x,S.pos.z-tr.z);
+    if(d<bestD){bestD=d;best=tr;}
+  });
+  return best?{treasure:best,dist:bestD}:null;
+}
+function collectTreasure(tr){
+  if(!tr||tr.taken)return;
+  tr.taken=true;tr.group.visible=false;
+  S.treasures=(S.treasures||0)+1;
+  if(typeof wallet!=="undefined")wallet+=30;
+  coinSound();
+  var total=treasures.length;
+  if(tr.kind==="bottle"){
+    mapFound=true;
+    toast("Mapa rasgado na garrafa! Ele marca um ferry afundado longe da costa, virando recife — procura a boia laranja FERRY RECIFE no minimapa. Tesouros: "+S.treasures+"/"+total+".");
+  }else{
+    toast("Tesouro colecionado: "+tr.name+". Coleção da sessão: "+S.treasures+"/"+total+" e +R$ 30 fictícios na carteira (agora R$ "+wallet+").");
+  }
+  var left=treasures.filter(function(x){
+    return x.wreckId===tr.wreckId&&!x.taken;}).length;
+  if(left===0&&!wreckDone[tr.wreckId]){
+    wreckDone[tr.wreckId]=true;
+    var w=WRECKS.filter(function(x){return x.id===tr.wreckId;})[0];
+    setTimeout(function(){toast(w.name+" completo! "+w.story);},3600);
+  }
+  lastActionLabel="";updateActionUI();
+}
+function diveShopAction(){
+  if(!S.diveGear)return{label:"PEGAR CILINDRO",sub:"R$ 15 · escola de mergulho"};
+  if(S.air<85)return{label:"ENCHER CILINDRO",sub:"ar em "+Math.round(S.air)+"%"};
+  return{label:"DEVOLVER",sub:"cilindro cheio"};
+}
+function doDiveShop(){
+  initAudio();
+  if(!S.diveGear){
+    var paid=false;
+    if(typeof wallet!=="undefined"&&wallet>=15){wallet-=15;paid=true;}
+    S.diveGear=true;S.air=100;airWarned=0;
+    ensureDiveGearVisual();
+    toast("Cilindro nas costas, máscara e nadadeira colocados"+(paid?
+      " · aluguel fictício R$ 15, restam R$ "+wallet:" · a escola emprestou na confiança")+
+      ". Com ele o MAIS FUNDO desce até os naufrágios e o ar dura muito mais. Segue a boia laranja de cada naufrágio.");
+  }else if(S.air<85){
+    S.air=100;airWarned=0;
+    toast("Cilindro cheio de novo: ar em 100%. Bom mergulho — volta antes de acabar.");
+  }else{
+    S.diveGear=false;S.air=100;airWarned=0;
+    ensureDiveGearVisual();
+    toast("Cilindro devolvido na escola. Mergulho livre continua, só que curtinho.");
+  }
+  lastActionLabel="";updateActionUI();
+}
+
+function updateUnderwater(dt,t){
+  var diving=S.mode==="foot"&&(S.waterDepth||0)>1.38;
+  var under=diving&&(S.dive||0)>0.12;
+  /* cardumes: peixe desenhado nadando em volta dos lugares de mergulho,
+     e um grupinho curioso acompanhando o mergulhador na profundidade dele */
+  var qualityCount={low:0.45,med:0.75,high:1,ultra:1}[cfg.quality]||0.75;
+  var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+    v=new THREE.Vector3(),sc=new THREE.Vector3();
+  fishSchools.forEach(function(school){
+    var visibleCount=Math.max(3,Math.round(school.list.length*qualityCount));
+    school.mesh.count=visibleCount;
+    var anyNear=false;
+    school.list.forEach(function(f,i){
+      if(i>=visibleCount)return;
+      f.a+=dt*f.sp*(16/Math.max(7,f.r));
+      var fx=f.cx+Math.cos(f.a)*f.r;
+      var fz=f.cz+Math.sin(f.a)*f.r*0.86;
+      var fy=f.cy+Math.sin(t*1.7+f.ph)*0.24;
+      var heading=Math.atan2(-Math.sin(f.a)*Math.sign(f.sp),
+        Math.cos(f.a)*0.86*Math.sign(f.sp));
+      /* peixe mora no recife/naufrágio: nunca acompanha o mergulhador
+         nem atravessa a frente da câmera sem parar; mar aberto limpo.
+         Se o cardume estiver no caminho, ele abre p/ os lados. */
+      var pdx=fx-S.pos.x,pdz=fz-S.pos.z,pd=Math.hypot(pdx,pdz);
+      if(pd<8&&pd>0.01){fx=S.pos.x+pdx/pd*8;fz=S.pos.z+pdz/pd*8;}
+      if(Math.hypot(S.pos.x-f.cx,S.pos.z-f.cz)<170)anyNear=true;
+      /* ondulação do corpo: guinada e rolamento ritmados, cauda empurrando */
+      e.set(Math.sin(t*5.2+f.ph)*0.07,
+        heading+Math.sin(t*6.4+f.ph)*0.22,
+        Math.sin(t*6.4+f.ph)*0.16);
+      q.setFromEuler(e);v.set(fx,fy,fz);
+      sc.setScalar(f.scale);
+      m4.compose(v,q,sc);school.mesh.setMatrixAt(i,m4);
+    });
+    school.mesh.visible=anyNear;
+    if(school.mesh.visible)school.mesh.instanceMatrix.needsUpdate=true;
+  });
+  /* criaturas grandes e escondidas */
+  heroSea.forEach(function(h){
+    var distP=Math.hypot(S.pos.x-h.cx,S.pos.z-h.cz);
+    h.group.visible=distP<380;
+    if(!h.group.visible)return;
+    if(h.r>0){
+      h.a+=dt*h.sp*(18/Math.max(8,h.r));
+      var hx=h.cx+Math.cos(h.a)*h.r;
+      var hz=h.cz+Math.sin(h.a)*h.r*0.86;
+      var hy=h.cy+Math.sin(t*0.9+h.ph)*0.28;
+      h.group.position.set(hx,hy,hz);
+      h.group.rotation.y=Math.atan2(-Math.sin(h.a)*Math.sign(h.sp),
+        Math.cos(h.a)*0.86*Math.sign(h.sp));
+      h.group.rotation.z=Math.sin(t*1.4+h.ph)*0.06;
+    }
+    if(h.kind==="turtle"&&h.flippers)
+      h.flippers.forEach(function(f,i){
+        f.rotation.z=(i%2?1:-1)*Math.sin(t*2.1+(i<2?0:1.2))*0.5;});
+    if(h.kind==="ray"&&h.wings)
+      h.wings.forEach(function(wg,i){
+        wg.rotation.z=(i?1:-1)*Math.sin(t*2.6)*0.38;});
+    if(h.kind==="octopus"){
+      h.group.position.y=h.cy+Math.sin(t*1.1)*0.05;
+      if(h.skinMat)h.skinMat.color.setHSL(
+        0.05+0.05*Math.sin(t*0.35),0.62,0.42+0.08*Math.sin(t*0.5));
+      h.arms.forEach(function(arm){
+        arm.pivot.rotation.x=Math.sin(t*1.6+arm.ph)*0.16;
+        arm.tip.rotation.z=Math.sin(t*2.1+arm.ph)*0.4;
+      });
+    }
+    if(h.kind==="seahorse"){
+      h.group.position.y=h.cy+Math.sin(t*1.8+h.ph)*0.14;
+      h.group.rotation.y=Math.sin(t*0.4)*0.7;
+      if(h.fin)h.fin.rotation.y=Math.sin(t*16)*0.85;
+    }
+    if(h.kind==="moray"){
+      h.headG.rotation.x=Math.sin(t*0.9+h.ph)*0.16;
+      h.headG.position.z=0.95+Math.max(0,Math.sin(t*0.55+h.ph))*0.3;
+      if(h.jaw)h.jaw.rotation.x=0.25+Math.max(0,Math.sin(t*1.7+h.ph))*0.4;
+    }
+  });
+  /* alga balançando, raio de sol e cáustica só perto / mergulhando */
+  algaeBlades.forEach(function(al){
+    al.mesh.rotation.z=Math.sin(t*1.25+al.ph)*0.17;
+    al.mesh.rotation.x=Math.cos(t*0.95+al.ph)*0.1;
+  });
+  lightRays.forEach(function(ray){
+    var d=Math.hypot(S.pos.x-ray.x,S.pos.z-ray.z);
+    ray.mesh.visible=under&&d<150;
+    if(ray.mesh.visible)
+      ray.mesh.material.opacity=(0.08+0.05*Math.sin(t*0.7+ray.ph))*
+        clamp(1-d/150,0,1)*(S.dive||0);
+  });
+  causticTexs.forEach(function(tex,i){
+    tex.offset.set(Math.sin(t*0.05+i)*0.08,t*0.012+i*0.13);
+  });
+  uwGroups.forEach(function(u){
+    var d=Math.hypot(S.pos.x-u.x,S.pos.z-u.z);
+    var show=d<u.dist;
+    if(u.buoy&&u.wreckId==="ferry"&&!mapFound&&d>130)show=false;
+    u.g.visible=show;
+    if(u.buoy&&show){
+      u.g.position.y=Math.sin(t*1.5+u.x)*0.14;
+      u.g.rotation.z=Math.sin(t*1.1+u.z)*0.06;
+    }
+  });
+  /* tesouro brilhando e girando devagar */
+  treasures.forEach(function(tr){
+    if(tr.taken)return;
+    var d=Math.hypot(S.pos.x-tr.x,S.pos.z-tr.z);
+    tr.group.visible=d<260;
+    if(tr.group.visible){
+      tr.group.position.y=tr.y+Math.sin(t*1.6+tr.ph)*0.09;
+      tr.group.rotation.y=t*0.55+tr.ph;
+      tr.glow.scale.setScalar(1+Math.sin(t*2.6+tr.ph)*0.16);
+      tr.glow.material.opacity=0.55+0.35*Math.sin(t*2.6+tr.ph);
+    }
+  });
+  /* sino do navio de ferro toca uma vez, sozinho, quando chega perto */
+  if(!bellRung&&under){
+    var db=Math.hypot(S.pos.x-WRECKS[1].x,S.pos.z-WRECKS[1].z);
+    if(db<20){
+      bellRung=true;bellSound();
+      toast("O sino do navio de ferro tocou uma vez, sozinho, debaixo d'água… e parou. A tartaruga mora aí dentro.");
+    }
+  }
+  /* luz estranha do ferry: foge e some quando tenta chegar nela */
+  if(strangeLight){
+    var ds=Math.hypot(S.pos.x-strangeLight.position.x,
+      S.pos.z-strangeLight.position.z);
+    strangeLight.visible=under&&ds<190;
+    if(strangeLight.visible){
+      strangeLight.position.y=-1.7+Math.sin(t*1.3)*0.3;
+      strangeLight.children[0].material.opacity=
+        0.55+0.4*Math.sin(t*2.2);
+      if(ds<24){
+        var ang=Math.atan2(strangeLight.position.x-S.pos.x,
+          strangeLight.position.z-S.pos.z)+0.9;
+        strangeLight.position.x=S.pos.x+Math.sin(ang)*46;
+        strangeLight.position.z=S.pos.z+Math.cos(ang)*46;
+        if(performance.now()-uwHintAt>14000){
+          uwHintAt=performance.now();
+          toast("A luz estranha se afastou e sumiu na água azul… ela não quer ser alcançada.");
+        }
+      }
+    }
+  }
+  /* ar: sem cilindro é fôlego curto; com cilindro dura e desce fundo.
+     Acabando avisa, e no zero sobe devagar — nunca morre afogado. */
+  if(S.mode==="foot"&&(S.diveLevel||0)>0&&diving&&S.started&&!S.paused){
+    var drain=S.diveGear?(100/175)*(S.diveLevel>=2?1.22:1):100/38;
+    S.air=clamp((S.air==null?100:S.air)-drain*dt,0,100);
+    breathT-=dt;
+    if(breathT<0){breathT=S.diveGear?3.4:2.2;breathSound();}
+    if(S.air<32&&airWarned<1){
+      airWarned=1;
+      toast(S.diveGear?"Ar do cilindro baixando: "+Math.round(S.air)+"%. Planeja a volta ou sobe com SUBIR."
+        :"Fôlego acabando: sobe com SUBIR p/ boiar, ou pega o cilindro na escola de mergulho do Porto.");
+    }
+    if(S.air<15&&airWarned<2){
+      airWarned=2;
+      toast("Ar quase no fim! Toca SUBIR agora e sobe devagar p/ superfície.");
+    }
+    if(S.air<=0){
+      surfaceDive();
+      toast("Sem ar, o corpo subiu devagar p/ superfície. Respira, e se for fundo de novo pega/encha o cilindro na escola do Porto.");
+    }
+  }else if(!S.diveGear&&S.mode==="foot"&&(S.diveLevel||0)===0){
+    S.air=clamp((S.air==null?100:S.air)+dt*30,0,100);
+    if(S.air>60)airWarned=0;
+  }
+  /* medidor de ar + coleção */
+  var airHud=$("airHud");
+  if(airHud){
+    var showAir=S.started&&S.mode==="foot"&&
+      ((S.waterDepth||0)>0.8||S.diveGear||(S.treasures||0)>0);
+    airHud.style.display=showAir?"block":"none";
+    if(showAir){
+      var pct=Math.round(S.air==null?100:S.air);
+      $("airLabel").textContent=(S.diveGear?"AR · CILINDRO ":"FÔLEGO ")+pct+"%"+
+        ((S.treasures||0)?" · TESOUROS "+S.treasures+"/"+treasures.length:"");
+      var fill=$("airFill");
+      fill.style.width=pct+"%";
+      fill.style.background=pct<18?"#ef476f":pct<38?"#ffb703":"#2ec4b6";
+    }
+  }
+  /* bolhas subindo da respiração */
+  if(uwBubbles){
+    uwBubbles.visible=under;
+    if(under){
+      var posAttr=uwBubbles.geometry.attributes.position;
+      uwBubbleData.forEach(function(b,i){
+        b.y+=dt*b.sp;
         if(b.y>-0.15||b.y<-99){
           b.x=S.pos.x+(Math.random()-0.5)*0.7;
           b.z=S.pos.z+(Math.random()-0.5)*0.7;
@@ -17,14 +266,907 @@ p;
   }
   if(scene&&scene.fog&&!S.airFar){
     var q=QUALITY[cfg.quality]||QUALITY.med;
-    var dk=under?clamp((S.dive||0)/1.55,0,1):0;
-    scene.fog.near=lerp(q.fog[0],16,dk);
-    scene.fog.far=lerp(q.fog[1],118,dk);
+    var dk=under?clamp((S.dive||0)/2.3,0,1):0;
+    scene.fog.near=lerp(q.fog[0],30,dk);
+    scene.fog.far=lerp(q.fog[1],165,dk);
     scene.fog.color.setHex(0xcfe9ef).lerp(new THREE.Color(0x0a4a6e),dk*0.88);
     if(scene.background&&scene.background.isColor)
       scene.background.setHex(0x8ec9e6).lerp(new THREE.Color(0x0a4a6e),dk*0.92);
   }
   ensureDiveGearVisual();
+}
+
+
+/* ============ Comunidade do Vale viva: expansão, olheiros, armas e prisão ============
+   Etapa pedida pelo Jefferson depois de testar: comunidade maior e mais
+   perto da realidade das comunidades de Salvador (vale denso entre Barra
+   e Ondina, becos e vielas, escadarias, casas empilhadas, fios, caixas
+   d'água, varais, lajes, comércio de largo, mototaxi, base comunitária),
+   olheiros armados discretos no topo, nas entradas e nos becos (alguns
+   com luneta, rádio avisando), grupo fictício sem nome de facção real e
+   sem apologia, estados normal/estranho/suspeita/confronto raro sem
+   sangue gráfico, moto do olheiro pegável com perseguição, arma legal
+   registrada fora da comunidade, contato ilegal dentro, arma tomada no
+   confronto com DESARMAR, e polícia prendendo com tela de preso e
+   recomeço do início. Adicional: nada removido do que já funcionava. */
+var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
+  health:100,alertT:0,calmT:0,questioned:false,built:false,shutters:[],
+  dropped:null,legalPending:0,legalReady:false,enteredHint:false,
+  shopHint:false,lastShotAt:0};
+var WEAPON={has:false,legal:false,ammo:0,drawn:false,cool:0};
+var LEGAL_SHOP={x:246,z:-13.5,price:45};
+var ILLEGAL_SPOT={x:328,z:-184,price:20};
+var VALE_ENTRANCE={x:264,z:-92};
+function valeInArea(x,z){return x>145&&x<405&&z<-78&&z>-252;}
+function valeGround(x,z){
+  var y=(typeof commGroundY==="function")?commGroundY(x,z):null;
+  return y==null?groundLift(x,z):y;
+}
+function gunMesh(rifle,scope){
+  var g=new THREE.Group();
+  var dark=mat(0x1c2126,0.55,0.35),wood=mat(0x5b4632,0.85);
+  if(rifle){
+    box(0.07,0.11,0.92,dark,0,0,0.1,g,false);
+    box(0.055,0.07,0.5,dark,0,0.03,0.72,g,false);
+    box(0.06,0.16,0.3,wood,0,-0.05,-0.42,g,false);
+    box(0.05,0.2,0.09,dark,0,-0.16,0.08,g,false);
+    if(scope){
+      var sc=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.34,10),dark);
+      sc.rotation.x=Math.PI/2;sc.position.set(0,0.13,0.18);g.add(sc);
+      var lens=new THREE.Mesh(new THREE.CircleGeometry(0.038,10),
+        new THREE.MeshBasicMaterial({color:0x7fd4ff}));
+      lens.position.set(0,0.13,0.36);g.add(lens);
+    }
+  }else{
+    box(0.06,0.09,0.34,dark,0,0,0.08,g,false);
+    box(0.055,0.2,0.08,dark,0,-0.13,-0.05,g,false);
+  }
+  g.traverse(function(o){o.castShadow=false;});
+  return g;
+}
+var tracerPool=[];
+function tracer(x1,y1,z1,x2,y2,z2){
+  var geo=new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(x1,y1,z1),new THREE.Vector3(x2,y2,z2)]);
+  var line=new THREE.Line(geo,new THREE.LineBasicMaterial(
+    {color:0xffd166,transparent:true,opacity:0.95}));
+  scene.add(line);tracerPool.push({line:line,t:0.09});
+}
+function shotSound(dist){
+  if(!AC||!cfg.sound)return;
+  try{
+    var t0=AC.currentTime,len=0.16;
+    var buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2);
+    var src=AC.createBufferSource();src.buffer=buf;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.value=dist>40?700:dist>18?1400:2600;
+    var g=AC.createGain();
+    g.gain.value=clamp(0.5-dist*0.006,0.05,0.5);
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+  }catch(e){}
+}
+function radioBeep(){
+  if(!AC||!cfg.sound)return;
+  try{
+    [0,0.14].forEach(function(off){
+      var o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+off;
+      o.type="square";o.frequency.value=1560;
+      g.gain.setValueAtTime(0.045,t0);
+      g.gain.exponentialRampToValueAtTime(0.001,t0+0.09);
+      o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+0.1);
+    });
+  }catch(e){}
+}
+function valeActor(o){
+  var person=buildPerson(o.look);
+  scene.add(person.group);
+  var gun=gunMesh(!!o.rifle,!!o.scope);
+  gun.visible=false;scene.add(gun);
+  var a={p:person,gun:gun,name:o.name,role:o.role,x:o.x,z:o.z,
+    heading:o.heading||0,home:{x:o.x,z:o.z},hide:o.hide||{x:o.x,z:o.z},
+    rifle:!!o.rifle,scope:!!o.scope,state:"post",phase:Math.random()*6.28,
+    cool:1+Math.random()*2,timer:Math.random()*3,scan:o.scan==null?0.7:o.scan,
+    speed:o.speed||3.4,down:false,moto:null,motoSpeed:0,aiming:false};
+  person.group.position.set(o.x,valeGround(o.x,o.z),o.z);
+  VALE.actors.push(a);return a;
+}
+function valeLook(top,bottom,extra){
+  extra=extra||{};
+  var o={skin:SKIN[Math.floor(Math.random()*SKIN.length)],top:top,bottom:bottom,
+    bottomType:extra.bottomType||"pants",gender:extra.gender||"m",
+    hair:HAIR[Math.floor(Math.random()*HAIR.length)],
+    hairStyle:extra.hairStyle||"short",
+    bodyType:extra.bodyType||"regular",smile:false,shoes:0xf4f6f8,
+    cap:extra.cap,sunglasses:!!extra.sunglasses,beard:!!extra.beard};
+  return o;
+}
+function buildValeExpansion(){
+  if(VALE.built||!commGroup)return;
+  VALE.built=true;
+  var g=commGroup,rnd=seededRnd(20261224);
+  var palette=[0xe76f51,0xf4a261,0xe9c46a,0x2a9d8f,0x457b9d,0xef476f,
+    0xf2e3b3,0x90be6d,0xf3722c,0x43aa8b,0xf9c74f,0xd8d2c2];
+  /* ---- expansão oeste: outro pedaço de vale, becos próprios ---- */
+  var SEGX=26,SEGZ=40,W=78,D=124,CX=181,CZ=-186;
+  var pos=[],col=[],idx=[],cTmp=new THREE.Color();
+  for(var iz=0;iz<=SEGZ;iz++)for(var ix=0;ix<=SEGX;ix++){
+    var x=CX-W/2+ix/SEGX*W,z=CZ-D/2+iz/SEGZ*D;
+    var y=commGroundY(x,z);y=y==null?-0.05:y;
+    pos.push(x,y-0.05,z);
+    cTmp.setHex(y>11?0x5f9e57:y>5?0x74ad63:0x8ab873);
+    var vary=0.92+0.13*Math.abs(Math.sin(x*0.41+z*0.47));
+    col.push(cTmp.r*vary,cTmp.g*vary,cTmp.b*vary);
+  }
+  for(var rz=0;rz<SEGZ;rz++)for(var rx=0;rx<SEGX;rx++){
+    var a0=rz*(SEGX+1)+rx,b0=a0+SEGX+1;
+    idx.push(a0,b0,a0+1,a0+1,b0,b0+1);
+  }
+  var terrGeo=new THREE.BufferGeometry();
+  terrGeo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  terrGeo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  terrGeo.setIndex(idx);terrGeo.computeVertexNormals();
+  var terrain=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial(
+    {vertexColors:true,roughness:1,side:THREE.DoubleSide}));
+  terrain.receiveShadow=true;g.add(terrain);
+  /* becos e vielas navegáveis: oeste novo + vielas internas */
+  [176,192].forEach(function(bx){
+    commPath([[bx,-132],[bx,-164],[bx,-196],[bx,-228]],2.6,0xb8ab8d,g);
+  });
+  commPath([[160,-164],[192,-164],[228,-160],[262,-156],[296,-152]],2.8,0xb8ab8d,g);
+  commPath([[164,-196],[200,-196],[238,-200],[268,-206]],2.8,0xb8ab8d,g);
+  commPath([[192,-132],[224,-128],[258,-126],[286,-128]],2.6,0xb8ab8d,g);
+  [286,314,344].forEach(function(bx){
+    commPath([[bx,-112],[bx,-140],[bx,-172],[bx,-204]],2.1,0xc2b496,g);
+  });
+  [-123,-173,-190,-206].forEach(function(bz){
+    commPath([[238,bz],[286,bz],[330,bz],[366,bz]],2.2,0xc2b496,g);
+  });
+  /* escadarias nos becos novos */
+  var steps=[];
+  [176,192,286,314].forEach(function(bx){
+    for(var sz=-136;sz>=-224;sz-=2.4){
+      steps.push({x:bx,y:(commGroundY(bx,sz)||0)+0.13,z:sz,sx:2.2,sy:0.2,sz:1.05,
+        c:(Math.floor(-sz/2.4)%2)?0xcac0aa:0xb8ab8d});
+    }
+  });
+  instBoxes(commDetail,steps);
+  /* casas empilhadas do oeste + segundo andar sobre lajes do miolo */
+  var bodies=[],lajes=[],tanks=[],windows=[],doors=[],clothes=[],antennas=[];
+  function valeHouse(jx,jz,stacked){
+    var floors=stacked?1:(1+Math.floor(rnd()*3)),hh=floors*2.7;
+    var w=4.8+rnd()*1.7,d=4.6+rnd()*1.3;
+    var gy=commGroundY(jx,jz)||0;
+    var color=palette[Math.floor(rnd()*palette.length)];
+    bodies.push({x:jx,y:gy+hh/2-0.6,z:jz,sx:w,sy:hh+1.2,sz:d,c:color});
+    lajes.push({x:jx,y:gy+hh+0.07,z:jz,sx:w+0.45,sy:0.22,sz:d+0.45,c:0xd8d2c2});
+    if(rnd()<0.75)tanks.push({x:jx-w*0.26,y:gy+hh+0.66,z:jz-d*0.2,
+      sx:1.15,sy:1,sz:1.15,c:0x2c5f7c});
+    if(rnd()<0.5)antennas.push({x:jx+w*0.3,y:gy+hh+1.1,z:jz,sx:0.07,sy:2.2,sz:0.07,c:0x3c454d});
+    doors.push({x:jx-w*0.22,y:gy+1,z:jz+d/2+0.06,sx:0.9,sy:2,sz:0.12,c:0x4a3220});
+    for(var fl=0;fl<floors;fl++)
+      windows.push({x:jx+w*0.24,y:gy+1.6+fl*2.7,z:jz+d/2+0.06,
+        sx:1,sy:1.05,sz:0.12,c:rnd()<0.3?0xffd98a:0x1a3442});
+    if(rnd()<0.6)for(var cl=0;cl<4;cl++)clothes.push({
+      x:jx-w*0.3+cl*w*0.2,y:gy+hh+0.8,z:jz+d*0.22,sx:0.68,sy:0.8,sz:0.06,
+      c:palette[Math.floor(rnd()*palette.length)]});
+    addBoxCollider(jx,jz,w,d);
+  }
+  [-140,-156,-172,-188,-204,-220].forEach(function(rowZ){
+    for(var hx=158;hx<=208;hx+=6.8){
+      var jx=hx+(rnd()-0.5)*1.4,jz=rowZ+(rnd()-0.5)*2;
+      if(Math.abs(jx-176)<4.6||Math.abs(jx-192)<4.6)continue;
+      if(Math.abs(jz+164)<4.4||Math.abs(jz+196)<4.4)continue;
+      if(rnd()<0.14)continue;
+      valeHouse(jx,jz,false);
+    }
+  });
+  /* miolo mais denso: puxadinho sobre a laje, caixa, antena, varal */
+  [-130,-166,-182,-198].forEach(function(rowZ){
+    for(var hx2=238;hx2<=368;hx2+=11){
+      var jx2=hx2+(rnd()-0.5)*2,jz2=rowZ+(rnd()-0.5)*2;
+      if(Math.hypot(jx2-COMM.largoX,jz2-COMM.largoZ)<32)continue;
+      if(Math.abs(jx2-272)<6||Math.abs(jx2-328)<6||Math.abs(jx2-286)<5||
+         Math.abs(jx2-314)<5||Math.abs(jx2-344)<5)continue;
+      if(rnd()<0.35)continue;
+      var gy2=commGroundY(jx2,jz2)||0;
+      var hh2=5.4+rnd()*2.7,w2=3.6+rnd()*1.2;
+      bodies.push({x:jx2,y:gy2+hh2+1.25,z:jz2,sx:w2,sy:2.5,sz:w2,
+        c:palette[Math.floor(rnd()*palette.length)]});
+      lajes.push({x:jx2,y:gy2+hh2+2.58,z:jz2,sx:w2+0.4,sy:0.2,sz:w2+0.4,c:0xd8d2c2});
+      tanks.push({x:jx2-w2*0.28,y:gy2+hh2+3.15,z:jz2,sx:1.05,sy:0.95,sz:1.05,c:0x2c5f7c});
+      windows.push({x:jx2,y:gy2+hh2+1.35,z:jz2+w2/2+0.06,sx:0.95,sy:1,sz:0.12,c:0xffd98a});
+    }
+  });
+  instBoxes(g,bodies);instBoxes(g,lajes);
+  instBoxes(commDetail,tanks);instBoxes(commDetail,windows);
+  instBoxes(commDetail,doors);instBoxes(commDetail,clothes);
+  instBoxes(commDetail,antennas);
+  /* fios cruzando becos + bandeirolas de festa no largo e nas vielas */
+  var wirePts=[],flags=[];
+  var poleSpots2=[];
+  for(var pz=-140;pz>=-220;pz-=16){poleSpots2.push([179,pz]);poleSpots2.push([195,pz-8]);}
+  for(var pz2=-120;pz2>=-208;pz2-=16){poleSpots2.push([289,pz2]);poleSpots2.push([317,pz2-8]);}
+  var poleList2=[];
+  poleSpots2.forEach(function(p){
+    var py=commGroundY(p[0],p[1])||0;
+    poleList2.push({x:p[0],y:py+3.3,z:p[1],sx:0.2,sy:6.6,sz:0.2,c:0x6b5a44});
+  });
+  instBoxes(commDetail,poleList2);
+  for(var wi=0;wi<poleSpots2.length;wi++){
+    var p1=poleSpots2[wi],p2=poleSpots2[(wi+3)%poleSpots2.length];
+    var y1=(commGroundY(p1[0],p1[1])||0)+6.4,y2=(commGroundY(p2[0],p2[1])||0)+6.4;
+    var mx=(p1[0]+p2[0])/2,mz=(p1[1]+p2[1])/2,my=(y1+y2)/2-0.9;
+    wirePts.push(p1[0],y1,p1[1],mx,my,mz,mx,my,mz,p2[0],y2,p2[1]);
+    for(var fl2=1;fl2<6;fl2++){
+      var ft=fl2/6;
+      flags.push({x:lerp(p1[0],p2[0],ft),
+        y:lerp(y1,y2,ft)-Math.sin(ft*Math.PI)*0.9-0.25,
+        z:lerp(p1[1],p2[1],ft),sx:0.42,sy:0.5,sz:0.04,
+        c:palette[Math.floor(rnd()*palette.length)]});
+    }
+  }
+  var wireGeo2=new THREE.BufferGeometry();
+  wireGeo2.setAttribute("position",new THREE.Float32BufferAttribute(wirePts,3));
+  commDetail.add(new THREE.LineSegments(wireGeo2,
+    new THREE.LineBasicMaterial({color:0x22262b,transparent:true,opacity:0.7})));
+  instBoxes(commDetail,flags);
+  /* placas dos becos, comércio de beco, som do bar, base comunitária */
+  [["BECO DA LADEIRA","#14532d","#ffd166",274,-116,0.3],
+   ["VIELA DO LARGO","#5b2a86","#ffffff",288,-146,0.2],
+   ["ESCADARIA DO MIRANTE","#0b3b4f","#ffd166",302,-198,0.15],
+   ["BECO DO MOTOTAXI","#17303c","#ffd166",266,-100,0.4],
+   ["LADEIRA DE CIMA","#9a3412","#ffffff",194,-140,-0.3],
+   ["BECO DA QUADRA","#14532d","#ffffff",290,-118,0.25]].forEach(function(sg){
+    var gy=commGroundY(sg[3],sg[4])||0;
+    signBoard(sg[0],sg[1],sg[2],6.4,sg[3],gy+3.1,sg[4],g,sg[5]);
+  });
+  /* barraquinhas e comércio miúdo nos becos */
+  [[270,-134,0xe63946],[330,-166,0xffb703],[184,-158,0x2a9d8f],
+   [312,-186,0x457b9d],[258,-176,0xef476f]].forEach(function(st){
+    var gy=commGroundY(st[0],st[1])||0;
+    box(2.6,1.05,1.4,mat(0xf4f6f8,0.9),st[0],gy+0.53,st[1],g);
+    var awn=box(3,0.1,2,mat(st[2],0.9),st[0],gy+2.25,st[1],g);
+    awn.rotation.x=0.3;
+    box(0.1,2.2,0.1,mat(0x6b5a44,0.9),st[0]-1.3,gy+1.1,st[1]+0.8,g,false);
+    box(0.1,2.2,0.1,mat(0x6b5a44,0.9),st[0]+1.3,gy+1.1,st[1]+0.8,g,false);
+    circleColliders.push({x:st[0],z:st[1],r:1.5});
+  });
+  /* caixa de som do bar do largo (som ambiente visual) */
+  [[311,-141],[325,-141]].forEach(function(sp){
+    box(0.9,1.5,0.8,mat(0x1c2126,0.8),sp[0],COMM.largoY+0.95,sp[1],g);
+    var cone=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.16,0.12,14),
+      mat(0x3c454d,0.7));
+    cone.rotation.x=Math.PI/2;cone.position.set(sp[0],COMM.largoY+1.15,sp[1]+0.44);
+    g.add(cone);
+  });
+  /* base comunitária na entrada, como as de Salvador */
+  var bcsY=valeGround(252,-72);
+  box(9,3.6,7,mat(0xe8e2d4,0.92),252,bcsY+1.8,-72,g);
+  box(9.6,0.25,7.6,mat(0x14532d,0.95),252,bcsY+3.75,-72,g);
+  signBoard("BASE COMUNITÁRIA DO VALE","#14532d","#ffffff",8.4,252,bcsY+3.1,-68.3,g,0);
+  addBoxCollider(252,-72,9,7);
+  /* portas de aço do comércio do largo: fecham na suspeita */
+  [[284,-160.2,0.45],[316,-160.2,-0.45],[320,-146.8,Math.PI-0.4],
+   [281,-145.8,Math.PI+0.45]].forEach(function(sh){
+    var shutter=box(7.5,2.6,0.14,mat(0x8a939c,0.6,0.45),sh[0],
+      COMM.largoY+3.4,sh[1],g,false);
+    shutter.rotation.y=sh[2];shutter.visible=false;
+    VALE.shutters.push(shutter);
+  });
+  PLACE_NAMES.push({name:"Comunidade do Vale · becos de cima",x:184,z:-180,r:36});
+  PLACE_NAMES.push({name:"Base Comunitária do Vale",x:252,z:-72,r:20});
+  buildValeActors();
+  buildLegalShop();
+}
+function buildLegalShop(){
+  /* loja legal fora da comunidade, na orla da Ondina: registrada,
+     cara, com papelada e espera — marcador visível no mundo e no mapa */
+  var g=new THREE.Group();g.position.set(LEGAL_SHOP.x,0,LEGAL_SHOP.z);
+  scene.add(g);
+  box(10,4.2,0.4,mat(0x2b3a46,0.9),0,2.1,-2.6,g);
+  box(0.4,4.2,5.6,mat(0x2b3a46,0.9),-5,2.1,0,g);
+  box(0.4,4.2,5.6,mat(0x2b3a46,0.9),5,2.1,0,g);
+  box(10.6,0.3,6.2,mat(0x17303c,0.95),0,4.35,0,g);
+  signBoard("ESPORTE E DEFESA · LOJA REGISTRADA","#17303c","#ffd166",9.6,0,3.7,2.95,g,0);
+  box(6.5,1.05,0.9,mat(0x5b4632,0.85),0,0.53,1.2,g);      /* balcão */
+  box(8.6,2.2,0.25,mat(0x9fd4e8,0.25,0.3),0,1.7,-2.35,g,false); /* vitrine */
+  [-2.6,0,2.6].forEach(function(off){
+    var display=gunMesh(false,false);
+    display.position.set(off,1.55,-2.1);display.rotation.y=0.4;g.add(display);
+  });
+  var marker=new THREE.Group();
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.09,8,26),
+    new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.95}));
+  ring.rotation.x=Math.PI/2;marker.add(ring);
+  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,12),
+    new THREE.MeshBasicMaterial({color:0xffd166}));
+  pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
+  marker.position.set(LEGAL_SHOP.x,6.4,LEGAL_SHOP.z);
+  scene.add(marker);VALE.legalMarker=marker;
+  addBoxCollider(LEGAL_SHOP.x,LEGAL_SHOP.z-2.6,10,0.8);
+  PLACE_NAMES.push({name:"Loja registrada · esporte e defesa",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,r:18});
+}
+function buildValeActors(){
+  /* olheiro da entrada, com a moto dele do lado — dá p/ pegar e correr */
+  var entrada=valeActor({name:"Olheiro da entrada",role:"olheiro",
+    x:264.5,z:-91,heading:0.5,hide:{x:272,z:-118},
+    look:valeLook(0x22262b,0x33566b,{cap:0x11151c,sunglasses:true,bodyType:"strong"})});
+  entrada.isEntrance=true;
+  var built=buildMoto(0x22262b);
+  built.group.position.set(262.2,valeGround(262.2,-89.5),-89.5);
+  built.group.rotation.y=0.9;scene.add(built.group);
+  var ownerMoto={type:"moto",name:"moto do olheiro",group:built.group,
+    wheels:built.wheels,steer:built.steer||null,wheelR:built.wheelR,
+    wake:null,spray:null,marker:null,x:262.2,z:-89.5,heading:0.9,
+    valeOwner:entrada,homeX:262.2,homeZ:-89.5,homeHeading:0.9};
+  rideables.push(ownerMoto);VALE.ownerMoto=ownerMoto;
+  /* olheiros do topo com luneta, dos becos e das saídas */
+  valeActor({name:"Olheiro do mirante",role:"olheiro",x:306.5,z:-227,
+    heading:0.2,rifle:true,scope:true,hide:{x:300,z:-214},
+    look:valeLook(0x334155,0x1c2126,{cap:0x1c2126,sunglasses:true})});
+  valeActor({name:"Olheiro da laje",role:"olheiro",x:336,z:-202,
+    heading:-0.6,rifle:true,scope:true,hide:{x:328,z:-190},
+    look:valeLook(0x3f3d56,0x22262b,{cap:0x22262b})});
+  valeActor({name:"Olheiro do beco",role:"olheiro",x:273.5,z:-176,
+    heading:Math.PI,rifle:true,hide:{x:272,z:-196},
+    look:valeLook(0x7a2e2e,0x22262b,{cap:0x7a2e2e,sunglasses:true})});
+  valeActor({name:"Olheiro da viela",role:"olheiro",x:329.5,z:-150,
+    heading:-1.2,hide:{x:328,z:-168},
+    look:valeLook(0x14532d,0x33566b,{cap:0x14532d})});
+  valeActor({name:"Olheiro de cima",role:"olheiro",x:193.5,z:-188,
+    heading:0.8,rifle:true,scope:true,hide:{x:192,z:-206},
+    look:valeLook(0x1d3557,0x22262b,{cap:0x1d3557,sunglasses:true})});
+  valeActor({name:"Olheiro da saída",role:"olheiro",x:356,z:-204,
+    heading:-2.2,hide:{x:344,z:-196},
+    look:valeLook(0x5b2a86,0x22262b,{cap:0x22262b})});
+  /* grupo de fundo, discreto, sem nome de facção: conversa, rádio, some */
+  valeActor({name:"Rapaz do beco",role:"grupo",x:270.5,z:-212,heading:2.6,
+    rifle:true,hide:{x:264,z:-220},
+    look:valeLook(0xf4f6f8,0x1d3557,{cap:0xe63946,bodyType:"strong"})});
+  valeActor({name:"Rapaz do rádio",role:"grupo",x:272.8,z:-210.5,heading:-2.8,
+    hide:{x:266,z:-218},
+    look:valeLook(0xffb703,0x22262b,{cap:0x22262b,sunglasses:true})});
+  valeActor({name:"Rapaz da esquina",role:"grupo",x:274.5,z:-213,heading:3.0,
+    rifle:true,hide:{x:268,z:-222},
+    look:valeLook(0x2a9d8f,0x22262b,{beard:true})});
+  /* contato ilegal no beco: rápido, barato, sem registro, com risco */
+  var contato=valeActor({name:"Contato do beco",role:"contato",
+    x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,heading:Math.PI,
+    hide:{x:328,z:-198},
+    look:valeLook(0x3c454d,0x1c2126,{cap:0x1c2126,sunglasses:true})});
+  contato.isContact=true;
+  var cmarker=new THREE.Group();
+  var cring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.08,8,24),
+    new THREE.MeshBasicMaterial({color:0xef476f,transparent:true,opacity:0.9}));
+  cring.rotation.x=Math.PI/2;cmarker.add(cring);
+  var cpin=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.9,12),
+    new THREE.MeshBasicMaterial({color:0xef476f}));
+  cpin.rotation.x=Math.PI;cpin.position.y=0.75;cmarker.add(cpin);
+  cmarker.position.set(ILLEGAL_SPOT.x,valeGround(ILLEGAL_SPOT.x,ILLEGAL_SPOT.z)+3.4,
+    ILLEGAL_SPOT.z);
+  scene.add(cmarker);VALE.contactMarker=cmarker;
+  /* moradores com rotina nos becos novos */
+  var routes=[
+    [[176,-140],[176,-196],[192,-196],[192,-140]],
+    [[272,-116],[272,-152],[300,-152],[328,-152],[328,-188]],
+    [[192,-164],[238,-160],[286,-152],[314,-172],[286,-190]],
+    [[314,-124],[314,-172],[344,-190],[328,-152]],
+    [[184,-220],[192,-196],[176,-172],[192,-148]]];
+  var names=["Seu Valter","Dona Cida","Jéssica","Marcos","Tia Lúcia",
+    "Pedro","Aline","Seu Bira","Naiara","Rogério"];
+  for(var i=0;i<10;i++){
+    var route=routes[i%routes.length];
+    var female=i%2===1;
+    var person=buildPerson(valeLook(
+      [0xe76f51,0x2a9d8f,0xffb703,0x457b9d,0xef476f][i%5],
+      female?0x7b2d8b:0x33566b,
+      {gender:female?"f":"m",bottomType:female?"skirt":"pants",
+       hairStyle:female?"long":"short",cap:female?null:0x17303c}));
+    scene.add(person.group);
+    VALE.residents.push({p:person,name:names[i],x:route[0][0],z:route[0][1],
+      heading:0,route:route,wp:1,phase:Math.random()*6.28,
+      speed:0.95+Math.random()*0.45,flee:false,home:route[0]});
+  }
+  /* policial da base comunitária */
+  var officer=buildPerson({skin:SKIN[2],top:0xb8a077,bottom:0x8a7a52,
+    bottomType:"pants",gender:"m",hair:HAIR[0],hairStyle:"buzz",
+    bodyType:"strong",smile:false,shoes:0x1c2126,cap:0x5b4a2f,sunglasses:true});
+  officer.group.position.set(252,valeGround(252,-67.5),-67.5);
+  scene.add(officer.group);VALE.baseOfficer=officer;
+}
+function valeSetState(state,why){
+  if(VALE.state===state)return;
+  VALE.state=state;
+  var chip=$("valeChip");
+  if(state==="normal"){chip.style.display="none";}
+  else{
+    chip.textContent=state==="estranho"?"VALE · ESTRANHO PERCEBIDO":
+      state==="suspeita"?"VALE · SUSPEITA DE POLÍCIA":"VALE · CONFRONTO";
+    chip.style.display="block";
+  }
+  VALE.shutters.forEach(function(sh){
+    sh.visible=state==="suspeita"||state==="confronto";
+    if(sh.visible)sh.position.y=COMM.largoY+1.35;
+  });
+  VALE.residents.forEach(function(r){r.flee=state!=="normal";});
+  if(state==="suspeita")
+    toast("Suspeita de polícia no Vale: comércio fechando a porta de aço, morador entrando p/ casa e o grupo sumindo pelos becos primeiro.");
+  if(state==="confronto"&&why)toast(why);
+}
+function valeAlert(level,why){
+  VALE.suspicion=Math.min(100,VALE.suspicion+level);
+  VALE.calmT=0;
+  if(VALE.suspicion>=78)valeSetState("confronto",why);
+  else if(VALE.suspicion>=48&&VALE.state!=="confronto")valeSetState("suspeita");
+  else if(VALE.suspicion>=22&&VALE.state==="normal")valeSetState("estranho");
+}
+function valeHostile(why){
+  VALE.suspicion=100;VALE.alertT=42;VALE.calmT=0;
+  valeSetState("confronto",why);
+  VALE.actors.forEach(function(a){
+    if(a.down||a.isContact)return;
+    var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+    if(d<130)a.state="chase";
+  });
+  radioBeep();
+}
+function valeMotoStolen(ride){
+  if(!ride||!ride.valeOwner)return;
+  var owner=ride.valeOwner;
+  showBubble({name:owner.name,x:owner.x,z:owner.z,scale:0.95},
+    "Minha moto! Volta aqui, rapaz!",3.2);
+  valeHostile("Tu pegou a moto do olheiro da entrada e saiu correndo: ele e o grupo vêm atrás, de moto e a pé. Se não parar, eles atiram — sem sangue, mas cai e perde.");
+  /* dois do grupo montam em motos e perseguem */
+  var riders=VALE.actors.filter(function(a){
+    return !a.down&&!a.isContact&&a!==owner;}).slice(0,2);
+  riders.forEach(function(a,i){
+    if(!a.moto){
+      var built=buildMoto(i?0x7a2e2e:0x1d3557);
+      scene.add(built.group);
+      a.moto={group:built.group,wheels:built.wheels,wheelR:built.wheelR};
+      a.x=268+i*3;a.z=-96-i*2;
+    }
+    a.state="chaseMoto";a.motoSpeed=0;
+  });
+  owner.state="chase";
+}
+function valeShootAtPlayer(a,dist){
+  shotSound(dist);
+  var gy=valeGround(a.x,a.z);
+  var py=S.mode==="foot"?valeGround(S.pos.x,S.pos.z)+1.25:1.15;
+  var spread=(Math.random()-0.5)*(4+dist*0.14);
+  var hit=Math.random()<clamp(0.42-dist*0.005-
+    Math.hypot(S.vel.x,S.vel.z)*0.012,0.05,0.42);
+  tracer(a.x+Math.sin(a.heading)*0.7,gy+1.42,a.z+Math.cos(a.heading)*0.7,
+    S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
+  if(hit){
+    VALE.health-=a.rifle?13:9;
+    S.shake=Math.min(1,(S.shake||0)+0.55);
+    toast("Acertaram em ti! Saúde "+Math.max(0,Math.round(VALE.health))+
+      "% — foge, se esconde ou revida. Sem sangue, mas se cair, recomeça.");
+    if(VALE.health<=0)playerDown("Você caiu no confronto");
+  }
+}
+function playerDown(title){
+  showArrest(title,"O confronto te derrubou. A arma e o dinheiro fictício da sessão ficaram no caminho, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+}
+function showArrest(title,text){
+  if(VALE.arrested)return;
+  VALE.arrested=true;
+  clearPolice();
+  wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
+  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
+  clearAllInput();
+  S.playing=false;S.paused=false;
+  $("arrestText").textContent=text;
+  document.querySelector("#arrestOverlay h1").textContent=title;
+  $("arrestOverlay").classList.remove("hidden");
+  radioBeep();
+}
+function restartFromArrest(){
+  VALE.arrested=false;
+  $("arrestOverlay").classList.add("hidden");
+  WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+  VALE.health=100;VALE.suspicion=0;VALE.alertT=0;VALE.questioned=false;
+  valeSetState("normal");
+  VALE.actors.forEach(function(a){
+    a.down=false;a.state="post";a.x=a.home.x;a.z=a.home.z;a.aiming=false;
+    a.p.group.rotation.x=0;a.p.group.visible=true;
+  });
+  if(VALE.ownerMoto&&S.ride!==VALE.ownerMoto){
+    VALE.ownerMoto.x=VALE.ownerMoto.homeX;VALE.ownerMoto.z=VALE.ownerMoto.homeZ;
+    VALE.ownerMoto.heading=VALE.ownerMoto.homeHeading;
+  }
+  if(typeof wallet!=="undefined")wallet=0;
+  clearPolice();
+  wanted.stars=0;updateWantedUI();
+  S.mode="car";S.ride=null;S.seated=null;S.passengerHost=null;
+  S.currentStolen=false;S.stolenPolice=null;S.sirenOn=false;
+  S.pos.set(-126,0,-0.5);S.heading=-Math.PI/2;S.vel.set(0,0,0);
+  S.parkedCar={x:-126,z:-0.5,heading:-Math.PI/2,roll:0,pitch:0};
+  S.rollAngle=0;S.pitchAngle=0;S.speedKmh=0;S.footSpeed=0;
+  S.dive=0;S.diveTarget=0;S.diveLevel=0;
+  spawnPlayer();applyCameraVisibility();updateModeUI();
+  S.playing=true;S.paused=false;
+  snapChaseCamera();syncCarMesh(0);syncAvatar(0,performance.now()/1000);
+  updateWeaponUI();
+  toast("Recomeço na Barra, do início: sem arma, sem dinheiro da sessão e sem estrela. Tesouro de naufrágio rende R$ 30 fictícios p/ levantar de novo.");
+  lastActionLabel="";updateActionUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
+}
+function updateWeaponUI(){
+  var pad=$("weaponPad");
+  if(!pad)return;
+  var show=WEAPON.has&&S.started&&!VALE.arrested;
+  pad.classList.toggle("hidden",!show);
+  $("btnWeapon").innerHTML=(WEAPON.drawn?"GUARDAR":"SACAR")+
+    "<small>"+WEAPON.ammo+" balas</small>";
+  $("btnShoot").classList.toggle("hidden",!WEAPON.drawn);
+  $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"?"block":"none";
+}
+function toggleWeapon(){
+  if(!WEAPON.has)return;
+  WEAPON.drawn=!WEAPON.drawn;
+  updateWeaponUI();
+  if(WEAPON.drawn){
+    toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR. Sacar em lugar normal assusta o povo e chama a polícia.");
+    if(valeInArea(S.pos.x,S.pos.z))valeAlert(26);
+    else if(S.mode==="foot"){wantedAdd(1);}
+  }else toast("Arma guardada, escondida de novo.");
+}
+function playerShoot(){
+  if(!WEAPON.has||!WEAPON.drawn||WEAPON.cool>0||VALE.arrested)return;
+  if(S.mode!=="foot"&&S.mode!=="moto"){
+    toast("Só dá p/ atirar a pé ou de moto.");return;
+  }
+  if(WEAPON.ammo<=0){toast("Sem munição. Compra outra arma ou toma uma no confronto.");return;}
+  WEAPON.ammo--;WEAPON.cool=0.34;updateWeaponUI();
+  shotSound(0);S.shake=Math.min(1,(S.shake||0)+0.22);
+  var aim=S.heading+freeLook.yaw;
+  var fx=Math.sin(aim),fz=Math.cos(aim);
+  var py=valeGround(S.pos.x,S.pos.z)+1.42;
+  var best=null,bestScore=1e9;
+  VALE.actors.forEach(function(a){
+    if(a.down)return;
+    var dx=a.x-S.pos.x,dz=a.z-S.pos.z,d=Math.hypot(dx,dz);
+    if(d>75)return;
+    var dot=(dx*fx+dz*fz)/(d||1);
+    if(dot<0.965)return;
+    var score=d*(2-dot);
+    if(score<bestScore){bestScore=score;best=a;}
+  });
+  if(best){
+    tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,best.x,
+      valeGround(best.x,best.z)+1.15,best.z);
+    best.down=true;best.state="down";best.aiming=false;
+    best.p.group.rotation.x=-Math.PI/2;
+    best.gun.visible=false;
+    VALE.dropped={x:best.x,z:best.z,ammo:best.rifle?10:6};
+    toast(best.name+" caiu e largou a arma no chão — chega perto e pega, sem sangue gráfico.");
+    valeHostile("Tiro no Vale: o grupo reage e vem atrás. Confronto curto — foge p/ fora da comunidade p/ esfriar.");
+  }else{
+    tracer(S.pos.x+fx*0.7,py,S.pos.z+fz*0.7,
+      S.pos.x+fx*46,py-0.4,S.pos.z+fz*46);
+    if(valeInArea(S.pos.x,S.pos.z))valeHostile("Tiro no Vale chamou todo mundo: olheiro no rádio e grupo vindo atrás.");
+    else wantedAdd(1);
+  }
+  if(!WEAPON.legal&&Math.random()<0.4&&!valeInArea(S.pos.x,S.pos.z))
+    toast("Arma sem registro chamou atenção: testemunha ligou p/ polícia.");
+}
+function giveWeapon(legal,ammo,msg){
+  WEAPON.has=true;WEAPON.legal=legal;WEAPON.ammo=ammo;WEAPON.drawn=false;
+  updateWeaponUI();toast(msg);
+}
+function valeActionCandidate(){
+  if(!VALE.built||S.mode!=="foot")return null;
+  var out=[];
+  var dShop=Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-(LEGAL_SHOP.z+2.6));
+  if(dShop<4.6){
+    if(VALE.legalReady)out.push({type:"legalPickup",dist:dShop-1.2,
+      label:"RETIRAR ARMA",sub:"registrada · papelada pronta"});
+    else if(VALE.legalPending>0)out.push({type:"legalWait",dist:dShop-1.2,
+      label:"PAPELADA",sub:Math.ceil(VALE.legalPending)+"s p/ liberar"});
+    else out.push({type:"legalBuy",dist:dShop-1.2,
+      label:"COMPRAR ARMA",sub:"legal · R$ "+LEGAL_SHOP.price+" · registrada"});
+  }
+  var dContact=Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z);
+  if(dContact<3.6)out.push({type:"illegalBuy",dist:dContact-0.8,
+    label:"COMPRAR NO BECO",sub:"R$ "+ILLEGAL_SPOT.price+" · sem registro · risco"});
+  if(VALE.dropped){
+    var dDrop=Math.hypot(S.pos.x-VALE.dropped.x,S.pos.z-VALE.dropped.z);
+    if(dDrop<3.2)out.push({type:"pickupGun",dist:dDrop-0.9,
+      label:"PEGAR ARMA",sub:"caída no chão · "+VALE.dropped.ammo+" balas"});
+  }
+  /* DESARMAR no tempo certo: armado mirando de perto */
+  VALE.actors.forEach(function(a){
+    if(a.down||a.isContact)return;
+    var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+    if(d<3.4&&(a.aiming||VALE.state==="confronto"))
+      out.push({type:"disarm",actor:a,dist:d-1.4,label:"DESARMAR",
+        sub:a.name+" · agora!"});
+  });
+  out.sort(function(a,b){return a.dist-b.dist;});
+  return out[0]||null;
+}
+function valeDoAction(action){
+  if(!action)return false;
+  if(action.type==="legalBuy"){
+    if(typeof wallet!=="undefined"&&wallet<LEGAL_SHOP.price){
+      toast("Loja registrada: R$ "+LEGAL_SHOP.price+" fictícios e tu tens R$ "+
+        wallet+". Tesouro de naufrágio rende R$ 30 cada — ou o beco vende mais barato, com risco.");
+      return true;
+    }
+    if(typeof wallet!=="undefined")wallet-=LEGAL_SHOP.price;
+    VALE.legalPending=40;
+    toast("Compra legal feita: documento, registro e papelada. Espera a liberação aqui na loja — arma cara, mas registrada e sem risco com a polícia.");
+    return true;
+  }
+  if(action.type==="legalWait"){
+    toast("Papelada andando: faltam "+Math.ceil(VALE.legalPending)+
+      " segundos p/ liberar a arma registrada.");
+    return true;
+  }
+  if(action.type==="legalPickup"){
+    VALE.legalReady=false;
+    giveWeapon(true,12,"Arma legal retirada, registrada no teu nome, 12 balas. Fica escondida: toca SACAR quando precisar.");
+    return true;
+  }
+  if(action.type==="illegalBuy"){
+    if(typeof wallet!=="undefined"&&wallet<ILLEGAL_SPOT.price){
+      toast("Contato do beco: R$ "+ILLEGAL_SPOT.price+" fictícios, sem fiado. Tu tens R$ "+wallet+".");
+      return true;
+    }
+    if(typeof wallet!=="undefined")wallet-=ILLEGAL_SPOT.price;
+    giveWeapon(false,8,"Arma do beco na mão, rápida e barata, 8 balas — sem registro. Se a polícia pegar contigo, perde ela e vai preso.");
+    valeAlert(14);
+    return true;
+  }
+  if(action.type==="pickupGun"){
+    var ammo=VALE.dropped.ammo;VALE.dropped=null;
+    giveWeapon(false,ammo,"Pegou a arma caída, "+ammo+" balas. Sem registro — esconde bem.");
+    return true;
+  }
+  if(action.type==="disarm"){
+    var a=action.actor;
+    a.aiming=false;a.state="flee";
+    giveWeapon(false,a.rifle?10:6,"DESARMOU "+a.name+" no tempo certo e tomou a arma dele! Ele correu p/ dentro do beco.");
+    valeAlert(30);
+    return true;
+  }
+  return false;
+}
+function actorMove(a,tx,tz,speed,dt){
+  var dx=tx-a.x,dz=tz-a.z,d=Math.hypot(dx,dz);
+  if(d<0.15)return d;
+  var desired=Math.atan2(dx,dz);
+  a.heading+=clamp(angleDiff(desired,a.heading),-4.2*dt,4.2*dt);
+  var step=Math.min(d,speed*dt);
+  a.x+=Math.sin(a.heading)*step;a.z+=Math.cos(a.heading)*step;
+  a.phase+=dt*speed*3.3;
+  return d;
+}
+function updateValeWorld(dt,t){
+  if(!VALE.built)return;
+  WEAPON.cool=Math.max(0,WEAPON.cool-dt);
+  if(VALE.legalPending>0){
+    VALE.legalPending-=dt;
+    if(VALE.legalPending<=0){
+      VALE.legalPending=0;VALE.legalReady=true;
+      toast("Loja registrada liberou: papelada pronta. Volta no balcão da ESPORTE E DEFESA e toca RETIRAR ARMA.");
+      lastActionLabel="";updateActionUI();
+    }
+  }
+  if(VALE.legalMarker){
+    VALE.legalMarker.position.y=6.4+Math.sin(t*2.2)*0.3;
+    VALE.legalMarker.rotation.y=t*1.4;
+    VALE.legalMarker.visible=Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-LEGAL_SHOP.z)<340;
+  }
+  if(VALE.contactMarker){
+    VALE.contactMarker.rotation.y=t*1.4;
+    VALE.contactMarker.visible=valeInArea(S.pos.x,S.pos.z)||
+      Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z)<120;
+  }
+  for(var ti=tracerPool.length-1;ti>=0;ti--){
+    tracerPool[ti].t-=dt;
+    tracerPool[ti].line.material.opacity=Math.max(0,tracerPool[ti].t/0.09)*0.95;
+    if(tracerPool[ti].t<=0){
+      scene.remove(tracerPool[ti].line);tracerPool.splice(ti,1);
+    }
+  }
+  if(!S.started||S.paused||VALE.arrested)return;
+  var inVale=valeInArea(S.pos.x,S.pos.z);
+  if(inVale&&!VALE.enteredHint){
+    VALE.enteredHint=true;
+    toast("Comunidade do Vale maior: becos, vielas e escadarias dos dois lados, olheiro na entrada, no topo e nos becos. Arma legal na loja registrada da Ondina; no beco do fundo tem contato — marcador rosa no mapa.");
+  }
+  if(!VALE.shopHint&&Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-LEGAL_SHOP.z)<26){
+    VALE.shopHint=true;
+    toast("Loja ESPORTE E DEFESA: arma legal registrada, R$ "+LEGAL_SHOP.price+" fictícios, com papelada e espera. Marcador amarelo no mapa.");
+  }
+  /* saúde volta devagar fora do confronto */
+  if(VALE.state!=="confronto"&&VALE.health<100)
+    VALE.health=Math.min(100,VALE.health+dt*2.2);
+  /* suspeita sobe e desce com o comportamento */
+  if(inVale&&S.mode==="foot"){
+    if(WEAPON.drawn)VALE.suspicion=Math.min(100,VALE.suspicion+dt*7);
+    else if(Math.abs(S.footSpeed)>3.6)VALE.suspicion=Math.min(100,VALE.suspicion+dt*1.6);
+  }
+  if(wanted.stars>0&&inVale&&VALE.state!=="confronto"){
+    VALE.suspicion=Math.max(VALE.suspicion,55);
+    valeSetState("suspeita");
+  }
+  if(VALE.state==="confronto"){
+    VALE.alertT-=dt;
+    if(VALE.alertT<=0||(!inVale&&Math.hypot(S.pos.x-300,S.pos.z+160)>190)){
+      VALE.suspicion=18;valeSetState("estranho");
+      VALE.actors.forEach(function(a){if(!a.down)a.state="return";});
+      toast("O confronto esfriou: o grupo sumiu pelos becos e o Vale voltou a te olhar de longe.");
+    }
+  }else if(VALE.suspicion>0){
+    VALE.calmT+=dt;
+    if(VALE.calmT>6){
+      VALE.suspicion=Math.max(0,VALE.suspicion-dt*2.4);
+      if(VALE.suspicion<20&&VALE.state!=="normal"){
+        valeSetState("normal");VALE.questioned=false;
+        VALE.actors.forEach(function(a){if(!a.down&&a.state!=="post")a.state="return";});
+      }
+    }
+  }
+  if(VALE.suspicion>=22&&VALE.state==="normal")valeSetState("estranho");
+  /* moradores: rotina nos becos; na suspeita, entram p/ casa */
+  VALE.residents.forEach(function(r){
+    var dP=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+    r.p.group.visible=dP<190;
+    if(!r.p.group.visible)return;
+    var tx,tz,speed=r.speed,pose="walk";
+    if(r.flee){tx=r.home[0];tz=r.home[1];speed=2.6;pose="run";}
+    else{tx=r.route[r.wp][0];tz=r.route[r.wp][1];}
+    var dx=tx-r.x,dz=tz-r.z,d=Math.hypot(dx,dz);
+    if(d<1.2){
+      if(!r.flee)r.wp=(r.wp+1)%r.route.length;
+      pose="idle";speed=0;
+    }else{
+      r.heading+=clamp(angleDiff(Math.atan2(dx,dz),r.heading),-3.4*dt,3.4*dt);
+      r.x+=Math.sin(r.heading)*Math.min(d,speed*dt);
+      r.z+=Math.cos(r.heading)*Math.min(d,speed*dt);
+      r.phase+=dt*speed*3.3;
+    }
+    r.p.group.position.set(r.x,valeGround(r.x,r.z),r.z);
+    r.p.group.rotation.y=r.heading;
+    posePerson(r.p,pose,t,r.phase,speed);
+  });
+  if(VALE.baseOfficer){
+    VALE.baseOfficer.group.rotation.y=0.4+Math.sin(t*0.35)*0.5;
+    posePerson(VALE.baseOfficer,"idle",t,t,0);
+  }
+  /* olheiros e grupo */
+  VALE.actors.forEach(function(a){
+    var dP=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+    var visible=dP<260||VALE.state==="confronto";
+    a.p.group.visible=visible&&!a.down||a.down&&dP<160;
+    if(a.moto)a.moto.group.visible=visible;
+    if(!visible){a.gun.visible=false;return;}
+    a.cool-=dt;a.timer-=dt;
+    var pose="idle",speedNow=0;
+    a.aiming=false;
+    if(a.down){
+      pose="idle";
+    }else if(a.state==="post"){
+      /* posto: olha a entrada/beco, rádio de vez em quando */
+      var watch=inVale&&dP<46?Math.atan2(S.pos.x-a.x,S.pos.z-a.z)
+        :(a.isEntrance?0.5:a.heading)+Math.sin(t*0.32+a.phase)*a.scan;
+      a.heading+=clamp(angleDiff(watch,a.heading),-2.4*dt,2.4*dt);
+      pose=a.isContact?"phone":"idle";
+      if(VALE.state==="estranho"&&inVale&&dP<34&&!a.isContact){
+        /* estranho percebido: aproxima e questiona */
+        if(dP>7){actorMove(a,S.pos.x,S.pos.z,2.1,dt);pose="walk";speedNow=2.1;}
+        else if(!VALE.questioned){
+          VALE.questioned=true;radioBeep();
+          showBubble({name:a.name,x:a.x,z:a.z,scale:0.95},
+            "Aí, parceiro… tá procurando quem aqui no Vale?",3.6);
+          toast("O olheiro te percebeu e questionou. Anda tranquilo, sem arma na mão, que esfria; correr ou sacar piora.");
+        }
+      }
+      if(VALE.state==="suspeita"&&!a.isContact){
+        a.state="flee"; /* primeiro foge e se esconde */
+      }
+    }else if(a.state==="flee"){
+      var df=actorMove(a,a.hide.x,a.hide.z,3.8,dt);
+      pose="run";speedNow=3.8;
+      if(df<1.4){pose="idle";speedNow=0;
+        if(VALE.state==="normal"||VALE.state==="estranho")a.state="return";}
+    }else if(a.state==="return"){
+      var dr=actorMove(a,a.home.x,a.home.z,2.6,dt);
+      pose="walk";speedNow=2.6;
+      if(dr<1.2)a.state="post";
+    }else if(a.state==="chase"||a.state==="chaseMoto"){
+      var onMoto=a.state==="chaseMoto"&&a.moto;
+      var chaseSpeed=onMoto?17:4.6;
+      if(onMoto){
+        var desired=Math.atan2(S.pos.x-a.x,S.pos.z-a.z);
+        a.heading+=clamp(angleDiff(desired,a.heading),-2.6*dt,2.6*dt);
+        a.motoSpeed=lerp(a.motoSpeed,dP>10?chaseSpeed:6,Math.min(1,dt*1.6));
+        a.x+=Math.sin(a.heading)*a.motoSpeed*dt;
+        a.z+=Math.cos(a.heading)*a.motoSpeed*dt;
+        a.phase+=dt*7;
+        pose="idle";speedNow=a.motoSpeed;
+        if(dP<4.2&&Math.hypot(S.vel.x,S.vel.z)<3){
+          /* encostou: manda parar; parado, te pega e perde a moto de volta */
+          showBubble({name:a.name,x:a.x,z:a.z,scale:0.95},
+            "Para aí! Desce da moto!",2.6);
+        }
+      }else if(dP>9){
+        actorMove(a,S.pos.x,S.pos.z,chaseSpeed,dt);
+        pose="run";speedNow=chaseSpeed;
+      }else{
+        a.heading+=clamp(angleDiff(Math.atan2(S.pos.x-a.x,S.pos.z-a.z),
+          a.heading),-4*dt,4*dt);
+        pose="idle";
+      }
+      /* atira se não parar: encurralado ou fugindo, sem sangue */
+      var playerSpeed=Math.hypot(S.vel.x,S.vel.z);
+      if(dP<58&&dP>4&&a.cool<=0&&VALE.state==="confronto"){
+        a.aiming=true;
+        if(playerSpeed>1.2||a.timer<0){
+          a.cool=a.rifle?1.5+Math.random()*1.3:1.9+Math.random()*1.4;
+          valeShootAtPlayer(a,dP);
+        }
+      }else if(dP<=9)a.aiming=true;
+      if(dP>240)a.state="return";
+    }
+    var gy=valeGround(a.x,a.z);
+    if(a.moto&&a.state==="chaseMoto"){
+      a.moto.group.position.set(a.x,gy,a.z);
+      a.moto.group.rotation.y=a.heading;
+      a.moto.wheels.forEach(function(w){w.rotation.x+=a.motoSpeed/a.moto.wheelR*dt;});
+      a.p.group.position.set(a.x-Math.sin(a.heading)*0.25,gy+0.42,
+        a.z-Math.cos(a.heading)*0.25);
+    }else{
+      if(a.moto)a.moto.group.position.set(a.x+2.2,valeGround(a.x+2.2,a.z),a.z);
+      a.p.group.position.set(a.x,gy,a.z);
+    }
+    a.p.group.rotation.y=a.heading;
+    if(!a.down)posePerson(a.p,pose,t,a.phase,speedNow);
+    if(a.state==="chaseMoto"){
+      a.p.legL.rotation.x=-0.85;a.p.legR.rotation.x=-0.85;
+      a.p.shinL.rotation.x=1.05;a.p.shinR.rotation.x=1.05;
+      a.p.armL.rotation.x=-0.75;a.p.armR.rotation.x=-0.75;
+    }
+    /* arma visível na mão quando alerta/mirando; escondida no normal */
+    var showGun=!a.down&&(a.aiming||VALE.state==="confronto"||
+      (a.scope&&VALE.state!=="normal"));
+    a.gun.visible=!!showGun;
+    if(showGun){
+      a.p.armR.rotation.x=-1.42;a.p.foreR.rotation.x=-0.12;
+      if(a.rifle){a.p.armL.rotation.x=-1.18;a.p.foreL.rotation.x=-0.5;}
+      a.gun.position.set(a.x+Math.sin(a.heading)*0.55+
+        Math.cos(a.heading)*0.18,gy+1.38,
+        a.z+Math.cos(a.heading)*0.55-Math.sin(a.heading)*0.18);
+      a.gun.rotation.y=a.heading;
+    }
+  });
+  /* arma do jogador na mão + pose de mira */
+  if(typeof avatar!=="undefined"&&avatar){
+    if(!VALE.playerGun){
+      VALE.playerGun=gunMesh(false,false);
+      VALE.playerGun.visible=false;scene.add(VALE.playerGun);
+    }
+    var showPlayerGun=WEAPON.drawn&&WEAPON.has&&
+      (S.mode==="foot"||S.mode==="moto")&&cfg.camera!=="driver";
+    VALE.playerGun.visible=!!showPlayerGun;
+    if(showPlayerGun){
+      var aim2=S.heading+freeLook.yaw;
+      var gy2=S.mode==="foot"?valeGround(S.pos.x,S.pos.z):groundLift(S.pos.x,S.pos.z);
+      VALE.playerGun.position.set(S.pos.x+Math.sin(aim2)*0.55+
+        Math.cos(aim2)*0.2,gy2+1.38,
+        S.pos.z+Math.cos(aim2)*0.55-Math.sin(aim2)*0.2);
+      VALE.playerGun.rotation.y=aim2;
+      avatar.armR.rotation.x=-1.42;avatar.foreR.rotation.x=-0.12;
+    }
+  }
+  updateWeaponUI();
 }
 
 /* ============ montagem progressiva da etapa 1 ============ */
@@ -40,8 +1182,8 @@ var buildSteps=[
   ["Píer, ilhas, Aeroporto da Baía e boias do caminho…",buildSeaWorld],
   ["Mercadinho, padaria, barzinho, feirinha, ônibus e motoboy…",buildLivingPlaces],
   ["Pessoas, animais, moto, patinete, jet e lancha…",buildPeopleAndRideables],
-  ["Moradores do Vale, escola de mergulho e naufrágios…",function(){
-    buildCommunityNPCs();buildUnderwaterWorld();}],
+  ["Moradores do Vale, becos, olheiros, armas e naufrágios…",function(){
+    buildCommunityNPCs();buildValeExpansion();buildUnderwaterWorld();}],
   ["Viatura da PMBA estacionada na orla…",function(){buildParkedPatrol();}],
   ["Teu carro e teu personagem…",function(){spawnPlayer();applyCameraVisibility();}]
 ];
@@ -75,7 +1217,7 @@ refreshOptions();
     " ("+qualitySuggestReason+") — já deixei nesse nível, troca na pausa quando quiser.";
   var a=$("qualitySuggest");if(a)a.textContent=txt;
   var b=$("qualityHint");if(b)b.textContent=txt+
-    " Simples p/ celular fraco, Médio p/ Galaxy A32, Alto e Ultra p/ celular forte e topo de linha.";
+    " Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra p/ celular avançado.";
 })();
 drawMinimap();
 requestAnimationFrame(frame);
@@ -145,6 +1287,12 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   doDiveShop:doDiveShop,collectTreasure:collectTreasure,busHonk:busHonk,
   voice:typeof VOICE!=="undefined"?VOICE:null,toggleVoice:toggleVoice,
   updateUnderwater:typeof updateUnderwater!=="undefined"?updateUnderwater:null,
+  VALE:typeof VALE!=="undefined"?VALE:null,
+  WEAPON:typeof WEAPON!=="undefined"?WEAPON:null,
+  valeHostile:typeof valeHostile!=="undefined"?valeHostile:null,
+  playerShoot:typeof playerShoot!=="undefined"?playerShoot:null,
+  toggleWeapon:typeof toggleWeapon!=="undefined"?toggleWeapon:null,
+  restartFromArrest:typeof restartFromArrest!=="undefined"?restartFromArrest:null,
   camera:camera,renderer:renderer};
 </script>
 </body>

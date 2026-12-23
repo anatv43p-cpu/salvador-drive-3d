@@ -111,8 +111,35 @@
   #airFill{height:100%;width:100%;background:#2ec4b6;border-radius:4px;
     transition:width .25s}
   #underwater{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;
-    transition:opacity .45s;background:radial-gradient(ellipse at 50% 42%,
-    rgba(64,190,215,.20),rgba(4,74,110,.58) 78%)}
+    transition:opacity .45s;background:radial-gradient(ellipse at 50% 46%,
+    rgba(120,220,240,.03) 0%,rgba(64,190,215,.08) 52%,rgba(4,74,110,.34) 100%)}
+  /* arma: botões próprios acima dos pedais, mira no centro, sem cobrir a ação */
+  #weaponPad{position:fixed;z-index:7;right:10px;display:flex;gap:8px;
+    bottom:calc(212px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #btnWeapon{background:rgba(23,48,60,.92);color:#ffd166;border-color:#ffd166;
+    font-size:10.5px;line-height:1.15;text-shadow:none;width:68px}
+  #btnShoot{background:rgba(180,30,45,.95);color:#fff;border-color:#ffd6e3;
+    font-size:12px;line-height:1.15;text-shadow:none;width:68px}
+  #crosshair{position:fixed;z-index:6;left:50%;top:50%;width:34px;height:34px;
+    transform:translate(-50%,-50%);pointer-events:none;display:none}
+  #crosshair:before,#crosshair:after{content:"";position:absolute;background:rgba(255,255,255,.92);
+    box-shadow:0 0 3px rgba(0,0,0,.8)}
+  #crosshair:before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+  #crosshair:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+  #crosshair i{position:absolute;inset:9px;border:2px solid rgba(255,209,102,.95);
+    border-radius:50%;box-shadow:0 0 4px rgba(0,0,0,.7)}
+  #valeChip{pointer-events:none;left:50%;transform:translateX(-50%);
+    top:calc(142px + env(safe-area-inset-top,0px));padding:5px 14px;
+    font-weight:800;font-size:13px;letter-spacing:.6px;color:#ffd166;
+    display:none;white-space:nowrap}
+  #arrestOverlay{z-index:30;background:rgba(5,18,28,.88)}
+  #arrestOverlay .sheet{text-align:center;max-width:520px}
+  #arrestOverlay h1{color:#ffd166}
+  @media (max-width:640px) and (orientation:portrait){
+    #weaponPad{right:8px;bottom:calc(218px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  @media (max-height:520px){
+    #weaponPad{bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #valeChip{top:calc(108px + env(safe-area-inset-top,0px))}}
   #btnAction.dim{opacity:.6;background:rgba(7,34,46,.55);color:#fff;animation:none}
   @keyframes actionPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
   /* balões de fala sobre a cabeça de quem está falando */
@@ -515,6 +542,20 @@
 <div id="flightMarkers" aria-hidden="true"></div>
 
 <div id="underwater"></div>
+<div class="hud hidden" id="weaponPad">
+  <button class="ctl smallCtl" id="btnWeapon" aria-label="Sacar ou guardar a arma">SACAR<small>arma</small></button>
+  <button class="ctl smallCtl hidden" id="btnShoot" aria-label="Atirar">ATIRAR<small>mira</small></button>
+</div>
+<div id="crosshair" aria-hidden="true"><i></i></div>
+<div class="hud plate" id="valeChip" role="status"></div>
+<div class="overlay hidden" id="arrestOverlay" role="dialog" aria-label="Você foi preso">
+  <div class="sheet">
+    <span class="stageTag">POLÍCIA MILITAR DA BAHIA</span>
+    <h1>Você foi preso</h1>
+    <p class="desc" id="arrestText">Abordagem concluída, algema e viatura. A arma e o dinheiro fictício da sessão ficaram apreendidos, as estrelas zeraram e o jogo recomeça do início, na Barra.</p>
+    <button class="bigBtn" id="btnArrestRestart">Recomeçar do início</button>
+  </div>
+</div>
 <div class="hud" id="tiltBar"><div id="tiltDot"></div></div>
 <div class="hud plate" id="toast"></div>
 <div id="bubble" role="status"></div>
@@ -580,39 +621,4 @@
       A pé, entra no mar andando: a água sobe na <b>cintura e no peito</b>, o corpo
       abaixa, e no fundo você <b>boia, nada com braçada e pernada</b>: toca
       <b>MERGULHAR</b> p/ descer um nível, <b>MAIS FUNDO</b> (ou segura o botão) p/
-      descer mais e <b>SUBIR</b> p/ boiar, os dois visíveis ao mesmo tempo — depois
-      volta p/ areia andando. Os peixes são <b>desenhados de verdade</b> (sargento,
-      budião, ciliares, salema, borboleta), com tartaruga, arraia, polvo,
-      cavalo-marinho e moreia no coral. Na <b>escola de mergulho do Porto</b> pega o
-      <b>cilindro de oxigênio</b> com máscara e nadadeira, olha o <b>medidor de ar</b>
-      e desce até os <b>três naufrágios</b>: galeão no Rio Vermelho, navio de ferro
-      perto do Farol e ferry recife longe da costa, com tesouro p/ colecionar.
-      Atrás da Ondina sobe a ladeira p/ <b>Comunidade do Vale</b>: becos,
-      escadarias, casas coloridas, largo com mercadinho, barbearia, bar com
-      sinuca, baiana, igrejinha, biblioteca, associação, quadra e mirante p/ o
-      mar da Barra, só moradores e comércio vivos.
-      A <b>moto</b> é street desenhada de verdade, com tanque, banco p/ garupa,
-      rodas de liga e escapamento, e o <b>patinete elétrico</b> tem plataforma,
-      guidão com display e cabo.
-      A orla segue viva até <b>Ondina</b> e o <b>Rio Vermelho</b>: entra a pé no
-      <b>mercadinho</b> e na <b>padaria</b>, senta no <b>barzinho de orla</b>, na
-      <b>praça do dominó</b> e nas mesas, passa na <b>feirinha</b>, treina na
-      <b>academia de rua</b> e conversa com quem trabalha e frequenta. Fala com a
-      <b>baiana do acarajé</b> e com o <b>vendedor de coco</b> p/ pedir — o pagamento é
-      com dinheiro fictício do jogo. O <b>ônibus da orla</b> circula na mão direita e
-      para nos pontos, com gente descendo e subindo — entra de <b>passageiro</b>,
-      senta na janela e usa <b>PEDIR PARADA/DESCER</b> na barra sempre visível — e o
-      <b>motoboy</b> faz entregas pelo caminho. De jet ou lancha, segue as boias até o
-      <b>Aeroporto da Baía</b>, numa ilha própria com pista, helipontos, hangar e torre:
-      pilota o <b>helicóptero</b>, o <b>avião pequeno</b> ou o <b>jatinho particular</b>
-      vendo a cidade de cima, pousa na pista ou na água e leva outro jogador de passageiro.
-      E a <b>viatura da PMBA</b> estacionada na orla dá p/ <b>pegar e sair correndo</b>,
-      com sirene e giroflex — as outras viaturas vêm atrás.</p>
-      <button class="bigBtn alt hidden" id="btnInstall">Instalar o jogo no celular</button>
-      <div class="mpBox">
-        <div class="mpTitle">JOGAR JUNTO · SALA PRIVADA</div>
-        <p>Passeando e conversando na mesma Barra, cada um no seu celular: vocês se veem
-        a pé, de carro, moto e patinete, com o nome sobre a cabeça e conversa em balãozinho.
-        Quem cria a sala é a fonte da cena: quem entra vê as <b>mesmas pessoas da rua e os
-        mesmos carros do trânsito</b>, nos mesmos lugares. No carro, <b>quem entrar primeiro
-   
+      descer mais e <b>SUBIR</
