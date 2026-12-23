@@ -1,4 +1,58 @@
-"na mesa da padaria",0x9a4a1f);
+eGroup("Mercadinho do Porto",cx,cz);
+  shopShell(pl,cx,cz,15,7.5,0xf2e3b3,"MERCADINHO DO PORTO","#14532d","#ffffff",
+    ["#1d9e57","#f4f6f8"]);
+  shelfUnit(pl.detail,cx-4.6,cz+2.9,0,[0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8],11);
+  shelfUnit(pl.detail,cx-0.6,cz+2.9,0,[0xffb703,0xe76f51,0x2ec4b6,0xf4f6f8,0x7b2d8b],23);
+  shelfUnit(pl.detail,cx-6.9,cz+0.4,Math.PI/2,[0x457b9d,0xe63946,0xffb703,0x2a9d8f],37);
+  /* geladeira de bebidas com vidro */
+  box(2.2,2.3,0.9,mat(0xdfe8ec,0.5,0.3),cx+5.9,1.15,cz+2.8,pl.g);
+  var glass=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.9,0.08),
+    new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.15,
+      metalness:0.2,transparent:true,opacity:0.45}));
+  glass.position.set(cx+5.9,1.25,cz+2.32);pl.g.add(glass);
+  var drinks=[];
+  for(var i=0;i<18;i++)drinks.push({x:cx+5.15+(i%6)*0.3,y:0.65+Math.floor(i/6)*0.55,
+    z:cz+2.45,sx:0.2,sy:0.42,sz:0.2,
+    c:[0xe63946,0xffb703,0x2a9d8f,0x457b9d][i%4]});
+  instBoxes(pl.detail,drinks);
+  counterUnit(pl,cx+2.6,cz+0.9,5.2,0x14532d);
+  /* caixas de fruta na entrada */
+  var fruits=[];
+  [[cx-5.6,cz-3.1],[cx-4.2,cz-3.1]].forEach(function(cr,ci){
+    box(1.25,0.55,0.95,mat(0x8a6d4a,0.95),cr[0],0.28,cr[1],pl.g);
+    circleColliders.push({x:cr[0],z:cr[1],r:0.72});
+    for(var f=0;f<8;f++)fruits.push({x:cr[0]-0.42+(f%4)*0.28,y:0.66,
+      z:cr[1]-0.2+Math.floor(f/4)*0.4,sx:0.26,sy:0.26,sz:0.26,
+      c:ci?[0xffb703,0xe76f51][f%2]:[0xe63946,0x2a9d8f][f%2]});
+  });
+  instSpheres(pl.detail,fruits);
+  tableSet(pl.g,cx+6.2,cz-4.6,0x1d9e57,"na mesa do mercadinho",0x14532d);
+}
+function buildPadaria(){
+  var cx=314,cz=22.5,pl=placeGroup("Padaria da Ondina",cx,cz);
+  shopShell(pl,cx,cz,14,7.5,0xf6d9b8,"PADARIA DA ONDINA","#9a4a1f","#ffe8c9",
+    ["#e76f51","#fff3e0"]);
+  /* vitrine de pães e salgados */
+  counterUnit(pl,cx+2.4,cz+0.9,5.4,0x9a4a1f);
+  var vitrine=new THREE.Mesh(new THREE.BoxGeometry(4.6,0.72,0.8),
+    new THREE.MeshStandardMaterial({color:0xcfe9ef,roughness:0.12,
+      transparent:true,opacity:0.38}));
+  vitrine.position.set(cx+2.4,1.52,cz+0.9);pl.g.add(vitrine);
+  var breads=[];
+  for(var i=0;i<26;i++)breads.push({x:cx+0.45+(i%9)*0.48,
+    y:1.32+Math.floor(i/9)*0.3,z:cz+0.9,sx:0.42,sy:0.24,sz:0.3,
+    c:[0xe8a34c,0xd98a35,0xf2c078,0xc96f24][i%4]});
+  instSpheres(pl.detail,breads);
+  /* forno no fundo, com boca acesa de onde sai o pão */
+  box(3.4,2.5,1.1,mat(0x8b8f94,0.6,0.4),cx-4.4,1.25,cz+2.9,pl.g);
+  var ovenMouth=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.95,0.1),
+    new THREE.MeshStandardMaterial({color:0x2a1a0c,emissive:0xff7b24,
+      emissiveIntensity:1.15}));
+  ovenMouth.position.set(cx-4.4,1.15,cz+2.32);pl.detail.add(ovenMouth);
+  shelfUnit(pl.detail,cx+0.4,cz+3.0,0,[0xf2c078,0xe8a34c,0xfff3e0,0xd98a35],41);
+  /* mesinhas do café da manhã na frente */
+  tableSet(pl.g,cx-4.8,cz-5.2,0xe76f51,"na mesa da padaria",0x9a4a1f);
+  tableSet(pl.g,cx+5.4,cz-5.2,null,"na mesa da padaria",0x9a4a1f);
   signBoard("PÃO QUENTINHO","#ffb703","#5b2a10",4.6,cx-4.4,2.9,cz-3.95,pl.g,Math.PI);
 }
 function buildBarzinho(cx,cz,name,sign,bg,accent,seatSub){
@@ -2004,72 +2058,4 @@ $("btnAirportGuide").addEventListener("click",function(){
   updateRideBars();
 });
 $("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
-$("btnAction").addEventListener("click",function(){doAction();});
-/* MERGULHAR/MAIS FUNDO: toque desce um nível, segurar vai direto ao
-   fundo máximo; SUBIR volta a boiar. O clique depois de segurar é
-   ignorado p/ não descer de novo sem querer. */
-var diveHoldTimer=null,diveHeld=false,divePointerAt=0;
-$("btnDive").addEventListener("pointerdown",function(e){
-  e.preventDefault();initAudio();diveHeld=false;divePointerAt=performance.now();
-  try{this.setPointerCapture(e.pointerId);}catch(err){}
-  toggleDive(); /* toque já desce na hora, sem esperar o clique */
-  clearTimeout(diveHoldTimer);
-  diveHoldTimer=setTimeout(function(){diveHeld=true;diveToBottom();},480);
-});
-["pointerup","pointercancel","lostpointercapture"].forEach(function(ev){
-  $("btnDive").addEventListener(ev,function(){clearTimeout(diveHoldTimer);});
-});
-$("btnDive").addEventListener("click",function(e){
-  e.preventDefault();
-  if(performance.now()-divePointerAt<900)return; /* já agiu no toque */
-  initAudio();toggleDive();
-});
-var surfPointerAt=0;
-$("btnSurface").addEventListener("pointerdown",function(e){
-  e.preventDefault();initAudio();surfPointerAt=performance.now();surfaceDive();
-});
-$("btnSurface").addEventListener("click",function(e){
-  e.preventDefault();
-  if(performance.now()-surfPointerAt<900)return;
-  initAudio();surfaceDive();
-});
-$("btnCall").addEventListener("click",function(){doCallAction();});
-$("btnWeapon").addEventListener("pointerdown",function(e){
-  e.preventDefault();initAudio();
-  if(typeof toggleWeapon==="function")toggleWeapon();
-});
-$("btnShoot").addEventListener("pointerdown",function(e){
-  e.preventDefault();initAudio();
-  if(typeof playerShoot==="function")playerShoot();
-});
-$("btnScope").addEventListener("pointerdown",function(e){
-  e.preventDefault();initAudio();
-  if(typeof toggleScope==="function")toggleScope();
-});
-$("btnZoom").addEventListener("pointerdown",function(e){
-  e.preventDefault();initAudio();
-  if(typeof cycleScopeZoom==="function")cycleScopeZoom();
-});
-(function(){
-  var bb=$("btnBreath");
-  function on(e){e.preventDefault();initAudio();
-    if(typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted){
-      SCOPE.holding=true;bb.classList.add("active");}
-    try{bb.setPointerCapture(e.pointerId);}catch(err){}}
-  function off(e){if(e)e.preventDefault();
-    if(typeof SCOPE!=="undefined")SCOPE.holding=false;
-    bb.classList.remove("active");}
-  bb.addEventListener("pointerdown",on);
-  bb.addEventListener("pointerup",off);
-  bb.addEventListener("pointercancel",off);
-  bb.addEventListener("lostpointercapture",off);
-})();
-$("btnArrestRestart").addEventListener("click",function(){
-  initAudio();
-  if(typeof restartFromArrest==="function")restartFromArrest();
-});
-$("btnGearUp").addEventListener("click",function(){shiftGear(1);});
-$("btnGearDown").addEventListener("click",function(){shiftGear(-1);});
-function shiftGear(d){
-  if(cfg.gearbox!=="manual"||S.mode!=="car")return;
-  S.gear=clamp(S.
+$("btnAction").addEventListener("click",functio

@@ -1,4 +1,53 @@
-Topic(text){
+passa voando!","Meu patinete faz 25 por hora e não gasta gasolina."],
+    amigos:["A gente veio de carro e estacionou no Porto. Foi luta achar vaga.","Dirigir na Barra é devagar e sempre."]
+  },
+  onibus:{
+    rua:["O ponto é ali na avenida. Passa ônibus pra Ondina e pro centro.","Pra Ondina é só seguir a orla, o ônibus passa direto."],
+    passeio:["O ônibus da orla te deixa no Rio Vermelho rapidinho.","Pega no ponto da avenida, sentido Ondina."]
+  },
+  elogio:{
+    praia:["Obrigada! A Barra ajuda, né? Esse cenário é lindo.","Você também tá no clima da praia hoje!"],
+    rua:["Obrigado! Você também parece estar aproveitando o dia.","Valeu! A Barra deixa todo mundo de bom humor."]
+  },
+  fallback:{
+    rua:["Hmm, entendi. E você, tá passeando pela Barra?","Interessante! Me conta mais.","Sei… aqui na Barra a gente ouve de tudo um pouco.","Entendi. Aproveita que o dia tá bonito pra passear."],
+    vendedor:["Entendi, meu rei. Mas me diz: vai querer um coco gelado?","Sei como é. Enquanto isso, um acarajé resolve metade dos problemas."],
+    crianca:["Aham! E você sabe nadar? Eu sei!","Entendi! Você quer ver meu castelo?"],
+    amigos:["Kkkk, sério isso? Conta direito essa história.","Rapaz… só na Barra mesmo pra ouvir uma dessas."]
+  }
+};
+function pickDialogLine(npc,topic){
+  var pool=(DIALOG_LINES[topic]&&(DIALOG_LINES[topic][roleKey(npc)]||DIALOG_LINES[topic].rua))||
+    DIALOG_LINES.fallback.rua;
+  var last=npc.memory.last[topic];
+  var idx=Math.floor(Math.random()*pool.length);
+  if(pool.length>1&&idx===last)idx=(idx+1)%pool.length;
+  npc.memory.last[topic]=idx;
+  var line=pool[idx];
+  line=line.replace("{greet}",greetingWord())
+    .replace("{name}",npc.name.split(",")[0])
+    .replace("{place}",placeName());
+  return line;
+}
+function dialogContextLine(npc,topic){
+  /* tempero de contexto: lugar, roupa, horário, polícia, companhia */
+  var extras=[];
+  if(wanted.stars>0&&topic!=="policia")
+    extras.push("E fica de olho: tem viatura rodando a orla atrás de alguém.");
+  if(cfg.outfit==="praia"&&(roleKey(npc)==="praia"||roleKey(npc)==="vendedor")&&topic==="oi")
+    extras.push("Já tá de roupa de praia, é só entrar no mar.");
+  if(cfg.outfit==="rua"&&roleKey(npc)==="praia"&&topic==="oi")
+    extras.push("Veio de roupa de rua? O banho aqui tá tão bom que vale voltar de short.");
+  if(clockPeriod()==="fimdetarde"&&(topic==="lugar"||topic==="dica"||topic==="tempo"))
+    extras.push("E daqui a pouco o sol cai na baía, fica pra ver.");
+  if(npc.partner&&(topic==="rotina"||topic==="oi"))
+    extras.push("Tô aqui com "+npc.partner.name.split(",")[0]+".");
+  if(npc.memory.met>1&&topic==="oi")
+    extras.push("Bom te ver de novo por aqui.");
+  if(!extras.length)return "";
+  return " "+extras[Math.floor(Math.random()*extras.length)];
+}
+function detectTopic(text){
   var s=text.toLowerCase()
     .replace(/[áàâã]/g,"a").replace(/[éê]/g,"e").replace(/[í]/g,"i")
     .replace(/[óôõ]/g,"o").replace(/[ú]/g,"u").replace(/ç/g,"c");
@@ -176,7 +225,8 @@ function stepFoot(dt){
     var invJ=1/Math.max(0.001,Math.hypot(JOY.dx,JOY.dy));
     var desJ=Math.atan2(fJ.x*(-JOY.dy*invJ)+rJ.x*(JOY.dx*invJ),
       fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
-    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*postureTurn,dt*postureTurn);
+    var joyTurn=postureTurn*joyTurnFactor(cfg.sensSliders?cfg.sensSliders.joy:50);
+    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*joyTurn,dt*joyTurn);
   }else{
     var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
     S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
@@ -2047,61 +2097,4 @@ function buildSeaWorld(){
     var ta=islRnd()*6.28,trr=11+islRnd()*17;
     var tx=ISLAND.x+Math.cos(ta)*trr,tz=ISLAND.z+Math.sin(ta)*trr*0.86;
     if(tx>ISLAND.x-22&&tx<ISLAND.x+1&&tz>ISLAND.z+4)continue; /* aldeia */
-    if(Math.hypot(tx-(ISLAND.x+9),tz-(ISLAND.z+6))<8)continue; /* casa */
-    if(Math.abs(tx-ISLAND.x)<5&&tz<ISLAND.z+2)continue;        /* trilha */
-    addTreeSpot(tx,tz,0.95+islRnd()*0.55);
-  }
-  for(var pi2=0;pi2<11;pi2++){
-    var pa2=pi2/11*6.28+0.35;
-    if(Math.abs(Math.sin(pa2)+1)<0.35&&Math.abs(Math.cos(pa2))<0.4)continue;
-    addPalmSpot(ISLAND.x+Math.cos(pa2)*30.5,
-      ISLAND.z+Math.sin(pa2)*26.5,5.8+islRnd()*1.8);
-  }
-  /* bancos de areia visíveis ao lado do caminho + pedras */
-  [[-116,160,14,10],[-34,126,16,11]].forEach(function(sb){
-    var bank=new THREE.Mesh(new THREE.CylinderGeometry(1,1.25,0.9,22),
-      new THREE.MeshStandardMaterial({map:sandTex,color:0xe8d9ae,roughness:1}));
-    bank.scale.set(sb[2],1,sb[3]);bank.position.set(sb[0],-0.55,sb[1]);
-    scene.add(bank);
-  });
-  [[-106,152],[-124,166],[-26,119]].forEach(function(rk){
-    var rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.7,0),mat(0x6e6a60,1));
-    rock.position.set(rk[0],0.25,rk[1]);rock.castShadow=true;scene.add(rock);
-    circleColliders.push({x:rk[0],z:rk[1],r:1.9});
-  });
-  /* caminho das boias píer -> ilha: 4 pares, mar limpo */
-  for(var ci=0;ci<CHANNEL.length-1;ci++){
-    var A=CHANNEL[ci],B=CHANNEL[ci+1];
-    var mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;
-    var dl=Math.hypot(B[0]-A[0],B[1]-A[1]);
-    channelPair(mx,mz,(B[0]-A[0])/dl,(B[1]-A[1])/dl);
-  }
-  /* volta na ilha: 6 boias em volta, cores alternando p/ guiar o giro */
-  for(var bi=0;bi<6;bi++){
-    var ba=bi/6*Math.PI*2+0.5;
-    buildBuoy(bi%2?"green":"red",
-      ISLAND.x+Math.cos(ba)*54,ISLAND.z+Math.sin(ba)*54);
-  }
-  /* área de jet: 4 boias amarelas nos cantos, longe dos banhistas */
-  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(c){
-    buildBuoy("yellow",JET_AREA.x+c[0]*JET_AREA.w/2,JET_AREA.z+c[1]*JET_AREA.d/2);
-  });
-  var jetSign=new THREE.Mesh(new THREE.BoxGeometry(10,1.7,0.28),
-    new THREE.MeshStandardMaterial({map:signTex("ÁREA DE JET SKI","#ffb703","#17303c"),roughness:0.8}));
-  jetSign.position.set(JET_AREA.x,2.7,JET_AREA.z-JET_AREA.d/2-4);
-  jetSign.castShadow=true;scene.add(jetSign);
-  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x-4,1.2,JET_AREA.z-JET_AREA.d/2-4);
-  box(0.24,3.4,0.24,mat(0x555c63,0.6,0.4),JET_AREA.x+4,1.2,JET_AREA.z-JET_AREA.d/2-4);
-  /* água cristalina com peixes: fundo de areia clara + corais */
-  var coveFloor=new THREE.Mesh(new THREE.CylinderGeometry(CLEAR_COVE.r,CLEAR_COVE.r+8,1,36),
-    new THREE.MeshStandardMaterial({map:sandTex,color:0xf2e6bc,roughness:1}));
-  coveFloor.position.set(CLEAR_COVE.x,-2.1,CLEAR_COVE.z);scene.add(coveFloor);
-  /* coral de verdade (ramo, cérebro, esponja, leque, alga) entra no
-     bloco do fundo do mar, no mesmo lugar da água cristalina */
-  buildEastCoast();
-  buildFarIsland();
-  buildAirport(); /* ilha-aeroporto: pista, helipontos, aeronaves */
-  buildVegetation(); /* árvores e coqueiros registrados, instanciados */
-}
-function buildEastCoast(){
-  /
+    if(Math.hypot(tx-(ISLAND.x+

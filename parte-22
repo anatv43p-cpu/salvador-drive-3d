@@ -1,8 +1,78 @@
+turn;
+      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+      if(d>9&&d<34){
+        n._nearMissCd=25;
+        var pers=fightPersonality(n);
+        if(S.speedKmh>42){
+          fightBubble(n,"Quase me atropelou, maluco! Vou denunciar!",3.2);
+          fightWitnessCall(n,0.45);
+        }else if(pers.temper>0.55){
+          fightBubble(n,"Olha por onde anda! Quase me pegou!",2.8);
+        }else{
+          fightBubble(n,"Ufa… passou raspando. Cuidado aí!",2.6);
+        }
+      }
+    });
+  }
+  npcs.forEach(function(n){
+    if(n._nearMissCd>0)n._nearMissCd-=dt;
+    if(n.fight)updateFightPerson(n,dt,t,false);
+  });
+  if(typeof VALE!=="undefined"&&VALE.residents)
+    VALE.residents.forEach(function(r){
+      if(r.fight)updateFightPerson(r,dt,t,true);
+    });
+}
+(function(){
+  var bp=$("btnPunch"),bs=$("btnPush");
+  if(bp)bp.addEventListener("click",function(){playerPunch(false);});
+  if(bs)bs.addEventListener("click",function(){playerPunch(true);});
+})();
+
+
+
+/* ============ arrastar p/ andar + conta + mira telescópica + Mirante ============
+   Pedidos do Jefferson, adicionais sobre a base oficial, nada removido:
+   dedo esquerdo arrastando = alavanca invisível de direção (perto anda,
+   longe corre), dedo direito olha em volta ao mesmo tempo — a pé, nadando
+   e mergulhando; carro/moto/jet/avião mantêm os controles atuais e os
+   botões continuam funcionando. Conta rápida usuário+senha guardando
+   carteira/tesouros/arma no Supabase do jogo (funções seguras sd3d_*,
+   senha só como hash no servidor; SQL em supabase-contas.sql), convidado
+   guarda só no aparelho, bolsa da fuga só entra no guardado ao despistar
+   e prisão perde só a bolsa e a arma. Mira telescópica com zoom, retículo,
+   segurar a respiração e tiro distante preciso. Edifício Mirante do Vale
+   perto da Comunidade: entrada aberta, escadaria por andares e laje no
+   alto vendo favela, orla e mar. */
+var JOY={id:null,ox:0,oy:0,dx:0,dy:0,mag:0,active:false,hinted:false};
+function joyVisual(){
+  var base=$("joyBase"),knob=$("joyKnob");
+  if(!base||!knob)return;
+  if(JOY.id==null){base.style.display="none";knob.style.display="none";return;}
+  base.style.display="block";knob.style.display="block";
+  base.style.left=JOY.ox+"px";base.style.top=JOY.oy+"px";
+  var m=Math.hypot(JOY.dx,JOY.dy),max=52;
+  var kx=m>max?JOY.dx/m*max:JOY.dx,ky=m>max?JOY.dy/m*max:JOY.dy;
+  knob.style.left=(JOY.ox+kx)+"px";knob.style.top=(JOY.oy+ky)+"px";
+  knob.classList.toggle("run",JOY.mag>0.74);
+}
+function joyTryStart(e){
+  if(JOY.id!=null||S.mode!=="foot"||S.seated)return false;
+  /* na mira em pé, arrastar mira; agachado/deitado, dedo esquerdo
+     move devagar na postura e o direito continua mirando */
+  if(typeof SCOPE!=="undefined"&&SCOPE.on&&!S.posture)return false;
+  if(e.clientX>window.innerWidth*0.46)return false;     /* metade esquerda anda */
+  JOY.id=e.pointerId;JOY.ox=e.clientX;JOY.oy=e.clientY;
+  JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=true;
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  joyVisual();
+  return true;
 }
 function joyMove(e){
   if(e.pointerId!==JOY.id)return false;
   JOY.dx=e.clientX-JOY.ox;JOY.dy=e.clientY-JOY.oy;
-  JOY.mag=clamp(Math.hypot(JOY.dx,JOY.dy)/58,0,1);
+  JOY.mag=clamp(Math.hypot(JOY.dx,JOY.dy)/58*
+    joyDragFactor(cfg.sensSliders?cfg.sensSliders.joy:50),0,1);
   if(JOY.mag>0.3&&!JOY.hinted){
     JOY.hinted=true;
     toast("Arrastando com o dedo esquerdo tu anda p/ onde apontar — arrasta mais longe p/ correr. O dedo direito continua olhando em volta ao mesmo tempo.");

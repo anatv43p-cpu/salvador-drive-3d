@@ -1,4 +1,69 @@
-er==="function")dropNpcPassenger(true);
+wner.name,x:owner.x,z:owner.z,scale:0.95},
+    "Minha moto! Volta aqui, rapaz!",3.2);
+  valeHostile("Tu pegou a moto do olheiro da entrada e saiu correndo: ele e o grupo vêm atrás, de moto e a pé. Se não parar, eles atiram — sem sangue, mas cai e perde.");
+  /* dois do grupo montam em motos e perseguem */
+  var riders=VALE.actors.filter(function(a){
+    return !a.down&&!a.isContact&&a!==owner;}).slice(0,2);
+  riders.forEach(function(a,i){
+    if(!a.moto){
+      var built=buildMoto(i?0x7a2e2e:0x1d3557);
+      scene.add(built.group);
+      a.moto={group:built.group,wheels:built.wheels,wheelR:built.wheelR};
+      a.x=268+i*3;a.z=-96-i*2;
+    }
+    a.state="chaseMoto";a.motoSpeed=0;
+  });
+  owner.state="chase";
+}
+function valeShootAtPlayer(a,dist){
+  if(VALE.side==="comunidade")return; /* olheiro aliado não atira em ti */
+  shotSound(dist);
+  var gy=valeGround(a.x,a.z);
+  var py=S.mode==="foot"?valeGround(S.pos.x,S.pos.z)+1.25:1.15;
+  var spread=(Math.random()-0.5)*(4+dist*0.14);
+  var hit=Math.random()<clamp(0.42-dist*0.005-
+    Math.hypot(S.vel.x,S.vel.z)*0.012,0.05,0.42)*
+    (S.posture==="prone"?0.55:S.posture==="crouch"?0.75:S.posture?0.85:1);
+  tracer(a.x+Math.sin(a.heading)*0.7,gy+1.42,a.z+Math.cos(a.heading)*0.7,
+    S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
+  if(hit){
+    damagePlayer(a.rifle?13:9);
+    S.shake=Math.min(1,(S.shake||0)+0.55);
+    toast("Acertaram em ti! Saúde "+Math.max(0,Math.round(VALE.health))+
+      "% — foge, se esconde ou revida. Sem sangue, mas se cair, recomeça.");
+    if(VALE.health<=0)playerDown("Você caiu no confronto");
+  }
+}
+function playerDown(title){
+  showArrest(title,"O confronto te derrubou. A bolsa da fuga ficou no caminho"+
+    (WEAPON.drawn?" e a arma que estava na mão também":"")+
+    "; o dinheiro guardado e a arma guardada na conta (ou neste aparelho) continuam teus, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+}
+function showArrest(title,text){
+  if(VALE.arrested)return;
+  VALE.arrested=true;
+  /* regra clara: perde bolsa da fuga e arma NA MÃO; dinheiro guardado
+     e arma guardada na conta/aparelho NÃO somem */
+  var lostHandGun=WEAPON.has&&WEAPON.drawn;
+  if(lostHandGun){
+    WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+  }else if(WEAPON.has){
+    WEAPON.drawn=false;syncStoredWeapon();
+  }
+  if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
+  S.posture=null;
+  if(typeof toggleScope==="function")toggleScope(false);
+  text+=" Guardado continua teu: R$ "+wallet+" fictícios"+
+    (WEAPON.storedHas?(" e a arma guardada ("+WEAPON.storedAmmo+
+      " balas)"+(lostHandGun?" — pega ela de volta no Banco da Baía, marcador $ verde.":".")):
+      ".")+
+    (typeof ACCOUNT!=="undefined"&&ACCOUNT.mode==="account"?
+      " Tudo na tua conta, entra de qualquer celular.":
+      " Como convidado, guardado neste aparelho.");
+  if(typeof accSaveNow==="function")accSaveNow(true);
+  clearPolice();
+  wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
+  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
   clearAllInput();
   S.playing=false;S.paused=false;
   $("arrestText").textContent=text;
@@ -2153,72 +2218,4 @@ function updateStreetFight(dt,t){
   /* carro quase atropelando: depois do susto vem raiva e denúncia */
   if(S.mode==="car"||S.mode==="moto"){
     npcs.forEach(function(n){
-      if(!n.fearT||n.fearT<3.2||n._nearMissCd>0)return;
-      var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
-      if(d>9&&d<34){
-        n._nearMissCd=25;
-        var pers=fightPersonality(n);
-        if(S.speedKmh>42){
-          fightBubble(n,"Quase me atropelou, maluco! Vou denunciar!",3.2);
-          fightWitnessCall(n,0.45);
-        }else if(pers.temper>0.55){
-          fightBubble(n,"Olha por onde anda! Quase me pegou!",2.8);
-        }else{
-          fightBubble(n,"Ufa… passou raspando. Cuidado aí!",2.6);
-        }
-      }
-    });
-  }
-  npcs.forEach(function(n){
-    if(n._nearMissCd>0)n._nearMissCd-=dt;
-    if(n.fight)updateFightPerson(n,dt,t,false);
-  });
-  if(typeof VALE!=="undefined"&&VALE.residents)
-    VALE.residents.forEach(function(r){
-      if(r.fight)updateFightPerson(r,dt,t,true);
-    });
-}
-(function(){
-  var bp=$("btnPunch"),bs=$("btnPush");
-  if(bp)bp.addEventListener("click",function(){playerPunch(false);});
-  if(bs)bs.addEventListener("click",function(){playerPunch(true);});
-})();
-
-
-
-/* ============ arrastar p/ andar + conta + mira telescópica + Mirante ============
-   Pedidos do Jefferson, adicionais sobre a base oficial, nada removido:
-   dedo esquerdo arrastando = alavanca invisível de direção (perto anda,
-   longe corre), dedo direito olha em volta ao mesmo tempo — a pé, nadando
-   e mergulhando; carro/moto/jet/avião mantêm os controles atuais e os
-   botões continuam funcionando. Conta rápida usuário+senha guardando
-   carteira/tesouros/arma no Supabase do jogo (funções seguras sd3d_*,
-   senha só como hash no servidor; SQL em supabase-contas.sql), convidado
-   guarda só no aparelho, bolsa da fuga só entra no guardado ao despistar
-   e prisão perde só a bolsa e a arma. Mira telescópica com zoom, retículo,
-   segurar a respiração e tiro distante preciso. Edifício Mirante do Vale
-   perto da Comunidade: entrada aberta, escadaria por andares e laje no
-   alto vendo favela, orla e mar. */
-var JOY={id:null,ox:0,oy:0,dx:0,dy:0,mag:0,active:false,hinted:false};
-function joyVisual(){
-  var base=$("joyBase"),knob=$("joyKnob");
-  if(!base||!knob)return;
-  if(JOY.id==null){base.style.display="none";knob.style.display="none";return;}
-  base.style.display="block";knob.style.display="block";
-  base.style.left=JOY.ox+"px";base.style.top=JOY.oy+"px";
-  var m=Math.hypot(JOY.dx,JOY.dy),max=52;
-  var kx=m>max?JOY.dx/m*max:JOY.dx,ky=m>max?JOY.dy/m*max:JOY.dy;
-  knob.style.left=(JOY.ox+kx)+"px";knob.style.top=(JOY.oy+ky)+"px";
-  knob.classList.toggle("run",JOY.mag>0.74);
-}
-function joyTryStart(e){
-  if(JOY.id!=null||S.mode!=="foot"||S.seated)return false;
-  /* na mira em pé, arrastar mira; agachado/deitado, dedo esquerdo
-     move devagar na postura e o direito continua mirando */
-  if(typeof SCOPE!=="undefined"&&SCOPE.on&&!S.posture)return false;
-  if(e.clientX>window.innerWidth*0.46)return false;     /* metade esquerda anda */
-  JOY.id=e.pointerId;JOY.ox=e.clientX;JOY.oy=e.clientY;
-  JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=true;
-  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
-  joyVisual();
-  return true;
+      if(!n.fearT||n.fearT<3.2||n._nearMissCd>0)re

@@ -1,4 +1,67 @@
-o os becos */
+texColors:true,roughness:1,side:THREE.DoubleSide}));
+  terrain.receiveShadow=true;g.add(terrain);
+  /* ladeira estreita subindo da Ondina + becos + saídas */
+  commPath([[258,-12],[262,-48],[270,-82],[280,-112],[290,-132],[296,-146]],
+    6.4,0x6b6f72,g);
+  commPath([[296,-146],[300,-152]],7,0x8a8d90,g);
+  [272,328].forEach(function(bx){
+    commPath([[bx,-104],[bx,-140],[bx,-176],[bx,-212]],3.1,0xb8ab8d,g);
+  });
+  commPath([[244,-152],[272,-152],[328,-152],[360,-152]],3.4,0xb8ab8d,g);
+  commPath([[300,-176],[300,-200],[300,-224]],3.4,0xb8ab8d,g);
+  commPath([[300,-200],[268,-208],[238,-206]],4.2,0x8a8d90,g);   /* Federação */
+  commPath([[312,-198],[348,-206],[380,-210]],4.2,0x8a8d90,g);   /* Centenário */
+  /* escadarias nos becos */
+  var stepList=[];
+  [272,328].forEach(function(bx){
+    for(var sz=-112;sz>=-208;sz-=2.2){
+      var sy=commGroundY(bx,sz)||0;
+      stepList.push({x:bx,y:sy+0.14,z:sz,sx:2.7,sy:0.22,sz:1.05,
+        c:(Math.floor(-sz/2.2)%2)?0xcac0aa:0xb8ab8d});
+    }
+  });
+  instBoxes(commDetail,stepList);
+  /* casas coloridas de 1 a 3 andares na encosta, instanciadas */
+  var bodies=[],lajes=[],tanks=[],windows=[],doors=[],clothes=[];
+  var palette=[0xe76f51,0xf4a261,0xe9c46a,0x2a9d8f,0x457b9d,0xef476f,
+    0xf2e3b3,0x7b2d8b,0x90be6d,0xf3722c,0x43aa8b,0xf9c74f];
+  var rows=[-116,-130,-166,-182,-198,-214];
+  rows.forEach(function(rowZ,ri){
+    for(var hx=232;hx<=374;hx+=7.4){
+      var jx=hx+(rnd()-0.5)*1.6,jz=rowZ+(rnd()-0.5)*2.4;
+      if(Math.hypot(jx-COMM.largoX,jz-COMM.largoZ)<31)continue;
+      if(Math.abs(jx-272)<5||Math.abs(jx-328)<5)continue;
+      if(Math.abs(jx-300)<5&&jz<-168)continue;
+      if(distToSeg(jx,jz,258,-12,296,-146)<8)continue;
+      if(rnd()<0.16)continue;
+      var floors=1+Math.floor(rnd()*3),hh=floors*2.75;
+      var w=5.4+rnd()*1.8,d=5+rnd()*1.4;
+      var gy=commGroundY(jx,jz)||0;
+      var color=palette[Math.floor(rnd()*palette.length)];
+      bodies.push({x:jx,y:gy+hh/2-0.7,z:jz,sx:w,sy:hh+1.4,sz:d,c:color});
+      lajes.push({x:jx,y:gy+hh+0.08,z:jz,sx:w+0.5,sy:0.24,sz:d+0.5,c:0xd8d2c2});
+      if(rnd()<0.72)tanks.push({x:jx-w*0.26,y:gy+hh+0.72,z:jz-d*0.2,
+        sx:1.25,sy:1.05,sz:1.25,c:0x2c5f7c});
+      doors.push({x:jx-w*0.22,y:gy+1.05,z:jz+d/2+0.06,sx:0.95,sy:2.1,sz:0.12,c:0x4a3220});
+      for(var fl=0;fl<floors;fl++){
+        windows.push({x:jx+w*0.24,y:gy+1.65+fl*2.75,z:jz+d/2+0.06,
+          sx:1.05,sy:1.1,sz:0.12,c:0x1a3442});
+        if(fl>0)windows.push({x:jx-w*0.24,y:gy+1.65+fl*2.75,z:jz+d/2+0.06,
+          sx:1.05,sy:1.1,sz:0.12,c:0x1a3442});
+      }
+      if(rnd()<0.55){ /* varal na laje */
+        for(var cl=0;cl<4;cl++)clothes.push({
+          x:jx-w*0.3+cl*w*0.2,y:gy+hh+0.85,z:jz+d*0.22,
+          sx:0.72,sy:0.85,sz:0.06,
+          c:palette[Math.floor(rnd()*palette.length)]});
+      }
+      addBoxCollider(jx,jz,w,d,gy+hh);
+    }
+  });
+  instBoxes(g,bodies);instBoxes(g,lajes);
+  instBoxes(commDetail,tanks);instBoxes(commDetail,windows);
+  instBoxes(commDetail,doors);instBoxes(commDetail,clothes);
+  /* postes e fios cruzando os becos */
   var poleList=[],wirePts=[];
   var poleSpots=[];
   for(var pz=-108;pz>=-216;pz-=18){poleSpots.push([276,pz]);poleSpots.push([324,pz-9]);}
@@ -1963,69 +2026,4 @@ function valeHostile(why){
 function valeMotoStolen(ride){
   if(!ride||!ride.valeOwner)return;
   var owner=ride.valeOwner;
-  showBubble({name:owner.name,x:owner.x,z:owner.z,scale:0.95},
-    "Minha moto! Volta aqui, rapaz!",3.2);
-  valeHostile("Tu pegou a moto do olheiro da entrada e saiu correndo: ele e o grupo vêm atrás, de moto e a pé. Se não parar, eles atiram — sem sangue, mas cai e perde.");
-  /* dois do grupo montam em motos e perseguem */
-  var riders=VALE.actors.filter(function(a){
-    return !a.down&&!a.isContact&&a!==owner;}).slice(0,2);
-  riders.forEach(function(a,i){
-    if(!a.moto){
-      var built=buildMoto(i?0x7a2e2e:0x1d3557);
-      scene.add(built.group);
-      a.moto={group:built.group,wheels:built.wheels,wheelR:built.wheelR};
-      a.x=268+i*3;a.z=-96-i*2;
-    }
-    a.state="chaseMoto";a.motoSpeed=0;
-  });
-  owner.state="chase";
-}
-function valeShootAtPlayer(a,dist){
-  if(VALE.side==="comunidade")return; /* olheiro aliado não atira em ti */
-  shotSound(dist);
-  var gy=valeGround(a.x,a.z);
-  var py=S.mode==="foot"?valeGround(S.pos.x,S.pos.z)+1.25:1.15;
-  var spread=(Math.random()-0.5)*(4+dist*0.14);
-  var hit=Math.random()<clamp(0.42-dist*0.005-
-    Math.hypot(S.vel.x,S.vel.z)*0.012,0.05,0.42)*
-    (S.posture==="prone"?0.55:S.posture==="crouch"?0.75:S.posture?0.85:1);
-  tracer(a.x+Math.sin(a.heading)*0.7,gy+1.42,a.z+Math.cos(a.heading)*0.7,
-    S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
-  if(hit){
-    damagePlayer(a.rifle?13:9);
-    S.shake=Math.min(1,(S.shake||0)+0.55);
-    toast("Acertaram em ti! Saúde "+Math.max(0,Math.round(VALE.health))+
-      "% — foge, se esconde ou revida. Sem sangue, mas se cair, recomeça.");
-    if(VALE.health<=0)playerDown("Você caiu no confronto");
-  }
-}
-function playerDown(title){
-  showArrest(title,"O confronto te derrubou. A bolsa da fuga ficou no caminho"+
-    (WEAPON.drawn?" e a arma que estava na mão também":"")+
-    "; o dinheiro guardado e a arma guardada na conta (ou neste aparelho) continuam teus, as estrelas zeraram e o jogo recomeça do início, na Barra.");
-}
-function showArrest(title,text){
-  if(VALE.arrested)return;
-  VALE.arrested=true;
-  /* regra clara: perde bolsa da fuga e arma NA MÃO; dinheiro guardado
-     e arma guardada na conta/aparelho NÃO somem */
-  var lostHandGun=WEAPON.has&&WEAPON.drawn;
-  if(lostHandGun){
-    WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
-  }else if(WEAPON.has){
-    WEAPON.drawn=false;syncStoredWeapon();
-  }
-  if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
-  S.posture=null;
-  if(typeof toggleScope==="function")toggleScope(false);
-  text+=" Guardado continua teu: R$ "+wallet+" fictícios"+
-    (WEAPON.storedHas?(" e a arma guardada ("+WEAPON.storedAmmo+
-      " balas)"+(lostHandGun?" — pega ela de volta no Banco da Baía, marcador $ verde.":".")):
-      ".")+
-    (typeof ACCOUNT!=="undefined"&&ACCOUNT.mode==="account"?
-      " Tudo na tua conta, entra de qualquer celular.":
-      " Como convidado, guardado neste aparelho.");
-  if(typeof accSaveNow==="function")accSaveNow(true);
-  clearPolice();
-  wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
-  if(typeof dropNpcPasseng
+  showBubble({name:o

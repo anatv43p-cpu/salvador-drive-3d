@@ -1,4 +1,72 @@
-gear+d,-1,5);
+n(){doAction();});
+/* MERGULHAR/MAIS FUNDO: toque desce um nível, segurar vai direto ao
+   fundo máximo; SUBIR volta a boiar. O clique depois de segurar é
+   ignorado p/ não descer de novo sem querer. */
+var diveHoldTimer=null,diveHeld=false,divePointerAt=0;
+$("btnDive").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();diveHeld=false;divePointerAt=performance.now();
+  try{this.setPointerCapture(e.pointerId);}catch(err){}
+  toggleDive(); /* toque já desce na hora, sem esperar o clique */
+  clearTimeout(diveHoldTimer);
+  diveHoldTimer=setTimeout(function(){diveHeld=true;diveToBottom();},480);
+});
+["pointerup","pointercancel","lostpointercapture"].forEach(function(ev){
+  $("btnDive").addEventListener(ev,function(){clearTimeout(diveHoldTimer);});
+});
+$("btnDive").addEventListener("click",function(e){
+  e.preventDefault();
+  if(performance.now()-divePointerAt<900)return; /* já agiu no toque */
+  initAudio();toggleDive();
+});
+var surfPointerAt=0;
+$("btnSurface").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();surfPointerAt=performance.now();surfaceDive();
+});
+$("btnSurface").addEventListener("click",function(e){
+  e.preventDefault();
+  if(performance.now()-surfPointerAt<900)return;
+  initAudio();surfaceDive();
+});
+$("btnCall").addEventListener("click",function(){doCallAction();});
+$("btnWeapon").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();
+  if(typeof toggleWeapon==="function")toggleWeapon();
+});
+$("btnShoot").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();
+  if(typeof playerShoot==="function")playerShoot();
+});
+$("btnScope").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();
+  if(typeof toggleScope==="function")toggleScope();
+});
+$("btnZoom").addEventListener("pointerdown",function(e){
+  e.preventDefault();initAudio();
+  if(typeof cycleScopeZoom==="function")cycleScopeZoom();
+});
+(function(){
+  var bb=$("btnBreath");
+  function on(e){e.preventDefault();initAudio();
+    if(typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted){
+      SCOPE.holding=true;bb.classList.add("active");}
+    try{bb.setPointerCapture(e.pointerId);}catch(err){}}
+  function off(e){if(e)e.preventDefault();
+    if(typeof SCOPE!=="undefined")SCOPE.holding=false;
+    bb.classList.remove("active");}
+  bb.addEventListener("pointerdown",on);
+  bb.addEventListener("pointerup",off);
+  bb.addEventListener("pointercancel",off);
+  bb.addEventListener("lostpointercapture",off);
+})();
+$("btnArrestRestart").addEventListener("click",function(){
+  initAudio();
+  if(typeof restartFromArrest==="function")restartFromArrest();
+});
+$("btnGearUp").addEventListener("click",function(){shiftGear(1);});
+$("btnGearDown").addEventListener("click",function(){shiftGear(-1);});
+function shiftGear(d){
+  if(cfg.gearbox!=="manual"||S.mode!=="car")return;
+  S.gear=clamp(S.gear+d,-1,5);
   toast(S.gear<0?"Ré engatada":S.gear===0?"Neutro":"Marcha "+S.gear);
 }
 var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
@@ -233,8 +301,8 @@ function setQuality(v){
      v==="high"?"mais resolução, sombra, gente e carros":
      "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
 }
-var SENS_SLIDER_IDS={look:["sensLook0","sensLook"],aim:["sensAim0","sensAim"],
-  steer:["sensSteer0","sensSteer"]};
+var SENS_SLIDER_IDS={joy:["sensJoy0","sensJoy"],look:["sensLook0","sensLook"],
+  aim:["sensAim0","sensAim"],steer:["sensSteer0","sensSteer"]};
 function syncSensSliders(){
   if(typeof SENS_SLIDER_IDS==="undefined"||!cfg.sensSliders)return;
   Object.keys(SENS_SLIDER_IDS).forEach(function(k){
@@ -249,11 +317,12 @@ Object.keys(SENS_SLIDER_IDS).forEach(function(k){
     var el=$(id);if(!el)return;
     el.addEventListener("input",function(){
       cfg.sensSliders[k]=clamp(Math.round(Number(el.value)||0),0,100);
-      if(k==="steer")cfg.sensitivity="custom";else cfg.lookSens="custom";
+      if(k==="steer")cfg.sensitivity="custom";
+      else if(k==="look"||k==="aim")cfg.lookSens="custom";
       saveSensSliders();syncSensSliders();refreshOptions();
     });
     el.addEventListener("change",function(){
-      toast((k==="look"?"Arrastar a tela / virar o boneco":k==="aim"?"Mira / luneta":"Setinha ◀ ▶")+ 
+      toast((k==="joy"?"Bolinha de andar":k==="look"?"Olhar em volta":k==="aim"?"Mira / luneta":"Setinha ◀ ▶")+ 
         ": "+cfg.sensSliders[k]+"% — guardado neste aparelho.");
     });
   });});
@@ -279,7 +348,8 @@ Array.prototype.forEach.call(document.querySelectorAll(".sensTest"),function(box
     var dx=e.clientX-lastX;lastX=e.clientX;
     var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
     var deg;
-    if(key==="look")deg=dx*base*sensLookFactor(cfg.sensSliders.look)*180/Math.PI;
+    if(key==="joy")deg=dx*0.25*joyTurnFactor(cfg.sensSliders.joy);
+    else if(key==="look")deg=dx*base*sensLookFactor(cfg.sensSliders.look)*180/Math.PI;
     else if(key==="aim")deg=dx*base*sensSliderFactor(cfg.sensSliders.aim)*180/Math.PI;
     else deg=dx*0.18*steerSens().yaw;
     angle=clamp(angle+deg,-70,70);show();
@@ -2206,67 +2276,4 @@ function buildCommunity(){
   terrGeo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
   terrGeo.setIndex(idx);terrGeo.computeVertexNormals();
   var terrain=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial({
-    vertexColors:true,roughness:1,side:THREE.DoubleSide}));
-  terrain.receiveShadow=true;g.add(terrain);
-  /* ladeira estreita subindo da Ondina + becos + saídas */
-  commPath([[258,-12],[262,-48],[270,-82],[280,-112],[290,-132],[296,-146]],
-    6.4,0x6b6f72,g);
-  commPath([[296,-146],[300,-152]],7,0x8a8d90,g);
-  [272,328].forEach(function(bx){
-    commPath([[bx,-104],[bx,-140],[bx,-176],[bx,-212]],3.1,0xb8ab8d,g);
-  });
-  commPath([[244,-152],[272,-152],[328,-152],[360,-152]],3.4,0xb8ab8d,g);
-  commPath([[300,-176],[300,-200],[300,-224]],3.4,0xb8ab8d,g);
-  commPath([[300,-200],[268,-208],[238,-206]],4.2,0x8a8d90,g);   /* Federação */
-  commPath([[312,-198],[348,-206],[380,-210]],4.2,0x8a8d90,g);   /* Centenário */
-  /* escadarias nos becos */
-  var stepList=[];
-  [272,328].forEach(function(bx){
-    for(var sz=-112;sz>=-208;sz-=2.2){
-      var sy=commGroundY(bx,sz)||0;
-      stepList.push({x:bx,y:sy+0.14,z:sz,sx:2.7,sy:0.22,sz:1.05,
-        c:(Math.floor(-sz/2.2)%2)?0xcac0aa:0xb8ab8d});
-    }
-  });
-  instBoxes(commDetail,stepList);
-  /* casas coloridas de 1 a 3 andares na encosta, instanciadas */
-  var bodies=[],lajes=[],tanks=[],windows=[],doors=[],clothes=[];
-  var palette=[0xe76f51,0xf4a261,0xe9c46a,0x2a9d8f,0x457b9d,0xef476f,
-    0xf2e3b3,0x7b2d8b,0x90be6d,0xf3722c,0x43aa8b,0xf9c74f];
-  var rows=[-116,-130,-166,-182,-198,-214];
-  rows.forEach(function(rowZ,ri){
-    for(var hx=232;hx<=374;hx+=7.4){
-      var jx=hx+(rnd()-0.5)*1.6,jz=rowZ+(rnd()-0.5)*2.4;
-      if(Math.hypot(jx-COMM.largoX,jz-COMM.largoZ)<31)continue;
-      if(Math.abs(jx-272)<5||Math.abs(jx-328)<5)continue;
-      if(Math.abs(jx-300)<5&&jz<-168)continue;
-      if(distToSeg(jx,jz,258,-12,296,-146)<8)continue;
-      if(rnd()<0.16)continue;
-      var floors=1+Math.floor(rnd()*3),hh=floors*2.75;
-      var w=5.4+rnd()*1.8,d=5+rnd()*1.4;
-      var gy=commGroundY(jx,jz)||0;
-      var color=palette[Math.floor(rnd()*palette.length)];
-      bodies.push({x:jx,y:gy+hh/2-0.7,z:jz,sx:w,sy:hh+1.4,sz:d,c:color});
-      lajes.push({x:jx,y:gy+hh+0.08,z:jz,sx:w+0.5,sy:0.24,sz:d+0.5,c:0xd8d2c2});
-      if(rnd()<0.72)tanks.push({x:jx-w*0.26,y:gy+hh+0.72,z:jz-d*0.2,
-        sx:1.25,sy:1.05,sz:1.25,c:0x2c5f7c});
-      doors.push({x:jx-w*0.22,y:gy+1.05,z:jz+d/2+0.06,sx:0.95,sy:2.1,sz:0.12,c:0x4a3220});
-      for(var fl=0;fl<floors;fl++){
-        windows.push({x:jx+w*0.24,y:gy+1.65+fl*2.75,z:jz+d/2+0.06,
-          sx:1.05,sy:1.1,sz:0.12,c:0x1a3442});
-        if(fl>0)windows.push({x:jx-w*0.24,y:gy+1.65+fl*2.75,z:jz+d/2+0.06,
-          sx:1.05,sy:1.1,sz:0.12,c:0x1a3442});
-      }
-      if(rnd()<0.55){ /* varal na laje */
-        for(var cl=0;cl<4;cl++)clothes.push({
-          x:jx-w*0.3+cl*w*0.2,y:gy+hh+0.85,z:jz+d*0.22,
-          sx:0.72,sy:0.85,sz:0.06,
-          c:palette[Math.floor(rnd()*palette.length)]});
-      }
-      addBoxCollider(jx,jz,w,d,gy+hh);
-    }
-  });
-  instBoxes(g,bodies);instBoxes(g,lajes);
-  instBoxes(commDetail,tanks);instBoxes(commDetail,windows);
-  instBoxes(commDetail,doors);instBoxes(commDetail,clothes);
-  /* postes e fios cruzand
+    ver

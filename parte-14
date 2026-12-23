@@ -1,4 +1,56 @@
-new THREE.CylinderGeometry(0.34,0.34,0.26,18);
+,bevelSegments:2,steps:1});
+  geo.translate(0,0,-(width-(bevel||0)*2)/2);
+  var m=new THREE.Mesh(geo,material);
+  m.rotation.y=-Math.PI/2; /* shape +x (frente) vira +z */
+  m.castShadow=true;m.receiveShadow=true;
+  return m;
+}
+function buildCar(spec,colorHex,detail,opts){
+  var L=spec.len,W=spec.wid,H=spec.h;
+  var g=new THREE.Group();
+  g.rotation.order="YXZ"; /* guinada primeiro; rolagem/arfagem no eixo do carro */
+  var paint=new THREE.MeshStandardMaterial({color:colorHex,
+    roughness:opts&&opts.police?0.68:0.32,metalness:opts&&opts.police?0.08:0.25});
+  var glass=new THREE.MeshStandardMaterial({color:0x1a3442,roughness:0.12,metalness:0.4,transparent:true,opacity:0.8}); /* vidro translúcido: dá p/ ver motorista e carona */
+  var dark=mat(0x1c2126,0.8);
+  var belt=H*0.58,hoodY=H*0.62;
+  var trunkX=spec.id==="sedan"?-L*0.5:-L*0.47;
+  var bodyPts=[
+    [L*0.5,0.34],[L*0.5,hoodY-0.16],[L*0.34,hoodY],[L*0.10,belt+0.04],
+    [-L*0.30,belt+0.04],[trunkX,belt-0.05],[trunkX,0.36],[-L*0.44,0.24],[L*0.42,0.24]
+  ];
+  var body=extrudeProfile(bodyPts,W,paint,0.055);g.add(body);
+  /* cabine de vidro + teto */
+  var roofBack=spec.id==="hatch"?-L*0.34:(spec.id==="suv"?-L*0.40:-L*0.24);
+  var cabinPts=[
+    [L*0.16,belt],[L*0.015,H-0.05],[roofBack+0.12,H-0.05],
+    [spec.id==="sedan"?-L*0.38:roofBack-0.16,belt]
+  ];
+  var cabin=extrudeProfile(cabinPts,W-0.22,glass,0.045);g.add(cabin);
+  var roof=box(W-0.34,0.09,Math.abs(roofBack-L*0.015)+0.35,paint,0,H-0.015,(L*0.015+roofBack)/2,g);
+  roof.castShadow=true;
+  /* para-choques, grade, faróis, lanternas */
+  box(W-0.16,0.3,0.22,dark,0,0.42,L*0.5-0.03,g);
+  box(W-0.16,0.3,0.22,dark,0,0.42,-L*0.485,g);
+  box(W*0.52,0.2,0.08,dark,0,hoodY-0.24,L*0.5+0.02,g);
+  var headMat=new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,emissiveIntensity:0.9,roughness:0.25});
+  var tailMat=new THREE.MeshStandardMaterial({color:0xb3122e,emissive:0x8f0f26,emissiveIntensity:0.7,roughness:0.3});
+  var mirrors=[];
+  [-1,1].forEach(function(s){
+    box(0.44,0.17,0.09,headMat,s*(W/2-0.34),hoodY-0.2,L*0.5+0.02,g);
+    box(0.46,0.16,0.09,tailMat,s*(W/2-0.35),belt-0.12,-L*0.5-0.03,g);
+    var mirror=box(0.1,0.17,0.26,paint,s*(W/2+0.09),belt+0.17,L*0.13,g);
+    mirror.castShadow=true;mirrors.push(mirror);
+    box(0.05,0.05,0.34,dark,s*(W/2+0.01),belt-0.14,L*0.02,g,false);   /* maçanetas */
+    box(0.05,0.05,0.34,dark,s*(W/2+0.01),belt-0.14,-L*0.24,g,false);
+  });
+  box(0.62,0.2,0.05,mat(0xf4f6f8,0.5),0,0.44,L*0.5+0.09,g,false);      /* placa */
+  if(spec.id==="suv"&&!(opts&&opts.police)){ /* rack de teto (viatura leva o giroflex no lugar) */
+    [-1,1].forEach(function(s){box(0.09,0.09,L*0.52,dark,s*(W/2-0.3),H+0.09,-L*0.14,g);});
+  }
+  if(spec.id==="hatch"){var sp=box(W-0.4,0.07,0.4,paint,0,H-0.12,-L*0.42,g);sp.rotation.x=-0.18;}
+  /* rodas */
+  var wheelGeo=new THREE.CylinderGeometry(0.34,0.34,0.26,18);
   wheelGeo.rotateZ(Math.PI/2);
   var hubGeo=new THREE.CylinderGeometry(0.19,0.19,0.28,10);hubGeo.rotateZ(Math.PI/2);
   var tyre=mat(0x14171a,0.95),hub=mat(0xc9ced4,0.35,0.7);
@@ -2103,68 +2155,4 @@ function spawnFleeingDriver(car){
       [Math.floor(Math.random()*2)],3.6);
   return flee;
 }
-function ownerGiveUp(f,reason){
-  if(f.state==="flee"||f.state==="phone"||f.state==="watch")return;
-  f.state="flee";f.grabT=0;
-  f.tx=f.x+(Math.random()-0.5)*10;
-  f.tz=f.z>-2?17.5:-11.5;
-  showBubble(f,reason==="fugiu"
-    ?"Ele fugiu com meu carro! Vou chamar a polícia!"
-    :"Não vou me machucar por isso… polícia!",3.4);
-}
-function ownerRecover(f){
-  if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
-  var pose=ownerCarPose();
-  showBubble(f,"Recuperei meu carro! Sai daqui!",3.2);
-  var idx=fleeingPeople.indexOf(f);
-  if(idx>=0)fleeingPeople.splice(idx,1);
-  scene.remove(f.p.group);
-  /* dono entra e sai dirigindo: o carro volta pro trânsito */
-  var built=buildCar(CARS[f.specIdx],COLORS[f.colorIdx],false);
-  built.group.position.set(pose.x,0,pose.z);
-  built.group.rotation.y=pose.heading;
-  scene.add(built.group);
-  var picked=pickTrafficRoute(pose.x,pose.z,pose.heading);
-  trafficCars.unshift({kind:"traffic",id:"own"+Date.now()+Math.floor(Math.random()*999),
-    specIdx:f.specIdx,colorIdx:f.colorIdx,x:pose.x,z:pose.z,heading:pose.heading,
-    speed:2.2,cruise:8.6,route:picked.route,wpIndex:picked.wpIndex,group:built.group,
-    wheels:built.wheels,tailMat:built.tailMat,driverName:f.name,active:true,
-    keepActive:true,blockedT:0,honkCooldown:0,hitCooldown:0,braking:false});
-  if(S.mode==="car"){
-    placeBeside(pose.x,pose.z,pose.heading,2.5);
-    S.mode="foot";S.ride=null;
-  }
-  S.currentStolen=false;
-  var hadOwn=restoreOwnCar(pose);
-  clearAllInput();updateModeUI();snapChaseCamera();
-  syncCarMesh(0);syncAvatar(0,performance.now()/1000);
-  toast("O dono tomou o carro de volta e saiu dirigindo."+
-    (hadOwn?" Teu carro continua onde você deixou.":""));
-  lastActionLabel="";updateActionUI();
-  if(typeof mpSendPos==="function")mpSendPos(true);
-}
-function updateFleeingPeople(dt,t){
-  fleeingPeople.slice().forEach(function(f){
-    ensurePedPhys(f);
-    if(f.state==="hit"){
-      f.hitT+=dt;f.pvy-=17.5*dt;
-      f.x+=f.pvx*dt;f.z+=f.pvz*dt;f.py+=f.pvy*dt;f.spin+=f.spinVel*dt;
-      if(f.py<=0){f.py=0;f.pvy=Math.abs(f.pvy)>2.1?-f.pvy*0.28:0;
-        f.pvx*=0.7;f.pvz*=0.7;f.spinVel*=0.6;}
-      f.p.group.position.set(f.x,f.py,f.z);
-      f.p.group.rotation.y=f.heading;
-      f.p.group.rotation.x=clamp(f.spin,-Math.PI,Math.PI)*0.72;
-      posePerson(f.p,"panic",t,f.phase+t*7,0);
-      if(f.hitT>1.4&&Math.hypot(f.pvx,f.pvz)<0.8){
-        f.state="flee";f.p.group.rotation.x=0;
-        showBubble(f,"Ai! Vou chamar a polícia de longe!",3);
-        if(!f.called){f.called=true;wantedAdd(1);}
-      }
-      return;
-    }
-    if(S.started&&(S.mode==="car"||S.mode==="moto")&&
-       Math.hypot(S.vel.x,S.vel.z)>2.4&&
-       Math.hypot(S.pos.x-f.x,S.pos.z-f.z)<2.15){
-      var spF=Math.hypot(S.vel.x,S.vel.z);
-      f.state="hit";f.hitT=0;
-      f.pvx=S.vel.x*0.68+(-Math.cos(S.head
+function
