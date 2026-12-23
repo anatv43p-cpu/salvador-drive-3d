@@ -1,4 +1,524 @@
-s(E.pending-E.y)>0.05){
+abel");
+  if(zl)zl.textContent="MIRA "+SCOPE.zoom+"x"+
+    (SCOPE.holding&&SCOPE.breath>0?" · segurando o ar":"");
+  var bf=$("scopeBreathFill");
+  if(bf){bf.style.width=Math.round(SCOPE.breath*100)+"%";
+    bf.classList.toggle("low",SCOPE.breath<0.3);}
+}
+function toggleScope(force){
+  var want=force==null?!SCOPE.on:!!force;
+  if(want){
+    if(!WEAPON.has||!WEAPON.drawn){
+      toast("Saca a arma primeiro, depois toca MIRA p/ a luneta.");return false;}
+    if(S.mode!=="foot"){
+      toast("Mira telescópica é a pé — escondido atrás de muro, laje ou beco.");return false;}
+    S.heading+=freeLook.targetYaw;setFreeLook(0,freeLook.targetPitch); /* personagem encara a mira */
+    SCOPE.on=true;SCOPE.breath=Math.max(SCOPE.breath,0.55);
+    camera.far=Math.max((QUALITY[cfg.quality]||QUALITY.med).far,720);
+    camera.updateProjectionMatrix(); /* tiro distante vê longe de verdade */
+    if(!SCOPE.hinted){
+      SCOPE.hinted=true;
+      toast("Luneta na vista: arrasta o dedo p/ mirar longe, ZOOM aproxima 2x/4x/6x, segura SEGURAR AR p/ firmar, ATIRAR atira e SAIR MIRA volta na hora.");
+    }
+  }else{
+    SCOPE.on=false;SCOPE.holding=false;
+    camera.far=(QUALITY[cfg.quality]||QUALITY.med).far;
+    camera.updateProjectionMatrix();
+  }
+  scopeOverlayUpdate();
+  if(typeof updateWeaponUI==="function")updateWeaponUI();
+  return SCOPE.on;
+}
+function cycleScopeZoom(){
+  if(!SCOPE.on)return;
+  SCOPE.zoom=SCOPE.zoom>=6?2:SCOPE.zoom+2;
+  scopeOverlayUpdate();
+  if(typeof updateWeaponUI==="function")updateWeaponUI();
+  toast("Zoom da luneta: "+SCOPE.zoom+"x.");
+}
+function updateScope(dt,t){
+  SCOPE.policeCd=Math.max(0,SCOPE.policeCd-dt);
+  if(SCOPE.on&&(!WEAPON.has||!WEAPON.drawn||S.mode!=="foot"||VALE.arrested)){
+    toggleScope(false);return;
+  }
+  if(SCOPE.on&&!S.posture&&input.hand&&Math.abs(S.footSpeed)>3.4){
+    toggleScope(false);
+    toast("Saiu da mira correndo — luneta é p/ ficar escondido e firme.");
+    return;
+  }
+  if(SCOPE.holding&&SCOPE.breath>0){
+    SCOPE.breath=Math.max(0,SCOPE.breath-dt/(S.posture==="prone"?6.8:
+      S.posture==="crouch"?5.6:S.posture?4.8:4.2));
+    if(SCOPE.breath<=0){SCOPE.exhausted=true;SCOPE.holding=false;
+      toast("Acabou o ar: a mira treme até respirar de novo.");}
+  }else{
+    SCOPE.breath=Math.min(1,SCOPE.breath+dt/3.2);
+    if(SCOPE.breath>0.35)SCOPE.exhausted=false;
+  }
+  var amp=(SCOPE.holding&&SCOPE.breath>0?0.00055:
+    SCOPE.exhausted?0.0085:0.0036)*(SCOPE.zoom/2)*
+    (S.posture==="prone"?0.32:S.posture==="crouch"?0.48:
+     S.posture?0.55:1); /* arma apoiada firma: deitado > agachado > sentado */
+  SCOPE.swayYaw=Math.sin(t*1.35)*amp;
+  SCOPE.swayPitch=Math.sin(t*1.72+1.3)*amp*0.72;
+  if(SCOPE.on)scopeOverlayUpdate();
+}
+function scopeLineClear(x1,y1,z1,x2,y2,z2){
+  var dx=x2-x1,dz=z2-z1,blocked=false;
+  colliders.forEach(function(b){
+    if(blocked||!b.h||b.h<1.2)return;
+    var tmin=0,tmax=1;
+    if(Math.abs(dx)<0.0001){if(x1<b.minX||x1>b.maxX)return;}
+    else{
+      var ta=(b.minX-x1)/dx,tb=(b.maxX-x1)/dx;
+      tmin=Math.max(tmin,Math.min(ta,tb));tmax=Math.min(tmax,Math.max(ta,tb));
+    }
+    if(Math.abs(dz)<0.0001){if(z1<b.minZ||z1>b.maxZ)return;}
+    else{
+      var tc=(b.minZ-z1)/dz,td=(b.maxZ-z1)/dz;
+      tmin=Math.max(tmin,Math.min(tc,td));tmax=Math.min(tmax,Math.max(tc,td));
+    }
+    if(tmax<tmin||tmax<0.02||tmin>0.98)return;
+    var ya=y1+(y2-y1)*clamp(tmin,0,1),yb=y1+(y2-y1)*clamp(tmax,0,1);
+    if(Math.min(ya,yb)<b.h-0.04)blocked=true;
+  });
+  return !blocked;
+}
+function scopePerception(hitDist,wasHit){
+  var fromRoof=typeof MIRANTE!=="undefined"&&S.floorY>=MIRANTE.roofY-0.5;
+  var said=false;
+  if(typeof VALE!=="undefined"&&VALE.actors){
+    VALE.actors.forEach(function(a){
+      if(a.down||a.isContact||a.state==="chaseMoto")return;
+      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+      if(d>185)return;
+      a.heading=Math.atan2(S.pos.x-a.x,S.pos.z-a.z);
+      if(a.state!=="chase")a.state="flee"; /* procura cobertura no beco */
+      if(!said&&d<150){
+        said=true;
+        showBubble({name:a.name,x:a.x,z:a.z,scale:0.95},
+          fromRoof?"Tiro do alto! Cobertura, cobertura — olha o prédio!":
+            "Tiro de longe! Cobertura, cobertura!",3.4);
+      }
+    });
+    if(VALE.residents)VALE.residents.forEach(function(r){
+      if(Math.hypot(S.pos.x-r.x,S.pos.z-r.z)<170)r.flee=true;});
+    valeAlert(30);
+  }
+  if(SCOPE.policeCd<=0){
+    var policeNear=false;
+    policeCars.forEach(function(p){
+      if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<210)policeNear=true;});
+    if(policeNear||wasHit||valeInArea(S.pos.x,S.pos.z)||fromRoof){
+      SCOPE.policeCd=30;
+      wantedAdd(1);
+      toast(fromRoof?
+        "A polícia ouviu o tiro distante e procura na direção do Edifício Mirante do Vale. Levanta e sai da laje de elevador ou pelas escadas.":
+        "A polícia ouviu o tiro e procura na direção aproximada de onde veio. Estrela subiu — foge e despista.");
+    }
+  }
+}
+
+/* ---- Edifício Mirante do Vale: subir escadas até a laje ---- */
+var MIRANTE={x:292,z:-74,w:20,d:16,floors:6,floorH:3,roofY:18,
+  built:false,people:[],hinted:false,roofHinted:false};
+function miranteInside(x,z,margin){
+  var m=margin||0;
+  return x>MIRANTE.x-MIRANTE.w/2-m&&x<MIRANTE.x+MIRANTE.w/2+m&&
+    z>MIRANTE.z-MIRANTE.d/2-m&&z<MIRANTE.z+MIRANTE.d/2+m;
+}
+function miranteCandidates(x,z){
+  var lx=x-MIRANTE.x,lz=z-MIRANTE.z,out=[],f;
+  if(lz>=-2){ /* saguão norte / laje norte */
+    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH);
+    out.push(MIRANTE.roofY);
+    return out;
+  }
+  if(lx<-5){ /* patamar oeste, porta do saguão e saída p/ laje */
+    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH);
+    out.push(MIRANTE.roofY);
+    return out;
+  }
+  if(lx>5){ /* patamar leste, meia altura */
+    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH+1.5);
+    return out;
+  }
+  var u=clamp((lx+5)/10,0,1);
+  if(lz<-5.2){ /* lance sul: oeste -> leste, sobe meia altura */
+    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH+u*1.5);
+  }else{       /* lance norte: leste -> oeste, sobe a outra metade */
+    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH+1.5+(1-u)*1.5);
+  }
+  return out;
+}
+function miranteGroundY(x,z){
+  if(typeof S==="undefined"||S.mode!=="foot"||!miranteInside(x,z,0))
+    return null;
+  if(MIRANTE.elev&&MIRANTE.elev.inside)return MIRANTE.elev.y;
+  var cur=S.floorY||0,best=null,bestD=1e9;
+  miranteCandidates(x,z).forEach(function(y){
+    var d=Math.abs(y-cur);
+    if(d<bestD){bestD=d;best=y;}
+  });
+  return best;
+}
+function updateMiranteFloor(){
+  if(!miranteInside(S.pos.x,S.pos.z,1.2)){
+    if(S.floorY)S.floorY=0;
+    return;
+  }
+  var y=miranteGroundY(S.pos.x,S.pos.z);
+  if(y!=null)S.floorY=y;
+  if(S.started&&!MIRANTE.roofHinted&&S.floorY>=MIRANTE.roofY-0.4){
+    MIRANTE.roofHinted=true;
+    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. AGACHAR, DEITAR ou SENTAR apoia na mureta e mira sem a ponta do prédio na frente; dá p/ olhar p/ os lados e se mover devagar na postura. LEVANTAR sai rápido. Elevador e escadas descem.");
+  }
+}
+function buildMirante(){
+  if(MIRANTE.built)return;
+  MIRANTE.built=true;
+  var g=new THREE.Group();g.position.set(MIRANTE.x,0,MIRANTE.z);scene.add(g);
+  MIRANTE.group=g;
+  var wall=mat(0xf0e6d2,0.92),trim=mat(0x0e6f8e,0.85),
+      accent=mat(0xe76f51,0.88),dark=mat(0x1a3442,0.55,0.2),
+      concrete=mat(0xcac0aa,0.97),railMat=mat(0x2b3138,0.5,0.55);
+  var W=MIRANTE.w,D=MIRANTE.d,H=MIRANTE.roofY;
+  /* calçada, caminho p/ ladeira e entrada aberta com marquise */
+  var walk=box(26,0.14,7,concrete,0,0.07,D/2+3.2,g,false);
+  walk.receiveShadow=true;
+  box(3.4,0.16,3.2,concrete,0,0.08,D/2+0.8,g,false);
+  box(7.5,0.28,2.6,trim,0,3.25,D/2+0.9,g);
+  box(0.22,3.1,0.22,railMat,-3.4,1.55,D/2+1.9,g);
+  box(0.22,3.1,0.22,railMat,3.4,1.55,D/2+1.9,g);
+  signBoard("EDIFÍCIO MIRANTE DO VALE","#0b3b4f","#ffd166",
+    13.5,0,H-1.15,D/2+0.32,g,0);
+  signBoard("EDIFÍCIO MIRANTE DO VALE","#0b3b4f","#ffffff",
+    13.5,0,H-1.15,-D/2-0.32,g,Math.PI);
+  signBoard("ENTRADA · ELEVADOR E ESCADAS P/ LAJE","#14532d","#ffffff",
+    6.8,0,2.72,D/2+0.3,g,0);
+  /* paredes: norte com porta aberta, sul/east/oeste fechadas */
+  box(8.6,H,0.45,wall,-5.7,H/2,D/2,g);
+  box(8.6,H,0.45,wall,5.7,H/2,D/2,g);
+  box(2.8,15,0.45,wall,0,3+7.5,D/2,g); /* acima da porta */
+  box(W,H,0.45,wall,0,H/2,-D/2,g);
+  box(0.45,H,D,wall,-W/2,H/2,0,g);
+  box(0.45,H,D,wall,W/2,H/2,0,g);
+  /* faixas coloridas por andar, jeito prédio da orla */
+  var bands=[];
+  for(var f=0;f<MIRANTE.floors;f++){
+    bands.push({x:0,y:f*3+2.92,z:D/2+0.26,sx:W+0.15,sy:0.22,sz:0.1,
+      c:f%2?0xe76f51:0x2ec4b6});
+    bands.push({x:0,y:f*3+2.92,z:-D/2-0.26,sx:W+0.15,sy:0.22,sz:0.1,
+      c:f%2?0x2ec4b6:0xe76f51});
+  }
+  var bandsMesh=instBoxes(g,bands);if(bandsMesh)bandsMesh.castShadow=false;
+  /* divisória saguão/escada com abertura no patamar oeste */
+  box(15,18,0.4,mat(0xe4d8c2,0.95),2.5,9,-2,g);
+  box(1.8,18,0.4,mat(0xe4d8c2,0.95),-9.1,9,-2,g);
+  /* lajes dos andares (saguão) e laje do topo norte, com o vão do
+     elevador aberto no canto leste (x 7.4..9.8, z -1.9..0) */
+  for(var lf=1;lf<=MIRANTE.floors;lf++){
+    var slab=box(17.2,0.28,9.8,concrete,-1.2,lf*3-0.14,3,g,false);
+    slab.receiveShadow=true;
+    var slabE=box(2.4,0.28,7.9,concrete,8.6,lf*3-0.14,3.95,g,false);
+    slabE.receiveShadow=true;
+  }
+  /* patamares oeste/leste em cada meia altura */
+  var landings=[],steps=[],rails=[],windows=[],doors=[],balconies=[],
+      acs=[],laundry=[];
+  var palette=[0xe76f51,0xf4a261,0xe9c46a,0x2a9d8f,0x457b9d,0xef476f];
+  for(f=0;f<MIRANTE.floors;f++){
+    var y0=f*3;
+    landings.push({x:-7.5,y:y0-0.13,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
+    landings.push({x:7.5,y:y0+1.37,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
+    for(var st=0;st<10;st++){
+      var u=(st+0.5)/10;
+      steps.push({x:-5+u*10,y:y0+u*1.5-0.11,z:-6.5,
+        sx:1.04,sy:0.22,sz:2.5,c:st%2?0xb8ab8d:0xcac0aa});
+      steps.push({x:5-u*10,y:y0+1.5+u*1.5-0.11,z:-3.5,
+        sx:1.04,sy:0.22,sz:2.5,c:st%2?0xcac0aa:0xb8ab8d});
+    }
+    /* corrimão dos dois lances + guarda do vão */
+    for(var rp=0;rp<=10;rp++){
+      var ru=rp/10;
+      rails.push({x:-5+ru*10,y:y0+ru*1.5+0.45,z:-5.15,
+        sx:0.07,sy:0.9,sz:0.07,c:0x2b3138});
+      rails.push({x:5-ru*10,y:y0+1.5+ru*1.5+0.45,z:-4.85,
+        sx:0.07,sy:0.9,sz:0.07,c:0x2b3138});
+    }
+    var railA=box(10.6,0.09,0.09,railMat,0,y0+1.72,-5.15,g,false);
+    railA.rotation.z=Math.atan2(1.5,10);
+    var railB=box(10.6,0.09,0.09,railMat,0,y0+3.22,-4.85,g,false);
+    railB.rotation.z=-Math.atan2(1.5,10);
+    /* janelas: escada p/ favela (sul), apartamentos p/ mar (norte),
+       laterais e varandas com roupa/AC */
+    [-6.5,0,6.5].forEach(function(wx){
+      windows.push({x:wx,y:y0+1.75,z:-D/2-0.28,sx:2.2,sy:1.5,sz:0.12,
+        c:(f+Math.round(wx))%3?0x1a3442:0xffd98a});
+    });
+    [-7.2,-3.6,3.6,7.2].forEach(function(wx,wi){
+      windows.push({x:wx,y:y0+1.72,z:D/2+0.28,sx:1.9,sy:1.45,sz:0.12,
+        c:(f+wi)%4?0x9fd4e8:0xffd98a});
+      if(wi===1||wi===2){
+        balconies.push({x:wx,y:y0+0.55,z:D/2+0.85,sx:2.6,sy:0.16,sz:1.5,
+          c:0xd8d2c2});
+        balconies.push({x:wx,y:y0+1.05,z:D/2+1.55,sx:2.6,sy:0.85,sz:0.08,
+          c:0x2b3138});
+      }
+    });
+    [-4,1.5].forEach(function(wz){
+      windows.push({x:-W/2-0.28,y:y0+1.72,z:wz,sx:0.12,sy:1.35,sz:1.7,
+        c:0x1a3442});
+      windows.push({x:W/2+0.28,y:y0+1.72,z:wz,sx:0.12,sy:1.35,sz:1.7,
+        c:(f%2)?0xffd98a:0x1a3442});
+    });
+    if(f%2===0)acs.push({x:8.6,y:y0+0.75,z:D/2+0.55,sx:1.1,sy:0.8,sz:0.5,
+      c:0xb9bcbe});
+    if(f%3===1)for(var cl=0;cl<4;cl++)
+      laundry.push({x:-4.6+cl*0.85,y:y0+1.35,z:D/2+1.62,
+        sx:0.68,sy:0.8,sz:0.06,c:palette[(f+cl)%palette.length]});
+    /* portas dos apartamentos no saguão + número do andar */
+    [1.8,5.6].forEach(function(dx,di){
+      doors.push({x:dx,y:y0+1.08,z:-1.72,sx:1.05,sy:2.16,sz:0.14,
+        c:di?0x5b4632:0x14532d});
+    });
+    signBoard((f+1)+"º ANDAR","#0b3b4f","#ffd166",2.4,-7.5,y0+2.35,-1.7,g,0);
+  }
+  landings.push({x:-7.5,y:H-0.13,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
+  /* detalhe interno/fino fora do mapa de sombra: desenho a menos no A32 */
+  [landings,steps,rails,windows,doors,balconies,acs,laundry].forEach(function(list){
+    var mm=instBoxes(g,list);if(mm)mm.castShadow=false;});
+  /* saguão térreo vivo: caixas de correio, banco, planta, elevador fechado */
+  box(3.6,1.5,0.35,mat(0x8a94a0,0.5,0.5),-7.6,1.25,7.55,g);
+  signBoard("CORREIO","#2b3138","#ffffff",2.2,-7.6,2.35,7.32,g,Math.PI);
+  box(2.4,0.5,0.7,mat(0x5b4632,0.9),7.8,0.45,6.8,g);
+  buildMiranteElevator(g); /* cabine de verdade: chama, entra, sobe */
+  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.34,0.6,10),
+    mat(0xa34a32,0.9));
+  pot.position.set(-8.8,0.3,5.6);pot.castShadow=true;g.add(pot);
+  var plant=new THREE.Mesh(new THREE.SphereGeometry(0.72,10,8),
+    mat(0x3f8f4f,0.95));
+  plant.position.set(-8.8,1.25,5.6);plant.castShadow=true;g.add(plant);
+  signBoard("ELEVADOR OU ESCADAS P/ LAJE","#14532d","#ffffff",
+    6.4,2.8,2.6,-1.7,g,0);
+  /* laje: mureta, grade do vão da escada, caixa d'água, casa de máquinas */
+  box(W,1.05,0.35,wall,0,H+0.52,D/2-0.18,g);
+  box(0.35,1.05,10,wall,-W/2+0.18,H+0.52,3,g);
+  box(0.35,1.05,10,wall,W/2-0.18,H+0.52,3,g);
+  box(W,0.55,0.35,wall,0,H+0.27,-D/2+0.18,g); /* mureta sul baixa: atirar por cima p/ o Vale */
+  for(var gr=0;gr<26;gr++)
+    rails.push({x:-4.6+gr*0.58,y:H+0.37,z:-2,sx:0.07,sy:0.75,sz:0.07,c:0x2b3138});
+  instBoxes(g,rails.slice(rails.length-26));
+  var railTop=box(15,0.1,0.1,railMat,2.5,H+0.78,-2,g,false);
+  var tank=new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,2.2,16),
+    mat(0x2c5f7c,0.8));
+  tank.position.set(7.4,H+1.35,5.2);tank.castShadow=true;g.add(tank);
+  var tankLid=new THREE.Mesh(new THREE.CylinderGeometry(2.02,2.02,0.28,16),
+    mat(0x1d4a63,0.85));
+  tankLid.position.set(7.4,H+2.58,5.2);g.add(tankLid);
+  box(4.2,2.3,3.4,mat(0xe4d8c2,0.95),-7.2,H+1.15,5.6,g);
+  box(4.6,0.25,3.8,trim,-7.2,H+2.42,5.6,g);
+  signBoard("LAJE · DEITAR E SENTAR NA MURETA","#0b3b4f","#ffd166",5.2,-7.2,H+1.15,3.75,g,Math.PI);
+  /* apoio de mira na mureta: sacos de areia e tapete p/ deitar/sentar */
+  var sandbags=[],mats=[];
+  [[0,-7.82,0],[0,7.82,0],[-9.82,0,1],[9.82,0,1]].forEach(function(sp){
+    for(var sb=0;sb<3;sb++)
+      sandbags.push({x:sp[0]+(sp[2]?0:(sb-1)*0.62),y:H+0.62+(sb===1?0.24:0),
+        z:sp[1]+(sp[2]?(sb-1)*0.62:0),sx:sp[2]?0.42:0.6,sy:0.3,
+        sz:sp[2]?0.6:0.42,c:sb%2?0xb8a888:0xcabfa0});
+    mats.push({x:sp[0]*(sp[2]?0.94:1),y:H+0.04,z:sp[1]*(sp[2]?1:0.9),
+      sx:sp[2]?1.5:2.3,sy:0.07,sz:sp[2]?2.3:1.5,c:0x2a9d8f});
+  });
+  var sbMesh=instBoxes(g,sandbags);if(sbMesh)sbMesh.castShadow=false;
+  var matMesh=instBoxes(g,mats);if(matMesh)matMesh.castShadow=false;
+  /* colisores: paredes e divisória; porta e patamar abertos, moto não sobe */
+  addBoxCollider(MIRANTE.x-5.7,MIRANTE.z+D/2,8.6,0.9,H);
+  addBoxCollider(MIRANTE.x+5.7,MIRANTE.z+D/2,8.6,0.9,H);
+  addBoxCollider(MIRANTE.x,MIRANTE.z-D/2,W,0.9,H+0.55);
+  addBoxCollider(MIRANTE.x-W/2,MIRANTE.z,0.9,D,H);
+  addBoxCollider(MIRANTE.x+W/2,MIRANTE.z,0.9,D,H);
+  addBoxCollider(MIRANTE.x+2.5,MIRANTE.z-2,15,0.7,H);
+  addBoxCollider(MIRANTE.x-9.1,MIRANTE.z-2,1.8,0.7,H);
+  addBoxCollider(MIRANTE.x,MIRANTE.z-5.0,10,0.45,H); /* guarda do vão */
+  addBoxCollider(MIRANTE.x+7.4,MIRANTE.z+5.2,4,4,H+2.6);
+  addBoxCollider(MIRANTE.x-7.2,MIRANTE.z+5.6,4.4,3.6,H+2.4);
+  circleColliders.push({x:MIRANTE.x,z:MIRANTE.z+D/2+1.15,r:0.24});
+  var bol=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.85,10),
+    mat(0xffb703,0.7));
+  bol.position.set(0,0.42,D/2+1.15);bol.castShadow=true;g.add(bol);
+  /* moradores entrando e saindo */
+  var looks=[
+    {skin:SKIN[2],top:0x2a9d8f,bottom:0x1d3557,bottomType:"pants",
+      gender:"f",hair:HAIR[1],hairStyle:"long",shoes:0xf4f6f8},
+    {skin:SKIN[5],top:0xf4a261,bottom:0x3c454d,bottomType:"pants",
+      gender:"m",hair:HAIR[0],hairStyle:"buzz",shoes:0x1c2126},
+    {skin:SKIN[8],top:0xef476f,bottom:0xf2e3b3,bottomType:"pants",
+      gender:"f",hair:HAIR[3],hairStyle:"bun",shoes:0xf4f6f8}];
+  looks.forEach(function(look,i){
+    var person=buildPerson(look);scene.add(person.group);
+    MIRANTE.people.push({p:person,phase:i*2.1,off:i*0.37,
+      dir:i%2?1:-1,speed:1.15+i*0.14,name:["Dona Rita","Seu Jorge","Camila"][i]});
+  });
+  /* Seu Orlando mora no prédio e usa o elevador de verdade */
+  var orlando=buildPerson({skin:SKIN[4],top:0x457b9d,bottom:0x5b4632,
+    bottomType:"pants",gender:"m",hair:HAIR[2],hairStyle:"buzz",
+    shoes:0x3c454d});
+  scene.add(orlando.group);
+  MIRANTE.elevResident={p:orlando,name:"Seu Orlando",state:"wait",t:16,
+    x:MIRANTE.x+6.1,z:MIRANTE.z+2.6,y:0,tx:MIRANTE.x+6.1,tz:MIRANTE.z+2.6,
+    ty:0,heading:Math.PI,phase:0,trip:0};
+  /* prédio parado não recalcula matriz todo quadro (cabine/portas sim) */
+  g.traverse(function(o){
+    if(o!==g&&o!==MIRANTE.cab&&
+       !(MIRANTE.cab&&MIRANTE.cab.children.indexOf(o)>=0)){
+      o.matrixAutoUpdate=false;o.updateMatrix();
+    }
+  });
+  if(typeof PLACE_NAMES!=="undefined")
+    PLACE_NAMES.push({name:"Edifício Mirante do Vale",x:MIRANTE.x,z:MIRANTE.z,r:19});
+}
+/* ---- elevador do Mirante + deitar/sentar na laje p/ mirar ----
+   Elevador de verdade no canto leste do saguão: chama, porta abre,
+   entra, painel TÉRREO/LAJE, cabine sobe/desce com porta fechando e
+   abrindo, escada continua do mesmo jeito. Morador usa às vezes.
+   Na laje, DEITAR/SENTAR encosta na mureta mais perto, arma apoiada
+   nos sacos de areia, olho e tiro além da ponta do prédio. */
+MIRANTE.elev={y:0,door:0,state:"idle",target:0,pending:null,
+  inside:false,residentInside:false,holdT:0,arrived:false,hinted:false};
+function elevDing(){
+  try{
+    if(typeof AC==="undefined"||!AC||!cfg.sound)return;
+    var t0=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();
+    o.type="sine";o.frequency.setValueAtTime(880,t0);
+    o.frequency.setValueAtTime(1174,t0+0.14);
+    gn.gain.setValueAtTime(0.0001,t0);
+    gn.gain.exponentialRampToValueAtTime(0.05,t0+0.03);
+    gn.gain.exponentialRampToValueAtTime(0.0001,t0+0.42);
+    o.connect(gn);gn.connect(AC.destination);o.start(t0);o.stop(t0+0.45);
+  }catch(e){}
+}
+function buildMiranteElevator(g){
+  var steel=mat(0xb9bcbe,0.35,0.7),darkM=mat(0x2b3138,0.5,0.55),
+      cabWall=mat(0xd8dee2,0.45,0.35),cabTrim=mat(0x0e6f8e,0.6,0.2),
+      glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,
+        transparent:true,opacity:0.16,roughness:0.15,metalness:0.1,
+        side:THREE.DoubleSide});
+  /* poço: laterais da porta, verga em cada andar e na laje, vidro oeste */
+  var shaft=[
+    {x:7.78,y:10.4,z:-0.08,sx:0.55,sy:20.8,sz:0.28,c:0xe4d8c2},
+    {x:9.62,y:10.4,z:-0.08,sx:0.55,sy:20.8,sz:0.28,c:0xe4d8c2},
+    {x:7.52,y:10.4,z:-1.95,sx:0.18,sy:20.8,sz:0.18,c:0x2b3138},
+    {x:7.52,y:10.4,z:-0.12,sx:0.18,sy:20.8,sz:0.18,c:0x2b3138}];
+  for(var f=0;f<=MIRANTE.floors;f++)
+    shaft.push({x:8.7,y:f*3+2.72,z:-0.08,sx:2.4,sy:0.55,sz:0.28,
+      c:f%2?0x0e6f8e:0xe76f51});
+  var shaftMesh=instBoxes(g,shaft);if(shaftMesh)shaftMesh.castShadow=false;
+  var glassW=box(0.06,20.8,1.8,glass,7.52,10.4,-1.05,g,false);
+  glassW.castShadow=false;glassW.receiveShadow=false;
+  box(2.75,0.32,2.35,cabTrim,8.7,21.08,-1.05,g); /* casa de máquinas */
+  signBoard("ELEVADOR","#2b3138","#ffd166",2.2,8.7,2.72,0.1,g,0);
+  signBoard("ELEVADOR · LAJE","#14532d","#ffffff",2.6,8.7,20.72,0.1,g,0);
+  /* luz de chamada em cada andar, acende onde a cabine está/vai */
+  MIRANTE.elevLightMats={
+    on:new THREE.MeshStandardMaterial({color:0x2ec4b6,
+      emissive:0x2ec4b6,emissiveIntensity:1.6,roughness:0.4}),
+    off:mat(0x3c454d,0.5,0.4)};
+  MIRANTE.elevLights=[];
+  for(f=0;f<=MIRANTE.floors;f++){
+    var lamp=box(0.2,0.2,0.1,MIRANTE.elevLightMats.off,9.62,f*3+1.55,0.1,g,false);
+    lamp.castShadow=false;MIRANTE.elevLights.push(lamp);
+  }
+  /* cabine: piso, teto com luz, paredes, corrimão, painel e portas */
+  var cab=new THREE.Group();cab.position.set(8.7,0,-1.05);g.add(cab);
+  MIRANTE.cab=cab;
+  box(2.3,0.14,1.9,darkM,0,0.07,0,cab);
+  box(2.3,0.16,1.9,steel,0,2.62,0,cab);
+  var lightStrip=box(1.5,0.06,0.5,
+    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,
+      emissiveIntensity:1.8,roughness:0.4}),0,2.52,0,cab,false);
+  lightStrip.castShadow=false;
+  box(2.3,2.5,0.12,cabWall,0,1.32,-0.9,cab);
+  box(1.7,1.1,0.06,cabTrim,0,1.55,-0.82,cab,false); /* painel do fundo */
+  box(0.12,2.5,1.9,cabWall,-1.1,1.32,0,cab);
+  box(0.12,2.5,1.9,cabWall,1.1,1.32,0,cab);
+  box(2.3,0.42,0.12,steel,0,2.36,0.9,cab);
+  var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.8,8),steel);
+  rail.rotation.z=Math.PI/2;rail.position.set(0,0.95,-0.74);cab.add(rail);
+  box(0.34,0.85,0.08,darkM,0.92,1.35,0.82,cab,false); /* botoeira */
+  var btns=[];
+  for(var b=0;b<4;b++)
+    btns.push({x:0.92,y:1.62-b*0.18,z:0.88,sx:0.11,sy:0.11,sz:0.04,
+      c:b===0?0x2ec4b6:b===3?0xffd166:0xf4f6f8});
+  var btnMesh=instBoxes(cab,btns);if(btnMesh)btnMesh.castShadow=false;
+  MIRANTE.cabDoorL=box(0.64,2.16,0.09,steel,-0.32,1.16,0.92,cab);
+  MIRANTE.cabDoorR=box(0.64,2.16,0.09,steel,0.32,1.16,0.92,cab);
+  box(0.08,2.16,0.11,cabTrim,-0.62,1.16,0.92,cab,false);
+  box(0.08,2.16,0.11,cabTrim,0.62,1.16,0.92,cab,false);
+}
+function elevFloorName(y){
+  if(y>=17.6)return "LAJE";
+  var f=Math.round(y/3);
+  return f<=0?"TÉRREO":f+"º ANDAR";
+}
+function callElevator(floor,who){
+  var E=MIRANTE.elev;
+  floor=clamp(Math.round(floor/3)*3,0,MIRANTE.roofY);
+  if(E.state==="moving"||E.state==="closing"||E.state==="opening"){
+    E.pending=floor;
+    if(who==="player")
+      toast(E.residentInside?
+        "Morador usando o elevador — ele vem p/ ti em seguida.":
+        "Elevador a caminho: espera a porta abrir.");
+    return;
+  }
+  if(Math.abs(E.y-floor)<0.05){E.state="opening";E.holdT=6;}
+  else{E.target=floor;E.state="closing";
+    if(who==="player")toast("Elevador chamado: vem p/ "+elevFloorName(floor)+".");}
+}
+function goElevator(floor){
+  var E=MIRANTE.elev;
+  if(!E.inside&&!E.residentInside)return;
+  floor=clamp(Math.round(floor/3)*3,0,MIRANTE.roofY);
+  if(Math.abs(E.y-floor)<0.05&&E.state!=="moving"){
+    E.state="opening";E.holdT=6;return;
+  }
+  E.target=floor;E.state="closing";
+}
+function elevExitPlayer(){
+  var E=MIRANTE.elev;
+  if(!E.inside)return;
+  if(E.state==="moving"||E.state==="closing"){
+    toast("Espera a cabine chegar e a porta abrir p/ sair.");return;
+  }
+  E.state="opening";E.holdT=6;E.inside=false;
+  S.pos.set(MIRANTE.x+8.7,0,MIRANTE.z+1.2);
+  S.floorY=E.y;S.vel.set(0,0,0);S.footSpeed=0;
+  toast(E.y>=17.6?
+    "Laje! DEITAR ou SENTAR apoia na mureta p/ mirar; elevador e escadas descem.":
+    "Saiu no "+elevFloorName(E.y)+".");
+  lastActionLabel="";updateActionUI();
+}
+function updateElevator(dt){
+  var E=MIRANTE.elev;
+  if(!MIRANTE.built||!MIRANTE.cab)return;
+  if(E.state==="opening"){
+    E.door=Math.min(1,E.door+dt/0.85);
+    if(E.door>=1){E.state="open";E.holdT=6;
+      if(E.arrived){E.arrived=false;elevDing();}}
+  }else if(E.state==="open"){
+    if(!E.inside&&!E.residentInside){
+      E.holdT-=dt;
+      if(E.holdT<=0){
+        if(E.pending!=null&&Math.abs(E.pending-E.y)>0.05){
+          E.target=E.pending;E.pending=null;E.state="closing";
+        }else{E.target=E.y;E.state="closing";}
+      }
+    }
+  }else if(E.state==="closing"){
+    E.door=Math.max(0,E.door-dt/0.85);
+    if(E.door<=0){
+      if(Math.abs(E.target-E.y)>0.05)E.state="moving";
+      else if(E.pending!=null&&Math.abs(E.pending-E.y)>0.05){
         E.target=E.pending;E.pending=null;E.state="moving";
       }else E.state="idle";
     }
@@ -147,7 +667,7 @@ function updateElevResident(dt,t){
   r.p.group.rotation.y=r.heading;
   posePerson(r.p,walking?"walk":"idle",t,r.phase,walking?1.25:0);
 }
-/* ---- deitar/sentar na laje ---- */
+/* ---- posturas a pé em qualquer lugar + laje do Mirante ---- */
 function miranteOnRoof(){
   return S.mode==="foot"&&miranteInside(S.pos.x,S.pos.z,0.6)&&
     (S.floorY||0)>=17.6;
@@ -155,62 +675,85 @@ function miranteOnRoof(){
 function updatePostureUI(){
   var pad=$("posturePad");
   if(!pad)return;
-  var show=S.started&&!S.paused&&(miranteOnRoof()||!!S.posture);
+  var show=S.started&&S.playing&&!S.paused&&S.mode==="foot"&&!S.seated&&
+    (S.waterDepth||0)<=0.95&&
+    !(typeof VALE!=="undefined"&&VALE.arrested);
   var sig=(show?1:0)+"|"+(S.posture||"");
   if(updatePostureUI._sig===sig)return;
   updatePostureUI._sig=sig;
   pad.classList.toggle("hidden",!show);
-  var bp=$("btnProne"),bs=$("btnSitRoof");
-  if(bp){bp.classList.toggle("on",S.posture==="prone");
-    bp.innerHTML=S.posture==="prone"?"LEVANTAR<small>rápido</small>":
-      "DEITAR<small>na laje</small>";}
-  if(bs){bs.classList.toggle("on",S.posture==="sit");
-    bs.innerHTML=S.posture==="sit"?"LEVANTAR<small>rápido</small>":
-      "SENTAR<small>na laje</small>";}
+  [["btnCrouch","crouch"],["btnProne","prone"],["btnSitRoof","sit"]]
+  .forEach(function(pair){
+    var b=$(pair[0]);if(b)b.classList.toggle("on",S.posture===pair[1]);
+  });
+  var bs=$("btnStandPosture");
+  if(bs)bs.classList.toggle("dim",!S.posture);
 }
 function enterPosture(kind){
-  if(S.mode!=="foot")return;
+  if(S.mode!=="foot"||!S.started)return;
+  if(kind!=="crouch"&&kind!=="prone"&&kind!=="sit")return;
   if(S.posture===kind){standPosture();return;}
-  if(!miranteOnRoof()){
-    toast("DEITAR e SENTAR p/ mirar é na laje do Edifício Mirante do Vale — sobe de elevador ou pelas escadas.");
+  if((S.waterDepth||0)>0.95){
+    toast("Na água funda não dá p/ agachar/deitar — volta p/ areia ou nada.");
     return;
   }
-  var lx=S.pos.x-MIRANTE.x,lz=S.pos.z-MIRANTE.z;
-  /* mureta mais perto: encosta nela, de frente p/ fora, sem ponta na vista */
-  var edges=[
-    {d:lz+7.3,x:clamp(lx,-8.4,8.4),z:-7.3,h:Math.PI},
-    {d:7.3-lz,x:clamp(lx,-4.7,4.7),z:7.3,h:0},
-    {d:lx+9.3,x:-9.3,z:clamp(lz,-6.2,1.8),h:-Math.PI/2},
-    {d:9.3-lx,x:9.3,z:clamp(lz,-6.2,1.8),h:Math.PI/2}];
-  edges.sort(function(a,b){return a.d-b.d;});
-  var e=edges[0];
-  S.pos.set(MIRANTE.x+e.x,0,MIRANTE.z+e.z);
-  S.heading=e.h;S.floorY=MIRANTE.roofY;
-  S.vel.set(0,0,0);S.footSpeed=0;S.posture=kind;
-  freeLook.yaw=0;freeLook.pitch=kind==="prone"?-0.1:-0.05;
-  freeLook.recenter=false;camHeading=S.heading;
-  if(typeof joyClear==="function")joyClear();
-  clearAllInput();
-  toast(kind==="prone"?
-    "Deitado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Saca a arma e toca MIRA; LEVANTAR ou ANDAR sai rápido.":
-    "Sentado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Saca a arma e toca MIRA; LEVANTAR ou ANDAR sai rápido.");
+  if(S.seated){S.seated=null;} /* sai do banco direto p/ postura */
+  var onRoof=miranteOnRoof();
+  if(onRoof&&!S.posture){
+    var lx=S.pos.x-MIRANTE.x,lz=S.pos.z-MIRANTE.z;
+    /* mureta mais perto: encosta nela, de frente p/ fora, sem ponta na vista */
+    var edges=[
+      {d:lz+7.3,x:clamp(lx,-8.4,8.4),z:-7.3,h:Math.PI},
+      {d:7.3-lz,x:clamp(lx,-4.7,4.7),z:7.3,h:0},
+      {d:lx+9.3,x:-9.3,z:clamp(lz,-6.2,1.8),h:-Math.PI/2},
+      {d:9.3-lx,x:9.3,z:clamp(lz,-6.2,1.8),h:Math.PI/2}];
+    edges.sort(function(a,b){return a.d-b.d;});
+    var e=edges[0];
+    S.pos.set(MIRANTE.x+e.x,0,MIRANTE.z+e.z);
+    S.heading=e.h;S.floorY=MIRANTE.roofY;
+    setFreeLook(0,kind==="prone"?-0.1:-0.05);
+    camHeading=S.heading;
+  }else if(!S.posture){
+    /* encara p/ onde estava olhando ao abaixar/deitar/sentar */
+    S.heading+=freeLook.targetYaw;
+    setFreeLook(0,freeLook.targetPitch);
+    camHeading=S.heading;
+  }
+  /* alternar entre posturas não teleporta nem perde a direção */
+  S.posture=kind;
+  S.footSpeed=clamp(S.footSpeed,-0.6,kind==="prone"?0.78:kind==="sit"?0.55:1.32);
+  toast(kind==="crouch"?
+    (onRoof?"Agachado atrás da mureta da laje: arrasta p/ olhar p/ os lados, ANDAR/alavanca move devagar agachado, mira mais firme. LEVANTAR ou CORRER sai rápido.":
+     "Agachado pela metade: arrasta o dedo p/ girar e olhar p/ os lados, ANDAR ou alavanca esquerda move devagar agachado, saca a arma p/ mirar mais firme. LEVANTAR ou CORRER sai rápido."):
+    kind==="prone"?
+    (onRoof?"Deitado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Arrasta p/ olhar, ANDAR/alavanca rasteja devagar, MIRA p/ luneta. LEVANTAR ou CORRER sai rápido.":
+     "Deitado no chão: arrasta o dedo p/ girar e olhar p/ os lados, o corpo vira junto ao mirar, ANDAR ou alavanca esquerda rasteja devagar, mira bem firme. LEVANTAR ou CORRER sai rápido."):
+    (onRoof?"Sentado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Arrasta p/ olhar p/ os lados; LEVANTAR ou CORRER sai rápido.":
+     "Sentado no chão: arrasta o dedo p/ olhar p/ os lados e mirar. LEVANTAR ou CORRER sai rápido."));
   updatePostureUI._sig="";updatePostureUI();
   lastActionLabel="";updateActionUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
 }
-function standPosture(){
+function standPosture(quiet){
   if(!S.posture)return;
-  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  S.pos.x-=f.x*0.75;S.pos.z-=f.z*0.75; /* levanta p/ dentro da laje */
+  var wasRoof=miranteOnRoof();
+  if(wasRoof){
+    var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+    S.pos.x-=f.x*0.75;S.pos.z-=f.z*0.75; /* levanta p/ dentro da laje */
+  }else{
+    S.heading+=freeLook.targetYaw; /* levanta encarando p/ onde olhava */
+    setFreeLook(0,freeLook.targetPitch);
+    camHeading=S.heading;
+  }
   S.posture=null;S.vel.set(0,0,0);S.footSpeed=0;
-  clearAllInput();
-  toast("De pé na laje — elevador e escadas descem.");
+  if(!quiet)toast(wasRoof?"De pé na laje — elevador e escadas descem.":
+    "De pé de novo. ANDAR anda, CORRER corre sozinho.");
   updatePostureUI._sig="";updatePostureUI();
   lastActionLabel="";updateActionUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
 }
 function miranteActionCandidate(){
   if(S.mode!=="foot"||S.seated||!S.started)return null;
-  if(S.posture)return{type:"standPosture",label:"LEVANTAR",
-    sub:S.posture==="prone"?"deitado na laje":"sentado na laje",dist:-3};
   if(!MIRANTE.built)return null;
   var E=MIRANTE.elev;
   if(E.inside)return{type:"elevGo",floor:E.y<17.6?MIRANTE.roofY:0,
@@ -226,7 +769,7 @@ function miranteActionCandidate(){
         sub:"p/ "+elevFloorName(myFloor).toLowerCase(),dist:d-2.2};
     }
   }
-  if(miranteOnRoof())
+  if(miranteOnRoof()&&!S.posture)
     return{type:"prone",label:"DEITAR",sub:"na laje · mirar",dist:2.6};
   return null;
 }
@@ -248,7 +791,8 @@ function miranteDoAction(action){
   return false;
 }
 function updateMiranteSystems(dt,t){
-  if(S.posture&&(S.mode!=="foot"||(typeof VALE!=="undefined"&&VALE.arrested))){
+  if(S.posture&&(S.mode!=="foot"||S.seated||
+     (typeof VALE!=="undefined"&&VALE.arrested))){
     S.posture=null;updatePostureUI._sig="";
   }
   if(MIRANTE.built&&MIRANTE.group){
@@ -273,8 +817,10 @@ function updateMiranteSystems(dt,t){
       e.preventDefault();initAudio();fn();
     });
   }
+  wire("btnCrouch",function(){enterPosture("crouch");});
   wire("btnProne",function(){enterPosture("prone");});
   wire("btnSitRoof",function(){enterPosture("sit");});
+  wire("btnStandPosture",function(){standPosture();});
   wire("btnElevGround",function(){goElevator(0);});
   wire("btnElevRoof",function(){goElevator(MIRANTE.roofY);});
   wire("btnElevExit",function(){elevExitPlayer();});
@@ -482,6 +1028,11 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   callElevator:typeof callElevator!=="undefined"?callElevator:null,
   goElevator:typeof goElevator!=="undefined"?goElevator:null,
   enterPosture:typeof enterPosture!=="undefined"?enterPosture:null,
+  accProfile:typeof accProfile!=="undefined"?accProfile:null,
+  accApply:typeof accApply!=="undefined"?accApply:null,
+  addAmmo:typeof addAmmo!=="undefined"?addAmmo:null,
+  giveWeapon:typeof giveWeapon!=="undefined"?giveWeapon:null,
+  LOOK_SENS:typeof LOOK_SENS!=="undefined"?LOOK_SENS:null,
   standPosture:typeof standPosture!=="undefined"?standPosture:null,
   miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
   camera:camera,renderer:renderer};

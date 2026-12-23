@@ -1,4 +1,104 @@
-2),px,pz;
+;}  /* ré */
+    }else S.gear=Math.abs(vf)>0.4?(vf>0?1:-1):0;
+    S.autoGear=vf<9?1:vf<16?2:vf<24?3:vf<33?4:5;
+  }else{
+    var g=S.gear;
+    if(gas){
+      if(g>0){var top=GEAR_TOP[g];
+        accel=(vf>top+1.5)?-4:spec.accel*S.throttle*(g===1?1.05:g===2?0.9:g===3?0.72:g===4?0.55:0.42)*
+          (1-clamp(vf/top,0,1)*0.75);}
+      else if(g<0)accel=-7.5*S.throttle*(1-clamp(-vf/9,0,1)*0.8);
+    }
+    if(brake){
+      if(Math.abs(vf)>0.3)accel=-15*S.brakeVal*Math.sign(vf);
+      else if(g>=0)accel=0;
+    }
+  }
+  /* resistência do ar + rolamento + fora da rua */
+  accel-=vf*0.012*Math.abs(vf)*0.14+vf*0.22*dragK;
+  if(!gas&&!brake&&!reverse)accel-=vf*0.55*dragK;
+  if(S.hand)accel-=vf*1.15;
+  vf+=accel*dt;
+  if(!gas&&!brake&&!reverse&&Math.abs(vf)<0.28)vf=0;
+  vf=clamp(vf,S.mode==="scooter"?-3:S.mode==="moto"?-6:
+    (S.mode==="jet"||S.mode==="lancha")?-4.5:-11,spec.top+4);
+  if((S.mode==="jet"||S.mode==="lancha")&&typeof inShoal==="function"&&
+     inShoal(S.pos.x,S.pos.z))vf=clamp(vf,-2.2,3.2); /* encalhando no raso */
+
+  /* Giro (modelo bicicleta): o ângulo máximo da roda cai com a velocidade
+     — 30° parado/manobrando, ~5° em velocidade alta — e a taxa de giro tem
+     teto. Antes era 111°/s a 36 km/h (raio de 5 m): o carro rodopiava ao
+     acelerar com a direção segurada, parecendo invertido/doido.
+     Sinal: f=(sin h,cos h) e a direita do carro é r=(-cos h,sin h);
+     diminuir h move a frente p/ +r. Logo, steer +1 (direita) com vf>0
+     dá yaw negativo = frente p/ direita da tela. Em ré (vf<0) o mesmo
+     sinal faz a traseira ir p/ direita e a frente abrir p/ esquerda,
+     igual a carro de verdade. Parado, vf=0: roda vira, carro não gira. */
+  var speedRatio=clamp(Math.abs(vf)/Math.max(9,spec.top),0,1);
+  var maxSteerAngle=(0.52-0.43*Math.pow(speedRatio,0.75))*SENS[cfg.sensitivity].angle;
+  S.steerAngle=S.steer*maxSteerAngle;
+  var wheelbase=spec.len*0.65;
+  var yaw=-(vf/wheelbase)*Math.tan(S.steerAngle)*spec.turn;
+  var maxYaw=(0.88-0.38*speedRatio)*spec.turn*SENS[cfg.sensitivity].yaw*(S.hand?1.25:1);
+  yaw=clamp(yaw,-maxYaw,maxYaw);
+  if(overturnedNow)yaw*=clamp(Math.abs(vf)/9,0,0.35);
+  S.heading+=yaw*dt;
+
+  /* aderência lateral: freio de mão solta a traseira = derrapagem */
+  var grip=S.hand?1.65:spec.grip; /* derrapagem controlável, sem rodopiar */
+  vl=clamp(vl,-9,9);
+  vl*=Math.exp(-grip*dt);
+  S.drift=clamp(Math.abs(vl)/7,0,1)*(Math.abs(vf)>4?1:0);
+
+  var nf={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  var nr={x:-Math.cos(S.heading),z:Math.sin(S.heading)};
+  S.vel.x=nf.x*vf+nr.x*vl;
+  S.vel.z=nf.z*vf+nr.z*vl;
+  S.pos.x+=S.vel.x*dt;
+  S.pos.z+=S.vel.z*dt;
+
+  collide();
+  if(S.mode==="jet"||S.mode==="lancha"){
+    /* mar aberto contínuo p/ todos os lados; o limite do mundo fica
+       longe e avisa com volta suave, nunca batida seca no meio do mar */
+    if(S.pos.x<-640||S.pos.x>680||S.pos.z>600){
+      S.vel.x+=clamp(-S.pos.x,-1,1)*dt*2.2;
+      S.vel.z-=dt*2.2;
+      seaToast("Mar aberto demais por aqui — a baía e as ilhas ficam pra trás. Vira de volta com calma.");
+    }
+    S.pos.x=clamp(S.pos.x,-820,860);
+    S.pos.z=clamp(S.pos.z,18,720);
+    if(typeof seaBlock==="function")seaBlock(dt);
+  }else{
+    /* limites do mapa: Barra, Ondina e Rio Vermelho */
+    S.pos.x=clamp(S.pos.x,-238,500);
+    S.pos.z=clamp(S.pos.z,-248,66); /* ladeira do Vale incluída */
+    if(S.pos.z>60&&S.pos.x>-175)S.pos.z=60;      /* carro/moto não entra no mar */
+  }
+  S.speedKmh=Math.abs(vf)*3.6;
+  /* rotação do motor p/ HUD e som */
+  var gearForRpm=gearboxEff==="auto"?S.autoGear:Math.max(1,S.gear);
+  var rpmBase=clamp(Math.abs(vf)/GEAR_TOP[gearForRpm],0,1);
+  S.rpm=clamp(0.14+rpmBase*0.8+((gas||reverse)?0.14:0),0.1,1);
+  if(overturnedNow)S.rpm=clamp(S.rpm,0.12,0.42);
+  updatePlayerPhys(dt);
+  return vf;
+}
+function collide(){
+  var spec=currentSpec();
+  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+  var centers=[
+    {x:S.pos.x+f.x*spec.len*0.30,z:S.pos.z+f.z*spec.len*0.30},
+    {x:S.pos.x-f.x*spec.len*0.30,z:S.pos.z-f.z*spec.len*0.30}
+  ];
+  var rad=spec.wid*0.52;
+  for(var pass=0;pass<2;pass++){
+    centers.forEach(function(c,ci){
+      colliders.forEach(function(b){
+        var nx=clamp(c.x,b.minX,b.maxX),nz=clamp(c.z,b.minZ,b.maxZ);
+        var dx=c.x-nx,dz=c.z-nz,d2=dx*dx+dz*dz;
+        if(d2<rad*rad){
+          var d=Math.sqrt(d2),px,pz;
           if(d<0.001){ /* centro dentro da caixa: empurra pelo lado mais perto */
             var dl=c.x-b.minX,dr=b.maxX-c.x,dn=c.z-b.minZ,ds=b.maxZ-c.z;
             var m=Math.min(dl,dr,dn,ds);
@@ -2086,96 +2186,4 @@ function updateTraffic(dt,t){
     }
     if(!farCar){
       trafficCars.forEach(function(other){
-        if(other!==car&&other.active)obstacle(other.x,other.z,6.4);
-      });
-      /* ônibus da orla e motoboy também são trânsito: para atrás */
-      if(typeof livingBus!=="undefined"&&livingBus)
-        obstacle(livingBus.x,livingBus.z,10.5);
-      if(typeof livingMoto!=="undefined"&&livingMoto)
-        obstacle(livingMoto.x,livingMoto.z,5.2);
-      if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group){
-        obstacle(ARMORED.x,ARMORED.z,9.5);
-        obstacle(ARMORED.escortX,ARMORED.escortZ,7.5);
-      }
-      /* qualquer pedestre na frente: freia e desvia, não só na faixa */
-      for(var ni=0;ni<npcs.length;ni++){
-        var npc=npcs[ni];
-        if(npc.state==="ride"||npc.state==="onBus"||npc.state==="swim")continue;
-        if(Math.abs(npc.x-car.x)<24&&Math.abs(npc.z-car.z)<24)
-          obstacle(npc.x,npc.z,5.9,true);
-      }
-      fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.7,true);});
-    }
-    /* semáforo da orla */
-    if(Math.abs(Math.sin(car.heading))>0.7&&car.z>-8&&car.z<12){
-      var dir=Math.sign(Math.sin(car.heading));
-      CROSS.forEach(function(cx,ci){
-        var stopX=dir>0?cx-5.2:cx+5.2; /* linha de retenção */
-        var d=(stopX-car.x)*dir;
-        if(d>1.2&&d<17&&lightState(ci,t).horiz!=="green")
-          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
-      });
-    }
-    if(Math.abs(Math.cos(car.heading))>0.7&&car.z>-30&&car.z<25){
-      var dirZ=Math.sign(Math.cos(car.heading));
-      CROSS.forEach(function(cx,ci){
-        if(Math.abs(car.x-cx)>8.5)return;
-        var stopZ=dirZ>0?-8.6:12.6; /* linha de retenção */
-        var d=(stopZ-car.z)*dirZ;
-        if(d>1.2&&d<15&&lightState(ci,t).vert!=="green")
-          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
-      });
-    }
-    car.braking=desired<car.speed-0.6;
-    car.speed+=clamp(desired-car.speed,-7.5*dt,3.1*dt);
-    if(car.speed<0.02&&desired===0)car.speed=0;
-    var turnRate=car.speed<5?0.95:0.6;
-    car.heading+=clamp(headDiff,-turnRate*dt,turnRate*dt);
-    car.x+=Math.sin(car.heading)*car.speed*dt;
-    car.z+=Math.cos(car.heading)*car.speed*dt;
-    if(distPlayer<78){
-      collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
-      updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),
-        clamp(headDiff*2.2,-1,1));
-    }else{
-      car.rollAngle*=Math.exp(-dt*3);car.pitchAngle*=Math.exp(-dt*3);
-      car.physY=vehicleLift(CARS[car.specIdx],car.rollAngle,car.pitchAngle);
-    }
-    car.group.rotation.order="YXZ";
-    car.group.position.set(car.x,groundLift(car.x,car.z)+car.physY,car.z);
-    car.group.rotation.y=car.heading;
-    car.group.rotation.z=car.rollAngle;car.group.rotation.x=car.pitchAngle;
-    car.wheels.forEach(function(w){w.rotation.x+=car.speed/0.34*dt;});
-    if(car.tailMat)car.tailMat.emissiveIntensity=car.braking?2.4:0.7;
-  });
-  updateFleeingPeople(dt,t);
-}
-
-/* ---- polícia: perseguição com emoção e abordagem a pé ----
-   A viatura corre atrás, tenta encostar/bater de leve e pode ser
-   empurrada. Encostar ou parar um pouco NÃO captura: só é pego se
-   der tempo do policial descer, se aproximar a pé e apontar e mandar
-   descer, com o jogador parado/preso. Acelerou antes, a perseguição
-   continua. Sem tiro, sem violência gráfica. */
-var policeCars=[];
-var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,phase:"",
-  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0};
-/* Viaturas da PMBA como nas fotos oficiais: patrulha comum cáqui fosco
-   com letras pretas; perseguição forte, a marrom chocolate da RONDESP
-   com letras brancas. Nas duas: teto/rodas/retrovisores pretos na
-   chocolate, POLÍCIA MILITAR nas portas e no capô, bandeira da Bahia
-   e 190 no para-lama dianteiro, prefixo e unidade na lateral traseira.
-   Brasão só simplificado (círculo com estrela), sem copiar o detalhado. */
-var PMBA_LIVERY={
-  patrulha:{body:0xb8a077,ink:"#20242a",roofBlack:false,
-    prefix:"1.1019",unit:"PATRULHA",label:"Polícia Militar"},
-  rondesp:{body:0x65422c,ink:"#ffffff",roofBlack:true,
-    prefix:"2.1019",unit:"RONDESP",label:"PMBA · RONDESP"}
-};
-var pmbaTexCache={};
-function drawBahiaFlag(g,cx,cy,w,h,hoistLeft){
-  var x=cx-w/2,y=cy-h/2,stripe=h/4;
-  for(var i=0;i<4;i++){g.fillStyle=i%2?"#c8102e":"#ffffff";
-    g.fillRect(x,y+i*stripe,w,stripe+1);}
-  var cw=w*0.46;
-  g.fillSty
+        if(other

@@ -1,4 +1,114 @@
-ê boiar, o MERGULHAR desce de verdade.");
+E p/ ir rápido, MERGULHAR p/ descer, MAIS FUNDO p/ descer mais e SUBIR p/ boiar de novo.");
+  }
+  /* mirando de arma na mão na postura: o corpo vira junto p/ onde a
+     mira aponta (olhar p/ o lado vira o boneco p/ atirar) */
+  if(S.posture&&typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn){
+    var aimDiff=wrapAngle(freeLook.targetYaw);
+    var aimRate=S.posture==="prone"?1.5:S.posture==="sit"?1.9:2.4;
+    var aimStep=clamp(aimDiff,-dt*aimRate,dt*aimRate);
+    if(aimStep){
+      S.heading+=aimStep;
+      freeLook.targetYaw=wrapAngle(freeLook.targetYaw-aimStep);
+      freeLook.yaw=wrapAngle(freeLook.yaw-aimStep);
+    }
+  }
+  var targetSpeed;
+  if(dir>0){
+    targetSpeed=swimming?(S.diveGear?(runBtn?3.7:2.45):(runBtn?3.05:1.95)) /* nadando, nadadeira ajuda */
+      :depth>0.95?(runBtn?1.6:1.12)                  /* peito */
+      :depth>0.45?(runBtn?2.25:1.5)                  /* cintura */
+      :depth>0.12?(runBtn?3.4:1.9)                   /* raso */
+      :(runBtn?4.8:2.35);                            /* seco */
+    if(joyOn&&!input.gas&&!input.hand)
+      targetSpeed*=0.3+0.7*clamp((JOY.mag-0.14)/0.86,0,1); /* perto devagar, longe rápido */
+    if(S.posture)targetSpeed=Math.min(targetSpeed,
+      S.posture==="prone"?0.78:S.posture==="sit"?0.55:1.32); /* rasteja/agacha devagar */
+    if(depth<=0.12&&S.pos.z>34&&S.pos.z<80&&!(typeof miranteInside==="function"&&miranteInside(S.pos.x,S.pos.z,1)))targetSpeed*=0.82; /* areia */
+  }else if(dir<0){
+    targetSpeed=S.posture?(S.posture==="prone"?-0.42:-0.62):
+      swimming?-1.15:depth>0.45?-0.95:-1.7;
+  }else targetSpeed=0;               /* parado no fundo = boiando */
+  if(typeof updateSwimUI==="function")updateSwimUI();
+  S.footSpeed=lerp(S.footSpeed,targetSpeed,Math.min(1,dt*7));
+  if(Math.abs(S.footSpeed)<0.03&&dir===0)S.footSpeed=0;
+  S.vel.x=Math.sin(S.heading)*S.footSpeed;
+  S.vel.z=Math.cos(S.heading)*S.footSpeed;
+  S.pos.x+=S.vel.x*dt;S.pos.z+=S.vel.z*dt;
+  collide();
+  S.pos.x=clamp(S.pos.x,-640,700);
+  S.pos.z=clamp(S.pos.z,-248,580); /* a pé: praia, píer, ilhas, nado e o Vale */
+  if(typeof updateMiranteFloor==="function")updateMiranteFloor();
+  S.speedKmh=Math.abs(S.footSpeed)*3.6;
+  S.rpm=0.12;S.gear=0;S.drift=0;S.throttle=(input.gas||input.hand)?1:0;
+  S.walkPhase+=dt*Math.abs(S.footSpeed)*(swimming?2.45:S.posture?4.6:3.3);
+  S.steerAngle=0;
+  return S.footSpeed;
+}
+function placeBeside(x,z,heading,dist){
+  var rx=-Math.cos(heading),rz=Math.sin(heading); /* direita do veículo */
+  S.pos.set(x+rx*dist,0,z+rz*dist);
+  S.heading=heading;S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
+}
+var swimUiState="";
+var DIVE_LEVELS=[0,0.85,1.6];
+function setDiveLevel(level){
+  S.diveLevel=clamp(level,0,2);
+  /* com cilindro o fundo máximo é mais fundo, p/ entrar nos naufrágios */
+  S.diveTarget=S.diveLevel>=2?(S.diveGear?2.3:1.6):DIVE_LEVELS[S.diveLevel];
+  swimUiState="";updateSwimUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
+}
+function updateSwimUI(){
+  var foot=S.mode==="foot",depth=S.waterDepth||0;
+  var state=!foot?"off":(depth>1.38||(S.diveLevel||0)>0)?("swim"+(S.diveLevel||0))
+    :depth>0.8?"chest":depth>0.35?"waist":"dry";
+  if(state===swimUiState)return;
+  swimUiState=state;
+  var diveBtn=$("btnDive"),surfBtn=$("btnSurface");
+  diveBtn.classList.remove("up","soon");
+  if(state==="off"||state==="dry"||state==="waist"){
+    diveBtn.classList.add("hidden");surfBtn.classList.add("hidden");
+  }
+  if(state==="off"){$("underwater").style.opacity=0;return;}
+  if(state==="dry"){
+    $("btnGas").innerHTML="ANDAR<small>segure</small>";
+    $("btnBrake").innerHTML="VOLTAR<small>p/ trás</small>";
+    $("btnHand").innerHTML="CORRER<small>segure</small>";
+  }else if(state==="waist"){
+    $("btnGas").innerHTML="ANDAR<small>na água</small>";
+    $("btnBrake").innerHTML="VOLTAR<small>p/ areia</small>";
+    $("btnHand").innerHTML="FORÇA<small>segure</small>";
+  }else if(state==="chest"){
+    $("btnGas").innerHTML="NADAR<small>quase fundo</small>";
+    $("btnBrake").innerHTML="VOLTAR<small>p/ areia</small>";
+    $("btnHand").innerHTML="BRAÇADA<small>forte</small>";
+    /* água no peito: MERGULHAR já fica visível, avisando que é
+       andar mais um pouco mar adentro p/ poder descer */
+    diveBtn.classList.remove("hidden");diveBtn.classList.add("soon");
+    surfBtn.classList.add("hidden");
+    diveBtn.innerHTML="MERGULHAR<small>anda + fundo</small>";
+  }else{ /* nadando/boiando ou mergulhado: MERGULHAR, MAIS FUNDO e SUBIR */
+    $("btnGas").innerHTML="NADAR<small>segure</small>";
+    $("btnBrake").innerHTML="VOLTAR<small>devagar</small>";
+    $("btnHand").innerHTML="BRAÇADA<small>forte</small>";
+    diveBtn.classList.remove("hidden");
+    if(S.diveLevel>=2){
+      diveBtn.innerHTML="FUNDO<small>máximo</small>";
+      surfBtn.classList.remove("hidden");
+    }else if(S.diveLevel===1){
+      diveBtn.innerHTML="MAIS FUNDO<small>ver peixes</small>";
+      surfBtn.classList.remove("hidden");
+    }else{
+      diveBtn.innerHTML="MERGULHAR<small>ver peixes</small>";
+      surfBtn.classList.add("hidden");
+    }
+    surfBtn.innerHTML="SUBIR<small>boiar</small>";
+  }
+}
+function toggleDive(){ /* MERGULHAR / MAIS FUNDO: desce um nível por toque */
+  if(typeof isAirMode==="function"&&(isAirMode(S.mode)||S.mode==="busPassenger"))return;
+  if(S.mode!=="foot"||(S.waterDepth||0)<=0.95){
+    toast("Anda mais um pouco mar adentro: quando não der mais pé e você boiar, o MERGULHAR desce de verdade.");
     return;
   }
   if(S.diveLevel>=2){
@@ -52,6 +162,8 @@ function updateModeUI(){
   if(typeof updateRideBars==="function")updateRideBars();
   $("gearBtns").classList.toggle("show",cfg.gearbox==="manual"&&S.mode==="car");
   swimUiState="";updateSwimUI();
+  if(typeof updatePostureUI==="function"){
+    updatePostureUI._sig="";updatePostureUI();}
   lastActionLabel="";
 }
 function exitToFoot(){
@@ -179,7 +291,8 @@ function enterBus(){
   S.busStopRequested=false;S.busArrivedToast=false;S.busBoardStop=livingBus.stopIdx;
   livingBus.dwell=Math.max(livingBus.dwell,4.2);
   clearAllInput();updateModeUI();
-  freeLook.yaw=-0.82;freeLook.pitch=0.02;freeLook.holdUntil=performance.now()+6000;
+  if(typeof setFreeLook==="function")setFreeLook(-0.82,0.02);
+    freeLook.holdUntil=performance.now()+6000;
   syncBusPassenger();camHeading=S.heading;camPos.copy(chaseDesired(0,0).pos);
   syncAvatar(0,performance.now()/1000);
   var next=BUS_STOPS[(livingBus.stopIdx+1)%BUS_STOPS.length];
@@ -866,36 +979,58 @@ function syncAvatar(dt,t){
     avatar.foreL.rotation.x=-0.45;avatar.foreR.rotation.x=-0.45;
     avatar.body.rotation.x=0.08;
   }else if(S.posture&&S.mode==="foot"){
-    /* deitado/sentado na laje, arma apoiada na mureta, cabeça p/ fora */
-    var roofY=groundLift(S.pos.x,S.pos.z);
+    /* agachado/deitado/sentado em qualquer lugar (na laje, apoiado na
+       mureta): corpo na postura, cabeça olhando p/ os lados, movimento
+       devagar com perna/braço acompanhando */
+    var groundY=groundLift(S.pos.x,S.pos.z);
+    var aimingP=typeof WEAPON!=="undefined"&&WEAPON.drawn;
+    var movingP=Math.abs(S.footSpeed)>0.12;
+    var crawl=Math.sin(S.walkPhase*1.6);
     avatar.group.rotation.y=S.heading;avatar.group.rotation.z=0;
     avatar.group.rotation.x=0;
     posePerson(avatar,"idle",t,0,0);
+    if(avatar.shadow)avatar.shadow.visible=true;
     if(S.posture==="prone"){
-      avatar.group.position.set(S.pos.x-f.x*0.85,roofY+0.1,S.pos.z-f.z*0.85);
+      avatar.group.position.set(S.pos.x-f.x*0.85,groundY+0.1,S.pos.z-f.z*0.85);
       avatar.body.rotation.x=1.38;avatar.body.position.y=0;
       avatar.body.position.z=0;
-      avatar.legL.rotation.x=0.05;avatar.legR.rotation.x=-0.03;
-      avatar.shinL.rotation.x=0.08;avatar.shinR.rotation.x=0.14;
-      var aiming=typeof WEAPON!=="undefined"&&WEAPON.drawn;
-      avatar.armL.rotation.x=aiming?-1.5:-1.15;
-      avatar.armR.rotation.x=aiming?-1.5:-1.15;
+      avatar.legL.rotation.x=movingP?crawl*0.35:0.05;
+      avatar.legR.rotation.x=movingP?-crawl*0.35:-0.03;
+      avatar.shinL.rotation.x=movingP?0.35+Math.max(0,crawl)*0.4:0.08;
+      avatar.shinR.rotation.x=movingP?0.35+Math.max(0,-crawl)*0.4:0.14;
+      avatar.armL.rotation.x=aimingP?-1.5:(movingP?-1.15+crawl*0.55:-1.15);
+      avatar.armR.rotation.x=aimingP?-1.5:(movingP?-1.15-crawl*0.55:-1.15);
       avatar.armL.rotation.z=-0.22;avatar.armR.rotation.z=0.22;
-      avatar.foreL.rotation.x=aiming?-0.55:-1.05;
-      avatar.foreR.rotation.x=aiming?-0.55:-1.05;
-      avatar.headG.rotation.x=-0.82;
-    }else{
-      avatar.group.position.set(S.pos.x,roofY,S.pos.z);
+      avatar.foreL.rotation.x=aimingP?-0.55:-1.05;
+      avatar.foreR.rotation.x=aimingP?-0.55:-1.05;
+      avatar.headG.rotation.x=-0.82-clamp(freeLook.pitch,-0.4,0.4)*0.5;
+    }else if(S.posture==="crouch"){
+      /* agachado pela metade: quadril baixo, joelhos dobrados, tronco
+         inclinado; andando agachado, passinhos curtos */
+      avatar.group.position.set(S.pos.x,groundY,S.pos.z);
+      avatar.hips.position.y=0.52+(movingP?Math.abs(Math.cos(S.walkPhase*1.6))*0.03:0);
+      avatar.body.rotation.x=0.55;
+      avatar.legL.rotation.x=movingP?-0.95+crawl*0.4:-1.08;
+      avatar.legR.rotation.x=movingP?-0.95-crawl*0.4:-0.62;
+      avatar.shinL.rotation.x=movingP?1.15+Math.max(0,-crawl)*0.35:1.28;
+      avatar.shinR.rotation.x=movingP?1.15+Math.max(0,crawl)*0.35:0.88;
+      avatar.armL.rotation.x=aimingP?-1.38:(movingP?-0.55-crawl*0.35:-0.62);
+      avatar.armR.rotation.x=aimingP?-1.38:(movingP?-0.55+crawl*0.35:-0.3);
+      avatar.foreL.rotation.x=aimingP?-0.32:-0.5;
+      avatar.foreR.rotation.x=aimingP?-0.32:-0.65;
+      avatar.headG.rotation.x=-0.18-clamp(freeLook.pitch,-0.45,0.45)*0.7;
+    }else{ /* sentado no chão */
+      avatar.group.position.set(S.pos.x,groundY,S.pos.z);
       avatar.hips.position.y=0.5;
       avatar.body.rotation.x=0.12;
-      avatar.legL.rotation.x=-1.25;avatar.legR.rotation.x=-1.2;
+      avatar.legL.rotation.x=-1.25+(movingP?crawl*0.18:0);
+      avatar.legR.rotation.x=-1.2-(movingP?crawl*0.18:0);
       avatar.shinL.rotation.x=1.15;avatar.shinR.rotation.x=1.1;
-      var aiming2=typeof WEAPON!=="undefined"&&WEAPON.drawn;
-      avatar.armL.rotation.x=aiming2?-1.35:-0.5;
-      avatar.armR.rotation.x=aiming2?-1.35:-0.5;
-      avatar.foreL.rotation.x=aiming2?-0.3:-0.35;
-      avatar.foreR.rotation.x=aiming2?-0.3:-0.35;
-      avatar.headG.rotation.x=-0.05;
+      avatar.armL.rotation.x=aimingP?-1.35:-0.5;
+      avatar.armR.rotation.x=aimingP?-1.35:-0.5;
+      avatar.foreL.rotation.x=aimingP?-0.3:-0.35;
+      avatar.foreR.rotation.x=aimingP?-0.3:-0.35;
+      avatar.headG.rotation.x=-0.05-clamp(freeLook.pitch,-0.45,0.45)*0.7;
     }
     avatar.headG.rotation.y=clamp(freeLook.yaw,-1.15,1.15);
   }else if(S.seated){
@@ -960,7 +1095,9 @@ function syncAvatar(dt,t){
     var uw=Math.round(Math.min(0.55,S.dive*0.3)*(S.diveGear?0.55:1)*50)/50;
     if(uw!==underwaterShown){underwaterShown=uw;$("underwater").style.opacity=uw;}
   }
-  if(S.mode!=="passenger"&&S.mode!=="busPassenger"&&
+  if(S.mode==="foot"&&!S.seated)
+    avatar.headG.rotation.y=clamp(freeLook.yaw,-1.15,1.15);
+  else if(S.mode!=="passenger"&&S.mode!=="busPassenger"&&
      !(typeof isAirMode==="function"&&isAirMode(S.mode))&&S.mode!=="airPassenger")
     avatar.headG.rotation.y=clamp(S.steer,-1,1)*0.35;
 }
@@ -1959,153 +2096,4 @@ function buildHeliMesh(color){
   for(var i=0;i<4;i++){
     var blade=box(0.34,0.05,5.6,dark,0,0,2.8,rotor,false);
     var holder=new THREE.Group();holder.rotation.y=i*Math.PI/2;
-    rotor.remove(blade);holder.add(blade);rotor.add(holder);
-  }
-  var disc=new THREE.Mesh(new THREE.CircleGeometry(5.65,36),
-    new THREE.MeshBasicMaterial({color:0x22303c,transparent:true,
-      opacity:0,side:THREE.DoubleSide,depthWrite:false}));
-  disc.rotation.x=-Math.PI/2;disc.position.y=0.02;rotor.add(disc);
-  [-0.92,0.92].forEach(function(off){
-    var skid=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.5,8),dark);
-    skid.rotation.x=Math.PI/2;skid.position.set(off,0.12,0.35);g.add(skid);
-    box(0.1,0.62,0.1,dark,off,0.45,1.25,g);
-    box(0.1,0.62,0.1,dark,off,0.45,-0.65,g);
-  });
-  var light=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),
-    new THREE.MeshBasicMaterial({color:0xef476f}));
-  light.position.set(0,2.78,-4.72);g.add(light);
-  g.traverse(function(o){o.frustumCulled=false;});
-  return {group:g,rotor:rotor,tailRotor:tailRotor,disc:disc,prop:null,
-    gear:null,beacon:light};
-}
-function buildPlaneMesh(jet){
-  var g=new THREE.Group();
-  var bodyMat=mat(jet?0xf4f6f8:0x2a9d8f,0.38,0.2);
-  var accent=mat(jet?0x1d3557:0xffb703,0.45,0.15),dark=mat(0x1c242c,0.55,0.25);
-  var glass=new THREE.MeshStandardMaterial({color:0x8fc9e4,roughness:0.12,
-    metalness:0.35,transparent:true,opacity:0.88});
-  var len=jet?13.2:8.6,rad=jet?1.18:0.82;
-  var fus=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad*0.72,len*0.78,20),
-    bodyMat);
-  fus.rotation.x=Math.PI/2;fus.position.set(0,jet?1.72:1.32,-0.3);
-  fus.castShadow=true;g.add(fus);
-  var nose=new THREE.Mesh(new THREE.SphereGeometry(rad,20,14),bodyMat);
-  nose.scale.set(1,0.94,jet?1.9:1.35);
-  nose.position.set(0,jet?1.72:1.32,len*0.39-0.3);nose.castShadow=true;g.add(nose);
-  var tailCone=new THREE.Mesh(new THREE.CylinderGeometry(rad*0.72,0.22,len*0.3,16),
-    bodyMat);
-  tailCone.rotation.x=Math.PI/2+0.1;
-  tailCone.position.set(0,(jet?1.95:1.5),-len*0.52);g.add(tailCone);
-  var cockpit=new THREE.Mesh(new THREE.SphereGeometry(rad*0.86,18,12),glass);
-  cockpit.scale.set(0.92,0.72,1.5);
-  cockpit.position.set(0,(jet?2.28:1.82),len*0.27);g.add(cockpit);
-  box(rad*2.04,0.34,len*0.52,accent,0,jet?1.38:1.02,-0.35,g);
-  if(jet){
-    for(var wi=0;wi<7;wi++){
-      [-1,1].forEach(function(side){
-        var win=new THREE.Mesh(new THREE.CircleGeometry(0.21,14),glass);
-        win.position.set(side*(rad+0.015),2.02,2.5-wi*0.95);
-        win.rotation.y=side*Math.PI/2;g.add(win);
-      });
-    }
-  }
-  var wingSpan=jet?13:11.2;
-  var wing=box(wingSpan,0.16,jet?2.5:1.85,bodyMat,0,jet?1.25:1.02,jet?-0.5:0.15,g);
-  wing.rotation.z=0.015;
-  [-1,1].forEach(function(side){
-    var tip=box(0.16,0.85,1.15,accent,side*(wingSpan/2-0.1),
-      jet?1.62:1.32,jet?-0.85:-0.15,g);
-    tip.rotation.z=side*-0.18;
-  });
-  box(jet?4.6:3.6,0.14,1.15,bodyMat,0,jet?3.15:2.25,-len*0.58,g);
-  var fin=box(0.16,jet?2.5:1.75,jet?2.1:1.45,accent,0,jet?3.05:2.35,-len*0.58,g);
-  fin.rotation.x=-0.16;
-  var prop=null;
-  if(jet){
-    [-1,1].forEach(function(side){
-      var eng=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.46,2.5,16),accent);
-      eng.rotation.x=Math.PI/2;eng.position.set(side*1.55,2.15,-4.35);
-      eng.castShadow=true;g.add(eng);
-      var intake=new THREE.Mesh(new THREE.CircleGeometry(0.42,18),dark);
-      intake.position.set(side*1.55,2.15,-3.08);g.add(intake);
-    });
-  }else{
-    prop=new THREE.Group();prop.position.set(0,1.32,len*0.39+1.02);g.add(prop);
-    box(0.2,2.65,0.07,dark,0,0,0,prop,false);
-    box(2.65,0.2,0.07,dark,0,0,0,prop,false);
-    var spinner=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.72,14),accent);
-    spinner.rotation.x=Math.PI/2;spinner.position.z=0.28;prop.add(spinner);
-    var pdisc=new THREE.Mesh(new THREE.CircleGeometry(1.38,28),
-      new THREE.MeshBasicMaterial({color:0x22303c,transparent:true,
-        opacity:0,side:THREE.DoubleSide,depthWrite:false}));
-    prop.add(pdisc);prop.userData.disc=pdisc;
-  }
-  var gear=new THREE.Group();g.add(gear);
-  function wheel(x,z,r){
-    var w=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.24,16),dark);
-    w.rotation.z=Math.PI/2;w.position.set(x,r,z);w.castShadow=true;gear.add(w);
-    box(0.1,(jet?1.05:0.72),0.1,dark,x,(jet?0.78:0.55),z,gear);
-    return w;
-  }
-  var wheels=[wheel(0,len*0.3,jet?0.34:0.27),
-    wheel(-(jet?1.35:0.95),-0.25,jet?0.44:0.34),
-    wheel(jet?1.35:0.95,-0.25,jet?0.44:0.34)];
-  var light=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),
-    new THREE.MeshBasicMaterial({color:0xef476f}));
-  light.position.set(0,jet?3.05:2.42,-0.4);g.add(light);
-  g.traverse(function(o){o.frustumCulled=false;});
-  return {group:g,rotor:null,tailRotor:null,disc:null,prop:prop,
-    gear:gear,wheels:wheels,beacon:light};
-}
-function registerAircraft(type,x,z,heading,color){
-  var built=type==="heli"?buildHeliMesh(color):
-    buildPlaneMesh(type==="jetplane");
-  var spec=AIR_SPECS[type];
-  var y=surfaceHeightAt(x,z)+spec.gearY;
-  built.group.position.set(x,y,z);
-  built.group.rotation.order="YXZ";
-  built.group.rotation.y=heading;
-  scene.add(built.group);
-  var marker=new THREE.Group();
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,0.1,8,26),
-    new THREE.MeshBasicMaterial({color:0xffb703,transparent:true,opacity:0.92}));
-  ring.rotation.x=Math.PI/2;marker.add(ring);
-  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.48,1.2,12),
-    new THREE.MeshBasicMaterial({color:type==="heli"?0x2ec4b6:
-      type==="jetplane"?0x1d3557:0xef476f}));
-  pin.rotation.x=Math.PI;pin.position.y=0.95;marker.add(pin);
-  marker.position.set(x,y+4.6,z);scene.add(marker);
-  var ac={id:type,type:type,name:spec.name,group:built.group,
-    rotor:built.rotor,tailRotor:built.tailRotor,disc:built.disc,
-    prop:built.prop,gear:built.gear,wheels:built.wheels||[],
-    beacon:built.beacon,marker:marker,x:x,y:y,z:z,heading:heading,
-    vx:0,vz:0,vy:0,airSpeed:0,roll:0,pitch:0,fuel:100,spool:0,damage:0};
-  aircraft.push(ac);
-  return ac;
-}
-function buildAirport(){
-  if(airportBuilt)return;airportBuilt=true;
-  var g=new THREE.Group();scene.add(g);
-  airportDetail=new THREE.Group();g.add(airportDetail);
-  var sand=new THREE.MeshStandardMaterial({map:sandTex,roughness:1});
-  var grass=new THREE.MeshStandardMaterial({map:groundTex,color:0x9fd08a,
-    roughness:1});
-  flatShape(ellipsePoints(AIRPORT.x,AIRPORT.z,AIRPORT.rx,AIRPORT.rz,44),sand,0.2);
-  flatShape(ellipsePoints(AIRPORT.x,AIRPORT.z,AIRPORT.rx*0.9,AIRPORT.rz*0.88,44),
-    grass,0.58);
-  flatShape(ellipsePoints(AIRPORT.x,AIRPORT.z,AIRPORT.plateauRx,
-    AIRPORT.plateauRz,44),
-    new THREE.MeshStandardMaterial({map:groundTex,color:0xb7d69a,roughness:1}),
-    1.14);
-  /* pista leste-oeste 09/27, taxiway e pátio */
-  var asphalt=new THREE.MeshStandardMaterial({map:asphaltTex,roughness:0.96});
-  asphalt.map=asphaltTex;
-  var runway=new THREE.Mesh(new THREE.PlaneGeometry(AIRPORT.runwayLen,
-    AIRPORT.runwayWid),asphalt);
-  runway.rotation.x=-Math.PI/2;
-  runway.position.set(AIRPORT.x,AIRPORT.runwayY,AIRPORT.z);
-  runway.receiveShadow=true;g.add(runway);
-  var apron=new THREE.Mesh(new THREE.PlaneGeometry(150,24),
-    new THREE.MeshStandardMaterial({color:0xb9c0c4,roughness:0.95}));
-  apron.rotation.x=-Math.PI/2;
-  apron.position
+    rotor.remove(blade

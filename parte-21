@@ -1,4 +1,379 @@
-el?3.4*dpr:2*dpr;
+nt&&Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-LEGAL_SHOP.z)<26){
+    VALE.shopHint=true;
+    toast("Loja ESPORTE E DEFESA: arma legal registrada R$ "+LEGAL_SHOP.price+" fictícios com papelada e espera, e munição legal R$ "+LEGAL_SHOP.ammoPrice+" por "+LEGAL_SHOP.ammoQty+" balas. Marcador amarelo no mapa.");
+  }
+  /* saúde volta devagar fora do confronto */
+  if(VALE.state!=="confronto"&&VALE.health<100)
+    VALE.health=Math.min(100,VALE.health+dt*2.2);
+  /* suspeita sobe e desce com o comportamento */
+  if(inVale&&S.mode==="foot"){
+    if(WEAPON.drawn)VALE.suspicion=Math.min(100,VALE.suspicion+dt*7);
+    else if(Math.abs(S.footSpeed)>3.6)VALE.suspicion=Math.min(100,VALE.suspicion+dt*1.6);
+  }
+  if(wanted.stars>0&&inVale&&VALE.state!=="confronto"){
+    VALE.suspicion=Math.max(VALE.suspicion,55);
+    valeSetState("suspeita");
+  }
+  if(VALE.state==="confronto"){
+    VALE.alertT-=dt;
+    if(VALE.alertT<=0||(!inVale&&Math.hypot(S.pos.x-300,S.pos.z+160)>190)){
+      VALE.suspicion=18;valeSetState("estranho");
+      VALE.actors.forEach(function(a){if(!a.down)a.state="return";});
+      toast("O confronto esfriou: o grupo sumiu pelos becos e o Vale voltou a te olhar de longe.");
+    }
+  }else if(VALE.suspicion>0){
+    VALE.calmT+=dt;
+    if(VALE.calmT>6){
+      VALE.suspicion=Math.max(0,VALE.suspicion-dt*2.4);
+      if(VALE.suspicion<20&&VALE.state!=="normal"){
+        valeSetState("normal");VALE.questioned=false;
+        VALE.actors.forEach(function(a){if(!a.down&&a.state!=="post")a.state="return";});
+      }
+    }
+  }
+  if(VALE.suspicion>=22&&VALE.state==="normal")valeSetState("estranho");
+  /* moradores: rotina nos becos; na suspeita, entram p/ casa */
+  VALE.residents.forEach(function(r){
+    var dP=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+    r.p.group.visible=dP<190;
+    if(!r.p.group.visible)return;
+    var tx,tz,speed=r.speed,pose="walk";
+    if(r.flee){tx=r.home[0];tz=r.home[1];speed=2.6;pose="run";}
+    else{tx=r.route[r.wp][0];tz=r.route[r.wp][1];}
+    var dx=tx-r.x,dz=tz-r.z,d=Math.hypot(dx,dz);
+    if(d<1.2){
+      if(!r.flee)r.wp=(r.wp+1)%r.route.length;
+      pose="idle";speed=0;
+    }else{
+      r.heading+=clamp(angleDiff(Math.atan2(dx,dz),r.heading),-3.4*dt,3.4*dt);
+      r.x+=Math.sin(r.heading)*Math.min(d,speed*dt);
+      r.z+=Math.cos(r.heading)*Math.min(d,speed*dt);
+      r.phase+=dt*speed*3.3;
+    }
+    r.p.group.position.set(r.x,valeGround(r.x,r.z),r.z);
+    r.p.group.rotation.y=r.heading;
+    posePerson(r.p,pose,t,r.phase,speed);
+  });
+  if(VALE.baseOfficer){
+    VALE.baseOfficer.group.rotation.y=0.4+Math.sin(t*0.35)*0.5;
+    posePerson(VALE.baseOfficer,"idle",t,t,0);
+  }
+  /* olheiros e grupo */
+  VALE.actors.forEach(function(a){
+    var dP=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+    var visible=dP<260||VALE.state==="confronto";
+    a.p.group.visible=visible&&!a.down||a.down&&dP<160;
+    if(a.moto)a.moto.group.visible=visible;
+    if(!visible){a.gun.visible=false;return;}
+    a.cool-=dt;a.timer-=dt;
+    var pose="idle",speedNow=0;
+    a.aiming=false;
+    if(a.down){
+      pose="idle";
+    }else if(a.state==="post"){
+      /* posto: olha a entrada/beco, rádio de vez em quando */
+      var watch=inVale&&dP<46?Math.atan2(S.pos.x-a.x,S.pos.z-a.z)
+        :(a.isEntrance?0.5:a.heading)+Math.sin(t*0.32+a.phase)*a.scan;
+      a.heading+=clamp(angleDiff(watch,a.heading),-2.4*dt,2.4*dt);
+      pose=a.isContact?"phone":"idle";
+      if(VALE.state==="estranho"&&inVale&&dP<34&&!a.isContact){
+        /* estranho percebido: aproxima e questiona */
+        if(dP>7){actorMove(a,S.pos.x,S.pos.z,2.1,dt);pose="walk";speedNow=2.1;}
+        else if(!VALE.questioned){
+          VALE.questioned=true;radioBeep();
+          showBubble({name:a.name,x:a.x,z:a.z,scale:0.95},
+            "Aí, parceiro… tá procurando quem aqui no Vale?",3.6);
+          toast("O olheiro te percebeu e questionou. Anda tranquilo, sem arma na mão, que esfria; correr ou sacar piora.");
+        }
+      }
+      if(VALE.state==="suspeita"&&!a.isContact){
+        a.state="flee"; /* primeiro foge e se esconde */
+      }
+    }else if(a.state==="flee"){
+      var df=actorMove(a,a.hide.x,a.hide.z,3.8,dt);
+      pose="run";speedNow=3.8;
+      if(df<1.4){pose="idle";speedNow=0;
+        if(VALE.state==="normal"||VALE.state==="estranho")a.state="return";}
+    }else if(a.state==="return"){
+      var dr=actorMove(a,a.home.x,a.home.z,2.6,dt);
+      pose="walk";speedNow=2.6;
+      if(dr<1.2)a.state="post";
+    }else if(a.state==="chase"||a.state==="chaseMoto"){
+      var onMoto=a.state==="chaseMoto"&&a.moto;
+      var chaseSpeed=onMoto?17:4.6;
+      if(onMoto){
+        var desired=Math.atan2(S.pos.x-a.x,S.pos.z-a.z);
+        a.heading+=clamp(angleDiff(desired,a.heading),-2.6*dt,2.6*dt);
+        a.motoSpeed=lerp(a.motoSpeed,dP>10?chaseSpeed:6,Math.min(1,dt*1.6));
+        a.x+=Math.sin(a.heading)*a.motoSpeed*dt;
+        a.z+=Math.cos(a.heading)*a.motoSpeed*dt;
+        a.phase+=dt*7;
+        pose="idle";speedNow=a.motoSpeed;
+        if(dP<4.2&&Math.hypot(S.vel.x,S.vel.z)<3){
+          /* encostou: manda parar; parado, te pega e perde a moto de volta */
+          showBubble({name:a.name,x:a.x,z:a.z,scale:0.95},
+            "Para aí! Desce da moto!",2.6);
+        }
+      }else if(dP>9){
+        actorMove(a,S.pos.x,S.pos.z,chaseSpeed,dt);
+        pose="run";speedNow=chaseSpeed;
+      }else{
+        a.heading+=clamp(angleDiff(Math.atan2(S.pos.x-a.x,S.pos.z-a.z),
+          a.heading),-4*dt,4*dt);
+        pose="idle";
+      }
+      /* atira se não parar: encurralado ou fugindo, sem sangue */
+      var playerSpeed=Math.hypot(S.vel.x,S.vel.z);
+      if(dP<58&&dP>4&&a.cool<=0&&VALE.state==="confronto"){
+        a.aiming=true;
+        if(playerSpeed>1.2||a.timer<0){
+          a.cool=a.rifle?1.5+Math.random()*1.3:1.9+Math.random()*1.4;
+          valeShootAtPlayer(a,dP);
+        }
+      }else if(dP<=9)a.aiming=true;
+      if(dP>240)a.state="return";
+    }
+    var gy=valeGround(a.x,a.z);
+    if(a.moto&&a.state==="chaseMoto"){
+      a.moto.group.position.set(a.x,gy,a.z);
+      a.moto.group.rotation.y=a.heading;
+      a.moto.wheels.forEach(function(w){w.rotation.x+=a.motoSpeed/a.moto.wheelR*dt;});
+      a.p.group.position.set(a.x-Math.sin(a.heading)*0.25,gy+0.42,
+        a.z-Math.cos(a.heading)*0.25);
+    }else{
+      if(a.moto)a.moto.group.position.set(a.x+2.2,valeGround(a.x+2.2,a.z),a.z);
+      a.p.group.position.set(a.x,gy,a.z);
+    }
+    a.p.group.rotation.y=a.heading;
+    if(!a.down)posePerson(a.p,pose,t,a.phase,speedNow);
+    if(a.state==="chaseMoto"){
+      a.p.legL.rotation.x=-0.85;a.p.legR.rotation.x=-0.85;
+      a.p.shinL.rotation.x=1.05;a.p.shinR.rotation.x=1.05;
+      a.p.armL.rotation.x=-0.75;a.p.armR.rotation.x=-0.75;
+    }
+    /* arma visível na mão quando alerta/mirando; escondida no normal */
+    var showGun=!a.down&&(a.aiming||VALE.state==="confronto"||
+      (a.scope&&VALE.state!=="normal"));
+    a.gun.visible=!!showGun;
+    if(showGun){
+      a.p.armR.rotation.x=-1.42;a.p.foreR.rotation.x=-0.12;
+      if(a.rifle){a.p.armL.rotation.x=-1.18;a.p.foreL.rotation.x=-0.5;}
+      a.gun.position.set(a.x+Math.sin(a.heading)*0.55+
+        Math.cos(a.heading)*0.18,gy+1.38,
+        a.z+Math.cos(a.heading)*0.55-Math.sin(a.heading)*0.18);
+      a.gun.rotation.y=a.heading;
+    }
+  });
+  /* arma do jogador na mão + pose de mira */
+  if(typeof avatar!=="undefined"&&avatar){
+    if(!VALE.playerGun){
+      VALE.playerGun=gunMesh(false,false);
+      VALE.playerGun.visible=false;scene.add(VALE.playerGun);
+    }
+    var showPlayerGun=WEAPON.drawn&&WEAPON.has&&
+      (S.mode==="foot"||S.mode==="moto")&&cfg.camera!=="driver";
+    VALE.playerGun.visible=!!showPlayerGun;
+    if(showPlayerGun){
+      var aim2=S.heading+freeLook.yaw;
+      var gy2=groundLift(S.pos.x,S.pos.z);
+      var gunY=S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
+        S.posture?1.12:1.38;
+      var gunF=S.posture==="prone"?1.15:0.55;
+      VALE.playerGun.position.set(S.pos.x+Math.sin(aim2)*gunF+
+        Math.cos(aim2)*0.2,gy2+gunY,
+        S.pos.z+Math.cos(aim2)*gunF-Math.sin(aim2)*0.2);
+      VALE.playerGun.rotation.y=aim2;
+      avatar.armR.rotation.x=-1.42;avatar.foreR.rotation.x=-0.12;
+    }
+  }
+  updateWeaponUI();
+}
+
+
+/* ============ mapa grande com marcação + banco e carro-forte ============
+   Pedido do Jefferson: clicar no minimapa abre o mapa grande na tela
+   toda (Barra, Ondina, Rio Vermelho, Comunidade do Vale, aeroporto,
+   ilhas, três naufrágios, loja de arma, banco e carro-forte), tocar
+   num lugar marca o destino e uma seta com distância guia até lá.
+   Banco na orla com cofre e carro-forte circulando com escolta p/
+   assaltar no jogo: dinheiro fictício na bolsa da fuga, alarme,
+   estrela subindo, polícia atrás, fugir e despistar p/ guardar na conta ou ser preso e
+   recomeçar perdendo só a bolsa e a arma. Sem sangue gráfico. Adicional sobre a
+   base oficial: nada removido, qualidades e A32 intactos (mapa
+   grande só desenha aberto; banco/carro-forte são poucos objetos). */
+var BANK={x:112,z:-11,name:"Banco da Baía · agência da orla"};
+var HEIST={built:false,guards:[],bankPeople:[],bankBags:[],truckBags:[],
+  bankState:"normal",bankVaultT:0,bankBagsLeft:3,bankCooldown:0,
+  bankAlarm:false,alarmT:0,truckState:"route",truckBagsLeft:2,
+  truckCooldown:0,truckOpenT:0,loot:0,prevStars:0,hintBank:false,
+  hintTruck:false,chipText:""};
+var ARMORED={x:-60,z:4.5,heading:Math.PI/2,speed:0,s:120,group:null,
+  wheels:[],doors:[],beacon:null,marker:null,escort:null,escortWheels:[]};
+var ARMORED_ROUTE=[[-170,4.5],[448,4.5],[448,-0.5],[-170,-0.5]];
+var ARMORED_SEGS=[],ARMORED_LEN=0;
+(function(){
+  for(var i=0;i<ARMORED_ROUTE.length;i++){
+    var a=ARMORED_ROUTE[i],b=ARMORED_ROUTE[(i+1)%ARMORED_ROUTE.length];
+    var len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    ARMORED_SEGS.push({a:a,b:b,len:len,start:ARMORED_LEN});
+    ARMORED_LEN+=len;
+  }
+})();
+function armoredPosAt(s){
+  s=((s%ARMORED_LEN)+ARMORED_LEN)%ARMORED_LEN;
+  for(var i=0;i<ARMORED_SEGS.length;i++){
+    var sg=ARMORED_SEGS[i];
+    if(s<=sg.start+sg.len||i===ARMORED_SEGS.length-1){
+      var u=sg.len?clamp((s-sg.start)/sg.len,0,1):0;
+      return {x:lerp(sg.a[0],sg.b[0],u),z:lerp(sg.a[1],sg.b[1],u),
+        heading:Math.atan2(sg.b[0]-sg.a[0],sg.b[1]-sg.a[1])};
+    }
+  }
+  return {x:ARMORED_ROUTE[0][0],z:ARMORED_ROUTE[0][1],heading:Math.PI/2};
+}
+var WAYPOINT=null,bigMapOpen=false,bigMapWasPaused=false,bigMapRedrawT=0;
+function mapPOIs(){
+  return [
+    {name:"Farol da Barra",short:"FAROL",x:-202,z:40,icon:"★",c:"#ffb703",lx:0,ly:-16},
+    {name:"Porto da Barra",short:"PORTO",x:-82,z:46,icon:"★",c:"#ffb703",lx:0,ly:-16},
+    {name:"Banco da Baía (orla)",short:"BANCO $",x:BANK.x,z:BANK.z,icon:"$",c:"#1d9e57",lx:0,ly:-17},
+    {name:"Ondina",short:"ONDINA",x:296,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
+    {name:"Rio Vermelho",short:"RIO VERMELHO",x:424,z:2,icon:"★",c:"#ffb703",lx:0,ly:18},
+    {name:"Comunidade do Vale",short:"VALE",x:300,z:-152,icon:"★",c:"#e76f51",lx:0,ly:-17},
+    {name:"Edifício Mirante do Vale (elevador e escadas p/ laje)",short:"MIRANTE",x:292,z:-74,icon:"▲",c:"#0e6f8e",lx:0,ly:-17},
+    {name:"Loja de arma legal",short:"ARMA LEGAL",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,icon:"A",c:"#ffd166",lx:-6,ly:19},
+    {name:"Arma no beco",short:"ARMA NO BECO",x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,icon:"A",c:"#ef476f",lx:0,ly:-17},
+    {name:"Carro-forte",short:"CARRO-FORTE $",x:ARMORED.x,z:ARMORED.z,icon:"$",c:"#17303c",follow:"armored",lx:0,ly:-17},
+    {name:"Aeroporto da Baía",short:"AEROPORTO",x:238,z:352,icon:"✈",c:"#1d3557",lx:0,ly:-18},
+    {name:"Ilha da Baía",short:"ILHA",x:-30,z:232,icon:"★",c:"#2a9d8f",lx:0,ly:-16},
+    {name:"Praia da Mata",short:"PRAIA DA MATA",x:-345,z:315,icon:"★",c:"#2a9d8f",lx:0,ly:-17},
+    {name:"Galeão do Rio Vermelho",short:"GALEÃO",x:430,z:118,icon:"⚓",c:"#0b3b4f",lx:0,ly:-17},
+    {name:"Navio de ferro do Farol",short:"NAVIO DE FERRO",x:-238,z:116,icon:"⚓",c:"#0b3b4f",lx:0,ly:-17},
+    {name:"Ferry recife",short:"FERRY RECIFE",x:505,z:288,icon:"⚓",c:"#0b3b4f",lx:0,ly:-17},
+    {name:"Escola de mergulho",short:"MERGULHO",x:-107,z:30,icon:"★",c:"#0e6f8e",lx:0,ly:18}
+  ];
+}
+function setWaypoint(x,z,name,follow){
+  WAYPOINT={x:x,z:z,name:name||"Destino marcado",follow:follow||null};
+  updateNavChip(true);
+  if(bigMapOpen){drawBigMap();bigMapInfo();}
+}
+function clearWaypoint(msg){
+  if(!WAYPOINT)return;
+  WAYPOINT=null;updateNavChip(true);
+  if(msg)toast(msg);
+  if(bigMapOpen){drawBigMap();bigMapInfo();}
+}
+function waypointDist(){
+  if(!WAYPOINT)return 0;
+  return Math.hypot(WAYPOINT.x-S.pos.x,WAYPOINT.z-S.pos.z);
+}
+function updateNavChip(force){
+  var chip=$("navChip");if(!chip)return;
+  if(!WAYPOINT){chip.classList.add("hidden");return;}
+  if(WAYPOINT.follow==="armored"){WAYPOINT.x=ARMORED.x;WAYPOINT.z=ARMORED.z;}
+  var d=waypointDist();
+  chip.classList.remove("hidden");
+  var bearing=Math.atan2(WAYPOINT.x-S.pos.x,WAYPOINT.z-S.pos.z);
+  var rel=bearing-S.heading;
+  var arrow=$("navArrow");
+  if(arrow)arrow.style.transform="rotate("+(-rel)+"rad)";
+  var txt=WAYPOINT.name+" · "+Math.round(d)+" m";
+  if(force||chip._txt!==txt){chip._txt=txt;$("navText").textContent=txt;}
+}
+function bigMapInfo(){
+  var el=$("bigMapInfo");if(!el)return;
+  el.textContent=WAYPOINT?
+    "Marcado: "+WAYPOINT.name+" · "+Math.round(waypointDist())+
+      " m — fecha o mapa e segue a seta do minimapa.":
+    "Toca num lugar do mapa ou num nome abaixo p/ marcar o destino. A seta e a distância guiam até lá.";
+}
+var BIGMAP_BOUNDS={minX:-440,maxX:600,minZ:-280,maxZ:450};
+function bigMapProj(W,H){
+  var b=BIGMAP_BOUNDS,pad=14;
+  var s=Math.min((W-pad*2)/(b.maxX-b.minX),(H-pad*2)/(b.maxZ-b.minZ));
+  var ox=(W-(b.maxX-b.minX)*s)/2,oy=(H-(b.maxZ-b.minZ)*s)/2;
+  return {s:s,ox:ox,oy:oy,
+    px:function(x){return ox+(x-b.minX)*s;},
+    py:function(z){return oy+(z-b.minZ)*s;},
+    wx:function(px){return b.minX+(px-ox)/s;},
+    wz:function(py){return b.minZ+(py-oy)/s;}};
+}
+function drawBigMap(){
+  var cv=$("bigMap");if(!cv||!bigMapOpen)return;
+  var rect=cv.getBoundingClientRect();
+  if(rect.width<40||rect.height<40)return;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  var W=Math.round(rect.width*dpr),H=Math.round(rect.height*dpr);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  var g=cv.getContext("2d"),p=bigMapProj(W,H);
+  function X(x){return p.px(x);}function Y(z){return p.py(z);}
+  function poly(pts,fill){
+    g.fillStyle=fill;g.beginPath();
+    pts.forEach(function(pt,i){
+      if(i===0)g.moveTo(X(pt[0]),Y(pt[1]));else g.lineTo(X(pt[0]),Y(pt[1]));});
+    g.closePath();g.fill();
+  }
+  function line(pts,style,w,dash){
+    g.strokeStyle=style;g.lineWidth=w;g.lineCap="round";g.lineJoin="round";
+    g.setLineDash(dash||[]);g.beginPath();
+    pts.forEach(function(pt,i){
+      if(i===0)g.moveTo(X(pt[0]),Y(pt[1]));else g.lineTo(X(pt[0]),Y(pt[1]));});
+    g.stroke();g.setLineDash([]);
+  }
+  g.fillStyle="#0e6f8e";g.fillRect(0,0,W,H);                 /* mar */
+  poly([[-440,-280],[600,-280],[600,40],[520,44],[440,56],[300,58],
+    [150,60],[40,66],[-60,70],[-135,66],[-168,58],[-188,62],[-212,86],
+    [-248,66],[-255,25],[-440,8]],"#cfe0c8");               /* terra */
+  line([[-172,44],[-60,55],[120,49],[330,42],[470,38],[590,28]],
+    "#ecd9a8",Math.max(5,15*p.s));                          /* areia */
+  if(typeof ISLAND!=="undefined"){
+    [[ISLAND.x,ISLAND.z,ISLAND.sandR],[FAR_ISLAND.x,FAR_ISLAND.z,FAR_ISLAND.sandR]]
+    .concat(BACKDROP_ISLANDS.map(function(b){return [b.x,b.z,b.sandR];}))
+    .forEach(function(isl){
+      g.fillStyle="#ecd9a8";g.beginPath();
+      g.arc(X(isl[0]),Y(isl[1]),isl[2]*p.s,0,7);g.fill();
+      g.fillStyle="#8fc97e";g.beginPath();
+      g.arc(X(isl[0]),Y(isl[1]),isl[2]*0.78*p.s,0,7);g.fill();
+    });
+  }
+  if(typeof COMM!=="undefined"){
+    g.fillStyle="rgba(110,175,95,.9)";g.beginPath();
+    g.ellipse(X(COMM.x),Y(COMM.z),92*p.s,72*p.s,0,0,7);g.fill();
+  }
+  if(typeof AIRPORT!=="undefined"){
+    g.fillStyle="#ecd9a8";g.beginPath();
+    g.ellipse(X(AIRPORT.x),Y(AIRPORT.z),AIRPORT.rx*p.s,AIRPORT.rz*p.s,0,0,7);g.fill();
+    g.fillStyle="#8fc97e";g.beginPath();
+    g.ellipse(X(AIRPORT.x),Y(AIRPORT.z),AIRPORT.plateauRx*p.s,AIRPORT.plateauRz*p.s,0,0,7);g.fill();
+    g.fillStyle="#4a5058";
+    g.fillRect(X(AIRPORT.x-AIRPORT.runwayLen/2),Y(AIRPORT.z-AIRPORT.runwayWid/2),
+      AIRPORT.runwayLen*p.s,AIRPORT.runwayWid*p.s);
+  }
+  var roadW=Math.max(3,11*p.s);
+  line([[-232,2],[468,2]],"#4a5058",roadW);                 /* orla */
+  line([[-168,MID_Z],[238,MID_Z]],"#4a5058",roadW*0.8);
+  line([[-182,-87],[238,-87]],"#4a5058",roadW*0.8);
+  CROSS.forEach(function(cx){line([[cx,9],[cx,-92]],"#4a5058",roadW*0.75);});
+  line([[258,-12],[262,-48],[270,-82],[280,-112],[290,-132],[300,-152]],
+    "#8a8d90",Math.max(2.5,6*p.s));                         /* ladeira do Vale */
+  line([[-82,30],[-82,100]],"#a9825a",Math.max(2,5*p.s));  /* píer */
+  /* destino marcado: linha tracejada + pin */
+  if(WAYPOINT){
+    if(WAYPOINT.follow==="armored"){WAYPOINT.x=ARMORED.x;WAYPOINT.z=ARMORED.z;}
+    g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=Math.max(2,2.4*dpr);
+    g.setLineDash([7*dpr,6*dpr]);g.beginPath();
+    g.moveTo(X(S.pos.x),Y(S.pos.z));g.lineTo(X(WAYPOINT.x),Y(WAYPOINT.z));
+    g.stroke();g.setLineDash([]);
+  }
+  /* lugares: ícone + nome, toque fácil */
+  var fs=Math.max(10,Math.min(15,rect.width*0.032))*dpr;
+  g.textAlign="center";g.textBaseline="middle";
+  mapPOIs().forEach(function(poi){
+    var px=X(poi.x),py=Y(poi.z),r=Math.max(11,13*dpr);
+    var sel=WAYPOINT&&WAYPOINT.name===poi.name;
+    g.fillStyle=poi.c;g.strokeStyle=sel?"#ffb703":"#ffffff";
+    g.lineWidth=sel?3.4*dpr:2*dpr;
     g.beginPath();g.arc(px,py,r,0,7);g.fill();g.stroke();
     g.fillStyle="#ffffff";g.font="900 "+Math.round(r*1.05)+"px Arial";
     g.fillText(poi.icon,px,py+0.5);
@@ -377,7 +752,8 @@ function heistGuardDown(gr){
   gr.down=true;gr.state="down";gr.aiming=false;
   gr.p.group.rotation.x=-Math.PI/2;
   if(gr.gun)gr.gun.visible=false;
-  toast(gr.name+" caiu e largou a arma, sem sangue gráfico.");
+  if(typeof VALE!=="undefined")VALE.dropped={x:gr.x,z:gr.z,ammo:6};
+  toast(gr.name+" caiu e largou a arma no chão, sem sangue gráfico — chega perto p/ pegar a munição.");
   if(gr.role==="banco")startBankRobbery("tiro");
   else startTruckRobbery("tiro");
 }
@@ -386,7 +762,8 @@ function guardShoot(gr,dist){
   var gy=1.42,py=S.mode==="foot"?1.25:1.15;
   var spread=(Math.random()-0.5)*(4+dist*0.14);
   var speed=Math.hypot(S.vel.x,S.vel.z);
-  var hit=Math.random()<clamp(0.4-dist*0.006-speed*0.014,0.04,0.4);
+  var hit=Math.random()<clamp(0.4-dist*0.006-speed*0.014,0.04,0.4)*
+    (S.posture==="prone"?0.55:S.posture==="crouch"?0.75:S.posture?0.85:1);
   tracer(gr.x+Math.sin(gr.heading)*0.7,gy,gr.z+Math.cos(gr.heading)*0.7,
     S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
   if(hit){
@@ -401,9 +778,20 @@ function heistActionCandidate(){
   var out=[];
   /* banco: balcão, cofre abrindo e bolsas */
   var dCounter=Math.hypot(S.pos.x-(BANK.x+3),S.pos.z-(BANK.z+0.4));
-  if(dCounter<3.4&&HEIST.bankState==="normal")
+  if(dCounter<3.6&&!WEAPON.has&&WEAPON.storedHas)
+    out.push({type:"retrieveWeapon",dist:dCounter-1.7,
+      label:"PEGAR ARMA GUARDADA",
+      sub:"da conta · "+WEAPON.storedAmmo+" balas"});
+  else if(dCounter<3.4&&HEIST.bankState==="normal")
     out.push({type:"bankInfo",dist:dCounter-0.8,label:"BANCO",
       sub:"saldo fictício R$ "+wallet});
+  /* DESARMAR vigia/escolta mirando de perto: toma munição, alarme sobe */
+  HEIST.guards.forEach(function(gr){
+    if(gr.down||gr.disarmed||gr.state==="vehicle"||!gr.aiming)return;
+    var dg=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
+    if(dg<3.4)out.push({type:"disarmGuard",guard:gr,dist:dg-1.7,
+      label:"DESARMAR",sub:gr.name+" · agora!"});
+  });
   var dVault=Math.hypot(S.pos.x-(BANK.x-6.2),S.pos.z-(BANK.z-2.4));
   if(dVault<3.6){
     if(HEIST.bankState==="opening")
@@ -434,6 +822,28 @@ function heistActionCandidate(){
 }
 function heistDoAction(action){
   if(!action)return false;
+  if(action.type==="retrieveWeapon"){
+    WEAPON.has=true;WEAPON.legal=WEAPON.storedLegal;
+    WEAPON.ammo=WEAPON.storedAmmo;WEAPON.drawn=false;
+    updateWeaponUI();
+    toast("Pegou tua arma guardada da conta no Banco da Baía: "+
+      WEAPON.ammo+" balas, escondida. Toca SACAR quando precisar — "+
+      "guardada ela não some; na mão, prisão apreende.");
+    if(typeof accSaveNow==="function")accSaveNow(true);
+    return true;
+  }
+  if(action.type==="disarmGuard"){
+    var gr=action.guard;
+    gr.disarmed=true;gr.aiming=false;
+    if(gr.gun)gr.gun.visible=false;
+    if(WEAPON.has||WEAPON.storedHas)
+      addAmmo(6,"DESARMOU "+gr.name+" e tomou a munição: +6 balas guardadas na conta. Alarme e polícia vêm aí — foge!");
+    else giveWeapon(false,6,"DESARMOU "+gr.name+
+      " e tomou a arma dele — guardada na tua conta! Alarme e polícia vêm aí — foge!");
+    if(gr.role==="banco")startBankRobbery("desarmou o vigia");
+    else startTruckRobbery("desarmou a escolta");
+    return true;
+  }
   if(action.type==="bankInfo"){
     toast("Banco da Baía: teu saldo fictício é R$ "+wallet+
       ". Entrar armado e sacar a arma aqui dentro é assalto: alarme, estrela e polícia atrás.");
@@ -502,7 +912,7 @@ function heistReset(){
   if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=BANK.x-6.2-BANK.x;
   ARMORED.doors.forEach(function(d){d.hinge.rotation.y=0;});
   HEIST.guards.forEach(function(gr){
-    gr.down=false;gr.aiming=false;gr.p.group.rotation.x=0;
+    gr.down=false;gr.aiming=false;gr.disarmed=false;gr.p.group.rotation.x=0;
     if(gr.role==="escolta"){gr.state="vehicle";gr.p.group.visible=false;}
     else{gr.state="post";gr.x=gr.home.x;gr.z=gr.home.z;
       gr.heading=gr.home.heading;gr.p.group.visible=true;}
@@ -698,7 +1108,7 @@ function updateHeistWorld(dt,t){
       if(gr.down){gr.p.group.position.set(gr.x,0.25,gr.z);}
       return;
     }
-    var active=(gr.role==="banco"&&
+    var active=!gr.disarmed&&(gr.role==="banco"&&
         (HEIST.bankState==="opening"||HEIST.bankState==="open"))||
       (gr.role==="escolta"&&HEIST.truckState!=="route");
     var dP=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
@@ -1284,8 +1694,10 @@ function joyVisual(){
   knob.classList.toggle("run",JOY.mag>0.74);
 }
 function joyTryStart(e){
-  if(JOY.id!=null||S.mode!=="foot"||S.seated||S.posture)return false;
-  if(typeof SCOPE!=="undefined"&&SCOPE.on)return false; /* na mira, arrastar mira */
+  if(JOY.id!=null||S.mode!=="foot"||S.seated)return false;
+  /* na mira em pé, arrastar mira; agachado/deitado, dedo esquerdo
+     move devagar na postura e o direito continua mirando */
+  if(typeof SCOPE!=="undefined"&&SCOPE.on&&!S.posture)return false;
   if(e.clientX>window.innerWidth*0.46)return false;     /* metade esquerda anda */
   JOY.id=e.pointerId;JOY.ox=e.clientX;JOY.oy=e.clientY;
   JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=true;
@@ -1329,24 +1741,66 @@ function accStore(k,v){
 }
 function accSnapshot(){
   return [wallet,S.treasures||0,WEAPON.has?1:0,WEAPON.legal?1:0,
-    WEAPON.ammo,ACCOUNT.carried].join("|");
+    WEAPON.ammo,WEAPON.storedHas?1:0,WEAPON.storedLegal?1:0,
+    WEAPON.storedAmmo,ACCOUNT.carried].join("|");
 }
 function accProfile(){
+  /* servidor (campos sd3d_* existentes) guarda a arma GUARDADA:
+     has/legal da guardada e a munição atual dela. O cache local
+     guarda também a arma com ele agora (current_*), p/ prisão de
+     arma na mão não apagar a guardada nem duplicar munição. */
+  var storedHas=!!(WEAPON.storedHas||WEAPON.has);
   return {wallet:wallet,treasures:S.treasures||0,
-    weapon_has:!!WEAPON.has,weapon_legal:!!WEAPON.legal,
-    weapon_ammo:WEAPON.ammo||0,name:cfg.name||""};
+    weapon_has:storedHas,
+    weapon_legal:!!(WEAPON.storedHas?WEAPON.storedLegal:WEAPON.legal),
+    weapon_ammo:clamp(WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo,0,999),
+    current_has:!!WEAPON.has,current_legal:!!WEAPON.legal,
+    current_ammo:clamp(WEAPON.ammo||0,0,999),
+    stored_has:!!WEAPON.storedHas,stored_legal:!!WEAPON.storedLegal,
+    stored_ammo:clamp(WEAPON.storedAmmo||0,0,999),
+    name:cfg.name||""};
 }
 function accApply(p,merge){
   if(!p)return;
   var w=parseInt(p.wallet,10),tr=parseInt(p.treasures,10);
   if(!isNaN(w))wallet=merge?Math.max(wallet,w):clamp(w,0,999999);
   if(!isNaN(tr))S.treasures=merge?Math.max(S.treasures||0,tr):clamp(tr,0,999);
-  if(p.weapon_has&&(!merge||!WEAPON.has)){
-    WEAPON.has=true;WEAPON.legal=!!p.weapon_legal;
-    WEAPON.ammo=clamp(parseInt(p.weapon_ammo,10)||0,0,999);
-    WEAPON.drawn=false;
-  }else if(!merge&&!p.weapon_has){
-    WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+  /* arma guardada: campos do servidor ou stored_* do cache local */
+  var inStoredHas=p.stored_has!=null?!!p.stored_has:!!p.weapon_has;
+  var inStoredLegal=p.stored_legal!=null?!!p.stored_legal:!!p.weapon_legal;
+  var inStoredAmmo=clamp(parseInt(
+    p.stored_ammo!=null?p.stored_ammo:p.weapon_ammo,10)||0,0,999);
+  var hasCurrent=p.current_has!=null;
+  var inCurHas=hasCurrent?!!p.current_has:inStoredHas;
+  var inCurLegal=hasCurrent?!!p.current_legal:inStoredLegal;
+  var inCurAmmo=clamp(parseInt(
+    hasCurrent?p.current_ammo:inStoredAmmo,10)||0,0,999);
+  var wasWaitingAtBank=WEAPON.storedHas&&!WEAPON.has;
+  if(merge){
+    /* progresso de convidado entrando na conta (ou offline): nada some */
+    if(inStoredHas){
+      WEAPON.storedHas=true;
+      WEAPON.storedLegal=WEAPON.storedLegal||inStoredLegal;
+      WEAPON.storedAmmo=Math.max(WEAPON.storedAmmo||0,inStoredAmmo);
+    }
+    if(inCurHas){
+      if(WEAPON.has){
+        WEAPON.legal=WEAPON.legal||inCurLegal;
+        WEAPON.ammo=Math.max(WEAPON.ammo||0,inCurAmmo);
+      }else if(!(wasWaitingAtBank&&p.current_has==null)){
+        /* outro celular: arma guardada volta p/ ele. Neste aparelho,
+           se ela estava esperando no banco, continua esperando. */
+        WEAPON.has=true;WEAPON.legal=inCurLegal;WEAPON.ammo=inCurAmmo;
+        WEAPON.drawn=false;
+      }
+    }
+    if(WEAPON.has&&!WEAPON.storedHas&&typeof syncStoredWeapon==="function")
+      syncStoredWeapon();
+  }else{
+    WEAPON.storedHas=inStoredHas;WEAPON.storedLegal=inStoredLegal;
+    WEAPON.storedAmmo=inStoredAmmo;
+    WEAPON.has=inCurHas;WEAPON.legal=inCurLegal;
+    WEAPON.ammo=inCurHas?inCurAmmo:0;WEAPON.drawn=false;
   }
   var nm=(p.display_name||p.username||p.name||"").toString().slice(0,16);
   if(nm){
@@ -1365,12 +1819,16 @@ function accStatus(msg){
 function accRender(){
   /* só escreve no DOM quando o texto muda: conta logada não pode
      custar quadro nenhum durante o jogo (auditoria convidado x logado) */
+  var gunInfo=WEAPON.has?(" · arma guardada "+WEAPON.ammo+" balas"):
+    WEAPON.storedHas?(" · arma guardada no banco "+WEAPON.storedAmmo+" balas"):
+    " · sem arma guardada";
   var info=ACCOUNT.mode==="account"
     ?"Conta de "+(ACCOUNT.display||ACCOUNT.username)+" · guardado R$ "+wallet+
-      " fictícios · tesouros "+(S.treasures||0)+
+      " fictícios · tesouros "+(S.treasures||0)+gunInfo+
       (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"")
     :"Convidado neste aparelho · guardado R$ "+wallet+" fictícios · tesouros "+
-      (S.treasures||0)+(ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
+      (S.treasures||0)+gunInfo+
+      (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
   if(accRender._info!==info){accRender._info=info;
     ["accInfo","accInfo2"].forEach(function(id){
       var el=$(id);if(el)el.textContent=info;});}
@@ -1386,9 +1844,15 @@ function accRender(){
       ml.classList.toggle("carried",ACCOUNT.carried>0);}
   }
 }
+function accLocalKey(){
+  return ACCOUNT.mode==="account"&&ACCOUNT.username?
+    "sd3d_account_cache_"+ACCOUNT.username.toLowerCase():"sd3d_guest_v1";
+}
 function accSaveGuest(){
+  /* convidado guarda no aparelho; conta guarda cache próprio por
+     usuário (não mistura com convidado nem com outra conta) */
   var p=accProfile();
-  accStore("sd3d_guest_v1",JSON.stringify(p));
+  accStore(accLocalKey(),JSON.stringify(p));
   ACCOUNT.lastSnap=accSnapshot();accRender();
 }
 function accRpc(fn,body){
@@ -1481,6 +1945,10 @@ function accValidate(user,pass){
 }
 function accEnter(res,guestProgress){
   if(res&&res.recovery_code)accShowRecoveryCode(res.recovery_code);
+  var switching=ACCOUNT.mode==="account"&&ACCOUNT.username&&
+    res.username&&ACCOUNT.username.toLowerCase()!==res.username.toLowerCase();
+  if(switching){accSaveGuest();accSaveServer();
+    ACCOUNT.carried=0;guestProgress=false;}
   ACCOUNT.mode="account";
   ACCOUNT.username=res.username||"";
   ACCOUNT.display=res.display_name||res.username||"";
@@ -1490,8 +1958,11 @@ function accEnter(res,guestProgress){
     {token:ACCOUNT.token,username:ACCOUNT.username,display:ACCOUNT.display}));
   accApply(res,!!guestProgress);
   ["accPass","accPass2"].forEach(function(id){var el=$(id);if(el)el.value="";});
-  accStatus("Entrou na conta de "+ACCOUNT.display+". Carteira, tesouros e arma guardados no servidor — entra de qualquer celular com o mesmo usuário e senha.");
-  toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados. Tesouro, banco, carro-forte e passageiro somam aqui; prisão só perde a bolsa da fuga.");
+  accStatus("Entrou na conta de "+ACCOUNT.display+". Dinheiro, tesouros, arma guardada e munição no servidor — sai e entra de qualquer celular com o mesmo usuário e senha, sem perder.");
+  toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados"+
+    (WEAPON.storedHas||WEAPON.has?(", arma guardada com "+
+      (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas"):"")+
+    ". Prisão só perde bolsa da fuga e arma na mão; o guardado fica.");
   accSaveNow(true);
   if(typeof mpSendPos==="function"&&typeof MP!=="undefined"&&MP.joined)
     mpSendPos(true);
@@ -1536,19 +2007,24 @@ function accLogin(suffix){
   accRpc("sd3d_login",{p_username:inp.user,p_password:inp.pass})
   .then(function(res){
     ACCOUNT.busy=false;
-    if(res&&res.ok)accEnter(res,true);
+    if(res&&res.ok)accEnter(res,ACCOUNT.mode!=="account");
     else accStatus("Usuário ou senha não conferem. Confere e tenta de novo.");
   }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,false);});
 }
 function accLogout(){
   var token=ACCOUNT.token;
+  accSaveGuest(); /* cache da conta, separado do convidado */
+  if(ACCOUNT.mode==="account")accSaveServer();
   ACCOUNT.mode="guest";ACCOUNT.username="";ACCOUNT.display="";ACCOUNT.token="";
+  ACCOUNT.carried=0;
   accStore("sd3d_account_v1",null);
   if(token)accRpc("sd3d_logout",{p_token:token}).catch(function(){});
   var guest=null;
   try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
   if(guest)accApply(guest,false);
-  accStatus("Saiu da conta. Agora é convidado neste aparelho; o guardado da conta continua no servidor.");
+  else accApply({wallet:60,treasures:0,weapon_has:false,
+    weapon_legal:false,weapon_ammo:0,current_has:false},false);
+  accStatus("Saiu da conta. Agora é convidado neste aparelho, com o guardado do convidado; dinheiro, arma e munição da conta continuam no servidor p/ quando entrar de novo.");
   accRender();
 }
 function accRecoverWithCode(suffix){
@@ -1563,8 +2039,8 @@ function accRecoverWithCode(suffix){
     ACCOUNT.busy=false;
     if(res&&res.ok){
       if(p)p.value="";if(c)c.value="";
-      accEnter(res,true);
-      accStatus("Senha trocada com o código — dinheiro, tesouros e arma continuam teus. Guarda o código novo que apareceu: o antigo não vale mais.");
+      accEnter(res,ACCOUNT.mode!=="account");
+      accStatus("Senha trocada com o código — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu: o antigo não vale mais.");
     }else if(res&&res.error==="bloqueado")
       accStatus("Muitas tentativas com código errado: espera um pouco e tenta de novo com o código certo.");
     else accStatus("Usuário ou código de recuperação não conferem. Confere o código guardado (com ou sem hífen).");
@@ -1622,8 +2098,8 @@ function accRecoverByEmailLink(suffix){
     try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch(e){}
     if(res&&res.ok){
       if(p)p.value="";
-      accEnter(res,true);
-      accStatus("Senha trocada pelo link do e-mail — dinheiro, tesouros e arma continuam teus. Guarda o código novo que apareceu.");
+      accEnter(res,ACCOUNT.mode!=="account");
+      accStatus("Senha trocada pelo link do e-mail — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu.");
     }else accStatus("Senha do e-mail trocada, mas a conta do jogo não achou esse e-mail. Entra com usuário e senha nova ou usa o código de recuperação.");
   }).catch(function(){
     ACCOUNT.busy=false;
@@ -1653,9 +2129,17 @@ function accPingServer(){
 function accInit(){
   var guest=null;
   try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
-  if(guest)accApply(guest,false);
   var saved=null;
   try{saved=JSON.parse(accStore("sd3d_account_v1")||"null");}catch(e){}
+  if(saved&&saved.token){
+    /* cache próprio da conta (dinheiro/arma/munição offline); sem
+       cache (versão antiga), o guardado do aparelho é a reserva */
+    var cache=null;
+    try{cache=JSON.parse(accStore("sd3d_account_cache_"+
+      (saved.username||"").toLowerCase())||"null");}catch(e){}
+    if(cache)accApply(cache,false);
+    else if(guest)accApply(guest,false);
+  }else if(guest)accApply(guest,false);
   ACCOUNT.loaded=true;accRender();
   if(saved&&saved.token){
     ACCOUNT.mode="account";ACCOUNT.token=saved.token;
@@ -1665,9 +2149,11 @@ function accInit(){
     accRpc("sd3d_load",{p_token:saved.token}).then(function(res){
       if(res&&res.ok)accEnter(res,true);
       else{
-        ACCOUNT.mode="guest";ACCOUNT.token="";
+        ACCOUNT.mode="guest";ACCOUNT.token="";ACCOUNT.username="";
+        ACCOUNT.display="";ACCOUNT.carried=0;
         accStore("sd3d_account_v1",null);
-        accStatus("Sessão da conta venceu — entra de novo p/ recuperar o guardado do servidor. Convidado guardado neste aparelho.");
+        if(guest)accApply(guest,false);
+        accStatus("Sessão da conta venceu — entra de novo p/ recuperar dinheiro, arma e munição do servidor. Convidado guardado neste aparelho.");
         accRender();
       }
     }).catch(function(err){
@@ -1678,7 +2164,7 @@ function accInit(){
       accRender();
     });
   }else{
-    accStatus("Sem conta, joga como convidado e o dinheiro fica guardado neste aparelho. Com conta, guarda no servidor e entra de qualquer celular.");
+    accStatus("Sem conta, joga como convidado e dinheiro, arma e munição ficam guardados neste aparelho. Com conta, guarda tudo no servidor e entra de qualquer celular sem perder.");
   }
   [["","btnAccLogin","btnAccRegister","btnAccLogout"],
    ["2","btnAccLogin2","btnAccRegister2","btnAccLogout2"]].forEach(function(row){
@@ -1752,523 +2238,4 @@ var SCOPE={on:false,zoom:2,breath:1,holding:false,exhausted:false,
 function scopeOverlayUpdate(){
   var ov=$("scopeOverlay");
   if(ov)ov.style.display=SCOPE.on?"block":"none";
-  var zl=$("scopeZoomLabel");
-  if(zl)zl.textContent="MIRA "+SCOPE.zoom+"x"+
-    (SCOPE.holding&&SCOPE.breath>0?" · segurando o ar":"");
-  var bf=$("scopeBreathFill");
-  if(bf){bf.style.width=Math.round(SCOPE.breath*100)+"%";
-    bf.classList.toggle("low",SCOPE.breath<0.3);}
-}
-function toggleScope(force){
-  var want=force==null?!SCOPE.on:!!force;
-  if(want){
-    if(!WEAPON.has||!WEAPON.drawn){
-      toast("Saca a arma primeiro, depois toca MIRA p/ a luneta.");return false;}
-    if(S.mode!=="foot"){
-      toast("Mira telescópica é a pé — escondido atrás de muro, laje ou beco.");return false;}
-    S.heading+=freeLook.yaw;freeLook.yaw=0; /* personagem encara a mira */
-    SCOPE.on=true;SCOPE.breath=Math.max(SCOPE.breath,0.55);
-    camera.far=Math.max((QUALITY[cfg.quality]||QUALITY.med).far,720);
-    camera.updateProjectionMatrix(); /* tiro distante vê longe de verdade */
-    if(!SCOPE.hinted){
-      SCOPE.hinted=true;
-      toast("Luneta na vista: arrasta o dedo p/ mirar longe, ZOOM aproxima 2x/4x/6x, segura SEGURAR AR p/ firmar, ATIRAR atira e SAIR MIRA volta na hora.");
-    }
-  }else{
-    SCOPE.on=false;SCOPE.holding=false;
-    camera.far=(QUALITY[cfg.quality]||QUALITY.med).far;
-    camera.updateProjectionMatrix();
-  }
-  scopeOverlayUpdate();
-  if(typeof updateWeaponUI==="function")updateWeaponUI();
-  return SCOPE.on;
-}
-function cycleScopeZoom(){
-  if(!SCOPE.on)return;
-  SCOPE.zoom=SCOPE.zoom>=6?2:SCOPE.zoom+2;
-  scopeOverlayUpdate();
-  if(typeof updateWeaponUI==="function")updateWeaponUI();
-  toast("Zoom da luneta: "+SCOPE.zoom+"x.");
-}
-function updateScope(dt,t){
-  SCOPE.policeCd=Math.max(0,SCOPE.policeCd-dt);
-  if(SCOPE.on&&(!WEAPON.has||!WEAPON.drawn||S.mode!=="foot"||VALE.arrested)){
-    toggleScope(false);return;
-  }
-  if(SCOPE.on&&!S.posture&&(input.gas||input.hand)&&Math.abs(S.footSpeed)>3.4){
-    toggleScope(false);
-    toast("Saiu da mira correndo — luneta é p/ ficar escondido e firme.");
-    return;
-  }
-  if(S.posture)freeLook.yaw=clamp(freeLook.yaw,-1.15,1.15);
-  if(SCOPE.holding&&SCOPE.breath>0){
-    SCOPE.breath=Math.max(0,SCOPE.breath-dt/(S.posture==="prone"?6.8:4.2));
-    if(SCOPE.breath<=0){SCOPE.exhausted=true;SCOPE.holding=false;
-      toast("Acabou o ar: a mira treme até respirar de novo.");}
-  }else{
-    SCOPE.breath=Math.min(1,SCOPE.breath+dt/3.2);
-    if(SCOPE.breath>0.35)SCOPE.exhausted=false;
-  }
-  var amp=(SCOPE.holding&&SCOPE.breath>0?0.00055:
-    SCOPE.exhausted?0.0085:0.0036)*(SCOPE.zoom/2)*
-    (S.posture==="prone"?0.32:S.posture?0.55:1); /* arma apoiada firma */
-  SCOPE.swayYaw=Math.sin(t*1.35)*amp;
-  SCOPE.swayPitch=Math.sin(t*1.72+1.3)*amp*0.72;
-  if(SCOPE.on)scopeOverlayUpdate();
-}
-function scopeLineClear(x1,y1,z1,x2,y2,z2){
-  var dx=x2-x1,dz=z2-z1,blocked=false;
-  colliders.forEach(function(b){
-    if(blocked||!b.h||b.h<1.2)return;
-    var tmin=0,tmax=1;
-    if(Math.abs(dx)<0.0001){if(x1<b.minX||x1>b.maxX)return;}
-    else{
-      var ta=(b.minX-x1)/dx,tb=(b.maxX-x1)/dx;
-      tmin=Math.max(tmin,Math.min(ta,tb));tmax=Math.min(tmax,Math.max(ta,tb));
-    }
-    if(Math.abs(dz)<0.0001){if(z1<b.minZ||z1>b.maxZ)return;}
-    else{
-      var tc=(b.minZ-z1)/dz,td=(b.maxZ-z1)/dz;
-      tmin=Math.max(tmin,Math.min(tc,td));tmax=Math.min(tmax,Math.max(tc,td));
-    }
-    if(tmax<tmin||tmax<0.02||tmin>0.98)return;
-    var ya=y1+(y2-y1)*clamp(tmin,0,1),yb=y1+(y2-y1)*clamp(tmax,0,1);
-    if(Math.min(ya,yb)<b.h-0.04)blocked=true;
-  });
-  return !blocked;
-}
-function scopePerception(hitDist,wasHit){
-  var fromRoof=typeof MIRANTE!=="undefined"&&S.floorY>=MIRANTE.roofY-0.5;
-  var said=false;
-  if(typeof VALE!=="undefined"&&VALE.actors){
-    VALE.actors.forEach(function(a){
-      if(a.down||a.isContact||a.state==="chaseMoto")return;
-      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
-      if(d>185)return;
-      a.heading=Math.atan2(S.pos.x-a.x,S.pos.z-a.z);
-      if(a.state!=="chase")a.state="flee"; /* procura cobertura no beco */
-      if(!said&&d<150){
-        said=true;
-        showBubble({name:a.name,x:a.x,z:a.z,scale:0.95},
-          fromRoof?"Tiro do alto! Cobertura, cobertura — olha o prédio!":
-            "Tiro de longe! Cobertura, cobertura!",3.4);
-      }
-    });
-    if(VALE.residents)VALE.residents.forEach(function(r){
-      if(Math.hypot(S.pos.x-r.x,S.pos.z-r.z)<170)r.flee=true;});
-    valeAlert(30);
-  }
-  if(SCOPE.policeCd<=0){
-    var policeNear=false;
-    policeCars.forEach(function(p){
-      if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<210)policeNear=true;});
-    if(policeNear||wasHit||valeInArea(S.pos.x,S.pos.z)||fromRoof){
-      SCOPE.policeCd=30;
-      wantedAdd(1);
-      toast(fromRoof?
-        "A polícia ouviu o tiro distante e procura na direção do Edifício Mirante do Vale. Levanta e sai da laje de elevador ou pelas escadas.":
-        "A polícia ouviu o tiro e procura na direção aproximada de onde veio. Estrela subiu — foge e despista.");
-    }
-  }
-}
-
-/* ---- Edifício Mirante do Vale: subir escadas até a laje ---- */
-var MIRANTE={x:292,z:-74,w:20,d:16,floors:6,floorH:3,roofY:18,
-  built:false,people:[],hinted:false,roofHinted:false};
-function miranteInside(x,z,margin){
-  var m=margin||0;
-  return x>MIRANTE.x-MIRANTE.w/2-m&&x<MIRANTE.x+MIRANTE.w/2+m&&
-    z>MIRANTE.z-MIRANTE.d/2-m&&z<MIRANTE.z+MIRANTE.d/2+m;
-}
-function miranteCandidates(x,z){
-  var lx=x-MIRANTE.x,lz=z-MIRANTE.z,out=[],f;
-  if(lz>=-2){ /* saguão norte / laje norte */
-    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH);
-    out.push(MIRANTE.roofY);
-    return out;
-  }
-  if(lx<-5){ /* patamar oeste, porta do saguão e saída p/ laje */
-    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH);
-    out.push(MIRANTE.roofY);
-    return out;
-  }
-  if(lx>5){ /* patamar leste, meia altura */
-    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH+1.5);
-    return out;
-  }
-  var u=clamp((lx+5)/10,0,1);
-  if(lz<-5.2){ /* lance sul: oeste -> leste, sobe meia altura */
-    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH+u*1.5);
-  }else{       /* lance norte: leste -> oeste, sobe a outra metade */
-    for(f=0;f<MIRANTE.floors;f++)out.push(f*MIRANTE.floorH+1.5+(1-u)*1.5);
-  }
-  return out;
-}
-function miranteGroundY(x,z){
-  if(typeof S==="undefined"||S.mode!=="foot"||!miranteInside(x,z,0))
-    return null;
-  if(MIRANTE.elev&&MIRANTE.elev.inside)return MIRANTE.elev.y;
-  var cur=S.floorY||0,best=null,bestD=1e9;
-  miranteCandidates(x,z).forEach(function(y){
-    var d=Math.abs(y-cur);
-    if(d<bestD){bestD=d;best=y;}
-  });
-  return best;
-}
-function updateMiranteFloor(){
-  if(!miranteInside(S.pos.x,S.pos.z,1.2)){
-    if(S.floorY)S.floorY=0;
-    return;
-  }
-  var y=miranteGroundY(S.pos.x,S.pos.z);
-  if(y!=null)S.floorY=y;
-  if(S.started&&!MIRANTE.roofHinted&&S.floorY>=MIRANTE.roofY-0.4){
-    MIRANTE.roofHinted=true;
-    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. Toca DEITAR ou SENTAR p/ apoiar na mureta e mirar sem a ponta do prédio na frente; LEVANTAR sai rápido. Elevador e escadas descem.");
-  }
-}
-function buildMirante(){
-  if(MIRANTE.built)return;
-  MIRANTE.built=true;
-  var g=new THREE.Group();g.position.set(MIRANTE.x,0,MIRANTE.z);scene.add(g);
-  MIRANTE.group=g;
-  var wall=mat(0xf0e6d2,0.92),trim=mat(0x0e6f8e,0.85),
-      accent=mat(0xe76f51,0.88),dark=mat(0x1a3442,0.55,0.2),
-      concrete=mat(0xcac0aa,0.97),railMat=mat(0x2b3138,0.5,0.55);
-  var W=MIRANTE.w,D=MIRANTE.d,H=MIRANTE.roofY;
-  /* calçada, caminho p/ ladeira e entrada aberta com marquise */
-  var walk=box(26,0.14,7,concrete,0,0.07,D/2+3.2,g,false);
-  walk.receiveShadow=true;
-  box(3.4,0.16,3.2,concrete,0,0.08,D/2+0.8,g,false);
-  box(7.5,0.28,2.6,trim,0,3.25,D/2+0.9,g);
-  box(0.22,3.1,0.22,railMat,-3.4,1.55,D/2+1.9,g);
-  box(0.22,3.1,0.22,railMat,3.4,1.55,D/2+1.9,g);
-  signBoard("EDIFÍCIO MIRANTE DO VALE","#0b3b4f","#ffd166",
-    13.5,0,H-1.15,D/2+0.32,g,0);
-  signBoard("EDIFÍCIO MIRANTE DO VALE","#0b3b4f","#ffffff",
-    13.5,0,H-1.15,-D/2-0.32,g,Math.PI);
-  signBoard("ENTRADA · ELEVADOR E ESCADAS P/ LAJE","#14532d","#ffffff",
-    6.8,0,2.72,D/2+0.3,g,0);
-  /* paredes: norte com porta aberta, sul/east/oeste fechadas */
-  box(8.6,H,0.45,wall,-5.7,H/2,D/2,g);
-  box(8.6,H,0.45,wall,5.7,H/2,D/2,g);
-  box(2.8,15,0.45,wall,0,3+7.5,D/2,g); /* acima da porta */
-  box(W,H,0.45,wall,0,H/2,-D/2,g);
-  box(0.45,H,D,wall,-W/2,H/2,0,g);
-  box(0.45,H,D,wall,W/2,H/2,0,g);
-  /* faixas coloridas por andar, jeito prédio da orla */
-  var bands=[];
-  for(var f=0;f<MIRANTE.floors;f++){
-    bands.push({x:0,y:f*3+2.92,z:D/2+0.26,sx:W+0.15,sy:0.22,sz:0.1,
-      c:f%2?0xe76f51:0x2ec4b6});
-    bands.push({x:0,y:f*3+2.92,z:-D/2-0.26,sx:W+0.15,sy:0.22,sz:0.1,
-      c:f%2?0x2ec4b6:0xe76f51});
-  }
-  var bandsMesh=instBoxes(g,bands);if(bandsMesh)bandsMesh.castShadow=false;
-  /* divisória saguão/escada com abertura no patamar oeste */
-  box(15,18,0.4,mat(0xe4d8c2,0.95),2.5,9,-2,g);
-  box(1.8,18,0.4,mat(0xe4d8c2,0.95),-9.1,9,-2,g);
-  /* lajes dos andares (saguão) e laje do topo norte, com o vão do
-     elevador aberto no canto leste (x 7.4..9.8, z -1.9..0) */
-  for(var lf=1;lf<=MIRANTE.floors;lf++){
-    var slab=box(17.2,0.28,9.8,concrete,-1.2,lf*3-0.14,3,g,false);
-    slab.receiveShadow=true;
-    var slabE=box(2.4,0.28,7.9,concrete,8.6,lf*3-0.14,3.95,g,false);
-    slabE.receiveShadow=true;
-  }
-  /* patamares oeste/leste em cada meia altura */
-  var landings=[],steps=[],rails=[],windows=[],doors=[],balconies=[],
-      acs=[],laundry=[];
-  var palette=[0xe76f51,0xf4a261,0xe9c46a,0x2a9d8f,0x457b9d,0xef476f];
-  for(f=0;f<MIRANTE.floors;f++){
-    var y0=f*3;
-    landings.push({x:-7.5,y:y0-0.13,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
-    landings.push({x:7.5,y:y0+1.37,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
-    for(var st=0;st<10;st++){
-      var u=(st+0.5)/10;
-      steps.push({x:-5+u*10,y:y0+u*1.5-0.11,z:-6.5,
-        sx:1.04,sy:0.22,sz:2.5,c:st%2?0xb8ab8d:0xcac0aa});
-      steps.push({x:5-u*10,y:y0+1.5+u*1.5-0.11,z:-3.5,
-        sx:1.04,sy:0.22,sz:2.5,c:st%2?0xcac0aa:0xb8ab8d});
-    }
-    /* corrimão dos dois lances + guarda do vão */
-    for(var rp=0;rp<=10;rp++){
-      var ru=rp/10;
-      rails.push({x:-5+ru*10,y:y0+ru*1.5+0.45,z:-5.15,
-        sx:0.07,sy:0.9,sz:0.07,c:0x2b3138});
-      rails.push({x:5-ru*10,y:y0+1.5+ru*1.5+0.45,z:-4.85,
-        sx:0.07,sy:0.9,sz:0.07,c:0x2b3138});
-    }
-    var railA=box(10.6,0.09,0.09,railMat,0,y0+1.72,-5.15,g,false);
-    railA.rotation.z=Math.atan2(1.5,10);
-    var railB=box(10.6,0.09,0.09,railMat,0,y0+3.22,-4.85,g,false);
-    railB.rotation.z=-Math.atan2(1.5,10);
-    /* janelas: escada p/ favela (sul), apartamentos p/ mar (norte),
-       laterais e varandas com roupa/AC */
-    [-6.5,0,6.5].forEach(function(wx){
-      windows.push({x:wx,y:y0+1.75,z:-D/2-0.28,sx:2.2,sy:1.5,sz:0.12,
-        c:(f+Math.round(wx))%3?0x1a3442:0xffd98a});
-    });
-    [-7.2,-3.6,3.6,7.2].forEach(function(wx,wi){
-      windows.push({x:wx,y:y0+1.72,z:D/2+0.28,sx:1.9,sy:1.45,sz:0.12,
-        c:(f+wi)%4?0x9fd4e8:0xffd98a});
-      if(wi===1||wi===2){
-        balconies.push({x:wx,y:y0+0.55,z:D/2+0.85,sx:2.6,sy:0.16,sz:1.5,
-          c:0xd8d2c2});
-        balconies.push({x:wx,y:y0+1.05,z:D/2+1.55,sx:2.6,sy:0.85,sz:0.08,
-          c:0x2b3138});
-      }
-    });
-    [-4,1.5].forEach(function(wz){
-      windows.push({x:-W/2-0.28,y:y0+1.72,z:wz,sx:0.12,sy:1.35,sz:1.7,
-        c:0x1a3442});
-      windows.push({x:W/2+0.28,y:y0+1.72,z:wz,sx:0.12,sy:1.35,sz:1.7,
-        c:(f%2)?0xffd98a:0x1a3442});
-    });
-    if(f%2===0)acs.push({x:8.6,y:y0+0.75,z:D/2+0.55,sx:1.1,sy:0.8,sz:0.5,
-      c:0xb9bcbe});
-    if(f%3===1)for(var cl=0;cl<4;cl++)
-      laundry.push({x:-4.6+cl*0.85,y:y0+1.35,z:D/2+1.62,
-        sx:0.68,sy:0.8,sz:0.06,c:palette[(f+cl)%palette.length]});
-    /* portas dos apartamentos no saguão + número do andar */
-    [1.8,5.6].forEach(function(dx,di){
-      doors.push({x:dx,y:y0+1.08,z:-1.72,sx:1.05,sy:2.16,sz:0.14,
-        c:di?0x5b4632:0x14532d});
-    });
-    signBoard((f+1)+"º ANDAR","#0b3b4f","#ffd166",2.4,-7.5,y0+2.35,-1.7,g,0);
-  }
-  landings.push({x:-7.5,y:H-0.13,z:-5,sx:4.6,sy:0.26,sz:5.8,c:0xcac0aa});
-  /* detalhe interno/fino fora do mapa de sombra: desenho a menos no A32 */
-  [landings,steps,rails,windows,doors,balconies,acs,laundry].forEach(function(list){
-    var mm=instBoxes(g,list);if(mm)mm.castShadow=false;});
-  /* saguão térreo vivo: caixas de correio, banco, planta, elevador fechado */
-  box(3.6,1.5,0.35,mat(0x8a94a0,0.5,0.5),-7.6,1.25,7.55,g);
-  signBoard("CORREIO","#2b3138","#ffffff",2.2,-7.6,2.35,7.32,g,Math.PI);
-  box(2.4,0.5,0.7,mat(0x5b4632,0.9),7.8,0.45,6.8,g);
-  buildMiranteElevator(g); /* cabine de verdade: chama, entra, sobe */
-  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.34,0.6,10),
-    mat(0xa34a32,0.9));
-  pot.position.set(-8.8,0.3,5.6);pot.castShadow=true;g.add(pot);
-  var plant=new THREE.Mesh(new THREE.SphereGeometry(0.72,10,8),
-    mat(0x3f8f4f,0.95));
-  plant.position.set(-8.8,1.25,5.6);plant.castShadow=true;g.add(plant);
-  signBoard("ELEVADOR OU ESCADAS P/ LAJE","#14532d","#ffffff",
-    6.4,2.8,2.6,-1.7,g,0);
-  /* laje: mureta, grade do vão da escada, caixa d'água, casa de máquinas */
-  box(W,1.05,0.35,wall,0,H+0.52,D/2-0.18,g);
-  box(0.35,1.05,10,wall,-W/2+0.18,H+0.52,3,g);
-  box(0.35,1.05,10,wall,W/2-0.18,H+0.52,3,g);
-  box(W,0.55,0.35,wall,0,H+0.27,-D/2+0.18,g); /* mureta sul baixa: atirar por cima p/ o Vale */
-  for(var gr=0;gr<26;gr++)
-    rails.push({x:-4.6+gr*0.58,y:H+0.37,z:-2,sx:0.07,sy:0.75,sz:0.07,c:0x2b3138});
-  instBoxes(g,rails.slice(rails.length-26));
-  var railTop=box(15,0.1,0.1,railMat,2.5,H+0.78,-2,g,false);
-  var tank=new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,2.2,16),
-    mat(0x2c5f7c,0.8));
-  tank.position.set(7.4,H+1.35,5.2);tank.castShadow=true;g.add(tank);
-  var tankLid=new THREE.Mesh(new THREE.CylinderGeometry(2.02,2.02,0.28,16),
-    mat(0x1d4a63,0.85));
-  tankLid.position.set(7.4,H+2.58,5.2);g.add(tankLid);
-  box(4.2,2.3,3.4,mat(0xe4d8c2,0.95),-7.2,H+1.15,5.6,g);
-  box(4.6,0.25,3.8,trim,-7.2,H+2.42,5.6,g);
-  signBoard("LAJE · DEITAR E SENTAR NA MURETA","#0b3b4f","#ffd166",5.2,-7.2,H+1.15,3.75,g,Math.PI);
-  /* apoio de mira na mureta: sacos de areia e tapete p/ deitar/sentar */
-  var sandbags=[],mats=[];
-  [[0,-7.82,0],[0,7.82,0],[-9.82,0,1],[9.82,0,1]].forEach(function(sp){
-    for(var sb=0;sb<3;sb++)
-      sandbags.push({x:sp[0]+(sp[2]?0:(sb-1)*0.62),y:H+0.62+(sb===1?0.24:0),
-        z:sp[1]+(sp[2]?(sb-1)*0.62:0),sx:sp[2]?0.42:0.6,sy:0.3,
-        sz:sp[2]?0.6:0.42,c:sb%2?0xb8a888:0xcabfa0});
-    mats.push({x:sp[0]*(sp[2]?0.94:1),y:H+0.04,z:sp[1]*(sp[2]?1:0.9),
-      sx:sp[2]?1.5:2.3,sy:0.07,sz:sp[2]?2.3:1.5,c:0x2a9d8f});
-  });
-  var sbMesh=instBoxes(g,sandbags);if(sbMesh)sbMesh.castShadow=false;
-  var matMesh=instBoxes(g,mats);if(matMesh)matMesh.castShadow=false;
-  /* colisores: paredes e divisória; porta e patamar abertos, moto não sobe */
-  addBoxCollider(MIRANTE.x-5.7,MIRANTE.z+D/2,8.6,0.9,H);
-  addBoxCollider(MIRANTE.x+5.7,MIRANTE.z+D/2,8.6,0.9,H);
-  addBoxCollider(MIRANTE.x,MIRANTE.z-D/2,W,0.9,H+0.55);
-  addBoxCollider(MIRANTE.x-W/2,MIRANTE.z,0.9,D,H);
-  addBoxCollider(MIRANTE.x+W/2,MIRANTE.z,0.9,D,H);
-  addBoxCollider(MIRANTE.x+2.5,MIRANTE.z-2,15,0.7,H);
-  addBoxCollider(MIRANTE.x-9.1,MIRANTE.z-2,1.8,0.7,H);
-  addBoxCollider(MIRANTE.x,MIRANTE.z-5.0,10,0.45,H); /* guarda do vão */
-  addBoxCollider(MIRANTE.x+7.4,MIRANTE.z+5.2,4,4,H+2.6);
-  addBoxCollider(MIRANTE.x-7.2,MIRANTE.z+5.6,4.4,3.6,H+2.4);
-  circleColliders.push({x:MIRANTE.x,z:MIRANTE.z+D/2+1.15,r:0.24});
-  var bol=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.85,10),
-    mat(0xffb703,0.7));
-  bol.position.set(0,0.42,D/2+1.15);bol.castShadow=true;g.add(bol);
-  /* moradores entrando e saindo */
-  var looks=[
-    {skin:SKIN[2],top:0x2a9d8f,bottom:0x1d3557,bottomType:"pants",
-      gender:"f",hair:HAIR[1],hairStyle:"long",shoes:0xf4f6f8},
-    {skin:SKIN[5],top:0xf4a261,bottom:0x3c454d,bottomType:"pants",
-      gender:"m",hair:HAIR[0],hairStyle:"buzz",shoes:0x1c2126},
-    {skin:SKIN[8],top:0xef476f,bottom:0xf2e3b3,bottomType:"pants",
-      gender:"f",hair:HAIR[3],hairStyle:"bun",shoes:0xf4f6f8}];
-  looks.forEach(function(look,i){
-    var person=buildPerson(look);scene.add(person.group);
-    MIRANTE.people.push({p:person,phase:i*2.1,off:i*0.37,
-      dir:i%2?1:-1,speed:1.15+i*0.14,name:["Dona Rita","Seu Jorge","Camila"][i]});
-  });
-  /* Seu Orlando mora no prédio e usa o elevador de verdade */
-  var orlando=buildPerson({skin:SKIN[4],top:0x457b9d,bottom:0x5b4632,
-    bottomType:"pants",gender:"m",hair:HAIR[2],hairStyle:"buzz",
-    shoes:0x3c454d});
-  scene.add(orlando.group);
-  MIRANTE.elevResident={p:orlando,name:"Seu Orlando",state:"wait",t:16,
-    x:MIRANTE.x+6.1,z:MIRANTE.z+2.6,y:0,tx:MIRANTE.x+6.1,tz:MIRANTE.z+2.6,
-    ty:0,heading:Math.PI,phase:0,trip:0};
-  /* prédio parado não recalcula matriz todo quadro (cabine/portas sim) */
-  g.traverse(function(o){
-    if(o!==g&&o!==MIRANTE.cab&&
-       !(MIRANTE.cab&&MIRANTE.cab.children.indexOf(o)>=0)){
-      o.matrixAutoUpdate=false;o.updateMatrix();
-    }
-  });
-  if(typeof PLACE_NAMES!=="undefined")
-    PLACE_NAMES.push({name:"Edifício Mirante do Vale",x:MIRANTE.x,z:MIRANTE.z,r:19});
-}
-/* ---- elevador do Mirante + deitar/sentar na laje p/ mirar ----
-   Elevador de verdade no canto leste do saguão: chama, porta abre,
-   entra, painel TÉRREO/LAJE, cabine sobe/desce com porta fechando e
-   abrindo, escada continua do mesmo jeito. Morador usa às vezes.
-   Na laje, DEITAR/SENTAR encosta na mureta mais perto, arma apoiada
-   nos sacos de areia, olho e tiro além da ponta do prédio. */
-MIRANTE.elev={y:0,door:0,state:"idle",target:0,pending:null,
-  inside:false,residentInside:false,holdT:0,arrived:false,hinted:false};
-function elevDing(){
-  try{
-    if(typeof AC==="undefined"||!AC||!cfg.sound)return;
-    var t0=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();
-    o.type="sine";o.frequency.setValueAtTime(880,t0);
-    o.frequency.setValueAtTime(1174,t0+0.14);
-    gn.gain.setValueAtTime(0.0001,t0);
-    gn.gain.exponentialRampToValueAtTime(0.05,t0+0.03);
-    gn.gain.exponentialRampToValueAtTime(0.0001,t0+0.42);
-    o.connect(gn);gn.connect(AC.destination);o.start(t0);o.stop(t0+0.45);
-  }catch(e){}
-}
-function buildMiranteElevator(g){
-  var steel=mat(0xb9bcbe,0.35,0.7),darkM=mat(0x2b3138,0.5,0.55),
-      cabWall=mat(0xd8dee2,0.45,0.35),cabTrim=mat(0x0e6f8e,0.6,0.2),
-      glass=new THREE.MeshStandardMaterial({color:0x9fd4e8,
-        transparent:true,opacity:0.16,roughness:0.15,metalness:0.1,
-        side:THREE.DoubleSide});
-  /* poço: laterais da porta, verga em cada andar e na laje, vidro oeste */
-  var shaft=[
-    {x:7.78,y:10.4,z:-0.08,sx:0.55,sy:20.8,sz:0.28,c:0xe4d8c2},
-    {x:9.62,y:10.4,z:-0.08,sx:0.55,sy:20.8,sz:0.28,c:0xe4d8c2},
-    {x:7.52,y:10.4,z:-1.95,sx:0.18,sy:20.8,sz:0.18,c:0x2b3138},
-    {x:7.52,y:10.4,z:-0.12,sx:0.18,sy:20.8,sz:0.18,c:0x2b3138}];
-  for(var f=0;f<=MIRANTE.floors;f++)
-    shaft.push({x:8.7,y:f*3+2.72,z:-0.08,sx:2.4,sy:0.55,sz:0.28,
-      c:f%2?0x0e6f8e:0xe76f51});
-  var shaftMesh=instBoxes(g,shaft);if(shaftMesh)shaftMesh.castShadow=false;
-  var glassW=box(0.06,20.8,1.8,glass,7.52,10.4,-1.05,g,false);
-  glassW.castShadow=false;glassW.receiveShadow=false;
-  box(2.75,0.32,2.35,cabTrim,8.7,21.08,-1.05,g); /* casa de máquinas */
-  signBoard("ELEVADOR","#2b3138","#ffd166",2.2,8.7,2.72,0.1,g,0);
-  signBoard("ELEVADOR · LAJE","#14532d","#ffffff",2.6,8.7,20.72,0.1,g,0);
-  /* luz de chamada em cada andar, acende onde a cabine está/vai */
-  MIRANTE.elevLightMats={
-    on:new THREE.MeshStandardMaterial({color:0x2ec4b6,
-      emissive:0x2ec4b6,emissiveIntensity:1.6,roughness:0.4}),
-    off:mat(0x3c454d,0.5,0.4)};
-  MIRANTE.elevLights=[];
-  for(f=0;f<=MIRANTE.floors;f++){
-    var lamp=box(0.2,0.2,0.1,MIRANTE.elevLightMats.off,9.62,f*3+1.55,0.1,g,false);
-    lamp.castShadow=false;MIRANTE.elevLights.push(lamp);
-  }
-  /* cabine: piso, teto com luz, paredes, corrimão, painel e portas */
-  var cab=new THREE.Group();cab.position.set(8.7,0,-1.05);g.add(cab);
-  MIRANTE.cab=cab;
-  box(2.3,0.14,1.9,darkM,0,0.07,0,cab);
-  box(2.3,0.16,1.9,steel,0,2.62,0,cab);
-  var lightStrip=box(1.5,0.06,0.5,
-    new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9a8,
-      emissiveIntensity:1.8,roughness:0.4}),0,2.52,0,cab,false);
-  lightStrip.castShadow=false;
-  box(2.3,2.5,0.12,cabWall,0,1.32,-0.9,cab);
-  box(1.7,1.1,0.06,cabTrim,0,1.55,-0.82,cab,false); /* painel do fundo */
-  box(0.12,2.5,1.9,cabWall,-1.1,1.32,0,cab);
-  box(0.12,2.5,1.9,cabWall,1.1,1.32,0,cab);
-  box(2.3,0.42,0.12,steel,0,2.36,0.9,cab);
-  var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.8,8),steel);
-  rail.rotation.z=Math.PI/2;rail.position.set(0,0.95,-0.74);cab.add(rail);
-  box(0.34,0.85,0.08,darkM,0.92,1.35,0.82,cab,false); /* botoeira */
-  var btns=[];
-  for(var b=0;b<4;b++)
-    btns.push({x:0.92,y:1.62-b*0.18,z:0.88,sx:0.11,sy:0.11,sz:0.04,
-      c:b===0?0x2ec4b6:b===3?0xffd166:0xf4f6f8});
-  var btnMesh=instBoxes(cab,btns);if(btnMesh)btnMesh.castShadow=false;
-  MIRANTE.cabDoorL=box(0.64,2.16,0.09,steel,-0.32,1.16,0.92,cab);
-  MIRANTE.cabDoorR=box(0.64,2.16,0.09,steel,0.32,1.16,0.92,cab);
-  box(0.08,2.16,0.11,cabTrim,-0.62,1.16,0.92,cab,false);
-  box(0.08,2.16,0.11,cabTrim,0.62,1.16,0.92,cab,false);
-}
-function elevFloorName(y){
-  if(y>=17.6)return "LAJE";
-  var f=Math.round(y/3);
-  return f<=0?"TÉRREO":f+"º ANDAR";
-}
-function callElevator(floor,who){
-  var E=MIRANTE.elev;
-  floor=clamp(Math.round(floor/3)*3,0,MIRANTE.roofY);
-  if(E.state==="moving"||E.state==="closing"||E.state==="opening"){
-    E.pending=floor;
-    if(who==="player")
-      toast(E.residentInside?
-        "Morador usando o elevador — ele vem p/ ti em seguida.":
-        "Elevador a caminho: espera a porta abrir.");
-    return;
-  }
-  if(Math.abs(E.y-floor)<0.05){E.state="opening";E.holdT=6;}
-  else{E.target=floor;E.state="closing";
-    if(who==="player")toast("Elevador chamado: vem p/ "+elevFloorName(floor)+".");}
-}
-function goElevator(floor){
-  var E=MIRANTE.elev;
-  if(!E.inside&&!E.residentInside)return;
-  floor=clamp(Math.round(floor/3)*3,0,MIRANTE.roofY);
-  if(Math.abs(E.y-floor)<0.05&&E.state!=="moving"){
-    E.state="opening";E.holdT=6;return;
-  }
-  E.target=floor;E.state="closing";
-}
-function elevExitPlayer(){
-  var E=MIRANTE.elev;
-  if(!E.inside)return;
-  if(E.state==="moving"||E.state==="closing"){
-    toast("Espera a cabine chegar e a porta abrir p/ sair.");return;
-  }
-  E.state="opening";E.holdT=6;E.inside=false;
-  S.pos.set(MIRANTE.x+8.7,0,MIRANTE.z+1.2);
-  S.floorY=E.y;S.vel.set(0,0,0);S.footSpeed=0;
-  toast(E.y>=17.6?
-    "Laje! DEITAR ou SENTAR apoia na mureta p/ mirar; elevador e escadas descem.":
-    "Saiu no "+elevFloorName(E.y)+".");
-  lastActionLabel="";updateActionUI();
-}
-function updateElevator(dt){
-  var E=MIRANTE.elev;
-  if(!MIRANTE.built||!MIRANTE.cab)return;
-  if(E.state==="opening"){
-    E.door=Math.min(1,E.door+dt/0.85);
-    if(E.door>=1){E.state="open";E.holdT=6;
-      if(E.arrived){E.arrived=false;elevDing();}}
-  }else if(E.state==="open"){
-    if(!E.inside&&!E.residentInside){
-      E.holdT-=dt;
-      if(E.holdT<=0){
-        if(E.pending!=null&&Math.abs(E.pending-E.y)>0.05){
-          E.target=E.pending;E.pending=null;E.state="closing";
-        }else{E.target=E.y;E.state="closing";}
-      }
-    }
-  }else if(E.state==="closing"){
-    E.door=Math.max(0,E.door-dt/0.85);
-    if(E.door<=0){
-      if(Math.abs(E.target-E.y)>0.05)E.state="moving";
-      else if(E.pending!=null&&Math.ab
+  var zl=$("scopeZoomL

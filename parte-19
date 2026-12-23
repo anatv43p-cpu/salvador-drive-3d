@@ -1,4 +1,209 @@
-em quadros alternados (metade do
+nGroups();
+  ["outfitOpts","outfitOpts2"].forEach(function(id){
+    Array.prototype.forEach.call($(id).querySelectorAll(".opt"),function(b){
+      if(b.getAttribute("data-v")==="praia")
+        b.textContent=cfg.gender==="f"?"Praia · maiô":"Praia · short, sem camisa";
+      else
+        b.textContent=cfg.gender==="f"?"Rua · blusa e calça":"Rua · camisa e calça";
+    });
+  });
+  [["gearOpts",cfg.gearbox],["gearOpts2",cfg.gearbox],
+   ["steerOpts",cfg.steer],["steerOpts0",cfg.steer],
+   ["sensOpts",cfg.sensitivity],["sensOpts0",cfg.sensitivity],
+   ["lookOpts",cfg.lookSens],["lookOpts0",cfg.lookSens],
+   ["qualityOpts",cfg.quality],["qualityOpts0",cfg.quality],
+   ["cameraOpts",cfg.camera],["cameraOpts0",cfg.camera],
+   ["soundOpts",cfg.sound?"on":"off"],["soundOpts0",cfg.sound?"on":"off"],
+   ["outfitOpts",cfg.outfit],["outfitOpts2",cfg.outfit],
+   ["genderOpts",cfg.gender],["genderOpts2",cfg.gender]].forEach(function(pair){
+    Array.prototype.forEach.call($(pair[0]).querySelectorAll(".opt"),function(b){
+      b.classList.toggle("sel",b.getAttribute("data-v")===pair[1]);
+    });
+  });
+}
+wireOptGroup("gearOpts",setGearbox);
+wireOptGroup("gearOpts2",setGearbox);
+wireOptGroup("steerOpts",setSteerMode);
+wireOptGroup("steerOpts0",setSteerMode);
+wireOptGroup("sensOpts",setSensitivity);
+wireOptGroup("sensOpts0",setSensitivity);
+wireOptGroup("lookOpts",setLookSens);
+wireOptGroup("lookOpts0",setLookSens);
+wireOptGroup("qualityOpts",setQuality);
+wireOptGroup("qualityOpts0",setQuality);
+wireOptGroup("cameraOpts",setCameraOpt);
+wireOptGroup("cameraOpts0",setCameraOpt);
+wireOptGroup("soundOpts",setSoundOpt);
+wireOptGroup("soundOpts0",setSoundOpt);
+wireOptGroup("outfitOpts",setOutfit);
+wireOptGroup("outfitOpts2",setOutfit);
+wireOptGroup("genderOpts",setGender);
+wireOptGroup("genderOpts2",setGender);
+$("btnInfo").addEventListener("click",function(){$("infoBox").classList.toggle("hidden");});
+
+function togglePause(force){
+  if(!S.started)return;
+  S.paused=(force!=null)?force:!S.paused;
+  $("pauseOverlay").classList.toggle("hidden",!S.paused);
+  if(S.paused)refreshOptions();
+}
+$("btnPause").addEventListener("click",function(){togglePause();});
+$("btnResume").addEventListener("click",function(){togglePause(false);});
+
+function startGame(steerMode){
+  initAudio();
+  if(steerMode==="tilt")steerMode="tiltInv";
+  if(steerChosen)steerMode=cfg.steer; /* configuração da 1ª tela manda */
+  cfg.steer=steerMode;
+  if(steerMode!=="touch")enableTilt();
+  S.started=true;S.playing=true;S.paused=false;document.body.classList.add("started");
+  $("startOverlay").classList.add("hidden");
+  /* câmera já nasce atrás do carro, olhando o farol — ou na visão do
+     motorista, se foi a escolhida nas configurações da 1ª tela */
+  recenterFreeLook(false);
+  snapChaseCamera();
+  applyCameraVisibility();
+  updateModeUI();
+  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
+  refreshOptions();
+}
+$("btnStartTouch").addEventListener("click",function(){startGame("touch");});
+$("btnStartTilt").addEventListener("click",function(){startGame("tiltInv");});
+
+/* ============ laço principal: passo fixo, FPS, sugestão de qualidade ============ */
+var lastT=performance.now(),acc=0,fpsEMA=60,fpsTick=0,lowFpsTime=0,qualityHintShown=false;
+/* Governador de desempenho (meta: 30 FPS estáveis no Galaxy A32 e
+   mais quando der, sem esquentar): ajusta só a resolução interna,
+   devagar e com histerese. Perto continua bonito; longe o detalhe
+   some pelos LODs. Nunca remove recurso nem troca a qualidade que
+   a pessoa escolheu — só respira dentro do nível. */
+var dynScale=1,dynT=0,shadowTick=0;
+function dynScaleFloor(){
+  var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  if(inAir)return cfg.quality==="low"?0.55:cfg.quality==="med"?0.62:
+    cfg.quality==="high"?0.7:0.78;
+  return cfg.quality==="low"?0.62:cfg.quality==="med"?0.74:
+    cfg.quality==="high"?0.78:0.84;
+}
+function applyDynScale(){
+  var q=QUALITY[cfg.quality];
+  renderer.setPixelRatio((q.rich?Math.min(q.pr,window.devicePixelRatio||1):q.pr)*dynScale);
+  resize();
+}
+function perfGovernor(dt){
+  dynT-=dt;
+  if(dynT>0||!S.playing||S.paused)return;
+  var inAir=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  dynT=inAir?0.45:0.55;
+  var floor=dynScaleFloor(),next=dynScale;
+  var fpsTarget=(QUALITY[cfg.quality]||QUALITY.med).fps||30;
+  /* cai devagar e só com FPS baixo de verdade; sobe de volta assim que
+     o FPS encosta na meta — antes caía p/ 0.47 e nunca recuperava no
+     nível de 30 FPS, deixando a imagem fosca o tempo todo */
+  var lowLine=fpsTarget<=30?(inAir?21:23):fpsTarget*0.58;
+  var midLine=fpsTarget<=30?26.5:fpsTarget*0.74;
+  if(fpsEMA<lowLine)next=Math.max(floor,dynScale-(inAir?0.09:0.08));
+  else if(fpsEMA<midLine)next=Math.max(floor,dynScale-(inAir?0.045:0.04));
+  else if(fpsEMA>=(fpsTarget<=30?29:fpsTarget*0.92))
+    next=Math.min(1,dynScale+(inAir?0.035:0.045));
+  else if(fpsEMA>=(fpsTarget<=30?27.5:fpsTarget*0.82))
+    next=Math.min(1,dynScale+(inAir?0.018:0.022));
+  if(Math.abs(next-dynScale)>0.008){dynScale=next;applyDynScale();}
+}
+function perfStats(){
+  var info=renderer&&renderer.info?renderer.info:{render:{},memory:{}};
+  return{fps:Math.round(fpsEMA),dynScale:+dynScale.toFixed(2),
+    quality:cfg.quality,
+    calls:info.render?info.render.calls:null,
+    triangles:info.render?info.render.triangles:null,
+    geometries:info.memory?info.memory.geometries:null,
+    textures:info.memory?info.memory.textures:null,
+    colliders:typeof colliders!=="undefined"?colliders.length:0,
+    circleColliders:typeof circleColliders!=="undefined"?circleColliders.length:0,
+    npcs:typeof npcs!=="undefined"?npcs.length:0,
+    aircraft:typeof aircraft!=="undefined"?aircraft.length:0};
+}
+var STEP=1/60;
+function frame(now){
+  requestAnimationFrame(frame);
+  try{
+    var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
+    if(dt>0)fpsEMA=lerp(fpsEMA,1/Math.max(dt,0.001),0.05);
+    var t=now/1000;
+    if(S.playing&&!S.paused){
+      acc+=dt;
+      var n=0;
+      while(acc>=STEP&&n<4){stepPhysics(STEP);acc-=STEP;n++;}
+      if(n===4)acc=0;
+      syncCarMesh(dt);
+    }
+    if(!S.paused){updateNPCs(dt,t);updateSociety(dt,t);}
+    syncRideables(dt);
+    if(typeof syncAircraft==="function")syncAircraft(dt,t);
+    if(typeof syncParkedPatrol==="function")syncParkedPatrol(dt,t);
+    if(S.mode==="car"&&S.stolenPolice&&S.sirenOn){
+      S.radioT-=dt;
+      if(S.radioT<0){S.radioT=17;
+        toast("Rádio da viatura: \"Guarnições, viatura tomada na orla — interceptem com segurança!\"");}
+    }
+    syncAvatar(dt,t);
+    if(!S.paused){updateAnimals(dt,t);
+      if(typeof updateUnderwater==="function")updateUnderwater(dt,t);
+      if(typeof updateCommunity==="function")updateCommunity(dt,t);
+      if(typeof updateValeWorld==="function")updateValeWorld(dt,t);
+      if(typeof updateHeistWorld==="function")updateHeistWorld(dt,t);
+      if(typeof updateStreetFight==="function")updateStreetFight(dt,t);
+      if(typeof updateNewSystems==="function")updateNewSystems(dt,t);}
+    S.shake*=Math.exp(-dt*7);
+    /* vida do cenário */
+    if(seaUniforms)seaUniforms.uTime.value=t;
+    if(foamMesh){
+      var lap=Math.sin(t*0.85)*1.15;   /* a água sobe e desce na areia, sem pressa */
+      foamMesh.position.z=lap;
+      foamMesh.material.opacity=0.34+Math.max(0,Math.sin(t*0.85+0.7))*0.3;
+    }
+    if(foamMesh2){
+      foamMesh2.position.z=Math.sin(t*0.85-1.1)*1.3;
+      foamMesh2.material.opacity=0.16+Math.max(0,Math.sin(t*0.85-0.4))*0.22;
+    }
+    boats.forEach(function(b){
+      b.g.position.y=0.1+Math.sin(t*1.1+b.phase)*0.14;
+      b.g.rotation.z=Math.sin(t*0.9+b.phase)*0.05;
+    });
+    clouds.forEach(function(c,i){c.position.x+=dt*(1.1+i*0.06);if(c.position.x>520)c.position.x=-520;});
+    if(flagMesh){
+      var pos=flagMesh.geometry.attributes.position;
+      for(var i=0;i<pos.count;i++){
+        var px=pos.getX(i);
+        pos.setZ(i,Math.sin(t*5+px*1.6)*0.14*(px+1.8)/3.6);
+      }
+      pos.needsUpdate=true;
+    }
+    /* sombra acompanha o carro sem tremer */
+    sun.position.set(Math.round((S.pos.x-90)/4)*4,130+(S.alt||0),Math.round((S.pos.z+70)/4)*4);
+    sun.target.position.set(S.pos.x,S.alt||0,S.pos.z);
+    updateCamera(dt,t);
+    updateHUD();
+    if((fpsTick%3)===0)updateActionUI();
+    updateBubble();
+    mpUpdate(dt,t);
+    updateAudio();
+    if((fpsTick++%20)===0)$("fps").textContent=Math.round(clamp(fpsEMA,0,240))+" FPS";
+    /* se o FPS cair de verdade, oferece reduzir — sem mexer sozinho */
+    if(S.playing&&!S.paused&&cfg.quality!=="low"&&!qualityHintShown){
+      if(fpsEMA<24){lowFpsTime+=dt;
+        if(lowFpsTime>6){qualityHintShown=true;
+          var lower={ultra:"high",high:"med",med:"low"}[cfg.quality];
+          toast("FPS baixo neste nível neste aparelho.",
+            "Baixar p/ "+QUALITY[lower].label,
+            function(){setQuality(lower);refreshOptions();});
+        }
+      }else lowFpsTime=0;
+    }
+    perfGovernor(dt);
+    /* sombra: Médio/Simples atualiza em quadros alternados (metade do
        custo, diferença invisível); Alto/Ultra todo quadro */
     renderer.shadowMap.autoUpdate=false;
     shadowTick++;
@@ -264,7 +469,7 @@ function mpOnPresenceDiff(diff){
 function mpPayload(){
   var r2=function(v){return Math.round(v*100)/100;};
   return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
-    m:S.mode,se:S.seated?1:0,
+    m:S.mode,se:S.seated?1:0,po:S.posture||"",
     x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
     vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
     fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),dv:r2(S.dive),
@@ -284,7 +489,7 @@ function mpPayload(){
 function mpSendPos(force){
   if(!MP.joined)return;
   var d=mpPayload();
-  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
+  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.po,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
     d.seat,d.shared,d.occ,d.roll,d.pitch,d.proll,d.fall,d.y,d.sp,d.sir]);
   var now=performance.now();
   if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
@@ -296,7 +501,7 @@ function mpEnsureRemote(d){
   if(r)return r;
   if(Object.keys(MP.remotes).length>=6)return null;
   r={id:d.i,name:d.n||"Jogador",gender:d.g||"m",outfit:d.o||"praia",
-    mode:d.m||"foot",seated:!!d.se,
+    mode:d.m||"foot",seated:!!d.se,posture:d.po||null,
     x:d.x||0,z:d.z||0,heading:d.h||0,tx:d.x||0,tz:d.z||0,th:d.h||0,
     vx:0,vz:0,fs:0,wp:0,st:0,dv:0,car:d.car||0,col:d.col||0,
     px:d.px||0,pz:d.pz||0,ph:d.ph||0,ride:d.ride||null,
@@ -355,7 +560,7 @@ function mpApplyPos(d){
   var carChanged=(r.car!==(d.car||0)||r.col!==(d.col||0));
   var prevMode=r.mode;
   r.name=d.n||r.name;r.gender=d.g||"m";r.outfit=d.o||"praia";
-  r.mode=d.m||"foot";r.seated=!!d.se;
+  r.mode=d.m||"foot";r.seated=!!d.se;r.posture=d.po||null;
   if(prevMode!=="busPassenger"&&r.mode==="busPassenger")
     toast(r.name+" entrou no ônibus e sentou na janela!");
   if(prevMode==="busPassenger"&&r.mode==="foot")
@@ -691,6 +896,22 @@ function mpPoseRemote(r,t){
     p.armL.rotation.x=-0.95;p.armR.rotation.x=-0.95;
     p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
     p.body.rotation.x=0.15;
+  }else if(r.posture&&r.mode==="foot"){
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"idle",t,0,0);
+    if(r.posture==="prone"){
+      p.group.position.set(r.x-f.x*0.85,groundLift(r.x,r.z)+0.1,r.z-f.z*0.85);
+      p.body.rotation.x=1.38;p.headG.rotation.x=-0.82;
+      p.armL.rotation.x=-1.15;p.armR.rotation.x=-1.15;
+    }else if(r.posture==="crouch"){
+      p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
+      p.hips.position.y=0.52;p.body.rotation.x=0.55;
+      p.legL.rotation.x=-1.08;p.legR.rotation.x=-0.62;
+      p.shinL.rotation.x=1.28;p.shinR.rotation.x=0.88;
+    }else{
+      p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
+      posePerson(p,"sit",t,0,0);
+    }
   }else if(r.seated){
     p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
     p.group.rotation.y=r.heading;p.group.rotation.z=0;
@@ -2009,212 +2230,4 @@ function updateCommunity(dt,t){
   var d=Math.hypot(S.pos.x-COMM.largoX,S.pos.z-COMM.largoZ);
   var air=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger";
   commGroup.visible=d<620||air;
-  if(commDetail)commDetail.visible=d<(cfg.quality==="low"?190:cfg.quality==="med"?300:430)||air;
-  if(S.started&&!commSeen&&d<42&&S.mode==="foot"){
-    commSeen=true;
-    toast("Comunidade do Vale: sobe a ladeira, passeia pelo largo, conversa com os moradores e compra no mercadinho, na barbearia, no bar e no tabuleiro da baiana. No alto, o mirante vê o mar da Barra.");
-  }
-}
-
-/* ============ fundo do mar: peixes de verdade, coral, cilindro e naufrágios ============
-   Pedido do Jefferson: tirar os peixes em forma de cone (única remoção
-   autorizada) e colocar peixes desenhados — corpo de amêndoa, cauda
-   bifurcada, nadadeira dorsal, peitoral em leque atrás da guelra, olho,
-   guelra e cor de espécie da Bahia. Cilindro de oxigênio na escola de
-   mergulho do Porto da Barra, com máscara, nadadeira e medidor de ar.
-   Três naufrágios inspirados nos reais de Salvador: galeão antigo no
-   Rio Vermelho, navio de ferro perto do Farol e ferry recife artificial
-   longe da costa, com tesouro colecionável e mistério. Adicional sobre
-   a base ao vivo: capotamento, combustível, guincho, torre, tarifa e
-   todo o resto continuam exatamente como estavam. */
-var WRECKS=[
-  {id:"galeao",name:"Galeão do Rio Vermelho",short:"GALEÃO",x:430,z:118,
-   heading:-0.55,y:-3.55,
-   story:"Galeão antigo inspirado no Santíssimo Sacramento, de 1668: canhão, âncora gigante, pedra de lastro e baú no fundo perto do Rio Vermelho."},
-  {id:"ferro",name:"Navio de ferro do Farol",short:"NAVIO DE FERRO",x:-238,z:116,
-   heading:0.75,y:-3.35,
-   story:"Navio de ferro inspirado nos naufrágios do Farol, como o Maraldi de 1875: casco quebrado entre corais, dá p/ entrar por um lado e sair pelo outro."},
-  {id:"ferry",name:"Ferry recife artificial",short:"FERRY RECIFE",x:505,z:288,
-   heading:-0.35,y:-3.8,
-   story:"Ferry afundado de propósito p/ virar recife artificial, como o Agenor Gordilho: convés coberto de coral e cardume girando em volta."}
-];
-var DIVE_SHOP={x:-107,z:30.5};
-var treasures=[],uwGroups=[],algaeBlades=[],lightRays=[],causticTexs=[];
-var heroSea=[],fishSchools=[],uwBubbles=null,uwBubbleData=[];
-var diveLight=null,strangeLight=null,bellRung=false,mapFound=false;
-var wreckDone={},airWarned=0,breathT=0,uwHintAt=0;
-function wreckPoint(w,lx,ly,lz){
-  var c=Math.cos(w.heading),s=Math.sin(w.heading);
-  return {x:w.x+lx*c+lz*s,y:w.y+ly,z:w.z-lx*s+lz*c};
-}
-function uwMat(color,rough,metal,extra){
-  var m=new THREE.MeshStandardMaterial({color:color,
-    roughness:rough==null?0.85:rough,metalness:metal||0});
-  if(extra)for(var k in extra)m[k]=extra[k];
-  return m;
-}
-function uwBox(parent,w,h,d,color,x,y,z,rx,ry,rz,rough,metal){
-  var m=box(w,h,d,uwMat(color,rough,metal),x,y,z,parent,false);
-  m.rotation.set(rx||0,ry||0,rz||0);m.castShadow=false;m.receiveShadow=false;
-  return m;
-}
-function uwCyl(parent,r1,r2,len,color,x,y,z,rx,ry,rz,seg,rough,metal){
-  var m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,seg||10),
-    uwMat(color,rough,metal));
-  m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,rz||0);
-  parent.add(m);return m;
-}
-function uwSphere(parent,r,color,x,y,z,sx,sy,sz,rough){
-  var m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),uwMat(color,rough));
-  m.position.set(x,y,z);m.scale.set(sx||1,sy||1,sz||1);
-  parent.add(m);return m;
-}
-/* junta geometrias com cor por vértice numa só: peixe detalhado,
-   instanciado e leve p/ o Galaxy A32 */
-function mergeGeoParts(parts){
-  var pos=[],nor=[],col=[],cTmp=new THREE.Color();
-  parts.forEach(function(p){
-    var geo=p.geo.index?p.geo.toNonIndexed():p.geo;
-    var m=new THREE.Matrix4().compose(
-      new THREE.Vector3(p.x||0,p.y||0,p.z||0),
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(p.rx||0,p.ry||0,p.rz||0)),
-      new THREE.Vector3(p.sx==null?1:p.sx,p.sy==null?1:p.sy,p.sz==null?1:p.sz));
-    geo.applyMatrix4(m);
-    var pa=geo.attributes.position,na=geo.attributes.normal;
-    for(var i=0;i<pa.count;i++){
-      var vx=pa.getX(i),vy=pa.getY(i),vz=pa.getZ(i);
-      pos.push(vx,vy,vz);nor.push(na.getX(i),na.getY(i),na.getZ(i));
-      var hex=typeof p.color==="function"?p.color(vx,vy,vz):p.color;
-      cTmp.setHex(hex);col.push(cTmp.r,cTmp.g,cTmp.b);
-    }
-  });
-  var g=new THREE.BufferGeometry();
-  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
-  g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-  return g;
-}
-var FISH_SPECIES={
-  sargento:{label:"sargento listrado",len:1.0,h:0.92,w:0.62,fin:0xf2c230,
-    body:function(x,y,z){
-      if(z>0.28)return 0xf7d154;
-      var band=Math.floor((z+0.55)*4.2)%2===0;
-      return band?0x1c2b3a:0xf4ecd8;}},
-  budiao:{label:"budião azul",len:1.25,h:0.95,w:0.7,fin:0x1d7a8c,
-    body:function(x,y,z){
-      if(y<-0.12)return 0x7fd1c0;
-      if(z>0.3)return 0x1450a0;
-      return z<-0.25?0x2a9d8f:0x1d7ac8;}},
-  ciliares:{label:"ciliares amarelo",len:0.9,h:1.05,w:0.55,fin:0x2a6fd6,
-    body:function(x,y,z){return z>0.34?0x2a6fd6:0xffd60a;}},
-  maria:{label:"maria-preta",len:1.05,h:0.9,w:0.62,fin:0x2b3a67,
-    body:function(x,y,z){return y<-0.15?0x3d5a80:0x14213d;}},
-  salema:{label:"salema prateada",len:1.15,h:0.82,w:0.58,fin:0xd9c25a,
-    body:function(x,y,z){
-      if(Math.abs(y-0.08)<0.045||Math.abs(y+0.1)<0.045)return 0xf2c230;
-      return y>0.12?0x8fb8c8:0xe8f0f2;}},
-  borboleta:{label:"peixe-borboleta",len:0.95,h:1.1,w:0.5,fin:0xffb703,
-    body:function(x,y,z){
-      if(z>0.3)return 0x1c2b3a;
-      if(z<-0.32)return 0xffb703;
-      return Math.floor((z+0.3)*7)%2?0xf7d154:0xffffff;}},
-  badejo:{label:"badejo de toca",len:1.5,h:1.0,w:0.85,fin:0x6b4a2f,
-    body:function(x,y,z){
-      var spot=Math.sin(x*34+z*27)*Math.cos(y*31-z*19)>0.55;
-      return spot?0x4a3220:(y<-0.15?0xa9825a:0x7a5a38);}}
-};
-function fishGeometry(sp){
-  var bodyGeo=new THREE.SphereGeometry(0.5,16,12);
-  var parts=[];
-  parts.push({geo:bodyGeo,color:sp.body,sx:0.34*sp.w,sy:0.52*sp.h,sz:sp.len});
-  /* focinho arredondado e pulso da cauda estreito */
-  parts.push({geo:new THREE.SphereGeometry(0.3,12,9),color:sp.body,
-    x:0,y:0.01,z:0.38*sp.len,sx:0.42*sp.w,sy:0.62*sp.h,sz:0.72});
-  parts.push({geo:new THREE.CylinderGeometry(0.07,0.13,0.34,8),color:sp.body,
-    x:0,y:0,z:-0.52*sp.len,rx:Math.PI/2,sx:0.55,sy:1,sz:1.5});
-  /* cauda bifurcada: dois lóbulos achatados p/ cima e p/ baixo */
-  [1,-1].forEach(function(s){
-    parts.push({geo:new THREE.ConeGeometry(0.24,0.52,7),color:sp.fin,
-      x:0,y:s*0.17,z:-0.78*sp.len,rx:-Math.PI/2+s*0.62,sx:0.16,sy:1,sz:1});
-  });
-  /* nadadeira dorsal em cima, anal embaixo antes da cauda */
-  parts.push({geo:new THREE.ConeGeometry(0.2,0.42,7),color:sp.fin,
-    x:0,y:0.3*sp.h,z:-0.08,rx:-0.5,sx:0.15,sy:1,sz:1.35});
-  parts.push({geo:new THREE.ConeGeometry(0.15,0.32,7),color:sp.fin,
-    x:0,y:-0.28*sp.h,z:-0.3*sp.len,rx:Math.PI+0.45,sx:0.15,sy:1,sz:1.2});
-  parts.push({geo:new THREE.ConeGeometry(0.1,0.24,6),color:sp.fin,
-    x:0,y:-0.27*sp.h,z:0.16,rx:Math.PI-0.3,sx:0.15,sy:1,sz:1});
-  /* peitorais em leque atrás da guelra, dos dois lados */
-  [1,-1].forEach(function(s){
-    parts.push({geo:new THREE.ConeGeometry(0.16,0.4,7),color:sp.fin,
-      x:s*0.17*sp.w,y:-0.06,z:0.12,rz:s*1.85,rx:0.35,sx:0.18,sy:1,sz:1.25});
-    /* olho alto e na frente, com brilho */
-    parts.push({geo:new THREE.SphereGeometry(0.052,8,7),color:0x10181f,
-      x:s*0.145*sp.w,y:0.1,z:0.4*sp.len});
-    parts.push({geo:new THREE.SphereGeometry(0.018,6,5),color:0xffffff,
-      x:s*0.17*sp.w,y:0.13,z:0.43*sp.len});
-  });
-  /* curva da guelra */
-  parts.push({geo:new THREE.TorusGeometry(0.2,0.014,6,14,2.3),
-    color:0x22303c,x:0,y:0,z:0.2*sp.len,rz:-1.15,
-    sx:0.72*sp.w,sy:1.28*sp.h,sz:1});
-  return mergeGeoParts(parts);
-}
-function buildFish(){
-  /* cardumes de peixe desenhado nos lugares de mergulho: água
-     cristalina, píer, ilha, praia leste e os três naufrágios */
-  var centers=[
-    {x:CLEAR_COVE.x,z:CLEAR_COVE.z,r:15,y:-1.45,n:22},
-    {x:PIER.x,z:112,r:9,y:-1.35,n:10},
-    {x:ISLAND.x,z:ISLAND.z-52,r:10,y:-1.4,n:10},
-    {x:EAST_BEACH.x,z:96,r:10,y:-1.4,n:10},
-    {x:WRECKS[0].x,z:WRECKS[0].z,r:10,y:-2.0,n:14},
-    {x:WRECKS[1].x,z:WRECKS[1].z,r:9,y:-1.9,n:14},
-    {x:WRECKS[2].x,z:WRECKS[2].z,r:11,y:-2.1,n:16}
-  ];
-  var speciesKeys=Object.keys(FISH_SPECIES);
-  var bySpecies={};speciesKeys.forEach(function(k){bySpecies[k]=[];});
-  var rnd=seededRnd(20261223),idx=0;
-  centers.forEach(function(c,ci){
-    for(var i=0;i<c.n;i++){
-      var key=speciesKeys[(idx+ci)%(speciesKeys.length-1)]; /* badejo é solo */
-      bySpecies[key].push({
-        cx:c.x,cz:c.z,cy:c.y+(rnd()-0.5)*0.9,
-        r:2.5+rnd()*c.r,a:rnd()*6.28,
-        sp:(0.14+rnd()*0.2)*(rnd()<0.5?1:-1),
-        ph:rnd()*6.28,scale:0.75+rnd()*0.75,center:ci});
-      idx++;
-    }
-  });
-  var material=new THREE.MeshStandardMaterial({vertexColors:true,
-    roughness:0.42,metalness:0.06});
-  speciesKeys.forEach(function(key){
-    var list=bySpecies[key];if(!list.length)return;
-    var mesh=new THREE.InstancedMesh(fishGeometry(FISH_SPECIES[key]),
-      material,list.length);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.frustumCulled=false;mesh.renderOrder=2;
-    scene.add(mesh);
-    fishSchools.push({key:key,mesh:mesh,list:list});
-    list.forEach(function(f){fishData.push(f);});
-  });
-  fishMesh=fishSchools.length?fishSchools[0].mesh:null;
-  buildSeaCreatures();
-}
-
-function buildSeaCreatures(){
-  /* tartaruga nadando devagar perto do navio de ferro */
-  (function(){
-    var g=new THREE.Group();g.rotation.order="YXZ";scene.add(g);
-    var shell=uwSphere(g,0.85,0x4a7a4f,0,0,0,1,0.42,1.3,0.55);
-    uwSphere(g,0.78,0xd8cf9e,0,-0.16,0,0.92,0.3,1.18,0.7);
-    for(var i=0;i<7;i++)
-      uwSphere(g,0.2,0x2f5d3a,(i%3-1)*0.42,0.3,(Math.floor(i/3)-1)*0.55,
-        1,0.22,1,0.6);
-    uwCyl(g,0.13,0.17,0.55,0x7a9a6a,0,0.02,1.2,Math.PI/2.3,0,0,8);
-    uwSphere(g,0.21,0x7a9a6a,0,0.1,1.48,0.9,0.85,1.05,0.6);
-    [-1,1].forEach(function(s){
-      uwSphere(g,0.045,0x10181f,s*0.15,0.17,1.58,1,1,1,0.4);
-    });
-    v
+  if(commDetail)commDetail

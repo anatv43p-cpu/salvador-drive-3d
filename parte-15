@@ -1,4 +1,96 @@
-le="#0b3d91";
+!==car&&other.active)obstacle(other.x,other.z,6.4);
+      });
+      /* ônibus da orla e motoboy também são trânsito: para atrás */
+      if(typeof livingBus!=="undefined"&&livingBus)
+        obstacle(livingBus.x,livingBus.z,10.5);
+      if(typeof livingMoto!=="undefined"&&livingMoto)
+        obstacle(livingMoto.x,livingMoto.z,5.2);
+      if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group){
+        obstacle(ARMORED.x,ARMORED.z,9.5);
+        obstacle(ARMORED.escortX,ARMORED.escortZ,7.5);
+      }
+      /* qualquer pedestre na frente: freia e desvia, não só na faixa */
+      for(var ni=0;ni<npcs.length;ni++){
+        var npc=npcs[ni];
+        if(npc.state==="ride"||npc.state==="onBus"||npc.state==="swim")continue;
+        if(Math.abs(npc.x-car.x)<24&&Math.abs(npc.z-car.z)<24)
+          obstacle(npc.x,npc.z,5.9,true);
+      }
+      fleeingPeople.forEach(function(fp){obstacle(fp.x,fp.z,5.7,true);});
+    }
+    /* semáforo da orla */
+    if(Math.abs(Math.sin(car.heading))>0.7&&car.z>-8&&car.z<12){
+      var dir=Math.sign(Math.sin(car.heading));
+      CROSS.forEach(function(cx,ci){
+        var stopX=dir>0?cx-5.2:cx+5.2; /* linha de retenção */
+        var d=(stopX-car.x)*dir;
+        if(d>1.2&&d<17&&lightState(ci,t).horiz!=="green")
+          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
+      });
+    }
+    if(Math.abs(Math.cos(car.heading))>0.7&&car.z>-30&&car.z<25){
+      var dirZ=Math.sign(Math.cos(car.heading));
+      CROSS.forEach(function(cx,ci){
+        if(Math.abs(car.x-cx)>8.5)return;
+        var stopZ=dirZ>0?-8.6:12.6; /* linha de retenção */
+        var d=(stopZ-car.z)*dirZ;
+        if(d>1.2&&d<15&&lightState(ci,t).vert!=="green")
+          desired=Math.min(desired,clamp((d-2.2)*0.8,0,car.cruise));
+      });
+    }
+    car.braking=desired<car.speed-0.6;
+    car.speed+=clamp(desired-car.speed,-7.5*dt,3.1*dt);
+    if(car.speed<0.02&&desired===0)car.speed=0;
+    var turnRate=car.speed<5?0.95:0.6;
+    car.heading+=clamp(headDiff,-turnRate*dt,turnRate*dt);
+    car.x+=Math.sin(car.heading)*car.speed*dt;
+    car.z+=Math.cos(car.heading)*car.speed*dt;
+    if(distPlayer<78){
+      collideGenericVehicle(car,CARS[car.specIdx],dt,vehicleObstacles(car));
+      updateRollDynamics(car,dt,CARS[car.specIdx],Math.abs(car.speed),
+        clamp(headDiff*2.2,-1,1));
+    }else{
+      car.rollAngle*=Math.exp(-dt*3);car.pitchAngle*=Math.exp(-dt*3);
+      car.physY=vehicleLift(CARS[car.specIdx],car.rollAngle,car.pitchAngle);
+    }
+    car.group.rotation.order="YXZ";
+    car.group.position.set(car.x,groundLift(car.x,car.z)+car.physY,car.z);
+    car.group.rotation.y=car.heading;
+    car.group.rotation.z=car.rollAngle;car.group.rotation.x=car.pitchAngle;
+    car.wheels.forEach(function(w){w.rotation.x+=car.speed/0.34*dt;});
+    if(car.tailMat)car.tailMat.emissiveIntensity=car.braking?2.4:0.7;
+  });
+  updateFleeingPeople(dt,t);
+}
+
+/* ---- polícia: perseguição com emoção e abordagem a pé ----
+   A viatura corre atrás, tenta encostar/bater de leve e pode ser
+   empurrada. Encostar ou parar um pouco NÃO captura: só é pego se
+   der tempo do policial descer, se aproximar a pé e apontar e mandar
+   descer, com o jogador parado/preso. Acelerou antes, a perseguição
+   continua. Sem tiro, sem violência gráfica. */
+var policeCars=[];
+var wanted={stars:0,escapeT:0,captureT:0,nearestDist:999,phase:"",
+  stopT:0,approachCd:0,pushToastT:0,escapeAttempts:0};
+/* Viaturas da PMBA como nas fotos oficiais: patrulha comum cáqui fosco
+   com letras pretas; perseguição forte, a marrom chocolate da RONDESP
+   com letras brancas. Nas duas: teto/rodas/retrovisores pretos na
+   chocolate, POLÍCIA MILITAR nas portas e no capô, bandeira da Bahia
+   e 190 no para-lama dianteiro, prefixo e unidade na lateral traseira.
+   Brasão só simplificado (círculo com estrela), sem copiar o detalhado. */
+var PMBA_LIVERY={
+  patrulha:{body:0xb8a077,ink:"#20242a",roofBlack:false,
+    prefix:"1.1019",unit:"PATRULHA",label:"Polícia Militar"},
+  rondesp:{body:0x65422c,ink:"#ffffff",roofBlack:true,
+    prefix:"2.1019",unit:"RONDESP",label:"PMBA · RONDESP"}
+};
+var pmbaTexCache={};
+function drawBahiaFlag(g,cx,cy,w,h,hoistLeft){
+  var x=cx-w/2,y=cy-h/2,stripe=h/4;
+  for(var i=0;i<4;i++){g.fillStyle=i%2?"#c8102e":"#ffffff";
+    g.fillRect(x,y+i*stripe,w,stripe+1);}
+  var cw=w*0.46;
+  g.fillStyle="#0b3d91";
   g.fillRect(hoistLeft?x:x+w-cw,y,cw,stripe*2);
   var sx=hoistLeft?x+cw/2:x+w-cw/2,sy=y+stripe,r=h*0.17;
   g.fillStyle="#ffffff";g.beginPath();
@@ -199,7 +291,7 @@ function syncParkedPatrol(dt,t){
   p.group.rotation.y=p.heading;
   p.group.rotation.z=p.rollAngle;p.group.rotation.x=p.pitchAngle;
   var stolenAway=Math.hypot(p.x-(-150),p.z-15.5)>6;
-  if(p.officer&&!stolenAway){
+  if(p.officer&&!stolenAway&&!p.disarmed){
     p.officer.group.visible=true;
     p.officer.group.position.set(p.ox,0,p.oz);
     p.officer.group.rotation.y=p.oh+Math.sin(t*0.5)*0.25;
@@ -290,7 +382,7 @@ function policeCapture(){
      recomeça do início, como quem perdeu. */
   if(typeof showArrest==="function"){
     showArrest("Você foi preso",
-      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A arma e a bolsa da fuga ficaram apreendidas; o dinheiro guardado na conta (ou neste aparelho) ficou, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A bolsa da fuga"+(typeof WEAPON!=="undefined"&&WEAPON.drawn?" e a arma que estava na mão ficaram apreendidas":" ficou apreendida")+"; o dinheiro guardado e a arma guardada na conta (ou neste aparelho) continuam teus, as estrelas zeraram e o jogo recomeça do início, na Barra.");
     return;
   }
 }
@@ -1815,12 +1907,13 @@ function stepFoot(dt){
   if(S.seated){ /* sentado: parado no lugar até LEVANTAR */
     S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;return 0;
   }
-  if(S.posture){ /* deitado/sentado na laje: mirar firme; andar levanta rápido */
-    if((input.gas||input.hand||input.brake||input.reverse)&&
-       typeof standPosture==="function")standPosture();
-    S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;S.rpm=0.12;
-    return 0;
-  }
+  /* postura em qualquer lugar: agachado/deitado/sentado se move
+     devagar nessa postura; CORRER levanta rápido e cancela */
+  if(S.posture&&input.hand&&typeof standPosture==="function")
+    standPosture(true);
+  if(S.posture&&(S.waterDepth||0)>0.95)S.posture=null; /* fundo: nada */
+  var postureTurn=S.posture==="prone"?2.7:S.posture==="sit"?3.1:
+    S.posture==="crouch"?4.4:8.5;
   var joyOn=typeof JOY!=="undefined"&&JOY.active&&JOY.mag>0.14;
   if(joyOn){
     /* alavanca invisível: direção na tela vira direção no mundo,
@@ -1831,10 +1924,11 @@ function stepFoot(dt){
     var invJ=1/Math.max(0.001,Math.hypot(JOY.dx,JOY.dy));
     var desJ=Math.atan2(fJ.x*(-JOY.dy*invJ)+rJ.x*(JOY.dx*invJ),
       fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
-    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*8.5,dt*8.5);
+    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*postureTurn,dt*postureTurn);
   }else{
     var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
-    S.heading-=turn*dt*(S.waterDepth>1.38?1.85:2.45); /* steer + = direita */
+    S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
+      S.waterDepth>1.38?1.85:2.45); /* steer + = direita; deitado vira devagar */
   }
   /* CORRER funciona sozinho, sem precisar segurar ANDAR junto;
      arrastar longe também corre */
@@ -1852,99 +1946,4 @@ function stepFoot(dt){
   if(Math.abs(S.dive-S.diveTarget)<0.02)S.dive=S.diveTarget;
   if(swimming&&!S.swimHinted){
     S.swimHinted=true;
-    toast("Fundo! Você tá boiando: segure NADAR p/ nadar, BRAÇADA FORTE p/ ir rápido, MERGULHAR p/ descer, MAIS FUNDO p/ descer mais e SUBIR p/ boiar de novo.");
-  }
-  var targetSpeed;
-  if(dir>0){
-    targetSpeed=swimming?(S.diveGear?(runBtn?3.7:2.45):(runBtn?3.05:1.95)) /* nadando, nadadeira ajuda */
-      :depth>0.95?(runBtn?1.6:1.12)                  /* peito */
-      :depth>0.45?(runBtn?2.25:1.5)                  /* cintura */
-      :depth>0.12?(runBtn?3.4:1.9)                   /* raso */
-      :(runBtn?4.8:2.35);                            /* seco */
-    if(joyOn&&!input.gas&&!input.hand)
-      targetSpeed*=0.3+0.7*clamp((JOY.mag-0.14)/0.86,0,1); /* perto devagar, longe rápido */
-    if(depth<=0.12&&S.pos.z>34&&S.pos.z<80&&!(typeof miranteInside==="function"&&miranteInside(S.pos.x,S.pos.z,1)))targetSpeed*=0.82; /* areia */
-  }else if(dir<0){
-    targetSpeed=swimming?-1.15:depth>0.45?-0.95:-1.7;
-  }else targetSpeed=0;               /* parado no fundo = boiando */
-  if(typeof updateSwimUI==="function")updateSwimUI();
-  S.footSpeed=lerp(S.footSpeed,targetSpeed,Math.min(1,dt*7));
-  if(Math.abs(S.footSpeed)<0.03&&dir===0)S.footSpeed=0;
-  S.vel.x=Math.sin(S.heading)*S.footSpeed;
-  S.vel.z=Math.cos(S.heading)*S.footSpeed;
-  S.pos.x+=S.vel.x*dt;S.pos.z+=S.vel.z*dt;
-  collide();
-  S.pos.x=clamp(S.pos.x,-640,700);
-  S.pos.z=clamp(S.pos.z,-248,580); /* a pé: praia, píer, ilhas, nado e o Vale */
-  if(typeof updateMiranteFloor==="function")updateMiranteFloor();
-  S.speedKmh=Math.abs(S.footSpeed)*3.6;
-  S.rpm=0.12;S.gear=0;S.drift=0;S.throttle=(input.gas||input.hand)?1:0;
-  S.walkPhase+=dt*Math.abs(S.footSpeed)*(swimming?2.45:3.3);
-  S.steerAngle=0;
-  return S.footSpeed;
-}
-function placeBeside(x,z,heading,dist){
-  var rx=-Math.cos(heading),rz=Math.sin(heading); /* direita do veículo */
-  S.pos.set(x+rx*dist,0,z+rz*dist);
-  S.heading=heading;S.vel.set(0,0,0);S.footSpeed=0;S.steer=0;
-}
-var swimUiState="";
-var DIVE_LEVELS=[0,0.85,1.6];
-function setDiveLevel(level){
-  S.diveLevel=clamp(level,0,2);
-  /* com cilindro o fundo máximo é mais fundo, p/ entrar nos naufrágios */
-  S.diveTarget=S.diveLevel>=2?(S.diveGear?2.3:1.6):DIVE_LEVELS[S.diveLevel];
-  swimUiState="";updateSwimUI();
-  if(typeof mpSendPos==="function")mpSendPos(true);
-}
-function updateSwimUI(){
-  var foot=S.mode==="foot",depth=S.waterDepth||0;
-  var state=!foot?"off":(depth>1.38||(S.diveLevel||0)>0)?("swim"+(S.diveLevel||0))
-    :depth>0.8?"chest":depth>0.35?"waist":"dry";
-  if(state===swimUiState)return;
-  swimUiState=state;
-  var diveBtn=$("btnDive"),surfBtn=$("btnSurface");
-  diveBtn.classList.remove("up","soon");
-  if(state==="off"||state==="dry"||state==="waist"){
-    diveBtn.classList.add("hidden");surfBtn.classList.add("hidden");
-  }
-  if(state==="off"){$("underwater").style.opacity=0;return;}
-  if(state==="dry"){
-    $("btnGas").innerHTML="ANDAR<small>segure</small>";
-    $("btnBrake").innerHTML="VOLTAR<small>p/ trás</small>";
-    $("btnHand").innerHTML="CORRER<small>segure</small>";
-  }else if(state==="waist"){
-    $("btnGas").innerHTML="ANDAR<small>na água</small>";
-    $("btnBrake").innerHTML="VOLTAR<small>p/ areia</small>";
-    $("btnHand").innerHTML="FORÇA<small>segure</small>";
-  }else if(state==="chest"){
-    $("btnGas").innerHTML="NADAR<small>quase fundo</small>";
-    $("btnBrake").innerHTML="VOLTAR<small>p/ areia</small>";
-    $("btnHand").innerHTML="BRAÇADA<small>forte</small>";
-    /* água no peito: MERGULHAR já fica visível, avisando que é
-       andar mais um pouco mar adentro p/ poder descer */
-    diveBtn.classList.remove("hidden");diveBtn.classList.add("soon");
-    surfBtn.classList.add("hidden");
-    diveBtn.innerHTML="MERGULHAR<small>anda + fundo</small>";
-  }else{ /* nadando/boiando ou mergulhado: MERGULHAR, MAIS FUNDO e SUBIR */
-    $("btnGas").innerHTML="NADAR<small>segure</small>";
-    $("btnBrake").innerHTML="VOLTAR<small>devagar</small>";
-    $("btnHand").innerHTML="BRAÇADA<small>forte</small>";
-    diveBtn.classList.remove("hidden");
-    if(S.diveLevel>=2){
-      diveBtn.innerHTML="FUNDO<small>máximo</small>";
-      surfBtn.classList.remove("hidden");
-    }else if(S.diveLevel===1){
-      diveBtn.innerHTML="MAIS FUNDO<small>ver peixes</small>";
-      surfBtn.classList.remove("hidden");
-    }else{
-      diveBtn.innerHTML="MERGULHAR<small>ver peixes</small>";
-      surfBtn.classList.add("hidden");
-    }
-    surfBtn.innerHTML="SUBIR<small>boiar</small>";
-  }
-}
-function toggleDive(){ /* MERGULHAR / MAIS FUNDO: desce um nível por toque */
-  if(typeof isAirMode==="function"&&(isAirMode(S.mode)||S.mode==="busPassenger"))return;
-  if(S.mode!=="foot"||(S.waterDepth||0)<=0.95){
-    toast("Anda mais um pouco mar adentro: quando não der mais pé e voc
+    toast("Fundo! Você tá boiando: segure NADAR p/ nadar, BRAÇADA FORT

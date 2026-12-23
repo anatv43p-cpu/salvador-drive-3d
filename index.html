@@ -569,17 +569,24 @@
     border-color:rgba(255,255,255,.75);font-size:10px;line-height:1.15;
     text-shadow:none;width:62px}
   #btnBreath:active,#btnBreath.active{background:rgba(46,196,182,.95);color:#07303a}
-  /* laje do Mirante: DEITAR/SENTAR acima da arma, sem cobrir a mira */
-  #posturePad{position:fixed;z-index:7;left:10px;display:flex;gap:8px;
-    bottom:calc(178px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  #btnProne,#btnSitRoof{background:rgba(20,83,45,.95);color:#fff;
-    border-color:#7bf1c8;font-size:11px;line-height:1.15;text-shadow:none;width:72px}
-  #btnProne.on,#btnSitRoof.on{background:rgba(255,183,3,.97);color:#17303c;
+  /* posturas a pé em qualquer lugar: AGACHAR/DEITAR/SENTAR/LEVANTAR
+     em grade 2x2 na esquerda, sem cobrir mira, arma nem pedais */
+  #posturePad{position:fixed;z-index:7;left:10px;display:grid;
+    grid-template-columns:62px 62px;gap:7px;
+    bottom:calc(142px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #posturePad button{background:rgba(20,83,45,.94);color:#fff;
+    border-color:#7bf1c8;font-size:10px;line-height:1.12;text-shadow:none;
+    width:62px;height:44px;padding:2px}
+  #posturePad button small{font-size:8.5px;opacity:.9}
+  #posturePad button.on{background:rgba(255,183,3,.97);color:#17303c;
     border-color:#fff3d6}
+  #posturePad button.dim{opacity:.45}
   @media (max-width:640px) and (orientation:portrait){
-    #posturePad{left:8px;bottom:calc(184px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+    #posturePad{left:8px;bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
   @media (max-height:520px){
-    #posturePad{bottom:calc(158px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+    #posturePad{grid-template-columns:58px 58px;gap:6px;
+      bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #posturePad button{width:58px;height:40px}}
   /* painel do elevador: aparece só dentro da cabine */
   #elevPanel{position:fixed;z-index:8;left:50%;transform:translateX(-50%);
     bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -704,9 +711,11 @@
   <button class="ctl smallCtl hidden" id="btnBreath" aria-label="Segurar a respiração para firmar a mira">SEGURAR AR<small>firmar</small></button>
   <button class="ctl smallCtl hidden" id="btnShoot" aria-label="Atirar">ATIRAR<small>mira</small></button>
 </div>
-<div class="hud hidden" id="posturePad">
-  <button class="ctl smallCtl" id="btnProne" aria-label="Deitar na laje apoiado na mureta para mirar">DEITAR<small>na laje</small></button>
-  <button class="ctl smallCtl" id="btnSitRoof" aria-label="Sentar na laje apoiado na mureta para mirar">SENTAR<small>na laje</small></button>
+<div class="hud hidden" id="posturePad" role="group" aria-label="Posturas a pé">
+  <button class="ctl smallCtl" id="btnCrouch" aria-label="Agachar pela metade, andar devagar agachado, olhar e mirar">AGACHAR<small>pela metade</small></button>
+  <button class="ctl smallCtl" id="btnProne" aria-label="Deitar no chão, rastejar devagar, olhar, mirar e atirar">DEITAR<small>no chão</small></button>
+  <button class="ctl smallCtl" id="btnSitRoof" aria-label="Sentar no chão, olhar e mirar">SENTAR<small>no chão</small></button>
+  <button class="ctl smallCtl dim" id="btnStandPosture" aria-label="Levantar rápido da postura">LEVANTAR<small>rápido</small></button>
 </div>
 <div class="hidden" id="elevPanel" role="group" aria-label="Painel do elevador do Edifício Mirante do Vale">
   <span id="elevFloor">ELEVADOR · TÉRREO</span>
@@ -724,7 +733,7 @@
   <div class="sheet">
     <span class="stageTag">POLÍCIA MILITAR DA BAHIA</span>
     <h1>Você foi preso</h1>
-    <p class="desc" id="arrestText">Abordagem concluída, algema e viatura. A arma e a bolsa da fuga ficaram apreendidas; o dinheiro guardado na conta (ou neste aparelho) ficou. As estrelas zeraram e o jogo recomeça do início, na Barra.</p>
+    <p class="desc" id="arrestText">Abordagem concluída, algema e viatura. A bolsa da fuga e a arma que estava na mão ficaram apreendidas; o dinheiro guardado e a arma guardada na conta (ou neste aparelho, como convidado) continuam teus. As estrelas zeraram e o jogo recomeça do início, na Barra.</p>
     <button class="bigBtn" id="btnArrestRestart">Recomeçar do início</button>
   </div>
 </div>
@@ -836,8 +845,18 @@
       marcador amarelo no mapa), no <b>contato do beco</b> (barato, sem
       registro, marcador rosa) e <b>caída/tomada no confronto</b> com
       DESARMAR; fica escondida, <b>SACAR</b> mostra a mira e <b>ATIRAR</b>
-      atira, munição limitada. Se a <b>polícia prender</b>, tela de preso,
-      perde a arma e a bolsa da fuga (o guardado fica) e <b>recomeça do início</b>.
+      atira. <b>Dinheiro, tesouro, arma e munição ficam guardados na conta</b>
+      (convidado: neste aparelho) e não somem ao sair e entrar de novo.
+      Munição acaba: <b>compra mais na loja legal ou no contato do beco</b>,
+      ou toma de olheiro, polícia, escolta ou arma caída. Se a <b>polícia
+      prender</b>, tela de preso: perde a bolsa da fuga e a arma que estava
+      <b>na mão</b>, mas o dinheiro guardado e a <b>arma guardada na conta
+      continuam teus</b> (pega de volta no Banco da Baía) e <b>recomeça do
+      início</b>. A pé em qualquer lugar tem <b>AGACHAR</b> pela metade,
+      <b>DEITAR</b>, <b>SENTAR</b> e <b>LEVANTAR</b>: agachado e deitado dá p/
+      girar e olhar p/ os lados arrastando, virar o corpo, se mover devagar
+      nessa postura, mirar e atirar com mira mais firme; CORRER ou LEVANTAR
+      sai rápido.
       A <b>moto</b> é street desenhada de verdade, com tanque, banco p/ garupa,
       rodas de liga e escapamento, e o <b>patinete elétrico</b> tem plataforma,
       guidão com display e cabo.
@@ -868,7 +887,8 @@
       para ele de arma na mão ou no <b>cofre de trás</b>, pega as bolsas
       e foge. Estrela sobe, a polícia vem atrás: despista e fica com o
       dinheiro fictício p/ arma e compras, ou é preso e recomeça do
-      início perdendo a bolsa da fuga e a arma — o guardado na conta fica. Sem sangue gráfico.</p>
+      início perdendo a bolsa da fuga e a arma da mão — o dinheiro guardado
+      e a arma guardada na conta ficam. Sem sangue gráfico.</p>
       A pé, perto de gente, aparece <b>SOCAR</b> e <b>EMPURRAR</b> igual
       jogo de mundo aberto — mas o povo <b>percebe a maldade</b> e reage
       pela personalidade: uns <b>fogem gritando e chamam a polícia</b>,
@@ -881,14 +901,19 @@
       criança nunca é alvo. Empurrão, arma sacada e carro quase
       atropelando também geram medo, raiva, fuga e denúncia.</p>
       <div class="accBox">
-        <div class="accTitle">CONTA P/ GUARDAR DINHEIRO</div>
-        <p>Usuário e senha rápidos, só teus: carteira, tesouros e arma ficam
-        guardados no servidor do jogo e tu entra de qualquer celular.
+        <div class="accTitle">CONTA P/ GUARDAR TUDO</div>
+        <p>Usuário e senha rápidos, só teus: <b>dinheiro ganho, tesouros, arma
+        pega ou comprada e munição</b> ficam guardados na tua conta no
+        servidor do jogo — sai e entra de novo, até de outro celular, e
+        continua tudo teu.
         E-mail é opcional, só p/ recuperar a senha; na criação tu também
         recebe um código de recuperação p/ guardar.
         Sem conta, joga como <b>convidado</b> e guarda só neste aparelho.
-        Bolsa de assalto só entra no guardado ao despistar; prisão perde
-        só a bolsa da fuga e a arma.</p>
+        Bolsa de assalto só entra no guardado ao despistar. <b>Prisão perde a
+        bolsa da fuga e a arma que estava na mão</b>; o dinheiro guardado e a
+        <b>arma guardada na conta não somem</b> — pega ela de volta no Banco
+        da Baía. Munição acaba: compra na loja legal ou no contato do beco,
+        ou toma de olheiro, polícia, escolta ou arma caída.</p>
         <div class="mpInputs">
           <input id="accUser" type="text" maxlength="16" placeholder="Usuário — ex.: jefferson" autocomplete="username" autocapitalize="none">
           <input id="accPass" type="password" maxlength="64" placeholder="Senha (mín. 6)" autocomplete="current-password">
@@ -969,11 +994,11 @@
         <button class="opt" data-v="driver">Motorista / visão do personagem</button>
       </div></div>
       <div class="optGroup"><div>OLHAR LIVRE · DESLIZAR O DEDO NA TELA</div><div class="opts" id="lookOpts0">
-        <button class="opt" data-v="suave">Suave</button>
-        <button class="opt" data-v="normal">Normal</button>
+        <button class="opt" data-v="suave">Suave · bem lenta</button>
+        <button class="opt" data-v="normal">Normal · confortável</button>
         <button class="opt" data-v="rapida">Rápida</button>
       </div>
-      <p class="hint">Desliza na área livre da tela p/ olhar p/ os lados, p/ cima e p/ baixo — a pé, dirigindo, nadando ou sentado, sem soltar os botões. Dois toques recentralizam atrás de ti.</p></div>
+      <p class="hint">Escala recalibrada bem mais baixa e sem tremida, e a escolha fica guardada. Desliza na área livre da tela p/ olhar p/ os lados, p/ cima e p/ baixo — a pé, agachado, deitado, sentado, dirigindo, nadando ou mirando, sem soltar os botões. Dois toques recentralizam atrás de ti.</p></div>
       <div class="optGroup"><div>DIREÇÃO</div><div class="opts" id="steerOpts0">
         <button class="opt" data-v="touch">Toque ◀ ▶</button>
         <button class="opt" data-v="tiltInv">Inclinação invertida</button>
@@ -1012,14 +1037,19 @@
     <span class="stageTag">PAUSA · AJUSTES</span>
     <h1>Salvador Drive <span>3D</span></h1>
     <div class="accBox">
-        <div class="accTitle">CONTA P/ GUARDAR DINHEIRO</div>
-        <p>Usuário e senha rápidos, só teus: carteira, tesouros e arma ficam
-        guardados no servidor do jogo e tu entra de qualquer celular.
+        <div class="accTitle">CONTA P/ GUARDAR TUDO</div>
+        <p>Usuário e senha rápidos, só teus: <b>dinheiro ganho, tesouros, arma
+        pega ou comprada e munição</b> ficam guardados na tua conta no
+        servidor do jogo — sai e entra de novo, até de outro celular, e
+        continua tudo teu.
         E-mail é opcional, só p/ recuperar a senha; na criação tu também
         recebe um código de recuperação p/ guardar.
         Sem conta, joga como <b>convidado</b> e guarda só neste aparelho.
-        Bolsa de assalto só entra no guardado ao despistar; prisão perde
-        só a bolsa da fuga e a arma.</p>
+        Bolsa de assalto só entra no guardado ao despistar. <b>Prisão perde a
+        bolsa da fuga e a arma que estava na mão</b>; o dinheiro guardado e a
+        <b>arma guardada na conta não somem</b> — pega ela de volta no Banco
+        da Baía. Munição acaba: compra na loja legal ou no contato do beco,
+        ou toma de olheiro, polícia, escolta ou arma caída.</p>
         <div class="mpInputs">
           <input id="accUser2" type="text" maxlength="16" placeholder="Usuário — ex.: jefferson" autocomplete="username" autocapitalize="none">
           <input id="accPass2" type="password" maxlength="64" placeholder="Senha (mín. 6)" autocomplete="current-password">
@@ -1097,11 +1127,11 @@
       <button class="opt" data-v="driver">Motorista / visão do personagem</button>
     </div></div>
     <div class="optGroup"><div>OLHAR LIVRE · DESLIZAR O DEDO NA TELA</div><div class="opts" id="lookOpts">
-      <button class="opt" data-v="suave">Suave</button>
-      <button class="opt" data-v="normal">Normal</button>
+      <button class="opt" data-v="suave">Suave · bem lenta</button>
+      <button class="opt" data-v="normal">Normal · confortável</button>
       <button class="opt" data-v="rapida">Rápida</button>
     </div>
-    <p class="hint">Desliza na área livre da tela p/ olhar p/ os lados, p/ cima e p/ baixo — a pé, de carro, moto, patinete, jet, lancha, nadando ou sentado. Um dedo no botão e outro deslizando funciona junto. Ao soltar, a vista fica uns segundos e volta suave p/ trás quando tu anda ou dirige; dois toques (ou o botão CÂMERA com a vista desviada) recentralizam.</p></div>
+    <p class="hint">Escala recalibrada bem mais baixa e sem tremida, e a escolha fica guardada. Desliza na área livre da tela p/ olhar p/ os lados, p/ cima e p/ baixo — a pé, agachado, deitado, sentado, de carro, moto, patinete, jet, lancha, nadando ou mirando. Um dedo no botão e outro deslizando funciona junto. Ao soltar, a vista fica uns segundos e volta suave p/ trás quando tu anda ou dirige; dois toques (ou o botão CÂMERA com a vista desviada) recentralizam.</p></div>
     <div class="optGroup"><div>DIREÇÃO</div><div class="opts" id="steerOpts">
       <button class="opt" data-v="touch">Toque ◀ ▶</button>
       <button class="opt" data-v="tiltInv">Inclinação invertida</button>
@@ -1131,6 +1161,27 @@
       <button class="bigBtn alt" id="btnInfo">O que foi testado</button>
     </div>
     <div id="infoBox" class="hidden">
+      <h2>Posturas em qualquer lugar, olhar suave e conta que guarda tudo</h2>
+      <p>A pé em qualquer lugar: <b>AGACHAR</b> pela metade, <b>DEITAR</b>,
+      <b>SENTAR</b> e <b>LEVANTAR</b>, alternando entre elas. Agachado e
+      deitado, arrasta o dedo p/ girar e olhar p/ os lados, o corpo vira
+      junto ao mirar, dá p/ se mover devagar nessa postura (alavanca
+      esquerda ou ANDAR), mirar e atirar — mira mais firme deitado e
+      agachado. CORRER ou LEVANTAR cancela rápido. Na laje do Mirante,
+      deitar/sentar continua apoiando na mureta.</p>
+      <p><b>Olhar livre recalibrado</b>: escala inteira bem mais baixa e
+      suave, sem tremida — Suave é bem lenta e precisa, Normal é o padrão
+      confortável, e a escolha fica guardada. Vale a pé, agachado, deitado,
+      nadando e na mira.</p>
+      <p><b>Conta guarda tudo por jogador</b>: dinheiro ganho, tesouros,
+      arma pega ou comprada e munição, p/ sair e entrar de novo em outro
+      celular sem perder. Convidado guarda neste aparelho. A arma guardada
+      continua tua; a munição acaba e precisa <b>comprar na loja legal ou
+      no contato do beco</b>, ou <b>tomar de olheiro, polícia, escolta ou
+      arma caída</b>. Prisão perde a bolsa do assalto e a arma que estava
+      na mão, mas <b>dinheiro guardado e arma guardada na conta não
+      somem</b> — a arma guardada pega de volta no Banco da Baía. Salva só
+      quando muda, sem pesar o FPS.</p>
       <h2>Vale vivo, armas, prisão, mergulho fundo e qualidade topo de linha</h2>
       <p>Correções do teu teste: <b>MAIS FUNDO</b> agora age no toque,
       segurar desce até o fundo máximo de verdade (mais fundo que antes,
@@ -1156,10 +1207,12 @@
       na Ondina (marcador amarelo, cara, papelada e espera), contato no
       beco (marcador rosa, barato e arriscado), arma caída e DESARMAR no
       confronto; escondida por padrão, sacar em lugar normal assusta e
-      chama a polícia, munição limitada, mira no centro e botão ATIRAR.
+      chama a polícia, munição limitada (compra mais na loja/contato ou
+      toma no confronto), mira no centro e botão ATIRAR.
       <b>Polícia prendendo</b>: abordagem, algema, tela de preso, perde
-      a arma e a bolsa da fuga (o guardado na conta ou no aparelho fica),
-      estrelas zeram e recomeça do início na Barra.</p>
+      a bolsa da fuga e a arma da mão — dinheiro guardado e arma guardada
+      na conta ou no aparelho ficam — estrelas zeram e recomeça do início
+      na Barra.</p>
       <p><b>Qualidades que escalam</b>: Simples e Padrão otimizados
       p/ aparelho fraco, referência Galaxy A32, sem regredir; Alto e Ultra
       (ultra alta) p/ celular avançado e topo de linha com
@@ -1369,6 +1422,11 @@ var CARS=[
 ];
 var COLORS=[0xd7263d,0xf4f6f8,0x1d3557,0xffb703,0x2a9d8f,0x22262b,0x7b2d8b,0xe76f51];
 var cfg={car:0,color:0,gearbox:"auto",steer:"touch",quality:"med",sound:true,camera:"chase",sensitivity:"normal",lookSens:"normal",outfit:"praia",gender:"m",name:""};
+/* sensibilidade do olhar guardada neste aparelho (escala nova, bem
+   mais baixa: quem escolheu Suave continua no Suave, agora lento) */
+try{var savedLook=window.localStorage.getItem("sd3d_look_v1");
+  if(savedLook==="suave"||savedLook==="normal"||savedLook==="rapida")
+    cfg.lookSens=savedLook;}catch(e){}
 /* sensibilidade da direção: rampa do botão, ângulo de inclinação p/ fim de
    curso, zona morta e teto de giro — sinal direita/esquerda nunca muda */
 var SENS={
@@ -1383,7 +1441,7 @@ var SENS={
 var S={playing:false,paused:false,pos:null,heading:-Math.PI/2,vel:null,steer:0,steerAngle:0,
   throttle:0,brakeVal:0,reverseVal:0,wasReverse:false,gearBeforeReverse:1,hand:false,gear:1,autoGear:1,rpm:0.15,speedKmh:0,drift:0,shake:0,
   tiltRaw:null,tiltNeutral:null,tiltVal:0,tiltAngle:null,tiltStamp:0,started:false,
-  mode:"car",ride:null,footSpeed:0,walkPhase:0,seated:null,
+  mode:"car",ride:null,footSpeed:0,walkPhase:0,seated:null,posture:null,
   waterDepth:0,dive:0,diveTarget:0,diveLevel:0,swimHinted:false,
   diveGear:false,air:100,treasures:0,
   carIsOwn:true,currentStolen:false,ownEntry:null,
@@ -5568,7 +5626,7 @@ function syncParkedPatrol(dt,t){
   p.group.rotation.y=p.heading;
   p.group.rotation.z=p.rollAngle;p.group.rotation.x=p.pitchAngle;
   var stolenAway=Math.hypot(p.x-(-150),p.z-15.5)>6;
-  if(p.officer&&!stolenAway){
+  if(p.officer&&!stolenAway&&!p.disarmed){
     p.officer.group.visible=true;
     p.officer.group.position.set(p.ox,0,p.oz);
     p.officer.group.rotation.y=p.oh+Math.sin(t*0.5)*0.25;
@@ -5659,7 +5717,7 @@ function policeCapture(){
      recomeça do início, como quem perdeu. */
   if(typeof showArrest==="function"){
     showArrest("Você foi preso",
-      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A arma e a bolsa da fuga ficaram apreendidas; o dinheiro guardado na conta (ou neste aparelho) ficou, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+      "A polícia te abordou, mandou parar, algemou e te levou na viatura. A bolsa da fuga"+(typeof WEAPON!=="undefined"&&WEAPON.drawn?" e a arma que estava na mão ficaram apreendidas":" ficou apreendida")+"; o dinheiro guardado e a arma guardada na conta (ou neste aparelho) continuam teus, as estrelas zeraram e o jogo recomeça do início, na Barra.");
     return;
   }
 }
@@ -7184,12 +7242,13 @@ function stepFoot(dt){
   if(S.seated){ /* sentado: parado no lugar até LEVANTAR */
     S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;return 0;
   }
-  if(S.posture){ /* deitado/sentado na laje: mirar firme; andar levanta rápido */
-    if((input.gas||input.hand||input.brake||input.reverse)&&
-       typeof standPosture==="function")standPosture();
-    S.footSpeed=0;S.vel.set(0,0,0);S.speedKmh=0;S.throttle=0;S.rpm=0.12;
-    return 0;
-  }
+  /* postura em qualquer lugar: agachado/deitado/sentado se move
+     devagar nessa postura; CORRER levanta rápido e cancela */
+  if(S.posture&&input.hand&&typeof standPosture==="function")
+    standPosture(true);
+  if(S.posture&&(S.waterDepth||0)>0.95)S.posture=null; /* fundo: nada */
+  var postureTurn=S.posture==="prone"?2.7:S.posture==="sit"?3.1:
+    S.posture==="crouch"?4.4:8.5;
   var joyOn=typeof JOY!=="undefined"&&JOY.active&&JOY.mag>0.14;
   if(joyOn){
     /* alavanca invisível: direção na tela vira direção no mundo,
@@ -7200,10 +7259,11 @@ function stepFoot(dt){
     var invJ=1/Math.max(0.001,Math.hypot(JOY.dx,JOY.dy));
     var desJ=Math.atan2(fJ.x*(-JOY.dy*invJ)+rJ.x*(JOY.dx*invJ),
       fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
-    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*8.5,dt*8.5);
+    S.heading+=clamp(angleDiff(desJ,S.heading),-dt*postureTurn,dt*postureTurn);
   }else{
     var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
-    S.heading-=turn*dt*(S.waterDepth>1.38?1.85:2.45); /* steer + = direita */
+    S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
+      S.waterDepth>1.38?1.85:2.45); /* steer + = direita; deitado vira devagar */
   }
   /* CORRER funciona sozinho, sem precisar segurar ANDAR junto;
      arrastar longe também corre */
@@ -7223,6 +7283,18 @@ function stepFoot(dt){
     S.swimHinted=true;
     toast("Fundo! Você tá boiando: segure NADAR p/ nadar, BRAÇADA FORTE p/ ir rápido, MERGULHAR p/ descer, MAIS FUNDO p/ descer mais e SUBIR p/ boiar de novo.");
   }
+  /* mirando de arma na mão na postura: o corpo vira junto p/ onde a
+     mira aponta (olhar p/ o lado vira o boneco p/ atirar) */
+  if(S.posture&&typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn){
+    var aimDiff=wrapAngle(freeLook.targetYaw);
+    var aimRate=S.posture==="prone"?1.5:S.posture==="sit"?1.9:2.4;
+    var aimStep=clamp(aimDiff,-dt*aimRate,dt*aimRate);
+    if(aimStep){
+      S.heading+=aimStep;
+      freeLook.targetYaw=wrapAngle(freeLook.targetYaw-aimStep);
+      freeLook.yaw=wrapAngle(freeLook.yaw-aimStep);
+    }
+  }
   var targetSpeed;
   if(dir>0){
     targetSpeed=swimming?(S.diveGear?(runBtn?3.7:2.45):(runBtn?3.05:1.95)) /* nadando, nadadeira ajuda */
@@ -7232,9 +7304,12 @@ function stepFoot(dt){
       :(runBtn?4.8:2.35);                            /* seco */
     if(joyOn&&!input.gas&&!input.hand)
       targetSpeed*=0.3+0.7*clamp((JOY.mag-0.14)/0.86,0,1); /* perto devagar, longe rápido */
+    if(S.posture)targetSpeed=Math.min(targetSpeed,
+      S.posture==="prone"?0.78:S.posture==="sit"?0.55:1.32); /* rasteja/agacha devagar */
     if(depth<=0.12&&S.pos.z>34&&S.pos.z<80&&!(typeof miranteInside==="function"&&miranteInside(S.pos.x,S.pos.z,1)))targetSpeed*=0.82; /* areia */
   }else if(dir<0){
-    targetSpeed=swimming?-1.15:depth>0.45?-0.95:-1.7;
+    targetSpeed=S.posture?(S.posture==="prone"?-0.42:-0.62):
+      swimming?-1.15:depth>0.45?-0.95:-1.7;
   }else targetSpeed=0;               /* parado no fundo = boiando */
   if(typeof updateSwimUI==="function")updateSwimUI();
   S.footSpeed=lerp(S.footSpeed,targetSpeed,Math.min(1,dt*7));
@@ -7248,7 +7323,7 @@ function stepFoot(dt){
   if(typeof updateMiranteFloor==="function")updateMiranteFloor();
   S.speedKmh=Math.abs(S.footSpeed)*3.6;
   S.rpm=0.12;S.gear=0;S.drift=0;S.throttle=(input.gas||input.hand)?1:0;
-  S.walkPhase+=dt*Math.abs(S.footSpeed)*(swimming?2.45:3.3);
+  S.walkPhase+=dt*Math.abs(S.footSpeed)*(swimming?2.45:S.posture?4.6:3.3);
   S.steerAngle=0;
   return S.footSpeed;
 }
@@ -7370,6 +7445,8 @@ function updateModeUI(){
   if(typeof updateRideBars==="function")updateRideBars();
   $("gearBtns").classList.toggle("show",cfg.gearbox==="manual"&&S.mode==="car");
   swimUiState="";updateSwimUI();
+  if(typeof updatePostureUI==="function"){
+    updatePostureUI._sig="";updatePostureUI();}
   lastActionLabel="";
 }
 function exitToFoot(){
@@ -7497,7 +7574,8 @@ function enterBus(){
   S.busStopRequested=false;S.busArrivedToast=false;S.busBoardStop=livingBus.stopIdx;
   livingBus.dwell=Math.max(livingBus.dwell,4.2);
   clearAllInput();updateModeUI();
-  freeLook.yaw=-0.82;freeLook.pitch=0.02;freeLook.holdUntil=performance.now()+6000;
+  if(typeof setFreeLook==="function")setFreeLook(-0.82,0.02);
+    freeLook.holdUntil=performance.now()+6000;
   syncBusPassenger();camHeading=S.heading;camPos.copy(chaseDesired(0,0).pos);
   syncAvatar(0,performance.now()/1000);
   var next=BUS_STOPS[(livingBus.stopIdx+1)%BUS_STOPS.length];
@@ -8184,36 +8262,58 @@ function syncAvatar(dt,t){
     avatar.foreL.rotation.x=-0.45;avatar.foreR.rotation.x=-0.45;
     avatar.body.rotation.x=0.08;
   }else if(S.posture&&S.mode==="foot"){
-    /* deitado/sentado na laje, arma apoiada na mureta, cabeça p/ fora */
-    var roofY=groundLift(S.pos.x,S.pos.z);
+    /* agachado/deitado/sentado em qualquer lugar (na laje, apoiado na
+       mureta): corpo na postura, cabeça olhando p/ os lados, movimento
+       devagar com perna/braço acompanhando */
+    var groundY=groundLift(S.pos.x,S.pos.z);
+    var aimingP=typeof WEAPON!=="undefined"&&WEAPON.drawn;
+    var movingP=Math.abs(S.footSpeed)>0.12;
+    var crawl=Math.sin(S.walkPhase*1.6);
     avatar.group.rotation.y=S.heading;avatar.group.rotation.z=0;
     avatar.group.rotation.x=0;
     posePerson(avatar,"idle",t,0,0);
+    if(avatar.shadow)avatar.shadow.visible=true;
     if(S.posture==="prone"){
-      avatar.group.position.set(S.pos.x-f.x*0.85,roofY+0.1,S.pos.z-f.z*0.85);
+      avatar.group.position.set(S.pos.x-f.x*0.85,groundY+0.1,S.pos.z-f.z*0.85);
       avatar.body.rotation.x=1.38;avatar.body.position.y=0;
       avatar.body.position.z=0;
-      avatar.legL.rotation.x=0.05;avatar.legR.rotation.x=-0.03;
-      avatar.shinL.rotation.x=0.08;avatar.shinR.rotation.x=0.14;
-      var aiming=typeof WEAPON!=="undefined"&&WEAPON.drawn;
-      avatar.armL.rotation.x=aiming?-1.5:-1.15;
-      avatar.armR.rotation.x=aiming?-1.5:-1.15;
+      avatar.legL.rotation.x=movingP?crawl*0.35:0.05;
+      avatar.legR.rotation.x=movingP?-crawl*0.35:-0.03;
+      avatar.shinL.rotation.x=movingP?0.35+Math.max(0,crawl)*0.4:0.08;
+      avatar.shinR.rotation.x=movingP?0.35+Math.max(0,-crawl)*0.4:0.14;
+      avatar.armL.rotation.x=aimingP?-1.5:(movingP?-1.15+crawl*0.55:-1.15);
+      avatar.armR.rotation.x=aimingP?-1.5:(movingP?-1.15-crawl*0.55:-1.15);
       avatar.armL.rotation.z=-0.22;avatar.armR.rotation.z=0.22;
-      avatar.foreL.rotation.x=aiming?-0.55:-1.05;
-      avatar.foreR.rotation.x=aiming?-0.55:-1.05;
-      avatar.headG.rotation.x=-0.82;
-    }else{
-      avatar.group.position.set(S.pos.x,roofY,S.pos.z);
+      avatar.foreL.rotation.x=aimingP?-0.55:-1.05;
+      avatar.foreR.rotation.x=aimingP?-0.55:-1.05;
+      avatar.headG.rotation.x=-0.82-clamp(freeLook.pitch,-0.4,0.4)*0.5;
+    }else if(S.posture==="crouch"){
+      /* agachado pela metade: quadril baixo, joelhos dobrados, tronco
+         inclinado; andando agachado, passinhos curtos */
+      avatar.group.position.set(S.pos.x,groundY,S.pos.z);
+      avatar.hips.position.y=0.52+(movingP?Math.abs(Math.cos(S.walkPhase*1.6))*0.03:0);
+      avatar.body.rotation.x=0.55;
+      avatar.legL.rotation.x=movingP?-0.95+crawl*0.4:-1.08;
+      avatar.legR.rotation.x=movingP?-0.95-crawl*0.4:-0.62;
+      avatar.shinL.rotation.x=movingP?1.15+Math.max(0,-crawl)*0.35:1.28;
+      avatar.shinR.rotation.x=movingP?1.15+Math.max(0,crawl)*0.35:0.88;
+      avatar.armL.rotation.x=aimingP?-1.38:(movingP?-0.55-crawl*0.35:-0.62);
+      avatar.armR.rotation.x=aimingP?-1.38:(movingP?-0.55+crawl*0.35:-0.3);
+      avatar.foreL.rotation.x=aimingP?-0.32:-0.5;
+      avatar.foreR.rotation.x=aimingP?-0.32:-0.65;
+      avatar.headG.rotation.x=-0.18-clamp(freeLook.pitch,-0.45,0.45)*0.7;
+    }else{ /* sentado no chão */
+      avatar.group.position.set(S.pos.x,groundY,S.pos.z);
       avatar.hips.position.y=0.5;
       avatar.body.rotation.x=0.12;
-      avatar.legL.rotation.x=-1.25;avatar.legR.rotation.x=-1.2;
+      avatar.legL.rotation.x=-1.25+(movingP?crawl*0.18:0);
+      avatar.legR.rotation.x=-1.2-(movingP?crawl*0.18:0);
       avatar.shinL.rotation.x=1.15;avatar.shinR.rotation.x=1.1;
-      var aiming2=typeof WEAPON!=="undefined"&&WEAPON.drawn;
-      avatar.armL.rotation.x=aiming2?-1.35:-0.5;
-      avatar.armR.rotation.x=aiming2?-1.35:-0.5;
-      avatar.foreL.rotation.x=aiming2?-0.3:-0.35;
-      avatar.foreR.rotation.x=aiming2?-0.3:-0.35;
-      avatar.headG.rotation.x=-0.05;
+      avatar.armL.rotation.x=aimingP?-1.35:-0.5;
+      avatar.armR.rotation.x=aimingP?-1.35:-0.5;
+      avatar.foreL.rotation.x=aimingP?-0.3:-0.35;
+      avatar.foreR.rotation.x=aimingP?-0.3:-0.35;
+      avatar.headG.rotation.x=-0.05-clamp(freeLook.pitch,-0.45,0.45)*0.7;
     }
     avatar.headG.rotation.y=clamp(freeLook.yaw,-1.15,1.15);
   }else if(S.seated){
@@ -8278,7 +8378,9 @@ function syncAvatar(dt,t){
     var uw=Math.round(Math.min(0.55,S.dive*0.3)*(S.diveGear?0.55:1)*50)/50;
     if(uw!==underwaterShown){underwaterShown=uw;$("underwater").style.opacity=uw;}
   }
-  if(S.mode!=="passenger"&&S.mode!=="busPassenger"&&
+  if(S.mode==="foot"&&!S.seated)
+    avatar.headG.rotation.y=clamp(freeLook.yaw,-1.15,1.15);
+  else if(S.mode!=="passenger"&&S.mode!=="busPassenger"&&
      !(typeof isAirMode==="function"&&isAirMode(S.mode))&&S.mode!=="airPassenger")
     avatar.headG.rotation.y=clamp(S.steer,-1,1)*0.35;
 }
@@ -12249,10 +12351,14 @@ var orbitA=0.6;
    botão CÂMERA com a vista desviada) recentralizam. Botão nunca vira
    arrasto: o gesto só nasce no canvas e cada dedo tem seu pointerId,
    então um dedo acelera/freia/anda e o outro olha, ao mesmo tempo. */
-var freeLook={yaw:0,pitch:0,dragId:null,lastX:0,lastY:0,pendX:0,pendY:0,
+var freeLook={yaw:0,pitch:0,targetYaw:0,targetPitch:0,dragId:null,
+  lastX:0,lastY:0,pendX:0,pendY:0,
   moved:0,downAt:0,downX:0,downY:0,holdUntil:0,
   lastTapAt:0,lastTapX:0,lastTapY:0,recenter:false};
-var LOOK_SENS={suave:0.62,normal:1,rapida:1.45};
+/* escala recalibrada bem mais baixa (pedido do teste no A32: mesmo no
+   Suave girava demais). Suave = bem lenta e precisa, Normal = padrão
+   confortável, Rápida ainda é mais lenta que o Normal antigo. */
+var LOOK_SENS={suave:0.30,normal:0.52,rapida:0.85};
 var LOOK_PITCH_MIN=-0.6,LOOK_PITCH_MAX=0.7;
 function wrapAngle(a){
   while(a>Math.PI)a-=Math.PI*2;
@@ -12260,21 +12366,43 @@ function wrapAngle(a){
   return a;
 }
 function freeLookOffset(){
-  return Math.hypot(wrapAngle(freeLook.yaw),freeLook.pitch);
+  return Math.hypot(wrapAngle(freeLook.targetYaw),freeLook.targetPitch);
+}
+function setFreeLook(yaw,pitch){
+  freeLook.yaw=freeLook.targetYaw=wrapAngle(yaw||0);
+  freeLook.pitch=freeLook.targetPitch=
+    clamp(pitch||0,LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+}
+/* suavização do olhar: o dedo manda no alvo e a vista acompanha com
+   amortecimento curto — sem tremida de toque nem tranco ao soltar */
+function smoothFreeLook(dt){
+  var dy=wrapAngle(freeLook.targetYaw-freeLook.yaw);
+  var dp=freeLook.targetPitch-freeLook.pitch;
+  if(Math.abs(dy)<0.0004&&Math.abs(dp)<0.0004){
+    freeLook.yaw=freeLook.targetYaw;freeLook.pitch=freeLook.targetPitch;
+    return;
+  }
+  var k=1-Math.exp(-Math.max(dt,0.001)*20);
+  freeLook.yaw=wrapAngle(freeLook.yaw+dy*k);
+  freeLook.pitch+=dp*k;
 }
 function recenterFreeLook(smooth){
   if(smooth&&freeLookOffset()>0.01){freeLook.recenter=true;freeLook.holdUntil=0;}
-  else{freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;}
+  else{setFreeLook(0,0);freeLook.recenter=false;}
 }
 function updateFreeLookReturn(dt){
+  smoothFreeLook(dt);
   if(!S.started||S.paused||freeLook.dragId!=null)return;
   if(freeLookOffset()<0.0005){
-    freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;return;
+    setFreeLook(0,0);freeLook.recenter=false;return;
   }
   var rate;
   if(freeLook.recenter)rate=6.5;
   else{
     if(performance.now()<freeLook.holdUntil)return;
+    /* agachado/deitado/sentado ou mirando: a vista fica onde ele
+       deixou, p/ olhar p/ os lados e virar sem a câmera fugir */
+    if(S.posture||(typeof SCOPE!=="undefined"&&SCOPE.on))return;
     var moving=!S.seated&&S.mode!=="busPassenger"&&
       !(typeof isAirMode==="function"&&isAirMode(S.mode))&&
       S.mode!=="airPassenger"&&(S.mode==="foot"
@@ -12286,11 +12414,15 @@ function updateFreeLookReturn(dt){
      rodopio quando a vista estava virada p/ trás */
   var k=1-Math.exp(-dt*rate);
   var maxStep=dt*(freeLook.recenter?2.8:1.5);
-  freeLook.yaw=wrapAngle(freeLook.yaw)
-    -clamp(wrapAngle(freeLook.yaw)*k,-maxStep,maxStep);
-  freeLook.pitch-=clamp(freeLook.pitch*k,-maxStep*0.7,maxStep*0.7);
+  var ty=wrapAngle(freeLook.targetYaw);
+  var stepY=clamp(ty*k,-maxStep,maxStep);
+  var stepP=clamp(freeLook.targetPitch*k,-maxStep*0.7,maxStep*0.7);
+  freeLook.targetYaw=wrapAngle(ty-stepY);
+  freeLook.targetPitch-=stepP;
+  freeLook.yaw=wrapAngle(freeLook.yaw-stepY);
+  freeLook.pitch-=stepP;
   if(freeLookOffset()<0.004){
-    freeLook.yaw=0;freeLook.pitch=0;freeLook.recenter=false;
+    setFreeLook(0,0);freeLook.recenter=false;
   }
 }
 function chaseDistHeight(){
@@ -12299,7 +12431,8 @@ function chaseDistHeight(){
   var p=window.innerWidth<window.innerHeight;
   return S.mode==="foot"?(S.waterDepth>1.38
       ?{d:p?6.4:5.9,h:2.15-S.dive*1.55}
-      :S.posture?{d:S.posture==="prone"?4.6:5.2,h:S.posture==="prone"?1.5:1.95}
+      :S.posture?{d:S.posture==="prone"?4.6:S.posture==="crouch"?5.6:5.2,
+        h:S.posture==="prone"?1.5:S.posture==="crouch"?2.2:1.95}
       :(typeof miranteInside==="function"&&miranteInside(S.pos.x,S.pos.z,0)&&(S.floorY||0)<17.6
         ?{d:3.1,h:2.05}:{d:p?7.4:6.8,h:p?3.4:3.1})):
     S.mode==="scooter"?{d:p?8.6:8,h:p?3.6:3.4}:
@@ -12329,7 +12462,8 @@ function chaseDesired(extraDist,extraHeight){
     S.pos.z-Math.cos(eff)*dH);
   chaseDes.lookY=baseY+(S.mode==="foot"
       ?(S.waterDepth>1.38||S.dive>0?0.05-S.dive*1.02:
-        S.posture==="prone"?0.45:S.posture?0.85:1.15):1.35)
+        S.posture==="prone"?0.45:S.posture==="crouch"?0.95:
+        S.posture?0.85:1.15):1.35)
     +clamp(sp*dist*0.4,-2.6,2.6);
   return chaseDes;
 }
@@ -12369,9 +12503,10 @@ function updateCamera(dt,t){
     var pitchS=freeLook.pitch+SCOPE.swayPitch;
     /* deitado/sentado na laje: olho além da mureta, ponta do prédio
        atrás da vista — mira livre p/ favela, orla e mar */
-    var eyeFwdS=S.posture?0.85:0.35;
+    var eyeFwdS=S.posture==="crouch"?0.5:S.posture?0.85:0.35;
     var eyeYS=groundLift(S.pos.x,S.pos.z)+
-      (S.posture==="prone"?0.62:S.posture?1.12:1.62);
+      (S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
+       S.posture?1.12:1.62);
     var eyeS=new THREE.Vector3(S.pos.x+Math.sin(aimS)*eyeFwdS,eyeYS,
       S.pos.z+Math.cos(aimS)*eyeFwdS);
     camera.position.copy(eyeS);
@@ -12416,7 +12551,8 @@ function updateCamera(dt,t){
     var eyeH=(typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
       ?(S.alt||0)+(S.mode==="jetplane"||S.passengerVehicle==="jetplane"?2.15:1.85)
       :S.mode==="foot"?(S.waterDepth>1.38||S.dive>0?0.62-S.dive*1.02:
-        groundLift(S.pos.x,S.pos.z)+(S.posture==="prone"?0.62:S.posture?1.12:1.62))
+        groundLift(S.pos.x,S.pos.z)+(S.posture==="prone"?0.62:
+          S.posture==="crouch"?1.08:S.posture?1.12:1.62))
       :S.mode==="moto"?groundLift(S.pos.x,S.pos.z)+1.68:
       S.mode==="jet"?1.78:S.mode==="lancha"?2.05:1.66;
     /* jet/lancha/moto em 1ª pessoa: olho acima e à frente do guidão/
@@ -12489,9 +12625,11 @@ function updateCamera(dt,t){
    lado funciona ao mesmo tempo. Dois toques recentralizam. */
 (function(){
   function lookScale(){
-    var base=3.6/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
-    var k=base*(LOOK_SENS[cfg.lookSens]||1);
-    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.42/SCOPE.zoom; /* luneta: mira fina */
+    /* base bem menor que a antiga (3.6): arrastar ~180px no Suave gira
+       só ~20°, no Normal ~33° — preciso, sem rodopiar andando */
+    var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
+    var k=base*(LOOK_SENS[cfg.lookSens]||LOOK_SENS.normal);
+    if(typeof SCOPE!=="undefined"&&SCOPE.on)k*=0.62/SCOPE.zoom; /* luneta: mira fina */
     return k;
   }
   canvas.addEventListener("pointerdown",function(e){
@@ -12514,13 +12652,14 @@ function updateCamera(dt,t){
     freeLook.lastX=e.clientX;freeLook.lastY=e.clientY;
     freeLook.moved+=Math.abs(dx)+Math.abs(dy);
     freeLook.pendX+=dx;freeLook.pendY+=dy;
-    if(freeLook.moved<5)return; /* tremidinha de toque não gira a vista */
+    if(freeLook.moved<6)return; /* tremidinha de toque não gira a vista */
     var k=lookScale();
     /* deslizar p/ direita olha p/ direita (diminuir o rumo, sinal do
        jogo), p/ esquerda olha p/ esquerda; deslizar p/ cima olha
-       p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch */
-    freeLook.yaw=wrapAngle(freeLook.yaw-freeLook.pendX*k);
-    freeLook.pitch=clamp(freeLook.pitch-freeLook.pendY*k*0.85,
+       p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch.
+       O dedo manda no alvo; smoothFreeLook acompanha sem tremida. */
+    freeLook.targetYaw=wrapAngle(freeLook.targetYaw-freeLook.pendX*k);
+    freeLook.targetPitch=clamp(freeLook.targetPitch-freeLook.pendY*k*0.85,
       LOOK_PITCH_MIN,LOOK_PITCH_MAX);
     freeLook.pendX=0;freeLook.pendY=0;
     freeLook.holdUntil=performance.now()+3200;
@@ -13201,6 +13340,12 @@ window.addEventListener("keydown",function(e){
   if(e.code==="PageDown")input.down=true;
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
+  if(!e.repeat&&typeof enterPosture==="function"){
+    if(e.code==="Digit1")enterPosture("crouch");
+    else if(e.code==="Digit2")enterPosture("prone");
+    else if(e.code==="Digit3")enterPosture("sit");
+    else if(e.code==="Digit4"&&typeof standPosture==="function")standPosture();
+  }
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
   if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
@@ -13374,9 +13519,12 @@ function setSensitivity(v){
   toast("Sensibilidade da direção: "+SENS[v].label+".");
 }
 function setLookSens(v){
-  cfg.lookSens=v;
-  toast("Olhar livre ao deslizar na tela: "+
-    (v==="suave"?"suave":v==="rapida"?"rápido":"normal")+".");
+  cfg.lookSens=(v==="suave"||v==="rapida")?v:"normal";
+  try{window.localStorage.setItem("sd3d_look_v1",cfg.lookSens);}catch(e){}
+  toast("Olhar ao deslizar na tela: "+
+    (cfg.lookSens==="suave"?"suave, bem lento e preciso":
+     cfg.lookSens==="rapida"?"rápido":"normal, confortável")+
+    " — escolha guardada.");
 }
 var steerChosen=false; /* direção escolhida nas configurações vence o botão de começar */
 function setSteerMode(v){
@@ -13877,7 +14025,7 @@ function mpOnPresenceDiff(diff){
 function mpPayload(){
   var r2=function(v){return Math.round(v*100)/100;};
   return {i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,
-    m:S.mode,se:S.seated?1:0,
+    m:S.mode,se:S.seated?1:0,po:S.posture||"",
     x:r2(S.pos.x),z:r2(S.pos.z),h:r2(S.heading),
     vx:r2(S.vel?S.vel.x:0),vz:r2(S.vel?S.vel.z:0),
     fs:r2(S.footSpeed),wp:r2(S.walkPhase),st:r2(S.steer),dv:r2(S.dive),
@@ -13897,7 +14045,7 @@ function mpPayload(){
 function mpSendPos(force){
   if(!MP.joined)return;
   var d=mpPayload();
-  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
+  var sig=JSON.stringify([d.n,d.g,d.o,d.m,d.se,d.po,d.x,d.z,d.h,d.car,d.col,d.px,d.pz,
     d.seat,d.shared,d.occ,d.roll,d.pitch,d.proll,d.fall,d.y,d.sp,d.sir]);
   var now=performance.now();
   if(!force&&sig===MP.lastSig&&now-MP.lastSentAt<2000)return;
@@ -13909,7 +14057,7 @@ function mpEnsureRemote(d){
   if(r)return r;
   if(Object.keys(MP.remotes).length>=6)return null;
   r={id:d.i,name:d.n||"Jogador",gender:d.g||"m",outfit:d.o||"praia",
-    mode:d.m||"foot",seated:!!d.se,
+    mode:d.m||"foot",seated:!!d.se,posture:d.po||null,
     x:d.x||0,z:d.z||0,heading:d.h||0,tx:d.x||0,tz:d.z||0,th:d.h||0,
     vx:0,vz:0,fs:0,wp:0,st:0,dv:0,car:d.car||0,col:d.col||0,
     px:d.px||0,pz:d.pz||0,ph:d.ph||0,ride:d.ride||null,
@@ -13968,7 +14116,7 @@ function mpApplyPos(d){
   var carChanged=(r.car!==(d.car||0)||r.col!==(d.col||0));
   var prevMode=r.mode;
   r.name=d.n||r.name;r.gender=d.g||"m";r.outfit=d.o||"praia";
-  r.mode=d.m||"foot";r.seated=!!d.se;
+  r.mode=d.m||"foot";r.seated=!!d.se;r.posture=d.po||null;
   if(prevMode!=="busPassenger"&&r.mode==="busPassenger")
     toast(r.name+" entrou no ônibus e sentou na janela!");
   if(prevMode==="busPassenger"&&r.mode==="foot")
@@ -14304,6 +14452,22 @@ function mpPoseRemote(r,t){
     p.armL.rotation.x=-0.95;p.armR.rotation.x=-0.95;
     p.foreL.rotation.x=-0.35;p.foreR.rotation.x=-0.35;
     p.body.rotation.x=0.15;
+  }else if(r.posture&&r.mode==="foot"){
+    p.group.rotation.y=r.heading;p.group.rotation.z=0;
+    posePerson(p,"idle",t,0,0);
+    if(r.posture==="prone"){
+      p.group.position.set(r.x-f.x*0.85,groundLift(r.x,r.z)+0.1,r.z-f.z*0.85);
+      p.body.rotation.x=1.38;p.headG.rotation.x=-0.82;
+      p.armL.rotation.x=-1.15;p.armR.rotation.x=-1.15;
+    }else if(r.posture==="crouch"){
+      p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
+      p.hips.position.y=0.52;p.body.rotation.x=0.55;
+      p.legL.rotation.x=-1.08;p.legR.rotation.x=-0.62;
+      p.shinL.rotation.x=1.28;p.shinR.rotation.x=0.88;
+    }else{
+      p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
+      posePerson(p,"sit",t,0,0);
+    }
   }else if(r.seated){
     p.group.position.set(r.x,groundLift(r.x,r.z),r.z);
     p.group.rotation.y=r.heading;p.group.rotation.z=0;
@@ -16827,9 +16991,14 @@ var VALE={state:"normal",suspicion:0,actors:[],residents:[],chasers:[],
   health:100,alertT:0,calmT:0,questioned:false,built:false,shutters:[],
   dropped:null,legalPending:0,legalReady:false,enteredHint:false,
   shopHint:false,lastShotAt:0};
-var WEAPON={has:false,legal:false,ammo:0,drawn:false,cool:0};
-var LEGAL_SHOP={x:246,z:-13.5,price:45};
-var ILLEGAL_SPOT={x:328,z:-184,price:20};
+/* has/legal/ammo = arma com ele agora; stored* = arma guardada na
+   conta (ou no aparelho, convidado). Prisão apreende a arma NA MÃO
+   (drawn); a guardada continua dele e pega de volta no Banco da Baía.
+   Guardar a arma (GUARDAR) atualiza a guardada com a munição atual. */
+var WEAPON={has:false,legal:false,ammo:0,drawn:false,cool:0,
+  storedHas:false,storedLegal:false,storedAmmo:0};
+var LEGAL_SHOP={x:246,z:-13.5,price:45,ammoPrice:15,ammoQty:12};
+var ILLEGAL_SPOT={x:328,z:-184,price:20,ammoPrice:8,ammoQty:8};
 var VALE_ENTRANCE={x:264,z:-92};
 function valeInArea(x,z){return x>145&&x<405&&z<-78&&z>-252;}
 function valeGround(x,z){
@@ -17272,7 +17441,8 @@ function valeShootAtPlayer(a,dist){
   var py=S.mode==="foot"?valeGround(S.pos.x,S.pos.z)+1.25:1.15;
   var spread=(Math.random()-0.5)*(4+dist*0.14);
   var hit=Math.random()<clamp(0.42-dist*0.005-
-    Math.hypot(S.vel.x,S.vel.z)*0.012,0.05,0.42);
+    Math.hypot(S.vel.x,S.vel.z)*0.012,0.05,0.42)*
+    (S.posture==="prone"?0.55:S.posture==="crouch"?0.75:S.posture?0.85:1);
   tracer(a.x+Math.sin(a.heading)*0.7,gy+1.42,a.z+Math.cos(a.heading)*0.7,
     S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
   if(hit){
@@ -17284,11 +17454,32 @@ function valeShootAtPlayer(a,dist){
   }
 }
 function playerDown(title){
-  showArrest(title,"O confronto te derrubou. A arma e a bolsa da fuga ficaram no caminho; o dinheiro guardado na conta (ou neste aparelho) ficou, as estrelas zeraram e o jogo recomeça do início, na Barra.");
+  showArrest(title,"O confronto te derrubou. A bolsa da fuga ficou no caminho"+
+    (WEAPON.drawn?" e a arma que estava na mão também":"")+
+    "; o dinheiro guardado e a arma guardada na conta (ou neste aparelho) continuam teus, as estrelas zeraram e o jogo recomeça do início, na Barra.");
 }
 function showArrest(title,text){
   if(VALE.arrested)return;
   VALE.arrested=true;
+  /* regra clara: perde bolsa da fuga e arma NA MÃO; dinheiro guardado
+     e arma guardada na conta/aparelho NÃO somem */
+  var lostHandGun=WEAPON.has&&WEAPON.drawn;
+  if(lostHandGun){
+    WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+  }else if(WEAPON.has){
+    WEAPON.drawn=false;syncStoredWeapon();
+  }
+  if(typeof ACCOUNT!=="undefined")ACCOUNT.carried=0;
+  S.posture=null;
+  if(typeof toggleScope==="function")toggleScope(false);
+  text+=" Guardado continua teu: R$ "+wallet+" fictícios"+
+    (WEAPON.storedHas?(" e a arma guardada ("+WEAPON.storedAmmo+
+      " balas)"+(lostHandGun?" — pega ela de volta no Banco da Baía, marcador $ verde.":".")):
+      ".")+
+    (typeof ACCOUNT!=="undefined"&&ACCOUNT.mode==="account"?
+      " Tudo na tua conta, entra de qualquer celular.":
+      " Como convidado, guardado neste aparelho.");
+  if(typeof accSaveNow==="function")accSaveNow(true);
   clearPolice();
   wanted.stars=0;wanted.captureT=0;wanted.escapeT=0;updateWantedUI();
   if(typeof dropNpcPassenger==="function")dropNpcPassenger(true);
@@ -17302,7 +17493,8 @@ function showArrest(title,text){
 function restartFromArrest(){
   VALE.arrested=false;
   $("arrestOverlay").classList.add("hidden");
-  WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+  /* arma da mão já foi apreendida em showArrest; a guardada fica */
+  WEAPON.drawn=false;S.posture=null;
   VALE.health=100;VALE.suspicion=0;VALE.alertT=0;VALE.questioned=false;
   valeSetState("normal");
   VALE.actors.forEach(function(a){
@@ -17330,17 +17522,28 @@ function restartFromArrest(){
   S.playing=true;S.paused=false;
   snapChaseCamera();syncCarMesh(0);syncAvatar(0,performance.now()/1000);
   updateWeaponUI();
-  toast("Recomeço na Barra, do início: sem arma, sem bolsa da fuga e sem estrela. O guardado ficou: R$ "+wallet+" fictícios.");
+  toast("Recomeço na Barra, do início: sem bolsa da fuga e sem estrela. Guardado ficou: R$ "+wallet+" fictícios"+
+    (WEAPON.has?(" e tua arma guardada contigo ("+WEAPON.ammo+" balas)."):
+     WEAPON.storedHas?(" e tua arma guardada na conta ("+WEAPON.storedAmmo+
+       " balas) — pega de volta no Banco da Baía, marcador $ verde."):
+     ". Munição/arma tem na loja legal da Ondina e no contato do beco."));
   lastActionLabel="";updateActionUI();
   if(typeof mpSendPos==="function")mpSendPos(true);
+}
+function syncStoredWeapon(){
+  if(WEAPON.has&&!WEAPON.drawn){
+    WEAPON.storedHas=true;WEAPON.storedLegal=!!WEAPON.legal;
+    WEAPON.storedAmmo=clamp(WEAPON.ammo||0,0,999);
+  }
 }
 function updateWeaponUI(){
   var pad=$("weaponPad");
   if(!pad)return;
-  var show=WEAPON.has&&S.started&&!VALE.arrested;
+  var show=(WEAPON.has||WEAPON.storedHas)&&S.started&&!VALE.arrested;
   pad.classList.toggle("hidden",!show);
-  $("btnWeapon").innerHTML=(WEAPON.drawn?"GUARDAR":"SACAR")+
-    "<small>"+WEAPON.ammo+" balas</small>";
+  $("btnWeapon").innerHTML=WEAPON.has?
+    ((WEAPON.drawn?"GUARDAR":"SACAR")+"<small>"+WEAPON.ammo+" balas</small>"):
+    ("ARMA GUARDADA<small>banco · "+WEAPON.storedAmmo+" balas</small>");
   $("btnShoot").classList.toggle("hidden",!WEAPON.drawn);
   var scopeOn=typeof SCOPE!=="undefined"&&SCOPE.on;
   var bs=$("btnScope");
@@ -17355,7 +17558,11 @@ function updateWeaponUI(){
   $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"&&!scopeOn?"block":"none";
 }
 function toggleWeapon(){
-  if(!WEAPON.has)return;
+  if(!WEAPON.has){
+    if(WEAPON.storedHas)toast("Tua arma guardada ("+WEAPON.storedAmmo+
+      " balas) continua tua na conta — pega de volta no balcão do Banco da Baía, marcador $ verde no mapa.");
+    return;
+  }
   if(WEAPON.drawn&&typeof toggleScope==="function")toggleScope(false);
   WEAPON.drawn=!WEAPON.drawn;
   updateWeaponUI();
@@ -17363,14 +17570,19 @@ function toggleWeapon(){
     toast("Arma na mão, escondida até agora. Mira no centro da tela e toca ATIRAR — ou MIRA p/ luneta e tiro distante. Sacar em lugar normal assusta o povo e chama a polícia.");
     if(valeInArea(S.pos.x,S.pos.z))valeAlert(26);
     else if(S.mode==="foot"){wantedAdd(1);}
-  }else toast("Arma guardada, escondida de novo.");
+  }else{
+    syncStoredWeapon();
+    toast("Arma guardada e escondida de novo — guardada na conta com "+
+      WEAPON.ammo+" balas, não some ao sair e entrar.");
+    if(typeof accSaveNow==="function")accSaveNow();
+  }
 }
 function playerShoot(){
   if(!WEAPON.has||!WEAPON.drawn||WEAPON.cool>0||VALE.arrested)return;
   if(S.mode!=="foot"&&S.mode!=="moto"){
     toast("Só dá p/ atirar a pé ou de moto.");return;
   }
-  if(WEAPON.ammo<=0){toast("Sem munição. Compra outra arma ou toma uma no confronto.");return;}
+  if(WEAPON.ammo<=0){toast("Sem munição — a arma continua tua. Compra munição na loja legal da Ondina ou no contato do beco, ou toma de olheiro, polícia, escolta ou arma caída.");return;}
   var scoped=typeof SCOPE!=="undefined"&&SCOPE.on&&S.mode==="foot";
   WEAPON.ammo--;WEAPON.cool=scoped?0.55:0.34;updateWeaponUI();
   shotSound(0);S.shake=Math.min(1,(S.shake||0)+(scoped?0.3:0.22));
@@ -17378,8 +17590,10 @@ function playerShoot(){
   var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0);
   var fx=Math.sin(aim),fz=Math.cos(aim);
   var py=groundLift(S.pos.x,S.pos.z)+
-    (S.posture==="prone"?0.62:S.posture?1.12:scoped?1.55:1.42);
-  var ox=S.pos.x+(S.posture?fx*0.85:0),oz=S.pos.z+(S.posture?fz*0.85:0);
+    (S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
+     S.posture?1.12:scoped?1.55:1.42);
+  var ox=S.pos.x+(S.posture?fx*(S.posture==="crouch"?0.5:0.85):0),
+      oz=S.pos.z+(S.posture?fz*(S.posture==="crouch"?0.5:0.85):0);
   var range=scoped?260:75;
   var best=null,bestScore=1e9;
   function consider(a,kind){
@@ -17400,7 +17614,8 @@ function playerShoot(){
          !scopeLineClear(ox,py,oz,a.x,ty,a.z))return;
       score=perp+Math.abs(pitch-targetPitch)*d;
     }else{
-      if(dot<0.965)return;
+      if(dot<(S.posture==="prone"?0.945:S.posture==="crouch"?0.955:
+        S.posture?0.96:0.965))return; /* postura firma a mira */
       score=d*(2-dot);
     }
     if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
@@ -17464,8 +17679,31 @@ function playerShoot(){
 }
 
 function giveWeapon(legal,ammo,msg){
-  WEAPON.has=true;WEAPON.legal=legal;WEAPON.ammo=ammo;WEAPON.drawn=false;
+  if(WEAPON.has&&!legal){
+    /* já tem arma: a tomada vira munição, sem perder a dele */
+    addAmmo(ammo,msg+" A arma que já era tua ficou; a munição somou: "+
+      WEAPON.ammo+" balas guardadas na conta.");
+    return;
+  }
+  var prevAmmo=WEAPON.has?WEAPON.ammo:0;
+  WEAPON.has=true;WEAPON.legal=legal;
+  WEAPON.ammo=clamp(prevAmmo+ammo,0,999);
+  WEAPON.drawn=false;syncStoredWeapon();
   updateWeaponUI();toast(msg);
+  if(typeof accSaveNow==="function")accSaveNow(true);
+}
+function addAmmo(qty,msg){
+  qty=Math.max(0,Math.round(qty||0));
+  if(WEAPON.has){
+    WEAPON.ammo=clamp(WEAPON.ammo+qty,0,999);
+    if(!WEAPON.drawn)syncStoredWeapon();
+  }else if(WEAPON.storedHas){
+    WEAPON.storedAmmo=clamp(WEAPON.storedAmmo+qty,0,999);
+  }else{
+    giveWeapon(false,qty,msg);return;
+  }
+  updateWeaponUI();if(msg)toast(msg);
+  if(typeof accSaveNow==="function")accSaveNow();
 }
 function valeActionCandidate(){
   if(!VALE.built||S.mode!=="foot")return null;
@@ -17476,16 +17714,41 @@ function valeActionCandidate(){
       label:"RETIRAR ARMA",sub:"registrada · papelada pronta"});
     else if(VALE.legalPending>0)out.push({type:"legalWait",dist:dShop-1.2,
       label:"PAPELADA",sub:Math.ceil(VALE.legalPending)+"s p/ liberar"});
+    else if(WEAPON.has||WEAPON.storedHas)
+      out.push({type:"legalAmmo",dist:dShop-1.2,
+        label:"COMPRAR MUNIÇÃO",
+        sub:"legal · R$ "+LEGAL_SHOP.ammoPrice+" · +"+LEGAL_SHOP.ammoQty+" balas"});
     else out.push({type:"legalBuy",dist:dShop-1.2,
       label:"COMPRAR ARMA",sub:"legal · R$ "+LEGAL_SHOP.price+" · registrada"});
   }
   var dContact=Math.hypot(S.pos.x-ILLEGAL_SPOT.x,S.pos.z-ILLEGAL_SPOT.z);
-  if(dContact<3.6)out.push({type:"illegalBuy",dist:dContact-0.8,
-    label:"COMPRAR NO BECO",sub:"R$ "+ILLEGAL_SPOT.price+" · sem registro · risco"});
+  if(dContact<3.6){
+    if(WEAPON.has||WEAPON.storedHas)
+      out.push({type:"illegalAmmo",dist:dContact-0.8,
+        label:"COMPRAR MUNIÇÃO",
+        sub:"beco · R$ "+ILLEGAL_SPOT.ammoPrice+" · +"+ILLEGAL_SPOT.ammoQty+" balas · risco"});
+    else out.push({type:"illegalBuy",dist:dContact-0.8,
+      label:"COMPRAR NO BECO",sub:"R$ "+ILLEGAL_SPOT.price+" · sem registro · risco"});
+  }
   if(VALE.dropped){
     var dDrop=Math.hypot(S.pos.x-VALE.dropped.x,S.pos.z-VALE.dropped.z);
     if(dDrop<3.2)out.push({type:"pickupGun",dist:dDrop-0.9,
-      label:"PEGAR ARMA",sub:"caída no chão · "+VALE.dropped.ammo+" balas"});
+      label:(WEAPON.has||WEAPON.storedHas)?"PEGAR MUNIÇÃO":"PEGAR ARMA",
+      sub:"caída no chão · +"+VALE.dropped.ammo+" balas"});
+  }
+  /* DESARMAR policial a pé na abordagem (ou parado na orla):
+     toma a arma/munição, mas a procura vai p/ o máximo */
+  if(typeof policeCars!=="undefined")policeCars.forEach(function(pc){
+    if(pc.state!=="officer"||pc.disarmed)return;
+    var dp=Math.hypot(S.pos.x-pc.ox,S.pos.z-pc.oz);
+    if(dp<3.4)out.push({type:"disarmPolice",police:pc,dist:dp-1.7,
+      label:"DESARMAR",sub:"policial · risco máximo!"});
+  });
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     !parkedPatrol.disarmed&&S.stolenPolice!==parkedPatrol){
+    var dpp=Math.hypot(S.pos.x-parkedPatrol.ox,S.pos.z-parkedPatrol.oz);
+    if(dpp<3.2)out.push({type:"disarmPolice",police:parkedPatrol,
+      dist:dpp-1.7,label:"DESARMAR",sub:"policial · risco máximo!"});
   }
   /* DESARMAR no tempo certo: armado mirando de perto */
   VALE.actors.forEach(function(a){
@@ -17518,7 +17781,33 @@ function valeDoAction(action){
   }
   if(action.type==="legalPickup"){
     VALE.legalReady=false;
-    giveWeapon(true,12,"Arma legal retirada, registrada no teu nome, 12 balas. Fica escondida: toca SACAR quando precisar.");
+    giveWeapon(true,12,"Arma legal retirada, registrada no teu nome e guardada na tua conta, 12 balas. Fica escondida: toca SACAR quando precisar; munição compra aqui na loja.");
+    return true;
+  }
+  if(action.type==="legalAmmo"){
+    if(wallet<LEGAL_SHOP.ammoPrice){
+      toast("Munição legal: R$ "+LEGAL_SHOP.ammoPrice+" fictícios por "+
+        LEGAL_SHOP.ammoQty+" balas e tu tens R$ "+wallet+
+        ". Tesouro rende R$ 30, ou o contato do beco vende mais barato, com risco.");
+      return true;
+    }
+    wallet-=LEGAL_SHOP.ammoPrice;
+    addAmmo(LEGAL_SHOP.ammoQty,"Munição legal comprada: +"+
+      LEGAL_SHOP.ammoQty+" balas, registradas e guardadas na tua conta. "+
+      "Agora "+(WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas. Restam R$ "+wallet+".");
+    return true;
+  }
+  if(action.type==="illegalAmmo"){
+    if(wallet<ILLEGAL_SPOT.ammoPrice){
+      toast("Contato do beco: munição R$ "+ILLEGAL_SPOT.ammoPrice+
+        " fictícios, sem fiado. Tu tens R$ "+wallet+".");
+      return true;
+    }
+    wallet-=ILLEGAL_SPOT.ammoPrice;
+    addAmmo(ILLEGAL_SPOT.ammoQty,"Munição do beco: +"+ILLEGAL_SPOT.ammoQty+
+      " balas guardadas na tua conta, sem registro. Agora "+
+      (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas. Restam R$ "+wallet+".");
+    valeAlert(14);
     return true;
   }
   if(action.type==="illegalBuy"){
@@ -17527,20 +17816,49 @@ function valeDoAction(action){
       return true;
     }
     if(typeof wallet!=="undefined")wallet-=ILLEGAL_SPOT.price;
-    giveWeapon(false,8,"Arma do beco na mão, rápida e barata, 8 balas — sem registro. Se a polícia pegar contigo, perde ela e vai preso.");
+    giveWeapon(false,8,"Arma do beco guardada na tua conta, rápida e barata, 8 balas — sem registro. Munição compra aqui no contato; se a polícia te prender de arma na mão, ela é apreendida, mas a guardada na conta continua tua.");
     valeAlert(14);
     return true;
   }
   if(action.type==="pickupGun"){
     var ammo=VALE.dropped.ammo;VALE.dropped=null;
-    giveWeapon(false,ammo,"Pegou a arma caída, "+ammo+" balas. Sem registro — esconde bem.");
+    if(WEAPON.has||WEAPON.storedHas)
+      addAmmo(ammo,"Pegou a munição da arma caída: +"+ammo+
+        " balas guardadas na tua conta. Agora "+
+        (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas.");
+    else giveWeapon(false,ammo,"Pegou a arma caída, "+ammo+
+      " balas — guardada na tua conta. Sem registro, esconde bem.");
     return true;
   }
   if(action.type==="disarm"){
     var a=action.actor;
     a.aiming=false;a.state="flee";
-    giveWeapon(false,a.rifle?10:6,"DESARMOU "+a.name+" no tempo certo e tomou a arma dele! Ele correu p/ dentro do beco.");
+    var takeAmmo=a.rifle?10:6;
+    if(WEAPON.has||WEAPON.storedHas)
+      addAmmo(takeAmmo,"DESARMOU "+a.name+" no tempo certo e tomou a munição dele: +"+
+        takeAmmo+" balas guardadas na conta. Ele correu p/ dentro do beco.");
+    else giveWeapon(false,takeAmmo,"DESARMOU "+a.name+
+      " no tempo certo e tomou a arma dele — guardada na tua conta! Ele correu p/ dentro do beco.");
     valeAlert(30);
+    return true;
+  }
+  if(action.type==="disarmPolice"){
+    var pc=action.police;
+    pc.disarmed=true;
+    if(pc.prop)pc.prop.visible=false;
+    if(pc===parkedPatrol){
+      if(pc.officer)pc.officer.group.visible=false;
+      wantedAdd(2);
+    }else{
+      pc.officerPhase="return";pc.aimT=0;
+      wanted.stars=3;wanted.escapeT=0;updateWantedUI();
+      if(typeof ensureRondespStrong==="function")ensureRondespStrong();
+    }
+    if(WEAPON.has||WEAPON.storedHas)
+      addAmmo(8,"DESARMOU o policial e tomou a munição: +8 balas guardadas na conta. "+
+        "Consequência: procura máxima, RONDESP atrás de ti — FOGE e despista!");
+    else giveWeapon(false,8,"DESARMOU o policial e tomou a arma dele — guardada na tua conta! "+
+      "Consequência: procura máxima, RONDESP atrás de ti — FOGE e despista!");
     return true;
   }
   return false;
@@ -17591,7 +17909,7 @@ function updateValeWorld(dt,t){
   }
   if(!VALE.shopHint&&Math.hypot(S.pos.x-LEGAL_SHOP.x,S.pos.z-LEGAL_SHOP.z)<26){
     VALE.shopHint=true;
-    toast("Loja ESPORTE E DEFESA: arma legal registrada, R$ "+LEGAL_SHOP.price+" fictícios, com papelada e espera. Marcador amarelo no mapa.");
+    toast("Loja ESPORTE E DEFESA: arma legal registrada R$ "+LEGAL_SHOP.price+" fictícios com papelada e espera, e munição legal R$ "+LEGAL_SHOP.ammoPrice+" por "+LEGAL_SHOP.ammoQty+" balas. Marcador amarelo no mapa.");
   }
   /* saúde volta devagar fora do confronto */
   if(VALE.state!=="confronto"&&VALE.health<100)
@@ -17767,9 +18085,12 @@ function updateValeWorld(dt,t){
     if(showPlayerGun){
       var aim2=S.heading+freeLook.yaw;
       var gy2=groundLift(S.pos.x,S.pos.z);
-      VALE.playerGun.position.set(S.pos.x+Math.sin(aim2)*0.55+
-        Math.cos(aim2)*0.2,gy2+1.38,
-        S.pos.z+Math.cos(aim2)*0.55-Math.sin(aim2)*0.2);
+      var gunY=S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
+        S.posture?1.12:1.38;
+      var gunF=S.posture==="prone"?1.15:0.55;
+      VALE.playerGun.position.set(S.pos.x+Math.sin(aim2)*gunF+
+        Math.cos(aim2)*0.2,gy2+gunY,
+        S.pos.z+Math.cos(aim2)*gunF-Math.sin(aim2)*0.2);
       VALE.playerGun.rotation.y=aim2;
       avatar.armR.rotation.x=-1.42;avatar.foreR.rotation.x=-0.12;
     }
@@ -18340,7 +18661,8 @@ function heistGuardDown(gr){
   gr.down=true;gr.state="down";gr.aiming=false;
   gr.p.group.rotation.x=-Math.PI/2;
   if(gr.gun)gr.gun.visible=false;
-  toast(gr.name+" caiu e largou a arma, sem sangue gráfico.");
+  if(typeof VALE!=="undefined")VALE.dropped={x:gr.x,z:gr.z,ammo:6};
+  toast(gr.name+" caiu e largou a arma no chão, sem sangue gráfico — chega perto p/ pegar a munição.");
   if(gr.role==="banco")startBankRobbery("tiro");
   else startTruckRobbery("tiro");
 }
@@ -18349,7 +18671,8 @@ function guardShoot(gr,dist){
   var gy=1.42,py=S.mode==="foot"?1.25:1.15;
   var spread=(Math.random()-0.5)*(4+dist*0.14);
   var speed=Math.hypot(S.vel.x,S.vel.z);
-  var hit=Math.random()<clamp(0.4-dist*0.006-speed*0.014,0.04,0.4);
+  var hit=Math.random()<clamp(0.4-dist*0.006-speed*0.014,0.04,0.4)*
+    (S.posture==="prone"?0.55:S.posture==="crouch"?0.75:S.posture?0.85:1);
   tracer(gr.x+Math.sin(gr.heading)*0.7,gy,gr.z+Math.cos(gr.heading)*0.7,
     S.pos.x+(hit?0:spread),py,S.pos.z+(hit?0:spread*0.6));
   if(hit){
@@ -18364,9 +18687,20 @@ function heistActionCandidate(){
   var out=[];
   /* banco: balcão, cofre abrindo e bolsas */
   var dCounter=Math.hypot(S.pos.x-(BANK.x+3),S.pos.z-(BANK.z+0.4));
-  if(dCounter<3.4&&HEIST.bankState==="normal")
+  if(dCounter<3.6&&!WEAPON.has&&WEAPON.storedHas)
+    out.push({type:"retrieveWeapon",dist:dCounter-1.7,
+      label:"PEGAR ARMA GUARDADA",
+      sub:"da conta · "+WEAPON.storedAmmo+" balas"});
+  else if(dCounter<3.4&&HEIST.bankState==="normal")
     out.push({type:"bankInfo",dist:dCounter-0.8,label:"BANCO",
       sub:"saldo fictício R$ "+wallet});
+  /* DESARMAR vigia/escolta mirando de perto: toma munição, alarme sobe */
+  HEIST.guards.forEach(function(gr){
+    if(gr.down||gr.disarmed||gr.state==="vehicle"||!gr.aiming)return;
+    var dg=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
+    if(dg<3.4)out.push({type:"disarmGuard",guard:gr,dist:dg-1.7,
+      label:"DESARMAR",sub:gr.name+" · agora!"});
+  });
   var dVault=Math.hypot(S.pos.x-(BANK.x-6.2),S.pos.z-(BANK.z-2.4));
   if(dVault<3.6){
     if(HEIST.bankState==="opening")
@@ -18397,6 +18731,28 @@ function heistActionCandidate(){
 }
 function heistDoAction(action){
   if(!action)return false;
+  if(action.type==="retrieveWeapon"){
+    WEAPON.has=true;WEAPON.legal=WEAPON.storedLegal;
+    WEAPON.ammo=WEAPON.storedAmmo;WEAPON.drawn=false;
+    updateWeaponUI();
+    toast("Pegou tua arma guardada da conta no Banco da Baía: "+
+      WEAPON.ammo+" balas, escondida. Toca SACAR quando precisar — "+
+      "guardada ela não some; na mão, prisão apreende.");
+    if(typeof accSaveNow==="function")accSaveNow(true);
+    return true;
+  }
+  if(action.type==="disarmGuard"){
+    var gr=action.guard;
+    gr.disarmed=true;gr.aiming=false;
+    if(gr.gun)gr.gun.visible=false;
+    if(WEAPON.has||WEAPON.storedHas)
+      addAmmo(6,"DESARMOU "+gr.name+" e tomou a munição: +6 balas guardadas na conta. Alarme e polícia vêm aí — foge!");
+    else giveWeapon(false,6,"DESARMOU "+gr.name+
+      " e tomou a arma dele — guardada na tua conta! Alarme e polícia vêm aí — foge!");
+    if(gr.role==="banco")startBankRobbery("desarmou o vigia");
+    else startTruckRobbery("desarmou a escolta");
+    return true;
+  }
   if(action.type==="bankInfo"){
     toast("Banco da Baía: teu saldo fictício é R$ "+wallet+
       ". Entrar armado e sacar a arma aqui dentro é assalto: alarme, estrela e polícia atrás.");
@@ -18465,7 +18821,7 @@ function heistReset(){
   if(HEIST.vaultDoor)HEIST.vaultDoor.position.x=BANK.x-6.2-BANK.x;
   ARMORED.doors.forEach(function(d){d.hinge.rotation.y=0;});
   HEIST.guards.forEach(function(gr){
-    gr.down=false;gr.aiming=false;gr.p.group.rotation.x=0;
+    gr.down=false;gr.aiming=false;gr.disarmed=false;gr.p.group.rotation.x=0;
     if(gr.role==="escolta"){gr.state="vehicle";gr.p.group.visible=false;}
     else{gr.state="post";gr.x=gr.home.x;gr.z=gr.home.z;
       gr.heading=gr.home.heading;gr.p.group.visible=true;}
@@ -18661,7 +19017,7 @@ function updateHeistWorld(dt,t){
       if(gr.down){gr.p.group.position.set(gr.x,0.25,gr.z);}
       return;
     }
-    var active=(gr.role==="banco"&&
+    var active=!gr.disarmed&&(gr.role==="banco"&&
         (HEIST.bankState==="opening"||HEIST.bankState==="open"))||
       (gr.role==="escolta"&&HEIST.truckState!=="route");
     var dP=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
@@ -19247,8 +19603,10 @@ function joyVisual(){
   knob.classList.toggle("run",JOY.mag>0.74);
 }
 function joyTryStart(e){
-  if(JOY.id!=null||S.mode!=="foot"||S.seated||S.posture)return false;
-  if(typeof SCOPE!=="undefined"&&SCOPE.on)return false; /* na mira, arrastar mira */
+  if(JOY.id!=null||S.mode!=="foot"||S.seated)return false;
+  /* na mira em pé, arrastar mira; agachado/deitado, dedo esquerdo
+     move devagar na postura e o direito continua mirando */
+  if(typeof SCOPE!=="undefined"&&SCOPE.on&&!S.posture)return false;
   if(e.clientX>window.innerWidth*0.46)return false;     /* metade esquerda anda */
   JOY.id=e.pointerId;JOY.ox=e.clientX;JOY.oy=e.clientY;
   JOY.dx=0;JOY.dy=0;JOY.mag=0;JOY.active=true;
@@ -19292,24 +19650,66 @@ function accStore(k,v){
 }
 function accSnapshot(){
   return [wallet,S.treasures||0,WEAPON.has?1:0,WEAPON.legal?1:0,
-    WEAPON.ammo,ACCOUNT.carried].join("|");
+    WEAPON.ammo,WEAPON.storedHas?1:0,WEAPON.storedLegal?1:0,
+    WEAPON.storedAmmo,ACCOUNT.carried].join("|");
 }
 function accProfile(){
+  /* servidor (campos sd3d_* existentes) guarda a arma GUARDADA:
+     has/legal da guardada e a munição atual dela. O cache local
+     guarda também a arma com ele agora (current_*), p/ prisão de
+     arma na mão não apagar a guardada nem duplicar munição. */
+  var storedHas=!!(WEAPON.storedHas||WEAPON.has);
   return {wallet:wallet,treasures:S.treasures||0,
-    weapon_has:!!WEAPON.has,weapon_legal:!!WEAPON.legal,
-    weapon_ammo:WEAPON.ammo||0,name:cfg.name||""};
+    weapon_has:storedHas,
+    weapon_legal:!!(WEAPON.storedHas?WEAPON.storedLegal:WEAPON.legal),
+    weapon_ammo:clamp(WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo,0,999),
+    current_has:!!WEAPON.has,current_legal:!!WEAPON.legal,
+    current_ammo:clamp(WEAPON.ammo||0,0,999),
+    stored_has:!!WEAPON.storedHas,stored_legal:!!WEAPON.storedLegal,
+    stored_ammo:clamp(WEAPON.storedAmmo||0,0,999),
+    name:cfg.name||""};
 }
 function accApply(p,merge){
   if(!p)return;
   var w=parseInt(p.wallet,10),tr=parseInt(p.treasures,10);
   if(!isNaN(w))wallet=merge?Math.max(wallet,w):clamp(w,0,999999);
   if(!isNaN(tr))S.treasures=merge?Math.max(S.treasures||0,tr):clamp(tr,0,999);
-  if(p.weapon_has&&(!merge||!WEAPON.has)){
-    WEAPON.has=true;WEAPON.legal=!!p.weapon_legal;
-    WEAPON.ammo=clamp(parseInt(p.weapon_ammo,10)||0,0,999);
-    WEAPON.drawn=false;
-  }else if(!merge&&!p.weapon_has){
-    WEAPON.has=false;WEAPON.legal=false;WEAPON.ammo=0;WEAPON.drawn=false;
+  /* arma guardada: campos do servidor ou stored_* do cache local */
+  var inStoredHas=p.stored_has!=null?!!p.stored_has:!!p.weapon_has;
+  var inStoredLegal=p.stored_legal!=null?!!p.stored_legal:!!p.weapon_legal;
+  var inStoredAmmo=clamp(parseInt(
+    p.stored_ammo!=null?p.stored_ammo:p.weapon_ammo,10)||0,0,999);
+  var hasCurrent=p.current_has!=null;
+  var inCurHas=hasCurrent?!!p.current_has:inStoredHas;
+  var inCurLegal=hasCurrent?!!p.current_legal:inStoredLegal;
+  var inCurAmmo=clamp(parseInt(
+    hasCurrent?p.current_ammo:inStoredAmmo,10)||0,0,999);
+  var wasWaitingAtBank=WEAPON.storedHas&&!WEAPON.has;
+  if(merge){
+    /* progresso de convidado entrando na conta (ou offline): nada some */
+    if(inStoredHas){
+      WEAPON.storedHas=true;
+      WEAPON.storedLegal=WEAPON.storedLegal||inStoredLegal;
+      WEAPON.storedAmmo=Math.max(WEAPON.storedAmmo||0,inStoredAmmo);
+    }
+    if(inCurHas){
+      if(WEAPON.has){
+        WEAPON.legal=WEAPON.legal||inCurLegal;
+        WEAPON.ammo=Math.max(WEAPON.ammo||0,inCurAmmo);
+      }else if(!(wasWaitingAtBank&&p.current_has==null)){
+        /* outro celular: arma guardada volta p/ ele. Neste aparelho,
+           se ela estava esperando no banco, continua esperando. */
+        WEAPON.has=true;WEAPON.legal=inCurLegal;WEAPON.ammo=inCurAmmo;
+        WEAPON.drawn=false;
+      }
+    }
+    if(WEAPON.has&&!WEAPON.storedHas&&typeof syncStoredWeapon==="function")
+      syncStoredWeapon();
+  }else{
+    WEAPON.storedHas=inStoredHas;WEAPON.storedLegal=inStoredLegal;
+    WEAPON.storedAmmo=inStoredAmmo;
+    WEAPON.has=inCurHas;WEAPON.legal=inCurLegal;
+    WEAPON.ammo=inCurHas?inCurAmmo:0;WEAPON.drawn=false;
   }
   var nm=(p.display_name||p.username||p.name||"").toString().slice(0,16);
   if(nm){
@@ -19328,12 +19728,16 @@ function accStatus(msg){
 function accRender(){
   /* só escreve no DOM quando o texto muda: conta logada não pode
      custar quadro nenhum durante o jogo (auditoria convidado x logado) */
+  var gunInfo=WEAPON.has?(" · arma guardada "+WEAPON.ammo+" balas"):
+    WEAPON.storedHas?(" · arma guardada no banco "+WEAPON.storedAmmo+" balas"):
+    " · sem arma guardada";
   var info=ACCOUNT.mode==="account"
     ?"Conta de "+(ACCOUNT.display||ACCOUNT.username)+" · guardado R$ "+wallet+
-      " fictícios · tesouros "+(S.treasures||0)+
+      " fictícios · tesouros "+(S.treasures||0)+gunInfo+
       (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"")
     :"Convidado neste aparelho · guardado R$ "+wallet+" fictícios · tesouros "+
-      (S.treasures||0)+(ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
+      (S.treasures||0)+gunInfo+
+      (ACCOUNT.carried>0?" · bolsa da fuga R$ "+ACCOUNT.carried:"");
   if(accRender._info!==info){accRender._info=info;
     ["accInfo","accInfo2"].forEach(function(id){
       var el=$(id);if(el)el.textContent=info;});}
@@ -19349,9 +19753,15 @@ function accRender(){
       ml.classList.toggle("carried",ACCOUNT.carried>0);}
   }
 }
+function accLocalKey(){
+  return ACCOUNT.mode==="account"&&ACCOUNT.username?
+    "sd3d_account_cache_"+ACCOUNT.username.toLowerCase():"sd3d_guest_v1";
+}
 function accSaveGuest(){
+  /* convidado guarda no aparelho; conta guarda cache próprio por
+     usuário (não mistura com convidado nem com outra conta) */
   var p=accProfile();
-  accStore("sd3d_guest_v1",JSON.stringify(p));
+  accStore(accLocalKey(),JSON.stringify(p));
   ACCOUNT.lastSnap=accSnapshot();accRender();
 }
 function accRpc(fn,body){
@@ -19444,6 +19854,10 @@ function accValidate(user,pass){
 }
 function accEnter(res,guestProgress){
   if(res&&res.recovery_code)accShowRecoveryCode(res.recovery_code);
+  var switching=ACCOUNT.mode==="account"&&ACCOUNT.username&&
+    res.username&&ACCOUNT.username.toLowerCase()!==res.username.toLowerCase();
+  if(switching){accSaveGuest();accSaveServer();
+    ACCOUNT.carried=0;guestProgress=false;}
   ACCOUNT.mode="account";
   ACCOUNT.username=res.username||"";
   ACCOUNT.display=res.display_name||res.username||"";
@@ -19453,8 +19867,11 @@ function accEnter(res,guestProgress){
     {token:ACCOUNT.token,username:ACCOUNT.username,display:ACCOUNT.display}));
   accApply(res,!!guestProgress);
   ["accPass","accPass2"].forEach(function(id){var el=$(id);if(el)el.value="";});
-  accStatus("Entrou na conta de "+ACCOUNT.display+". Carteira, tesouros e arma guardados no servidor — entra de qualquer celular com o mesmo usuário e senha.");
-  toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados. Tesouro, banco, carro-forte e passageiro somam aqui; prisão só perde a bolsa da fuga.");
+  accStatus("Entrou na conta de "+ACCOUNT.display+". Dinheiro, tesouros, arma guardada e munição no servidor — sai e entra de qualquer celular com o mesmo usuário e senha, sem perder.");
+  toast("Conta de "+ACCOUNT.display+": R$ "+wallet+" fictícios guardados"+
+    (WEAPON.storedHas||WEAPON.has?(", arma guardada com "+
+      (WEAPON.has?WEAPON.ammo:WEAPON.storedAmmo)+" balas"):"")+
+    ". Prisão só perde bolsa da fuga e arma na mão; o guardado fica.");
   accSaveNow(true);
   if(typeof mpSendPos==="function"&&typeof MP!=="undefined"&&MP.joined)
     mpSendPos(true);
@@ -19499,19 +19916,24 @@ function accLogin(suffix){
   accRpc("sd3d_login",{p_username:inp.user,p_password:inp.pass})
   .then(function(res){
     ACCOUNT.busy=false;
-    if(res&&res.ok)accEnter(res,true);
+    if(res&&res.ok)accEnter(res,ACCOUNT.mode!=="account");
     else accStatus("Usuário ou senha não conferem. Confere e tenta de novo.");
   }).catch(function(err){ACCOUNT.busy=false;accAuthError(err,false);});
 }
 function accLogout(){
   var token=ACCOUNT.token;
+  accSaveGuest(); /* cache da conta, separado do convidado */
+  if(ACCOUNT.mode==="account")accSaveServer();
   ACCOUNT.mode="guest";ACCOUNT.username="";ACCOUNT.display="";ACCOUNT.token="";
+  ACCOUNT.carried=0;
   accStore("sd3d_account_v1",null);
   if(token)accRpc("sd3d_logout",{p_token:token}).catch(function(){});
   var guest=null;
   try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
   if(guest)accApply(guest,false);
-  accStatus("Saiu da conta. Agora é convidado neste aparelho; o guardado da conta continua no servidor.");
+  else accApply({wallet:60,treasures:0,weapon_has:false,
+    weapon_legal:false,weapon_ammo:0,current_has:false},false);
+  accStatus("Saiu da conta. Agora é convidado neste aparelho, com o guardado do convidado; dinheiro, arma e munição da conta continuam no servidor p/ quando entrar de novo.");
   accRender();
 }
 function accRecoverWithCode(suffix){
@@ -19526,8 +19948,8 @@ function accRecoverWithCode(suffix){
     ACCOUNT.busy=false;
     if(res&&res.ok){
       if(p)p.value="";if(c)c.value="";
-      accEnter(res,true);
-      accStatus("Senha trocada com o código — dinheiro, tesouros e arma continuam teus. Guarda o código novo que apareceu: o antigo não vale mais.");
+      accEnter(res,ACCOUNT.mode!=="account");
+      accStatus("Senha trocada com o código — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu: o antigo não vale mais.");
     }else if(res&&res.error==="bloqueado")
       accStatus("Muitas tentativas com código errado: espera um pouco e tenta de novo com o código certo.");
     else accStatus("Usuário ou código de recuperação não conferem. Confere o código guardado (com ou sem hífen).");
@@ -19585,8 +20007,8 @@ function accRecoverByEmailLink(suffix){
     try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch(e){}
     if(res&&res.ok){
       if(p)p.value="";
-      accEnter(res,true);
-      accStatus("Senha trocada pelo link do e-mail — dinheiro, tesouros e arma continuam teus. Guarda o código novo que apareceu.");
+      accEnter(res,ACCOUNT.mode!=="account");
+      accStatus("Senha trocada pelo link do e-mail — dinheiro, tesouros, arma e munição continuam teus. Guarda o código novo que apareceu.");
     }else accStatus("Senha do e-mail trocada, mas a conta do jogo não achou esse e-mail. Entra com usuário e senha nova ou usa o código de recuperação.");
   }).catch(function(){
     ACCOUNT.busy=false;
@@ -19616,9 +20038,17 @@ function accPingServer(){
 function accInit(){
   var guest=null;
   try{guest=JSON.parse(accStore("sd3d_guest_v1")||"null");}catch(e){}
-  if(guest)accApply(guest,false);
   var saved=null;
   try{saved=JSON.parse(accStore("sd3d_account_v1")||"null");}catch(e){}
+  if(saved&&saved.token){
+    /* cache próprio da conta (dinheiro/arma/munição offline); sem
+       cache (versão antiga), o guardado do aparelho é a reserva */
+    var cache=null;
+    try{cache=JSON.parse(accStore("sd3d_account_cache_"+
+      (saved.username||"").toLowerCase())||"null");}catch(e){}
+    if(cache)accApply(cache,false);
+    else if(guest)accApply(guest,false);
+  }else if(guest)accApply(guest,false);
   ACCOUNT.loaded=true;accRender();
   if(saved&&saved.token){
     ACCOUNT.mode="account";ACCOUNT.token=saved.token;
@@ -19628,9 +20058,11 @@ function accInit(){
     accRpc("sd3d_load",{p_token:saved.token}).then(function(res){
       if(res&&res.ok)accEnter(res,true);
       else{
-        ACCOUNT.mode="guest";ACCOUNT.token="";
+        ACCOUNT.mode="guest";ACCOUNT.token="";ACCOUNT.username="";
+        ACCOUNT.display="";ACCOUNT.carried=0;
         accStore("sd3d_account_v1",null);
-        accStatus("Sessão da conta venceu — entra de novo p/ recuperar o guardado do servidor. Convidado guardado neste aparelho.");
+        if(guest)accApply(guest,false);
+        accStatus("Sessão da conta venceu — entra de novo p/ recuperar dinheiro, arma e munição do servidor. Convidado guardado neste aparelho.");
         accRender();
       }
     }).catch(function(err){
@@ -19641,7 +20073,7 @@ function accInit(){
       accRender();
     });
   }else{
-    accStatus("Sem conta, joga como convidado e o dinheiro fica guardado neste aparelho. Com conta, guarda no servidor e entra de qualquer celular.");
+    accStatus("Sem conta, joga como convidado e dinheiro, arma e munição ficam guardados neste aparelho. Com conta, guarda tudo no servidor e entra de qualquer celular sem perder.");
   }
   [["","btnAccLogin","btnAccRegister","btnAccLogout"],
    ["2","btnAccLogin2","btnAccRegister2","btnAccLogout2"]].forEach(function(row){
@@ -19729,7 +20161,7 @@ function toggleScope(force){
       toast("Saca a arma primeiro, depois toca MIRA p/ a luneta.");return false;}
     if(S.mode!=="foot"){
       toast("Mira telescópica é a pé — escondido atrás de muro, laje ou beco.");return false;}
-    S.heading+=freeLook.yaw;freeLook.yaw=0; /* personagem encara a mira */
+    S.heading+=freeLook.targetYaw;setFreeLook(0,freeLook.targetPitch); /* personagem encara a mira */
     SCOPE.on=true;SCOPE.breath=Math.max(SCOPE.breath,0.55);
     camera.far=Math.max((QUALITY[cfg.quality]||QUALITY.med).far,720);
     camera.updateProjectionMatrix(); /* tiro distante vê longe de verdade */
@@ -19758,14 +20190,14 @@ function updateScope(dt,t){
   if(SCOPE.on&&(!WEAPON.has||!WEAPON.drawn||S.mode!=="foot"||VALE.arrested)){
     toggleScope(false);return;
   }
-  if(SCOPE.on&&!S.posture&&(input.gas||input.hand)&&Math.abs(S.footSpeed)>3.4){
+  if(SCOPE.on&&!S.posture&&input.hand&&Math.abs(S.footSpeed)>3.4){
     toggleScope(false);
     toast("Saiu da mira correndo — luneta é p/ ficar escondido e firme.");
     return;
   }
-  if(S.posture)freeLook.yaw=clamp(freeLook.yaw,-1.15,1.15);
   if(SCOPE.holding&&SCOPE.breath>0){
-    SCOPE.breath=Math.max(0,SCOPE.breath-dt/(S.posture==="prone"?6.8:4.2));
+    SCOPE.breath=Math.max(0,SCOPE.breath-dt/(S.posture==="prone"?6.8:
+      S.posture==="crouch"?5.6:S.posture?4.8:4.2));
     if(SCOPE.breath<=0){SCOPE.exhausted=true;SCOPE.holding=false;
       toast("Acabou o ar: a mira treme até respirar de novo.");}
   }else{
@@ -19774,7 +20206,8 @@ function updateScope(dt,t){
   }
   var amp=(SCOPE.holding&&SCOPE.breath>0?0.00055:
     SCOPE.exhausted?0.0085:0.0036)*(SCOPE.zoom/2)*
-    (S.posture==="prone"?0.32:S.posture?0.55:1); /* arma apoiada firma */
+    (S.posture==="prone"?0.32:S.posture==="crouch"?0.48:
+     S.posture?0.55:1); /* arma apoiada firma: deitado > agachado > sentado */
   SCOPE.swayYaw=Math.sin(t*1.35)*amp;
   SCOPE.swayPitch=Math.sin(t*1.72+1.3)*amp*0.72;
   if(SCOPE.on)scopeOverlayUpdate();
@@ -19887,7 +20320,7 @@ function updateMiranteFloor(){
   if(y!=null)S.floorY=y;
   if(S.started&&!MIRANTE.roofHinted&&S.floorY>=MIRANTE.roofY-0.4){
     MIRANTE.roofHinted=true;
-    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. Toca DEITAR ou SENTAR p/ apoiar na mureta e mirar sem a ponta do prédio na frente; LEVANTAR sai rápido. Elevador e escadas descem.");
+    toast("Laje do Edifício Mirante do Vale: favela embaixo, orla e mar do outro lado. AGACHAR, DEITAR ou SENTAR apoia na mureta e mira sem a ponta do prédio na frente; dá p/ olhar p/ os lados e se mover devagar na postura. LEVANTAR sai rápido. Elevador e escadas descem.");
   }
 }
 function buildMirante(){
@@ -20383,7 +20816,7 @@ function updateElevResident(dt,t){
   r.p.group.rotation.y=r.heading;
   posePerson(r.p,walking?"walk":"idle",t,r.phase,walking?1.25:0);
 }
-/* ---- deitar/sentar na laje ---- */
+/* ---- posturas a pé em qualquer lugar + laje do Mirante ---- */
 function miranteOnRoof(){
   return S.mode==="foot"&&miranteInside(S.pos.x,S.pos.z,0.6)&&
     (S.floorY||0)>=17.6;
@@ -20391,62 +20824,85 @@ function miranteOnRoof(){
 function updatePostureUI(){
   var pad=$("posturePad");
   if(!pad)return;
-  var show=S.started&&!S.paused&&(miranteOnRoof()||!!S.posture);
+  var show=S.started&&S.playing&&!S.paused&&S.mode==="foot"&&!S.seated&&
+    (S.waterDepth||0)<=0.95&&
+    !(typeof VALE!=="undefined"&&VALE.arrested);
   var sig=(show?1:0)+"|"+(S.posture||"");
   if(updatePostureUI._sig===sig)return;
   updatePostureUI._sig=sig;
   pad.classList.toggle("hidden",!show);
-  var bp=$("btnProne"),bs=$("btnSitRoof");
-  if(bp){bp.classList.toggle("on",S.posture==="prone");
-    bp.innerHTML=S.posture==="prone"?"LEVANTAR<small>rápido</small>":
-      "DEITAR<small>na laje</small>";}
-  if(bs){bs.classList.toggle("on",S.posture==="sit");
-    bs.innerHTML=S.posture==="sit"?"LEVANTAR<small>rápido</small>":
-      "SENTAR<small>na laje</small>";}
+  [["btnCrouch","crouch"],["btnProne","prone"],["btnSitRoof","sit"]]
+  .forEach(function(pair){
+    var b=$(pair[0]);if(b)b.classList.toggle("on",S.posture===pair[1]);
+  });
+  var bs=$("btnStandPosture");
+  if(bs)bs.classList.toggle("dim",!S.posture);
 }
 function enterPosture(kind){
-  if(S.mode!=="foot")return;
+  if(S.mode!=="foot"||!S.started)return;
+  if(kind!=="crouch"&&kind!=="prone"&&kind!=="sit")return;
   if(S.posture===kind){standPosture();return;}
-  if(!miranteOnRoof()){
-    toast("DEITAR e SENTAR p/ mirar é na laje do Edifício Mirante do Vale — sobe de elevador ou pelas escadas.");
+  if((S.waterDepth||0)>0.95){
+    toast("Na água funda não dá p/ agachar/deitar — volta p/ areia ou nada.");
     return;
   }
-  var lx=S.pos.x-MIRANTE.x,lz=S.pos.z-MIRANTE.z;
-  /* mureta mais perto: encosta nela, de frente p/ fora, sem ponta na vista */
-  var edges=[
-    {d:lz+7.3,x:clamp(lx,-8.4,8.4),z:-7.3,h:Math.PI},
-    {d:7.3-lz,x:clamp(lx,-4.7,4.7),z:7.3,h:0},
-    {d:lx+9.3,x:-9.3,z:clamp(lz,-6.2,1.8),h:-Math.PI/2},
-    {d:9.3-lx,x:9.3,z:clamp(lz,-6.2,1.8),h:Math.PI/2}];
-  edges.sort(function(a,b){return a.d-b.d;});
-  var e=edges[0];
-  S.pos.set(MIRANTE.x+e.x,0,MIRANTE.z+e.z);
-  S.heading=e.h;S.floorY=MIRANTE.roofY;
-  S.vel.set(0,0,0);S.footSpeed=0;S.posture=kind;
-  freeLook.yaw=0;freeLook.pitch=kind==="prone"?-0.1:-0.05;
-  freeLook.recenter=false;camHeading=S.heading;
-  if(typeof joyClear==="function")joyClear();
-  clearAllInput();
-  toast(kind==="prone"?
-    "Deitado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Saca a arma e toca MIRA; LEVANTAR ou ANDAR sai rápido.":
-    "Sentado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Saca a arma e toca MIRA; LEVANTAR ou ANDAR sai rápido.");
+  if(S.seated){S.seated=null;} /* sai do banco direto p/ postura */
+  var onRoof=miranteOnRoof();
+  if(onRoof&&!S.posture){
+    var lx=S.pos.x-MIRANTE.x,lz=S.pos.z-MIRANTE.z;
+    /* mureta mais perto: encosta nela, de frente p/ fora, sem ponta na vista */
+    var edges=[
+      {d:lz+7.3,x:clamp(lx,-8.4,8.4),z:-7.3,h:Math.PI},
+      {d:7.3-lz,x:clamp(lx,-4.7,4.7),z:7.3,h:0},
+      {d:lx+9.3,x:-9.3,z:clamp(lz,-6.2,1.8),h:-Math.PI/2},
+      {d:9.3-lx,x:9.3,z:clamp(lz,-6.2,1.8),h:Math.PI/2}];
+    edges.sort(function(a,b){return a.d-b.d;});
+    var e=edges[0];
+    S.pos.set(MIRANTE.x+e.x,0,MIRANTE.z+e.z);
+    S.heading=e.h;S.floorY=MIRANTE.roofY;
+    setFreeLook(0,kind==="prone"?-0.1:-0.05);
+    camHeading=S.heading;
+  }else if(!S.posture){
+    /* encara p/ onde estava olhando ao abaixar/deitar/sentar */
+    S.heading+=freeLook.targetYaw;
+    setFreeLook(0,freeLook.targetPitch);
+    camHeading=S.heading;
+  }
+  /* alternar entre posturas não teleporta nem perde a direção */
+  S.posture=kind;
+  S.footSpeed=clamp(S.footSpeed,-0.6,kind==="prone"?0.78:kind==="sit"?0.55:1.32);
+  toast(kind==="crouch"?
+    (onRoof?"Agachado atrás da mureta da laje: arrasta p/ olhar p/ os lados, ANDAR/alavanca move devagar agachado, mira mais firme. LEVANTAR ou CORRER sai rápido.":
+     "Agachado pela metade: arrasta o dedo p/ girar e olhar p/ os lados, ANDAR ou alavanca esquerda move devagar agachado, saca a arma p/ mirar mais firme. LEVANTAR ou CORRER sai rápido."):
+    kind==="prone"?
+    (onRoof?"Deitado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Arrasta p/ olhar, ANDAR/alavanca rasteja devagar, MIRA p/ luneta. LEVANTAR ou CORRER sai rápido.":
+     "Deitado no chão: arrasta o dedo p/ girar e olhar p/ os lados, o corpo vira junto ao mirar, ANDAR ou alavanca esquerda rasteja devagar, mira bem firme. LEVANTAR ou CORRER sai rápido."):
+    (onRoof?"Sentado na laje, arma apoiada na mureta: vista livre sem a ponta do prédio. Arrasta p/ olhar p/ os lados; LEVANTAR ou CORRER sai rápido.":
+     "Sentado no chão: arrasta o dedo p/ olhar p/ os lados e mirar. LEVANTAR ou CORRER sai rápido."));
   updatePostureUI._sig="";updatePostureUI();
   lastActionLabel="";updateActionUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
 }
-function standPosture(){
+function standPosture(quiet){
   if(!S.posture)return;
-  var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
-  S.pos.x-=f.x*0.75;S.pos.z-=f.z*0.75; /* levanta p/ dentro da laje */
+  var wasRoof=miranteOnRoof();
+  if(wasRoof){
+    var f={x:Math.sin(S.heading),z:Math.cos(S.heading)};
+    S.pos.x-=f.x*0.75;S.pos.z-=f.z*0.75; /* levanta p/ dentro da laje */
+  }else{
+    S.heading+=freeLook.targetYaw; /* levanta encarando p/ onde olhava */
+    setFreeLook(0,freeLook.targetPitch);
+    camHeading=S.heading;
+  }
   S.posture=null;S.vel.set(0,0,0);S.footSpeed=0;
-  clearAllInput();
-  toast("De pé na laje — elevador e escadas descem.");
+  if(!quiet)toast(wasRoof?"De pé na laje — elevador e escadas descem.":
+    "De pé de novo. ANDAR anda, CORRER corre sozinho.");
   updatePostureUI._sig="";updatePostureUI();
   lastActionLabel="";updateActionUI();
+  if(typeof mpSendPos==="function")mpSendPos(true);
 }
 function miranteActionCandidate(){
   if(S.mode!=="foot"||S.seated||!S.started)return null;
-  if(S.posture)return{type:"standPosture",label:"LEVANTAR",
-    sub:S.posture==="prone"?"deitado na laje":"sentado na laje",dist:-3};
   if(!MIRANTE.built)return null;
   var E=MIRANTE.elev;
   if(E.inside)return{type:"elevGo",floor:E.y<17.6?MIRANTE.roofY:0,
@@ -20462,7 +20918,7 @@ function miranteActionCandidate(){
         sub:"p/ "+elevFloorName(myFloor).toLowerCase(),dist:d-2.2};
     }
   }
-  if(miranteOnRoof())
+  if(miranteOnRoof()&&!S.posture)
     return{type:"prone",label:"DEITAR",sub:"na laje · mirar",dist:2.6};
   return null;
 }
@@ -20484,7 +20940,8 @@ function miranteDoAction(action){
   return false;
 }
 function updateMiranteSystems(dt,t){
-  if(S.posture&&(S.mode!=="foot"||(typeof VALE!=="undefined"&&VALE.arrested))){
+  if(S.posture&&(S.mode!=="foot"||S.seated||
+     (typeof VALE!=="undefined"&&VALE.arrested))){
     S.posture=null;updatePostureUI._sig="";
   }
   if(MIRANTE.built&&MIRANTE.group){
@@ -20509,8 +20966,10 @@ function updateMiranteSystems(dt,t){
       e.preventDefault();initAudio();fn();
     });
   }
+  wire("btnCrouch",function(){enterPosture("crouch");});
   wire("btnProne",function(){enterPosture("prone");});
   wire("btnSitRoof",function(){enterPosture("sit");});
+  wire("btnStandPosture",function(){standPosture();});
   wire("btnElevGround",function(){goElevator(0);});
   wire("btnElevRoof",function(){goElevator(MIRANTE.roofY);});
   wire("btnElevExit",function(){elevExitPlayer();});
@@ -20718,6 +21177,11 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   callElevator:typeof callElevator!=="undefined"?callElevator:null,
   goElevator:typeof goElevator!=="undefined"?goElevator:null,
   enterPosture:typeof enterPosture!=="undefined"?enterPosture:null,
+  accProfile:typeof accProfile!=="undefined"?accProfile:null,
+  accApply:typeof accApply!=="undefined"?accApply:null,
+  addAmmo:typeof addAmmo!=="undefined"?addAmmo:null,
+  giveWeapon:typeof giveWeapon!=="undefined"?giveWeapon:null,
+  LOOK_SENS:typeof LOOK_SENS!=="undefined"?LOOK_SENS:null,
   standPosture:typeof standPosture!=="undefined"?standPosture:null,
   miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
   camera:camera,renderer:renderer};
