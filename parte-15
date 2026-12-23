@@ -1,4 +1,70 @@
-76f51,0x457b9d,0xf4f6f8,0x2a9d8f][Math.floor(Math.random()*4)],
+Idx],false);
+    var heading=Math.atan2(b[0]-a[0],b[1]-a[1]);
+    built.group.position.set(x,0,z);built.group.rotation.y=heading;
+    scene.add(built.group);
+    trafficCars.push({kind:"traffic",id:i,specIdx:specIdx,colorIdx:colorIdx,
+      x:x,z:z,heading:heading,speed:0,cruise:8.2+(i%4)*0.9,
+      route:route,wpIndex:(seg+1)%route.length,
+      group:built.group,wheels:built.wheels,tailMat:built.tailMat,
+      driverName:DRIVER_NAMES[i%DRIVER_NAMES.length],
+      active:true,blockedT:0,honkCooldown:0,hitCooldown:0,braking:false});
+  }
+  setTrafficQuality();
+}
+function trafficDesiredCount(){
+  var max=TRAFFIC_QUALITY[cfg.quality]||7;
+  var h=gameClock.minutes/60;
+  var factor=(h>=16.5&&h<18.5)?1:(h>=12&&h<14)?0.75:0.88; /* pico no fim da tarde */
+  return Math.max(3,Math.round(max*factor));
+}
+function setTrafficQuality(){
+  var n=trafficDesiredCount();
+  trafficCars.forEach(function(c,i){
+    c.active=i<n||!!c.keepActive;c.group.visible=c.active;
+  });
+}
+function honk(dist,long){
+  if(!AC||!cfg.sound)return;
+  var t=AC.currentTime;
+  var vol=clamp(0.16-dist*0.004,0.015,0.16);
+  [370,440].forEach(function(fr){
+    var o=AC.createOscillator(),g=AC.createGain();
+    o.type="square";o.frequency.value=fr;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+0.02);
+    g.gain.setValueAtTime(vol,t+(long?0.55:0.28));
+    g.gain.exponentialRampToValueAtTime(0.001,t+(long?0.7:0.42));
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.75);
+  });
+}
+var fleeingPeople=[]; /* donos dos carros tomados: tentam recuperar */
+function ownerCarPose(){
+  if(S.mode==="car"||S.mode==="passenger")
+    return {x:S.pos.x,z:S.pos.z,heading:S.heading};
+  return {x:S.parkedCar.x,z:S.parkedCar.z,heading:S.parkedCar.heading};
+}
+function restoreOwnCar(spot){
+  var entry=null;
+  if(S.ownEntry&&parkedCars.indexOf(S.ownEntry)>=0)entry=S.ownEntry;
+  else if(S.lastParkedEntry&&parkedCars.indexOf(S.lastParkedEntry)>=0)
+    entry=S.lastParkedEntry;
+  if(entry){
+    parkedCars.splice(parkedCars.indexOf(entry),1);
+    removeCollider(entry.collider);scene.remove(entry.group);
+    cfg.car=entry.specIdx;cfg.color=entry.colorIdx;
+    S.parkedCar={x:entry.x,z:entry.z,heading:entry.heading};
+    S.ownEntry=null;S.lastParkedEntry=null;S.carIsOwn=true;
+    spawnPlayer();refreshOptions();applyCameraVisibility();
+    return true;
+  }
+  S.parkedCar=spot;S.carIsOwn=true;
+  spawnPlayer();applyCameraVisibility();
+  return false;
+}
+function spawnFleeingDriver(car){
+  var female=Math.random()<0.5;
+  var look={skin:SKIN[Math.floor(Math.random()*SKIN.length)],
+    top:[0xe76f51,0x457b9d,0xf4f6f8,0x2a9d8f][Math.floor(Math.random()*4)],
     bottom:0x33566b,bottomType:"pants",gender:female?"f":"m",
     hair:HAIR[Math.floor(Math.random()*HAIR.length)],
     hairStyle:female?["long","curlyLong","curly","bun"][Math.floor(Math.random()*4)]
@@ -1974,28 +2040,4 @@ var DIALOG_LINES={
     vendedor:["Tem acarajé quentinho, abará, água de coco e milho cozido. Vai querer o quê?","O acarajé acabou de sair do azeite. Com pimenta ou sem?"],
     praia:["Depois do banho, o acarajé do Seu Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
     amigos:["A gente vai comer acarajé já já. Chega junto!","Fome? Tem acarajé e coco aqui do lado."],
-    rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sorvete e acarajé."],
-    mercadinho:["Tem fruta, bebida gelada, lanche… pede aí no balcão.","Compra do dia a dia é aqui comigo, preço de bairro."],
-    padaria:["Pão quentinho, salgado e café coado. Vai querer o quê?","O pão acabou de sair do forno, aproveita!"],
-    bar:["Tem suco gelado e petisco da casa. Senta que eu trago.","Petisco bom e conversa melhor ainda."],
-    feirante:["Fruta doce, tempero cheiroso e flor bonita. Escolhe aí!","Pode provar, freguês. Se não gostar, não leva."],
-    baiana:["Acarajé com vatapá, camarão e vinagrete. Com pimenta ou sem?","Tem abará também, meu bem. Mas o acarajé é o rei."],
-    coco:["Água de coco geladinha, direto do coco verde.","Depois do banho de mar, coco gelado é remédio."]
-  },
-  rotina:{
-    familia:["A gente vem quase todo fim de semana, as crianças amam.","Moro aqui perto. A Barra é nosso quintal."],
-    crianca:["Eu venho com minha mãe. Hoje eu posso ficar até tarde!","Eu moro aqui pertinho e venho sempre brincar."],
-    corredor:["Treino aqui todo dia cedo, antes do sol apertar.","Tô me preparando pra correr a orla inteira sem parar."],
-    patinete:["Uso pra ir e voltar do trabalho sem pegar trânsito.","Moro na Barra e resolvo tudo de patinete."],
-    vendedor:["Trabalho aqui há anos. Conheço todo mundo pelo nome.","Chego cedo, monto a barraca e fico até o pôr do sol."],
-    salva:["Fico de olho no banho o dia todo. Segurança primeiro.","Meu turno é aqui no Porto, o melhor posto da cidade."],
-    rua:["Moro aqui na Barra, não troco por nada.","Tô só de passagem, mas sempre paro pra ver o mar."],
-    mercadinho:["Trabalho aqui todo dia, conheço a freguesia pelo nome.","Abro cedo p/ quem vai pra praia e fecho no pôr do sol."],
-    padaria:["Acordo de madrugada p/ o pão sair quentinho.","A Ondina inteira passa aqui pelo café da manhã."],
-    bar:["A turma se encontra aqui quase todo dia.","Trabalho no bar e ainda aproveito a vista da orla."],
-    feirante:["Monto a banca cedinho e chamo cliente o dia todo.","Feira é minha vida: fruta, conversa e freguês fiel."],
-    academia:["Treino aqui todo dia, faça sol ou faça sol.","A academia de rua junta a vizinhança inteira."],
-    "dominó":["Jogo dominó aqui há anos, com a mesma turma.","Aposentado que é aposentado tem seu lugar na praça."],
-    baiana:["Faço acarajé aqui na orla há muitos anos, com orgulho.","Chego cedo, monto o tabuleiro e o azeite esquenta."],
-    coco:["Empurro o carrinho pelo calçadão o dia inteiro.","Conheço cada banco e cada sombra dessa orla."],
-    "ônibus":["Pego o ôn
+    rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sor

@@ -1,4 +1,60 @@
-or(var z=z0+2;z<z1;z+=7){
+false);
+    cloth.rotation.z=(i%2?0.05:-0.05);
+  });
+  /* fogueira do terreiro: pedras, lenha e brasa acesa */
+  var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
+  for(var si=0;si<8;si++){
+    var sa=si/8*6.28;
+    var stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3,0),
+      mat(0x77705f,1));
+    stone.position.set(fx+Math.cos(sa)*0.85,fy+0.16,fz+Math.sin(sa)*0.85);
+    stone.castShadow=true;g.add(stone);
+  }
+  for(var li=0;li<4;li++){
+    var log=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,1.15,7),
+      mat(0x5d4630,1));
+    log.rotation.z=Math.PI/2;log.rotation.y=li*0.8;
+    log.position.set(fx,fy+0.16,fz);g.add(log);
+  }
+  var flame=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,9),
+    new THREE.MeshBasicMaterial({color:0xff9a3c,transparent:true,
+      opacity:0.85,depthWrite:false}));
+  flame.position.set(fx,fy+0.75,fz);g.add(flame);
+  var ember=new THREE.Mesh(new THREE.SphereGeometry(0.3,9,7),
+    new THREE.MeshStandardMaterial({color:0xff6b35,emissive:0xff5a1f,
+      emissiveIntensity:1.6}));
+  ember.scale.y=0.45;ember.position.set(fx,fy+0.2,fz);g.add(ember);
+  campfires.push({flame:flame,ember:ember,x:fx,z:fz,phase:Math.random()*6});
+  circleColliders.push({x:fx,z:fz,r:1.15});
+  /* canoa de pesca virada na areia + barris e caixotes */
+  var canoe=new THREE.Group();
+  canoe.position.set(cx+8.5,groundYAt(cx+8.5,cz+5.5)+0.32,cz+5.5);
+  canoe.rotation.y=0.7;g.add(canoe);
+  var hull=box(4.4,0.62,1.25,mat(0x2a7f8c,0.8),0,0,0,canoe);
+  var bow=new THREE.Mesh(new THREE.ConeGeometry(0.62,1.5,4),mat(0x2a7f8c,0.8));
+  bow.rotation.z=-Math.PI/2;bow.rotation.y=Math.PI/4;
+  bow.position.set(2.9,0,0);bow.castShadow=true;canoe.add(bow);
+  box(4.0,0.14,1.0,mat(0xf2ead8,0.9),0,0.36,0,canoe);
+  circleColliders.push({x:cx+8.5,z:cz+5.5,r:1.7});
+  [[-9,3.5],[9.5,-5],[-1,-9.5]].forEach(function(bp){
+    var barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.95,11),
+      mat(0x457b9d,0.8));
+    barrel.position.set(cx+bp[0],groundYAt(cx+bp[0],cz+bp[1])+0.48,cz+bp[1]);
+    barrel.castShadow=true;g.add(barrel);
+    circleColliders.push({x:cx+bp[0],z:cz+bp[1],r:0.55});
+  });
+  return g;
+}
+function pierDeck(cx,z0,z1,label){
+  var g=new THREE.Group();scene.add(g);
+  var len=Math.abs(z1-z0),cz=(z0+z1)/2;
+  /* píer sólido p/ jet/lancha: fileira de círculos ao longo do deck,
+     encosta do lado e desce — atravessar na transversal, nunca */
+  for(var sz=Math.min(z0,z1)+1.5;sz<Math.max(z0,z1);sz+=4.2)
+    seaSolids.push({x:cx,z:sz,r:2.35,label:"píer"});
+  var deck=box(5,0.32,len,mat(0xa9825a,0.95),cx,0.92,cz,g);
+  deck.receiveShadow=true;
+  for(var z=z0+2;z<z1;z+=7){
     [-2.2,2.2].forEach(function(off){
       var post=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,2.2,7),mat(0x6e5636,1));
       post.position.set(cx+off,0,z);g.add(post);
@@ -2013,65 +2069,4 @@ var PLACE_NAMES=[
   {name:"Mercadinho do Porto · Barra",x:-2,z:22,r:17},
   {name:"Academia de rua · Barra",x:72,z:21,r:16},
   {name:"Praça do Farol · dominó",x:-149,z:21,r:16},
-  {name:"Barzinho da Ondina",x:278,z:22,r:17},
-  {name:"Padaria da Ondina",x:314,z:22,r:16},
-  {name:"Feirinha do Rio Vermelho",x:398,z:23,r:19},
-  {name:"Bar do Rio Vermelho",x:434,z:22,r:17},
-  {name:"Praça do dominó · Rio Vermelho",x:456,z:21,r:14}
-];
-function placeGroup(name,x,z){
-  var g=new THREE.Group();scene.add(g);
-  var detail=new THREE.Group();g.add(detail);
-  var pl={name:name,x:x,z:z,g:g,detail:detail,seen:false};
-  livingPlaces.push(pl);return pl;
-}
-function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
-  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
-    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
-  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
-  (parent||scene).add(s);return s;
-}
-var stripeTexCache={};
-function stripeMat(c1,c2){
-  var key=c1+"_"+c2;
-  if(!stripeTexCache[key]){
-    var tex=canvasTex(256,128,function(g,w,h){
-      for(var i=0;i<8;i++){g.fillStyle=i%2?c1:c2;g.fillRect(i*w/8,0,w/8,h);}
-    },3,1);
-    stripeTexCache[key]=new THREE.MeshStandardMaterial({map:tex,roughness:0.9});
-  }
-  return stripeTexCache[key];
-}
-function instBoxes(parent,list){
-  if(!list.length)return null;
-  var m=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
-    new THREE.MeshStandardMaterial({roughness:0.88}),list.length);
-  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
-  list.forEach(function(it,i){
-    e.set(it.rx||0,it.ry||0,it.rz||0);q.setFromEuler(e);
-    mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
-      new THREE.Vector3(it.sx,it.sy,it.sz));
-    m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
-  });
-  m.castShadow=true;parent.add(m);return m;
-}
-function instSpheres(parent,list){
-  if(!list.length)return null;
-  var m=new THREE.InstancedMesh(new THREE.SphereGeometry(0.5,10,8),
-    new THREE.MeshStandardMaterial({roughness:0.85}),list.length);
-  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
-  list.forEach(function(it,i){
-    mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
-      new THREE.Vector3(it.sx,it.sy,it.sz));
-    m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
-  });
-  m.castShadow=true;parent.add(m);return m;
-}
-function chairAt(parent,x,z,heading,color,seatSub){
-  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=heading;parent.add(g);
-  box(0.48,0.07,0.46,mat(color,0.85),0,0.46,0,g);
-  box(0.48,0.52,0.07,mat(color,0.85),0,0.78,-0.24,g);
-  [[-0.19,-0.18],[0.19,-0.18],[-0.19,0.18],[0.19,0.18]].forEach(function(lp){
-    box(0.06,0.46,0.06,mat(0x3c454d,0.5,0.5),lp[0],0.23,lp[1],g);
-  });
-  if(seatSub
+  {name:"Ba

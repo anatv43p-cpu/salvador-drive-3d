@@ -1,4 +1,125 @@
-alse);
+    }else if(i%3===0){
+      n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
+    }else if(w.d<8){
+      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
+    }
+  });
+  fightPoliceSaw(kind);
+  if(FIGHT.incidentHits>=3)
+    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z},0.55);
+}
+function fightReact(victim,kind){
+  /* kind: soco | empurrao — decide pela personalidade e pelo lugar */
+  var inVale=typeof valeInArea==="function"&&valeInArea(victim.x,victim.z);
+  var pers=fightPersonality(victim);
+  if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
+    victim.fight={mode:"confront",t:10,hp:34+pers.strength*42,cool:0.8,
+      hits:0,returnState:victim.returnState||victim.homeState||victim.state};
+  var f=victim.fight;
+  f.hits=(f.hits||0)+1;f.t=Math.max(f.t,11);
+  if(victim.state!=="fightReact"){
+    f.returnState=victim.returnState||victim.homeState||victim.state;
+    victim.state="fightReact";
+  }
+  if(typeof closeDialog==="function")closeDialog();
+  if(inVale&&typeof valeAlert==="function"){
+    valeAlert(kind==="soco"?38:24);
+    if(f.hits===1)
+      fightBubble(victim,"Tu tá maluco? Aqui no Vale não! Vou chamar o pessoal!",3.4);
+  }
+  var pushOnly=kind==="empurrao"&&f.hits<2;
+  if(pers.courage<0.34||victim.role==="família"||victim.role==="banhista"){
+    f.mode="flee";f.t=7;
+    fightBubble(victim,kind==="soco"?
+      ["Ai! Socorro! Ele tá me batendo!","Para! Vou chamar a polícia!"]
+      [Math.floor(Math.random()*2)]:
+      "Ei! Não me empurra! Socorro!",3.2);
+    if(kind==="soco")setTimeout(function(){
+      fightWitnessCall(victim,0.65);},1400);
+  }else if(pushOnly||(pers.courage<0.62&&f.hits<2)){
+    f.mode="confront";
+    fightBubble(victim,[
+      "Qual foi, rapaz? Tá procurando confusão?",
+      "Me empurrou por quê? Pede desculpa aí!",
+      "Olha o respeito! Quer tirar satisfação é?"]
+      [Math.floor(Math.random()*3)],3.2);
+    /* empurra de volta: jogador recua e sente */
+    var dx=S.pos.x-victim.x,dz=S.pos.z-victim.z,d=Math.hypot(dx,dz)||1;
+    S.pos.x+=dx/d*0.85;S.pos.z+=dz/d*0.85;
+    S.shake=Math.min(1,(S.shake||0)+0.35);
+    thumpSound(false);
+  }else{
+    f.mode="fight";
+    fightBubble(victim,[
+      "Ah é? Então vem! Não vou apanhar calado!",
+      "Tu mexeu com a pessoa errada, parceiro!",
+      "Quer briga? Então aguenta!"]
+      [Math.floor(Math.random()*3)],3.2);
+  }
+  fightStartIncident(victim,kind);
+}
+function playerPunch(push){
+  if(!S.started||!S.playing||S.paused||S.mode!=="foot")return;
+  if(typeof isSceneGuest==="function"&&isSceneGuest()){
+    toast("Na sala, quem simula a cena é o anfitrião — a briga é com ele.");
+    return;
+  }
+  if(FIGHT.cool>0)return;
+  var target=fightTargetNear(3.1);
+  if(!target){
+    toast("Chega perto de uma pessoa p/ socar ou empurrar. Criança não é alvo.");
+    return;
+  }
+  FIGHT.cool=push?0.5:0.46;
+  FIGHT.punchT=0.34;FIGHT.punchArm*=-1;
+  S.heading=Math.atan2(target.x-S.pos.x,target.z-S.pos.z);
+  initAudio();thumpSound(!push);
+  var victim=target.npc;
+  var dx=victim.x-S.pos.x,dz=victim.z-S.pos.z,d=Math.hypot(dx,dz)||1;
+  if(target.kind==="actor"){
+    /* olheiro: reage pior, chama o grupo e pode cair e largar a arma */
+    victim.fightHp=(victim.fightHp==null?62:victim.fightHp)-
+      (push?7:22);
+    victim.x+=dx/d*(push?0.5:0.8);victim.z+=dz/d*(push?0.5:0.8);
+    fightBubble(victim,push?"Me empurrou, maluco?":"Tu me bateu?! Agora tu vai ver!",3);
+    if(typeof valeHostile==="function")
+      valeHostile("Bateu no olheiro: o grupo do Vale vem atrás, armado. Foge p/ fora da comunidade!");
+    if(victim.fightHp<=0&&!victim.down){
+      victim.down=true;victim.state="down";victim.aiming=false;
+      victim.p.group.rotation.x=-Math.PI/2;
+      if(victim.gun)victim.gun.visible=false;
+      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6,name:victim.rifle?"Rifle do olheiro":"Pistola do olheiro",kind:victim.rifle?"rifle":"pistola"};
+      toast(victim.name+" caiu na porrada e largou a arma — sem sangue gráfico. O grupo vem atrás!");
+    }
+    fightStartIncident(null,push?"empurrao":"soco");
+    return;
+  }
+  if(target.kind==="resident"){
+    victim.x+=dx/d*(push?0.5:0.85);victim.z+=dz/d*(push?0.5:0.85);
+    victim.flee=true;
+    fightReact(victim,push?"empurrao":"soco");
+    if(!push)fightDamage(victim,20);
+    return;
+  }
+  victim.x+=dx/d*(push?0.55:0.9);victim.z+=dz/d*(push?0.55:0.9);
+  fightReact(victim,push?"empurrao":"soco");
+  if(!push)fightDamage(victim,17+Math.random()*9);
+  else if(victim.fight&&victim.fight.hits>=3)fightDamage(victim,6);
+}
+function fightDamage(victim,amount){
+  var f=victim.fight;if(!f||f.mode==="down")return;
+  var pers=fightPersonality(victim);
+  /* defesa: quem luta bloqueia parte dos socos */
+  if(f.mode==="fight"&&Math.random()<0.28+pers.strength*0.22){
+    amount*=0.3;
+    fightBubble(victim,"Bloqueei! Só isso?",1.9);
+    thumpSound(false);
   }
   f.hp-=amount;
   if(f.hp<=0){

@@ -1,4 +1,92 @@
-Label=kind==="traficante"?"reputação polícia +"+rep:"reputação comunidade +"+rep;
+o ilegal no beco: rápido, barato, sem registro, com risco */
+  var contato=valeActor({name:"Contato do beco",role:"contato",
+    x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,heading:Math.PI,
+    hide:{x:328,z:-198},
+    look:valeLook(0x3c454d,0x1c2126,{cap:0x1c2126,sunglasses:true})});
+  contato.isContact=true;
+  var cmarker=new THREE.Group();
+  var cring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.08,8,24),
+    new THREE.MeshBasicMaterial({color:0xef476f,transparent:true,opacity:0.9}));
+  cring.rotation.x=Math.PI/2;cmarker.add(cring);
+  var cpin=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.9,12),
+    new THREE.MeshBasicMaterial({color:0xef476f}));
+  cpin.rotation.x=Math.PI;cpin.position.y=0.75;cmarker.add(cpin);
+  cmarker.position.set(ILLEGAL_SPOT.x,valeGround(ILLEGAL_SPOT.x,ILLEGAL_SPOT.z)+3.4,
+    ILLEGAL_SPOT.z);
+  scene.add(cmarker);VALE.contactMarker=cmarker;
+  /* moradores com rotina nos becos novos */
+  var routes=[
+    [[176,-140],[176,-196],[192,-196],[192,-140]],
+    [[272,-116],[272,-152],[300,-152],[328,-152],[328,-188]],
+    [[192,-164],[238,-160],[286,-152],[314,-172],[286,-190]],
+    [[314,-124],[314,-172],[344,-190],[328,-152]],
+    [[184,-220],[192,-196],[176,-172],[192,-148]]];
+  var names=["Seu Valter","Dona Cida","Jéssica","Marcos","Tia Lúcia",
+    "Pedro","Aline","Seu Bira","Naiara","Rogério"];
+  for(var i=0;i<10;i++){
+    var route=routes[i%routes.length];
+    var female=i%2===1;
+    var person=buildPerson(valeLook(
+      [0xe76f51,0x2a9d8f,0xffb703,0x457b9d,0xef476f][i%5],
+      female?0x7b2d8b:0x33566b,
+      {gender:female?"f":"m",bottomType:female?"skirt":"pants",
+       hairStyle:female?"long":"short",cap:female?null:0x17303c}));
+    scene.add(person.group);
+    VALE.residents.push({p:person,name:names[i],x:route[0][0],z:route[0][1],
+      heading:0,route:route,wp:1,phase:Math.random()*6.28,
+      speed:0.95+Math.random()*0.45,flee:false,home:route[0]});
+  }
+  /* policial da base comunitária */
+  var officer=buildPerson({skin:SKIN[2],top:0xb8a077,bottom:0x8a7a52,
+    bottomType:"pants",gender:"m",hair:HAIR[0],hairStyle:"buzz",
+    bodyType:"strong",smile:false,shoes:0x1c2126,cap:0x5b4a2f,sunglasses:true});
+  officer.group.position.set(252,valeGround(252,-67.5),-67.5);
+  scene.add(officer.group);VALE.baseOfficer=officer;
+}
+function valeSetState(state,why){
+  if(VALE.state===state)return;
+  VALE.state=state;
+  var chip=$("valeChip");
+  if(state==="normal"){chip.style.display="none";}
+  else{
+    chip.textContent=state==="estranho"?"VALE · ESTRANHO PERCEBIDO":
+      state==="suspeita"?"VALE · SUSPEITA DE POLÍCIA":"VALE · CONFRONTO";
+    chip.style.display="block";
+  }
+  VALE.shutters.forEach(function(sh){
+    sh.visible=state==="suspeita"||state==="confronto";
+    if(sh.visible)sh.position.y=COMM.largoY+1.35;
+  });
+  VALE.residents.forEach(function(r){r.flee=state!=="normal";});
+  if(state==="suspeita")
+    toast("Suspeita de polícia no Vale: comércio fechando a porta de aço, morador entrando p/ casa e o grupo sumindo pelos becos primeiro.");
+  if(state==="confronto"&&why)toast(why);
+}
+
+function sideLabel(){return VALE.side==="comunidade"?"Comunidade do Vale":VALE.side==="policia"?"Polícia":"Neutro";}
+function updateSideUI(){var el=$("sideStatus");if(el)el.innerHTML="<b>Agora: "+sideLabel()+"</b> · reputação comunidade "+Math.round(VALE.repVale)+" · polícia "+Math.round(VALE.repPolicia)+(VALE.truceT>0?" · trégua "+Math.ceil(VALE.truceT)+"s":"")+" · colete "+Math.round(VALE.vest)+"% · prêmios: "+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is), total R$ "+VALE.prizeTotal+" fictícios";}
+function awardPrize(kind){
+  /* Prêmio por derrubar: traficante/olheiro -> polícia; policial -> comunidade.
+     Dinheiro fictício direto na conta (wallet), reputação, e às vezes
+     munição/colete. Sequência em até 45s aumenta o prêmio. */
+  var now=(typeof performance!=="undefined"?performance.now():Date.now())/1000;
+  if(VALE.prizeStreakKind===kind&&now-VALE.prizeStreakT<45)VALE.prizeStreak++;
+  else VALE.prizeStreak=1;
+  VALE.prizeStreakKind=kind;VALE.prizeStreakT=now;
+  var streak=VALE.prizeStreak;
+  var base=kind==="traficante"?25:30;
+  var money=base+(streak-1)*10;
+  var rep=10+(streak-1)*5;
+  if(typeof wallet!=="undefined")wallet+=money;
+  VALE.prizeTotal+=money;
+  if(kind==="traficante"){VALE.prizeTraficantes++;VALE.repPolicia+=rep;VALE.repVale-=5;}
+  else{VALE.prizePoliciais++;VALE.repVale+=rep;VALE.repPolicia-=5;}
+  var extra="";
+  var roll=Math.random();
+  if(roll<0.35){var ammo=4+streak*2;if(typeof addAmmo==="function")addAmmo(ammo,null);extra=" +"+ammo+" balas";}
+  else if(roll<0.55&&VALE.vest<100){giveVest(Math.min(100,VALE.vest+40),null);extra=" +colete reforçado ("+Math.round(VALE.vest)+"%)";}
+  var label=kind==="traficante"?"Traficante/olheiro derrubado":"Policial derrubado";
+  var repLabel=kind==="traficante"?"reputação polícia +"+rep:"reputação comunidade +"+rep;
   toast("🏆 PRÊMIO: "+label+"! +R$ "+money+" fictícios na conta"+extra+" · "+repLabel+(streak>1?" · sequência x"+streak:"")+" · Total de prêmios: R$ "+VALE.prizeTotal+" ("+VALE.prizeTraficantes+" traficante(s), "+VALE.prizePoliciais+" policial(is)) · Saldo guardado: R$ "+wallet+".");
   updateSideUI();
   if(typeof accSaveNow==="function")accSaveNow();
@@ -271,6 +359,7 @@ function updateWeaponUI(){
   var bb=$("btnBreath");
   if(bb)bb.classList.toggle("hidden",!scopeOn);
   $("crosshair").style.display=WEAPON.drawn&&S.mode==="foot"&&!scopeOn?"block":"none";
+  var ap=$("aimPad");if(ap)ap.classList.toggle("hidden",!(WEAPON.drawn&&S.mode==="foot"));
 }
 function toggleWeapon(){
   if(!WEAPON.has){
@@ -280,12 +369,13 @@ function toggleWeapon(){
   }
   if(WEAPON.drawn&&typeof toggleScope==="function")toggleScope(false);
   WEAPON.drawn=!WEAPON.drawn;
+  if(WEAPON.drawn)setAimPitch(0.02); /* nasce um pouco acima da cabeça */
   updateWeaponUI();
   if(WEAPON.drawn){
     var onRoofDraw=(S.floorY||0)>=6;
     toast(onRoofDraw?
       "Arma na mão aqui em cima: polícia embaixo não fica sabendo só por pegar/sacar. Só chama atenção se atirar na polícia ou se tiver polícia/testemunha por perto vendo.":
-      "Arma na mão: "+(activeWeapon()?activeWeapon().name:"")+" ("+WEAPON.ammo+" balas). A mira fica acima da cabeça do boneco — arrasta p/ mirar e toca ATIRAR, MIRA p/ luneta"+(WEAPON.list.length>1?", TROCAR p/ outra das tuas "+WEAPON.list.length+" armas":"")+". Sacar na frente do povo ou da polícia assusta; escondido, ninguém sabe.");
+      "Arma na mão: "+(activeWeapon()?activeWeapon().name:"")+" ("+WEAPON.ammo+" balas). Mira nasce um pouco acima da cabeça: arrasta pra cima/baixo ou segura ▲▼ embaixo das setinhas p/ subir/baixar, ATIRAR atira, MIRA luneta"+(WEAPON.list.length>1?", TROCAR p/ outra das tuas "+WEAPON.list.length+" armas":"")+". Sacar na frente do povo ou da polícia assusta; escondido, ninguém sabe.");
     if(valeInArea(S.pos.x,S.pos.z)&&!onRoofDraw)valeAlert(26);
     else if(S.mode==="foot"&&!onRoofDraw)
       reportToPolice(1,0.55,48,20);
@@ -308,7 +398,7 @@ function playerShoot(){
   weaponCommit();updateWeaponUI();
   shotSound(0);S.shake=Math.min(1,(S.shake||0)+(scoped?0.3:0.22));
   var aim=S.heading+freeLook.yaw+(scoped?SCOPE.swayYaw:0);
-  var pitch=freeLook.pitch+(scoped?SCOPE.swayPitch:0.085); /* sem zoom a mira fica acima da cabeça: o tiro acompanha */
+  var pitch=scoped?freeLook.pitch+SCOPE.swayPitch:aimPitch; /* tiro acompanha a cruz que sobe/baixa */
   var fx=Math.sin(aim),fz=Math.cos(aim);
   var py=groundLift(S.pos.x,S.pos.z)+
     (S.posture==="prone"?0.62:S.posture==="crouch"?1.08:
@@ -340,7 +430,10 @@ function playerShoot(){
       var perp2=Math.abs(dx*fz-dz*fx);
       var tol2=(S.posture?0.8:1.05)+d*0.035;
       if(dot<0.88||perp2>tol2)return;
-      score=perp2+d*0.01;
+      var ty2=valeGround(a.x,a.z)+1.35; /* altura da cabeça */
+      var tp2=Math.atan2(ty2-py,d);
+      if(Math.abs(pitch-tp2)>Math.atan((tol2+0.9)/d)+0.03)return;
+      score=perp2+Math.abs(pitch-tp2)*d+d*0.01;
     }
     if(score<bestScore){bestScore=score;best={a:a,kind:kind,dist:d};}
   }
@@ -2037,125 +2130,3 @@ function fightStartIncident(victim,kind){
         helper:true,returnState:n.returnState||n.homeState||n.state};
       n.state="fightReact";
       fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
-    }else if(i%3===0){
-      n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
-        returnState:n.returnState||n.homeState||n.state};
-      n.state="fightReact";
-      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
-    }else if(w.d<8){
-      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
-        returnState:n.returnState||n.homeState||n.state};
-      n.state="fightReact";
-      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
-    }
-  });
-  fightPoliceSaw(kind);
-  if(FIGHT.incidentHits>=3)
-    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z},0.55);
-}
-function fightReact(victim,kind){
-  /* kind: soco | empurrao — decide pela personalidade e pelo lugar */
-  var inVale=typeof valeInArea==="function"&&valeInArea(victim.x,victim.z);
-  var pers=fightPersonality(victim);
-  if(!victim.fight||victim.fight.mode==="film"||victim.fight.mode==="watch")
-    victim.fight={mode:"confront",t:10,hp:34+pers.strength*42,cool:0.8,
-      hits:0,returnState:victim.returnState||victim.homeState||victim.state};
-  var f=victim.fight;
-  f.hits=(f.hits||0)+1;f.t=Math.max(f.t,11);
-  if(victim.state!=="fightReact"){
-    f.returnState=victim.returnState||victim.homeState||victim.state;
-    victim.state="fightReact";
-  }
-  if(typeof closeDialog==="function")closeDialog();
-  if(inVale&&typeof valeAlert==="function"){
-    valeAlert(kind==="soco"?38:24);
-    if(f.hits===1)
-      fightBubble(victim,"Tu tá maluco? Aqui no Vale não! Vou chamar o pessoal!",3.4);
-  }
-  var pushOnly=kind==="empurrao"&&f.hits<2;
-  if(pers.courage<0.34||victim.role==="família"||victim.role==="banhista"){
-    f.mode="flee";f.t=7;
-    fightBubble(victim,kind==="soco"?
-      ["Ai! Socorro! Ele tá me batendo!","Para! Vou chamar a polícia!"]
-      [Math.floor(Math.random()*2)]:
-      "Ei! Não me empurra! Socorro!",3.2);
-    if(kind==="soco")setTimeout(function(){
-      fightWitnessCall(victim,0.65);},1400);
-  }else if(pushOnly||(pers.courage<0.62&&f.hits<2)){
-    f.mode="confront";
-    fightBubble(victim,[
-      "Qual foi, rapaz? Tá procurando confusão?",
-      "Me empurrou por quê? Pede desculpa aí!",
-      "Olha o respeito! Quer tirar satisfação é?"]
-      [Math.floor(Math.random()*3)],3.2);
-    /* empurra de volta: jogador recua e sente */
-    var dx=S.pos.x-victim.x,dz=S.pos.z-victim.z,d=Math.hypot(dx,dz)||1;
-    S.pos.x+=dx/d*0.85;S.pos.z+=dz/d*0.85;
-    S.shake=Math.min(1,(S.shake||0)+0.35);
-    thumpSound(false);
-  }else{
-    f.mode="fight";
-    fightBubble(victim,[
-      "Ah é? Então vem! Não vou apanhar calado!",
-      "Tu mexeu com a pessoa errada, parceiro!",
-      "Quer briga? Então aguenta!"]
-      [Math.floor(Math.random()*3)],3.2);
-  }
-  fightStartIncident(victim,kind);
-}
-function playerPunch(push){
-  if(!S.started||!S.playing||S.paused||S.mode!=="foot")return;
-  if(typeof isSceneGuest==="function"&&isSceneGuest()){
-    toast("Na sala, quem simula a cena é o anfitrião — a briga é com ele.");
-    return;
-  }
-  if(FIGHT.cool>0)return;
-  var target=fightTargetNear(3.1);
-  if(!target){
-    toast("Chega perto de uma pessoa p/ socar ou empurrar. Criança não é alvo.");
-    return;
-  }
-  FIGHT.cool=push?0.5:0.46;
-  FIGHT.punchT=0.34;FIGHT.punchArm*=-1;
-  S.heading=Math.atan2(target.x-S.pos.x,target.z-S.pos.z);
-  initAudio();thumpSound(!push);
-  var victim=target.npc;
-  var dx=victim.x-S.pos.x,dz=victim.z-S.pos.z,d=Math.hypot(dx,dz)||1;
-  if(target.kind==="actor"){
-    /* olheiro: reage pior, chama o grupo e pode cair e largar a arma */
-    victim.fightHp=(victim.fightHp==null?62:victim.fightHp)-
-      (push?7:22);
-    victim.x+=dx/d*(push?0.5:0.8);victim.z+=dz/d*(push?0.5:0.8);
-    fightBubble(victim,push?"Me empurrou, maluco?":"Tu me bateu?! Agora tu vai ver!",3);
-    if(typeof valeHostile==="function")
-      valeHostile("Bateu no olheiro: o grupo do Vale vem atrás, armado. Foge p/ fora da comunidade!");
-    if(victim.fightHp<=0&&!victim.down){
-      victim.down=true;victim.state="down";victim.aiming=false;
-      victim.p.group.rotation.x=-Math.PI/2;
-      if(victim.gun)victim.gun.visible=false;
-      VALE.dropped={x:victim.x,z:victim.z,ammo:victim.rifle?10:6,name:victim.rifle?"Rifle do olheiro":"Pistola do olheiro",kind:victim.rifle?"rifle":"pistola"};
-      toast(victim.name+" caiu na porrada e largou a arma — sem sangue gráfico. O grupo vem atrás!");
-    }
-    fightStartIncident(null,push?"empurrao":"soco");
-    return;
-  }
-  if(target.kind==="resident"){
-    victim.x+=dx/d*(push?0.5:0.85);victim.z+=dz/d*(push?0.5:0.85);
-    victim.flee=true;
-    fightReact(victim,push?"empurrao":"soco");
-    if(!push)fightDamage(victim,20);
-    return;
-  }
-  victim.x+=dx/d*(push?0.55:0.9);victim.z+=dz/d*(push?0.55:0.9);
-  fightReact(victim,push?"empurrao":"soco");
-  if(!push)fightDamage(victim,17+Math.random()*9);
-  else if(victim.fight&&victim.fight.hits>=3)fightDamage(victim,6);
-}
-function fightDamage(victim,amount){
-  var f=victim.fight;if(!f||f.mode==="down")return;
-  var pers=fightPersonality(victim);
-  /* defesa: quem luta bloqueia parte dos socos */
-  if(f.mode==="fight"&&Math.random()<0.28+pers.strength*0.22){
-    amount*=0.3;
-    fightBubble(victim,"Bloqueei! Só isso?",1.9);
-    thumpSound(f

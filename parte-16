@@ -1,4 +1,28 @@
-ibus da orla p/ resolver tudo sem carro.","Ele passa parando nos pontos, Barra até Rio Vermelho."],
+vete e acarajé."],
+    mercadinho:["Tem fruta, bebida gelada, lanche… pede aí no balcão.","Compra do dia a dia é aqui comigo, preço de bairro."],
+    padaria:["Pão quentinho, salgado e café coado. Vai querer o quê?","O pão acabou de sair do forno, aproveita!"],
+    bar:["Tem suco gelado e petisco da casa. Senta que eu trago.","Petisco bom e conversa melhor ainda."],
+    feirante:["Fruta doce, tempero cheiroso e flor bonita. Escolhe aí!","Pode provar, freguês. Se não gostar, não leva."],
+    baiana:["Acarajé com vatapá, camarão e vinagrete. Com pimenta ou sem?","Tem abará também, meu bem. Mas o acarajé é o rei."],
+    coco:["Água de coco geladinha, direto do coco verde.","Depois do banho de mar, coco gelado é remédio."]
+  },
+  rotina:{
+    familia:["A gente vem quase todo fim de semana, as crianças amam.","Moro aqui perto. A Barra é nosso quintal."],
+    crianca:["Eu venho com minha mãe. Hoje eu posso ficar até tarde!","Eu moro aqui pertinho e venho sempre brincar."],
+    corredor:["Treino aqui todo dia cedo, antes do sol apertar.","Tô me preparando pra correr a orla inteira sem parar."],
+    patinete:["Uso pra ir e voltar do trabalho sem pegar trânsito.","Moro na Barra e resolvo tudo de patinete."],
+    vendedor:["Trabalho aqui há anos. Conheço todo mundo pelo nome.","Chego cedo, monto a barraca e fico até o pôr do sol."],
+    salva:["Fico de olho no banho o dia todo. Segurança primeiro.","Meu turno é aqui no Porto, o melhor posto da cidade."],
+    rua:["Moro aqui na Barra, não troco por nada.","Tô só de passagem, mas sempre paro pra ver o mar."],
+    mercadinho:["Trabalho aqui todo dia, conheço a freguesia pelo nome.","Abro cedo p/ quem vai pra praia e fecho no pôr do sol."],
+    padaria:["Acordo de madrugada p/ o pão sair quentinho.","A Ondina inteira passa aqui pelo café da manhã."],
+    bar:["A turma se encontra aqui quase todo dia.","Trabalho no bar e ainda aproveito a vista da orla."],
+    feirante:["Monto a banca cedinho e chamo cliente o dia todo.","Feira é minha vida: fruta, conversa e freguês fiel."],
+    academia:["Treino aqui todo dia, faça sol ou faça sol.","A academia de rua junta a vizinhança inteira."],
+    "dominó":["Jogo dominó aqui há anos, com a mesma turma.","Aposentado que é aposentado tem seu lugar na praça."],
+    baiana:["Faço acarajé aqui na orla há muitos anos, com orgulho.","Chego cedo, monto o tabuleiro e o azeite esquenta."],
+    coco:["Empurro o carrinho pelo calçadão o dia inteiro.","Conheço cada banco e cada sombra dessa orla."],
+    "ônibus":["Pego o ônibus da orla p/ resolver tudo sem carro.","Ele passa parando nos pontos, Barra até Rio Vermelho."],
     passeio:["Venho passear aqui sempre que posso, renova a alma.","Moro perto e faço esse caminho até o Farol toda semana."]
   },
   dica:{
@@ -2024,60 +2048,4 @@ function buildFisherVillage(cx,cz,rotY,parent){
     groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
   [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
     var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
-      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
-    cloth.rotation.z=(i%2?0.05:-0.05);
-  });
-  /* fogueira do terreiro: pedras, lenha e brasa acesa */
-  var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
-  for(var si=0;si<8;si++){
-    var sa=si/8*6.28;
-    var stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3,0),
-      mat(0x77705f,1));
-    stone.position.set(fx+Math.cos(sa)*0.85,fy+0.16,fz+Math.sin(sa)*0.85);
-    stone.castShadow=true;g.add(stone);
-  }
-  for(var li=0;li<4;li++){
-    var log=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,1.15,7),
-      mat(0x5d4630,1));
-    log.rotation.z=Math.PI/2;log.rotation.y=li*0.8;
-    log.position.set(fx,fy+0.16,fz);g.add(log);
-  }
-  var flame=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,9),
-    new THREE.MeshBasicMaterial({color:0xff9a3c,transparent:true,
-      opacity:0.85,depthWrite:false}));
-  flame.position.set(fx,fy+0.75,fz);g.add(flame);
-  var ember=new THREE.Mesh(new THREE.SphereGeometry(0.3,9,7),
-    new THREE.MeshStandardMaterial({color:0xff6b35,emissive:0xff5a1f,
-      emissiveIntensity:1.6}));
-  ember.scale.y=0.45;ember.position.set(fx,fy+0.2,fz);g.add(ember);
-  campfires.push({flame:flame,ember:ember,x:fx,z:fz,phase:Math.random()*6});
-  circleColliders.push({x:fx,z:fz,r:1.15});
-  /* canoa de pesca virada na areia + barris e caixotes */
-  var canoe=new THREE.Group();
-  canoe.position.set(cx+8.5,groundYAt(cx+8.5,cz+5.5)+0.32,cz+5.5);
-  canoe.rotation.y=0.7;g.add(canoe);
-  var hull=box(4.4,0.62,1.25,mat(0x2a7f8c,0.8),0,0,0,canoe);
-  var bow=new THREE.Mesh(new THREE.ConeGeometry(0.62,1.5,4),mat(0x2a7f8c,0.8));
-  bow.rotation.z=-Math.PI/2;bow.rotation.y=Math.PI/4;
-  bow.position.set(2.9,0,0);bow.castShadow=true;canoe.add(bow);
-  box(4.0,0.14,1.0,mat(0xf2ead8,0.9),0,0.36,0,canoe);
-  circleColliders.push({x:cx+8.5,z:cz+5.5,r:1.7});
-  [[-9,3.5],[9.5,-5],[-1,-9.5]].forEach(function(bp){
-    var barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.95,11),
-      mat(0x457b9d,0.8));
-    barrel.position.set(cx+bp[0],groundYAt(cx+bp[0],cz+bp[1])+0.48,cz+bp[1]);
-    barrel.castShadow=true;g.add(barrel);
-    circleColliders.push({x:cx+bp[0],z:cz+bp[1],r:0.55});
-  });
-  return g;
-}
-function pierDeck(cx,z0,z1,label){
-  var g=new THREE.Group();scene.add(g);
-  var len=Math.abs(z1-z0),cz=(z0+z1)/2;
-  /* píer sólido p/ jet/lancha: fileira de círculos ao longo do deck,
-     encosta do lado e desce — atravessar na transversal, nunca */
-  for(var sz=Math.min(z0,z1)+1.5;sz<Math.max(z0,z1);sz+=4.2)
-    seaSolids.push({x:cx,z:sz,r:2.35,label:"píer"});
-  var deck=box(5,0.32,len,mat(0xa9825a,0.95),cx,0.92,cz,g);
-  deck.receiveShadow=true;
-  f
+      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,

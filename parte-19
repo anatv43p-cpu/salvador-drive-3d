@@ -1,4 +1,83 @@
-iltDot").style.left=(50+clamp(S.steer,-1,1)*46)+"%";
+ND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
+    if(typeof WRECKS!=="undefined"){
+      for(var wi=0;wi<WRECKS.length;wi++)
+        if(Math.hypot(x-WRECKS[wi].x,z-WRECKS[wi].z)<30)
+          return WRECKS[wi].name+" · naufrágio";
+    }
+    if(typeof COMM!=="undefined"&&x>212&&x<398&&z<-88&&z>-242)
+      return Math.hypot(x-COMM.largoX,z-COMM.largoZ)<34?
+        "Comunidade do Vale · largo":"Comunidade do Vale";
+    if(x>=340&&z<95)return "Rio Vermelho";
+    if(x>=238&&z<95)return "Ondina";
+    if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
+      return "Água cristalina · peixes";
+    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
+      return "Área de jet ski";
+    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
+    if(z>82)return "Mar da Baía";
+  }
+  if(x<-158)return "Farol da Barra";
+  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
+  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
+  if(z>12)return "Calçadão da Barra";
+  if(z<-16){
+    var near=CROSS.some(function(c){return Math.abs(x-c)<10;});
+    if(near)return "Rua transversal da Barra";
+    if(Math.abs(z-MID_Z)<9)return "Rua do meio da Barra";
+    if(z<-78)return "Rua de trás da Barra";
+    return "Quarteirões da Barra";
+  }
+  if(x>195)return "Orla · rumo a Ondina";
+  return "Orla da Barra";
+}
+var hudTick=0;
+function updateHUD(){
+  var spd=Math.round(S.speedKmh);
+  if(updateHUD._spd!==spd){updateHUD._spd=spd;
+    $("speed").innerHTML=spd+" <small>km/h</small>";}
+  var gearTxt;
+  if(S.mode==="busPassenger")gearTxt="ÔNIBUS";
+  else if(S.mode==="heli")gearTxt="HELI";
+  else if(S.mode==="plane")gearTxt="AVIÃO";
+  else if(S.mode==="jetplane")gearTxt="JATINHO";
+  else if(S.mode==="airPassenger")gearTxt="PASSAG.";
+  else if(S.mode==="car"&&S.stolenPolice)gearTxt=S.sirenOn?"SIRENE":"VIATURA";
+  else if(S.mode==="passenger")gearTxt="CARONA";
+  else if(S.mode==="foot")gearTxt=(S.diveLevel||0)>0?"MERGULHO":"PÉ";
+  else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
+  else if(cfg.gearbox==="auto"){
+    gearTxt=S.gear<0?"R":(S.gear===0?"N":"D"+S.autoGear);
+  }else gearTxt=S.gear<0?"R":(S.gear===0?"N":String(S.gear));
+  if(updateHUD._gear!==gearTxt){updateHUD._gear=gearTxt;
+    $("gear").textContent=gearTxt;}
+  var rpmPct=Math.round(S.rpm*100);
+  if(updateHUD._rpm!==rpmPct){updateHUD._rpm=rpmPct;
+    $("rpmFill").style.width=rpmPct+"%";}
+  if((hudTick%12)===0){
+    if(S.mode==="busPassenger"&&typeof busNextStop==="function"){
+      var bst2=busNextStop();
+      $("placeName").textContent="Ônibus da orla · próximo: "+
+        (bst2?bst2.name:"ponto")+(S.busStopRequested?" · parada pedida":"");
+    }else $("placeName").textContent=placeName()+
+      ((S.mode==="car"&&isOverturned(S))?" · carro virado":"");
+    $("clockLabel").textContent=((typeof AIRPORT!=="undefined"&&onAirport(S.pos.x,S.pos.z))
+      ?"AEROPORTO DA BAÍA":
+      (S.mode==="foot"&&(S.diveLevel||0)>0)?"FUNDO DO MAR":
+      (typeof COMM!=="undefined"&&S.pos.x>212&&S.pos.z<-88)?"COMUNIDADE DO VALE":
+      S.pos.x>=340?"RIO VERMELHO":
+      S.pos.x>=238&&S.pos.z<120?"ONDINA":"BARRA")+" · "+clockLabel();
+  }
+  var inAirHud=(typeof isAirMode==="function"&&isAirMode(S.mode))||
+    S.mode==="airPassenger";
+  var mapEvery=inAirHud?6:(cfg.quality==="high"||cfg.quality==="ultra"?7:11);
+  if((hudTick%mapEvery)===0)drawMinimap();
+  hudTick++;
+  var tiltOn=cfg.steer!=="touch";
+  if(updateHUD._tilt!==tiltOn){updateHUD._tilt=tiltOn;
+    $("tiltBar").style.display=tiltOn?"block":"none";}
+  if(tiltOn){
+    /* ponto = direção real das rodas: direita da barra é direita do carro */
+    $("tiltDot").style.left=(50+clamp(S.steer,-1,1)*46)+"%";
   }
 }
 
@@ -45,6 +124,25 @@ bindHold("btnLeft","left");bindHold("btnRight","right");
 bindHold("btnGas","gas");bindHold("btnBrake","brake");
 bindHold("btnReverse","reverse");bindHold("btnHand","hand");
 bindHold("btnFlyUp","up");bindHold("btnFlyDown","down");
+/* ▲▼ subir/baixar mira: toque mexe um pouco, segurar continua */
+(function(){
+  function wire(id,dir){
+    var el=$(id);if(!el)return;var timer=null;
+    function step(){var v=cfg.sensSliders?cfg.sensSliders.aimY:50;
+      setAimPitch(aimPitch+dir*(0.012+sensSliderFactor(v)*0.05));
+      freeLook.holdUntil=performance.now()+3200;}
+    function start(e){e.preventDefault();initAudio();step();
+      clearInterval(timer);timer=setInterval(step,70);
+      el.classList.add("active");
+      try{el.setPointerCapture(e.pointerId);}catch(err){}}
+    function stop(){clearInterval(timer);timer=null;el.classList.remove("active");}
+    el.addEventListener("pointerdown",start);
+    ["pointerup","pointercancel","lostpointercapture"].forEach(function(ev){
+      el.addEventListener(ev,stop);});
+    el.addEventListener("contextmenu",function(e){e.preventDefault();});
+  }
+  wire("btnAimUp",1);wire("btnAimDown",-1);
+})();
 function busHonk(){
   if(S.mode!=="busPassenger")return;
   initAudio();honk(0,true);
@@ -69,7 +167,6 @@ $("btnAirportGuide").addEventListener("click",function(){
     "°, pista "+guide.runway+". No minimapa a linha amarela aponta p/ lá.");
   updateRideBars();
 });
-$("btnReset").addEventListener("click",function(){if(S.playing)resetToRoad();});
 $("btnAction").addEventListener("click",function(){doAction();});
 /* MERGULHAR/MAIS FUNDO: toque desce um nível, segurar vai direto ao
    fundo máximo; SUBIR volta a boiar. O clique depois de segurar é
@@ -343,7 +440,7 @@ function setSensitivity(v){
 }
 function setLookSens(v){
   cfg.lookSens=(v==="extrasuave"||v==="suave"||v==="rapida")?v:"normal";
-  cfg.sensSliders.look=cfg.sensSliders.aim=SENS_PRESET_POS[cfg.lookSens];
+  cfg.sensSliders.look=cfg.sensSliders.aim=cfg.sensSliders.aimY=SENS_PRESET_POS[cfg.lookSens];
   saveSensSliders();syncSensSliders();
   try{window.localStorage.setItem("sd3d_look_v1",cfg.lookSens);}catch(e){}
   toast("Olhar ao deslizar na tela: "+
@@ -379,7 +476,7 @@ function setQuality(v){
      "gráfico no talo p/ celular topo de linha")+". Câmeras seguem funcionando.");
 }
 var SENS_SLIDER_IDS={joy:["sensJoy0","sensJoy"],look:["sensLook0","sensLook"],
-  aim:["sensAim0","sensAim"],steer:["sensSteer0","sensSteer"]};
+  aim:["sensAim0","sensAim"],aimY:["sensAimY0","sensAimY"],steer:["sensSteer0","sensSteer"]};
 function syncSensSliders(){
   if(typeof SENS_SLIDER_IDS==="undefined"||!cfg.sensSliders)return;
   Object.keys(SENS_SLIDER_IDS).forEach(function(k){
@@ -395,11 +492,11 @@ Object.keys(SENS_SLIDER_IDS).forEach(function(k){
     el.addEventListener("input",function(){
       cfg.sensSliders[k]=clamp(Math.round(Number(el.value)||0),0,100);
       if(k==="steer")cfg.sensitivity="custom";
-      else if(k==="look"||k==="aim")cfg.lookSens="custom";
+      else if(k==="look"||k==="aim"||k==="aimY")cfg.lookSens="custom";
       saveSensSliders();syncSensSliders();refreshOptions();
     });
     el.addEventListener("change",function(){
-      toast((k==="joy"?"Bolinha de andar":k==="look"?"Olhar em volta":k==="aim"?"Mira / luneta":"Setinha ◀ ▶")+ 
+      toast((k==="joy"?"Bolinha de andar":k==="look"?"Olhar em volta":k==="aim"?"Mira / luneta":k==="aimY"?"Mira pra cima/baixo":"Setinha ◀ ▶")+ 
         ": "+cfg.sensSliders[k]+"% — guardado neste aparelho.");
     });
   });});
@@ -408,26 +505,29 @@ Object.keys(SENS_SLIDER_IDS).forEach(function(k){
    carrinho gira com a setinha. Não muda nada guardado. */
 Array.prototype.forEach.call(document.querySelectorAll(".sensTest"),function(box){
   var key=box.getAttribute("data-sens-test"),mark=box.querySelector(".sensTestMark"),
-      val=box.querySelector(".sensTestVal"),dragId=null,lastX=0,angle=0;
+      val=box.querySelector(".sensTestVal"),dragId=null,lastX=0,lastY=0,angle=0;
   function show(){
     if(key==="aim")mark.style.transform="translate(calc(-50% + "+angle*1.4+"px),0)";
+    else if(key==="aimY")mark.style.transform="translate(-50%,"+(-angle*0.55)+"px)";
     else mark.style.transform="translateX(-50%) rotate("+angle+"deg)";
     val.textContent=Math.round(angle)+"°";
   }
   show();
   box.addEventListener("pointerdown",function(e){
-    dragId=e.pointerId;lastX=e.clientX;
+    dragId=e.pointerId;lastX=e.clientX;lastY=e.clientY;
     try{box.setPointerCapture(e.pointerId);}catch(err){}
     e.preventDefault();e.stopPropagation();
   });
   box.addEventListener("pointermove",function(e){
     if(e.pointerId!==dragId)return;
     var dx=e.clientX-lastX;lastX=e.clientX;
+    var dy=e.clientY-lastY;lastY=e.clientY;
     var base=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight));
     var deg;
     if(key==="joy")deg=dx*0.25*joyTurnFactor(cfg.sensSliders.joy);
     else if(key==="look")deg=dx*base*sensLookFactor(cfg.sensSliders.look)*180/Math.PI;
     else if(key==="aim")deg=dx*base*sensSliderFactor(cfg.sensSliders.aim)*180/Math.PI;
+    else if(key==="aimY")deg=-dy*base*sensSliderFactor(cfg.sensSliders.aimY)*180/Math.PI;
     else deg=dx*0.18*steerSens().yaw;
     angle=clamp(angle+deg,-70,70);show();
     e.preventDefault();e.stopPropagation();
@@ -2159,123 +2259,3 @@ function voiceCall(id,name){
   }).catch(function(){});
 }
 function voiceSignal(d){
-  if(!d||d.to!==MP.id||!VOICE.on||!VOICE.stream)return;
-  var p=voicePeer(d.i,d.n);
-  if(d.kind==="offer"){
-    p.pc.setRemoteDescription(new RTCSessionDescription(d.data)).then(function(){
-      return p.pc.createAnswer();
-    }).then(function(answer){
-      return p.pc.setLocalDescription(answer);
-    }).then(function(){
-      voiceSend(d.i,"answer",p.pc.localDescription.toJSON());
-      p.pendingIce.forEach(function(c){
-        p.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){});
-      });
-      p.pendingIce=[];
-    }).catch(function(){});
-  }else if(d.kind==="answer"){
-    p.pc.setRemoteDescription(new RTCSessionDescription(d.data)).then(function(){
-      p.pendingIce.forEach(function(c){
-        p.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){});
-      });
-      p.pendingIce=[];
-    }).catch(function(){});
-  }else if(d.kind==="ice"&&d.data){
-    if(p.pc.remoteDescription)
-      p.pc.addIceCandidate(new RTCIceCandidate(d.data)).catch(function(){});
-    else p.pendingIce.push(d.data);
-  }else if(d.kind==="bye"){
-    voiceClosePeer(d.i);renderVoicePanel();
-  }
-}
-function voiceSyncPeers(){
-  if(typeof VOICE==="undefined"||!VOICE||!VOICE.on||!VOICE.stream||typeof MP==="undefined"||!MP.code)return;
-  Object.keys(MP.remotes).forEach(function(id){
-    /* quem tem id menor chama, p/ não criar duas ligações */
-    if(MP.id<id)voiceCall(id,MP.remotes[id].name);
-  });
-  Object.keys(VOICE.peers).forEach(function(id){
-    if(!MP.remotes[id])voiceClosePeer(id);
-  });
-}
-function renderVoicePanel(){
-  if(typeof VOICE==="undefined"||!VOICE)return;
-  var list=$("voiceList");if(!list)return;
-  list.innerHTML="";
-  var ids=(typeof MP!=="undefined"&&MP.remotes)?Object.keys(MP.remotes):[];
-  if(!VOICE.on){
-    voiceStatus(MP&&MP.code?"Voz desligada. Toca em LIGAR VOZ p/ falar na sala."
-      :"Entra numa sala primeiro p/ usar a voz.");
-  }else if(!ids.length){
-    voiceStatus("Voz ligada, esperando outra pessoa entrar na sala…");
-  }else{
-    voiceStatus("Voz ligada na sala "+(MP.code||"")+".");
-  }
-  ids.forEach(function(id){
-    var r=MP.remotes[id];
-    var row=document.createElement("div");row.className="voiceRow";
-    var label=document.createElement("span");
-    var connected=VOICE.peers[id]&&VOICE.peers[id].pc.connectionState==="connected";
-    label.textContent=r.name+(VOICE.on?(connected?" · falando":" · conectando…"):"");
-    var btn=document.createElement("button");
-    btn.className="voiceMute"+(VOICE.muted[id]?" on":"");
-    btn.textContent=VOICE.muted[id]?"DESMUTAR":"MUTAR";
-    btn.setAttribute("aria-label",(VOICE.muted[id]?"Desmutar ":"Mutar ")+r.name);
-    btn.addEventListener("click",function(){
-      VOICE.muted[id]=!VOICE.muted[id];
-      var p=VOICE.peers[id];
-      if(p&&p.audio)p.audio.muted=!!VOICE.muted[id];
-      renderVoicePanel();
-    });
-    row.appendChild(label);row.appendChild(btn);list.appendChild(row);
-  });
-  var own=$("btnVoiceOwn");
-  if(own){
-    own.textContent=VOICE.ownMuted?"DESMUTAR MEU MIC":"MUTAR MEU MIC";
-    own.classList.toggle("on",VOICE.ownMuted);
-    own.disabled=!VOICE.on;
-  }
-  var toggle=$("btnVoiceToggle");
-  if(toggle){
-    toggle.textContent=VOICE.on?"DESLIGAR VOZ":"LIGAR VOZ";
-    toggle.classList.toggle("on",VOICE.on);
-  }
-  var chip=$("btnVoice");
-  if(chip)chip.classList.toggle("on",VOICE.on&&!VOICE.ownMuted);
-}
-function stopVoice(announce){
-  if(typeof VOICE==="undefined"||!VOICE)return;
-  Object.keys(VOICE.peers).forEach(function(id){
-    voiceSend(id,"bye",null);voiceClosePeer(id);
-  });
-  if(VOICE.stream){
-    VOICE.stream.getTracks().forEach(function(t){t.stop();});
-    VOICE.stream=null;
-  }
-  VOICE.on=false;VOICE.ownMuted=false;
-  renderVoicePanel();
-  if(announce)toast("Voz da sala desligada. O jogo continua normal.");
-}
-function toggleVoice(){
-  if(typeof VOICE==="undefined"||!VOICE)return;
-  if(VOICE.on){stopVoice(true);return;}
-  if(typeof MP==="undefined"||!MP.code){
-    toast("Entra numa sala primeiro p/ falar por voz com quem estiver nela.");
-    return;
-  }
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||
-     typeof RTCPeerConnection==="undefined"){
-    toast("Este navegador não liberou microfone/WebRTC aqui. A conversa por balãozinho continua funcionando.");
-    return;
-  }
-  if(VOICE.starting)return;
-  VOICE.starting=true;voiceStatus("Pedindo permissão do microfone…");
-  navigator.mediaDevices.getUserMedia({audio:{
-    echoCancellation:true,noiseSuppression:true,autoGainControl:true
-  },video:false}).then(function(stream){
-    VOICE.starting=false;VOICE.stream=stream;VOICE.on=true;VOICE.ownMuted=false;
-    voiceSyncPeers();renderVoicePanel();
-    toast("Voz ligada! Quem estiver na sala com a voz ligada te ouve. MUTAR MEU MIC silencia só você.");
-  }).catch(function(){
-    VOICE.starting=false;renderVoicePanel();
-    toast("Microfone não l

@@ -1,4 +1,65 @@
-)seatSpots.push({x:x,z:z,heading:heading,hipsY:0.52,
+rzinho da Ondina",x:278,z:22,r:17},
+  {name:"Padaria da Ondina",x:314,z:22,r:16},
+  {name:"Feirinha do Rio Vermelho",x:398,z:23,r:19},
+  {name:"Bar do Rio Vermelho",x:434,z:22,r:17},
+  {name:"Praça do dominó · Rio Vermelho",x:456,z:21,r:14}
+];
+function placeGroup(name,x,z){
+  var g=new THREE.Group();scene.add(g);
+  var detail=new THREE.Group();g.add(detail);
+  var pl={name:name,x:x,z:z,g:g,detail:detail,seen:false};
+  livingPlaces.push(pl);return pl;
+}
+function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
+  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
+    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
+  (parent||scene).add(s);return s;
+}
+var stripeTexCache={};
+function stripeMat(c1,c2){
+  var key=c1+"_"+c2;
+  if(!stripeTexCache[key]){
+    var tex=canvasTex(256,128,function(g,w,h){
+      for(var i=0;i<8;i++){g.fillStyle=i%2?c1:c2;g.fillRect(i*w/8,0,w/8,h);}
+    },3,1);
+    stripeTexCache[key]=new THREE.MeshStandardMaterial({map:tex,roughness:0.9});
+  }
+  return stripeTexCache[key];
+}
+function instBoxes(parent,list){
+  if(!list.length)return null;
+  var m=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({roughness:0.88}),list.length);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  list.forEach(function(it,i){
+    e.set(it.rx||0,it.ry||0,it.rz||0);q.setFromEuler(e);
+    mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
+      new THREE.Vector3(it.sx,it.sy,it.sz));
+    m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
+  });
+  m.castShadow=true;parent.add(m);return m;
+}
+function instSpheres(parent,list){
+  if(!list.length)return null;
+  var m=new THREE.InstancedMesh(new THREE.SphereGeometry(0.5,10,8),
+    new THREE.MeshStandardMaterial({roughness:0.85}),list.length);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
+  list.forEach(function(it,i){
+    mtx.compose(new THREE.Vector3(it.x,it.y,it.z),q,
+      new THREE.Vector3(it.sx,it.sy,it.sz));
+    m.setMatrixAt(i,mtx);m.setColorAt(i,new THREE.Color(it.c));
+  });
+  m.castShadow=true;parent.add(m);return m;
+}
+function chairAt(parent,x,z,heading,color,seatSub){
+  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=heading;parent.add(g);
+  box(0.48,0.07,0.46,mat(color,0.85),0,0.46,0,g);
+  box(0.48,0.52,0.07,mat(color,0.85),0,0.78,-0.24,g);
+  [[-0.19,-0.18],[0.19,-0.18],[-0.19,0.18],[0.19,0.18]].forEach(function(lp){
+    box(0.06,0.46,0.06,mat(0x3c454d,0.5,0.5),lp[0],0.23,lp[1],g);
+  });
+  if(seatSub)seatSpots.push({x:x,z:z,heading:heading,hipsY:0.52,
     recline:0.06,sub:seatSub});
   return g;
 }
@@ -1221,6 +1282,15 @@ var orbitA=0.6;
    botão CÂMERA com a vista desviada) recentralizam. Botão nunca vira
    arrasto: o gesto só nasce no canvas e cada dedo tem seu pointerId,
    então um dedo acelera/freia/anda e o outro olha, ao mesmo tempo. */
+/* mira sem zoom: nasce um pouco acima da cabeça do boneco (gente
+   perto na frente já fica na mira) e sobe/baixa arrastando o dedo
+   ou segurando ▲▼ — a cruz acompanha na tela e o tiro também. */
+var aimPitch=0.02;
+function setAimPitch(v){
+  aimPitch=clamp(v,-0.38,0.48);
+  var ch=document.getElementById("crosshair");
+  if(ch)ch.style.top=(48-aimPitch*38)+"%";
+}
 var freeLook={yaw:0,pitch:0,targetYaw:0,targetPitch:0,dragId:null,
   lastX:0,lastY:0,pendX:0,pendY:0,
   moved:0,downAt:0,downX:0,downY:0,holdUntil:0,
@@ -1272,7 +1342,8 @@ function updateFreeLookReturn(dt){
     if(performance.now()<freeLook.holdUntil)return;
     /* agachado/deitado/sentado ou mirando: a vista fica onde ele
        deixou, p/ olhar p/ os lados e virar sem a câmera fugir */
-    if(S.posture||(typeof SCOPE!=="undefined"&&SCOPE.on))return;
+    if(S.posture||(typeof SCOPE!=="undefined"&&SCOPE.on)||
+      (typeof WEAPON!=="undefined"&&WEAPON.drawn&&S.mode==="foot"))return;
     var moving=!S.seated&&S.mode!=="busPassenger"&&
       !(typeof isAirMode==="function"&&isAirMode(S.mode))&&
       S.mode!=="airPassenger"&&(S.mode==="foot"
@@ -1337,7 +1408,7 @@ function chaseDesired(extraDist,extraHeight){
     /* arma sacada a pé: vista sobe e o boneco desce no quadro —
        a mira sem zoom fica ACIMA da cabeça dele, não nela */
     +(S.mode==="foot"&&typeof WEAPON!=="undefined"&&WEAPON.has&&
-      WEAPON.drawn&&!S.posture?0.55:0)
+      WEAPON.drawn&&!S.posture?0.25:0)
     +clamp(sp*dist*0.4,-2.6,2.6);
   return chaseDes;
 }
@@ -1535,8 +1606,19 @@ function updateCamera(dt,t){
        p/ cima, p/ baixo olha p/ baixo, com limite suave no pitch.
        O dedo manda no alvo; smoothFreeLook acompanha sem tremida. */
     freeLook.targetYaw=wrapAngle(freeLook.targetYaw-freeLook.pendX*k);
-    freeLook.targetPitch=clamp(freeLook.targetPitch-freeLook.pendY*k*0.85,
-      LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+    var aimingNow=(typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn&&S.mode==="foot");
+    var scopedNow=typeof SCOPE!=="undefined"&&SCOPE.on;
+    if(aimingNow&&!scopedNow){
+      /* arrastar pra cima sobe a mira, pra baixo baixa — barra ↕ própria */
+      var ky=2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight))*
+        sensSliderFactor(cfg.sensSliders.aimY);
+      setAimPitch(aimPitch-freeLook.pendY*ky);
+    }else{
+      var kv=scopedNow?2.35/Math.max(320,Math.min(window.innerWidth,window.innerHeight))*
+        sensSliderFactor(cfg.sensSliders.aimY)*(SCOPE.holding?0.4:0.95)/SCOPE.zoom:k*0.85;
+      freeLook.targetPitch=clamp(freeLook.targetPitch-freeLook.pendY*kv,
+        LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+    }
     freeLook.pendX=0;freeLook.pendY=0;
     freeLook.holdUntil=performance.now()+3200;
     e.preventDefault();
@@ -1979,83 +2061,4 @@ function placeName(){
       ?"Aeroporto da Baía · voando":"Aeroporto da Baía";
   if(typeof ISLAND!=="undefined"){
     if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
-    if(Math.hypot(x-FAR_ISLAND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
-    if(typeof WRECKS!=="undefined"){
-      for(var wi=0;wi<WRECKS.length;wi++)
-        if(Math.hypot(x-WRECKS[wi].x,z-WRECKS[wi].z)<30)
-          return WRECKS[wi].name+" · naufrágio";
-    }
-    if(typeof COMM!=="undefined"&&x>212&&x<398&&z<-88&&z>-242)
-      return Math.hypot(x-COMM.largoX,z-COMM.largoZ)<34?
-        "Comunidade do Vale · largo":"Comunidade do Vale";
-    if(x>=340&&z<95)return "Rio Vermelho";
-    if(x>=238&&z<95)return "Ondina";
-    if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
-      return "Água cristalina · peixes";
-    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
-      return "Área de jet ski";
-    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
-    if(z>82)return "Mar da Baía";
-  }
-  if(x<-158)return "Farol da Barra";
-  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
-  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
-  if(z>12)return "Calçadão da Barra";
-  if(z<-16){
-    var near=CROSS.some(function(c){return Math.abs(x-c)<10;});
-    if(near)return "Rua transversal da Barra";
-    if(Math.abs(z-MID_Z)<9)return "Rua do meio da Barra";
-    if(z<-78)return "Rua de trás da Barra";
-    return "Quarteirões da Barra";
-  }
-  if(x>195)return "Orla · rumo a Ondina";
-  return "Orla da Barra";
-}
-var hudTick=0;
-function updateHUD(){
-  var spd=Math.round(S.speedKmh);
-  if(updateHUD._spd!==spd){updateHUD._spd=spd;
-    $("speed").innerHTML=spd+" <small>km/h</small>";}
-  var gearTxt;
-  if(S.mode==="busPassenger")gearTxt="ÔNIBUS";
-  else if(S.mode==="heli")gearTxt="HELI";
-  else if(S.mode==="plane")gearTxt="AVIÃO";
-  else if(S.mode==="jetplane")gearTxt="JATINHO";
-  else if(S.mode==="airPassenger")gearTxt="PASSAG.";
-  else if(S.mode==="car"&&S.stolenPolice)gearTxt=S.sirenOn?"SIRENE":"VIATURA";
-  else if(S.mode==="passenger")gearTxt="CARONA";
-  else if(S.mode==="foot")gearTxt=(S.diveLevel||0)>0?"MERGULHO":"PÉ";
-  else if(S.mode!=="car")gearTxt=S.gear<0?"R":(S.gear===0?"N":"D");
-  else if(cfg.gearbox==="auto"){
-    gearTxt=S.gear<0?"R":(S.gear===0?"N":"D"+S.autoGear);
-  }else gearTxt=S.gear<0?"R":(S.gear===0?"N":String(S.gear));
-  if(updateHUD._gear!==gearTxt){updateHUD._gear=gearTxt;
-    $("gear").textContent=gearTxt;}
-  var rpmPct=Math.round(S.rpm*100);
-  if(updateHUD._rpm!==rpmPct){updateHUD._rpm=rpmPct;
-    $("rpmFill").style.width=rpmPct+"%";}
-  if((hudTick%12)===0){
-    if(S.mode==="busPassenger"&&typeof busNextStop==="function"){
-      var bst2=busNextStop();
-      $("placeName").textContent="Ônibus da orla · próximo: "+
-        (bst2?bst2.name:"ponto")+(S.busStopRequested?" · parada pedida":"");
-    }else $("placeName").textContent=placeName()+
-      ((S.mode==="car"&&isOverturned(S))?" · carro virado":"");
-    $("clockLabel").textContent=((typeof AIRPORT!=="undefined"&&onAirport(S.pos.x,S.pos.z))
-      ?"AEROPORTO DA BAÍA":
-      (S.mode==="foot"&&(S.diveLevel||0)>0)?"FUNDO DO MAR":
-      (typeof COMM!=="undefined"&&S.pos.x>212&&S.pos.z<-88)?"COMUNIDADE DO VALE":
-      S.pos.x>=340?"RIO VERMELHO":
-      S.pos.x>=238&&S.pos.z<120?"ONDINA":"BARRA")+" · "+clockLabel();
-  }
-  var inAirHud=(typeof isAirMode==="function"&&isAirMode(S.mode))||
-    S.mode==="airPassenger";
-  var mapEvery=inAirHud?6:(cfg.quality==="high"||cfg.quality==="ultra"?7:11);
-  if((hudTick%mapEvery)===0)drawMinimap();
-  hudTick++;
-  var tiltOn=cfg.steer!=="touch";
-  if(updateHUD._tilt!==tiltOn){updateHUD._tilt=tiltOn;
-    $("tiltBar").style.display=tiltOn?"block":"none";}
-  if(tiltOn){
-    /* ponto = direção real das rodas: direita da barra é direita do carro */
-    $("t
+    if(Math.hypot(x-FAR_ISLA
