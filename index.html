@@ -1109,7 +1109,7 @@
         <button class="bigBtn alt" id="btnStartTilt">Sozinho · inclinação invertida</button>
       </div>
       <p class="hint">Todas as configurações estão aqui e também na pausa, durante o jogo.
-      No computador (clique na tela do jogo primeiro): ↑ ou W ou 8 do teclado numérico da direita = acelerar p/ frente, ↓ ou S ou 2 do numérico = frear e, segurando depois de parar, dar ré, ← → ou A/D ou 4 e 6 do numérico = virar p/ esquerda/direita (numérico funciona com Num Lock ligado ou desligado), X = ré direta, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
+      No computador (clique na tela do jogo primeiro): ↑ ou W ou 8 do teclado numérico da direita = acelerar p/ frente, ↓ ou S ou 2 do numérico = frear e, segurando depois de parar, dar ré, ← → ou A/D ou 4 e 6 do numérico = virar p/ esquerda/direita (numérico funciona com Num Lock ligado ou desligado), X = ré direta, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Mira com arma na mão: G = sacar/guardar, I = subir a mira (segurar), O = baixar a mira (segurar), T = luneta, Z = zoom 2x/4x/6x, Shift = segurar o ar p/ firmar, H = atirar; mão direita no numérico: 9 sobe a mira, 3 baixa, 7 luneta, + zoom, 0 ou Enter atira, vírgula do numérico segura o ar. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
       Qualidade abre sozinha no nível que teu aparelho aguenta: Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra (ultra alta) p/ celular avançado e topo de linha com mais resolução, sombra, distância, gente, carros e peixes, até 60/120 FPS quando o aparelho aguentar — detecção automática com escolha manual sempre disponível.</p>
     </div>
   </div>
@@ -13619,6 +13619,28 @@ var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
   ArrowUp:"gas",KeyW:"gas",Numpad8:"gas",
   ArrowDown:["brake","reverse"],KeyS:["brake","reverse"],
   Numpad2:["brake","reverse"],KeyX:"reverse",Space:"hand"};
+/* Mira no teclado: I sobe e O baixa nas letras; mao direita no
+   numerico: 9 sobe, 3 baixa (segurar continua, igual botao ▲▼),
+   7 luneta, + zoom, 0/Enter atira, , segura o ar. Na luneta sobe/
+   baixa a vista da luneta. Nada removido: G/T/Z/H/Shift e mouse
+   continuam. e.code fisico: Num Lock ligado ou desligado tanto faz. */
+var aimKeyDir=0,aimKeyTimer=null;
+function aimKeyStep(){
+  if(!aimKeyDir)return;
+  var v=cfg.sensSliders?cfg.sensSliders.aimY:50;
+  var d=aimKeyDir*(0.012+sensSliderFactor(v)*0.05);
+  if(typeof SCOPE!=="undefined"&&SCOPE.on)
+    freeLook.targetPitch=clamp(freeLook.targetPitch+d,LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+  else setAimPitch(aimPitch+d);
+  freeLook.holdUntil=performance.now()+3200;
+}
+function aimKeyStart(dir){
+  aimKeyDir=dir;aimKeyStep();
+  clearInterval(aimKeyTimer);aimKeyTimer=setInterval(aimKeyStep,70);
+}
+function aimKeyStop(dir){
+  if(aimKeyDir===dir){aimKeyDir=0;clearInterval(aimKeyTimer);aimKeyTimer=null;}
+}
 window.addEventListener("keydown",function(e){
   var t=e.target;
   if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
@@ -13645,6 +13667,12 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
   if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
+  if(e.code==="KeyI"||e.code==="Numpad9"){e.preventDefault();if(!e.repeat)aimKeyStart(1);}
+  if(e.code==="KeyO"||e.code==="Numpad3"){e.preventDefault();if(!e.repeat)aimKeyStart(-1);}
+  if(e.code==="Numpad7"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
+  if(e.code==="NumpadAdd"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
+  if((e.code==="Numpad0"||e.code==="NumpadEnter")&&!e.repeat&&typeof playerShoot==="function")playerShoot();
+  if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
   if(e.code==="KeyJ"&&!e.repeat&&typeof playerPunch==="function")playerPunch(false);
   if(e.code==="KeyK"&&!e.repeat&&typeof playerPunch==="function")playerPunch(true);
@@ -13659,6 +13687,9 @@ window.addEventListener("keyup",function(e){
   if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
   if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
+  if(e.code==="KeyI"||e.code==="Numpad9")aimKeyStop(1);
+  if(e.code==="KeyO"||e.code==="Numpad3")aimKeyStop(-1);
+  if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined")SCOPE.holding=false;
 });
 function applyCameraVisibility(){
   var driver=cfg.camera==="driver";

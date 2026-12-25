@@ -1,4 +1,10 @@
-Barra":"Praia da Barra";
+.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
+      return "Área de jet ski";
+    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
+    if(z>82)return "Mar da Baía";
+  }
+  if(x<-158)return "Farol da Barra";
+  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
   if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
   if(z>12)return "Calçadão da Barra";
   if(z<-16){
@@ -247,6 +253,28 @@ var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
   ArrowUp:"gas",KeyW:"gas",Numpad8:"gas",
   ArrowDown:["brake","reverse"],KeyS:["brake","reverse"],
   Numpad2:["brake","reverse"],KeyX:"reverse",Space:"hand"};
+/* Mira no teclado: I sobe e O baixa nas letras; mao direita no
+   numerico: 9 sobe, 3 baixa (segurar continua, igual botao ▲▼),
+   7 luneta, + zoom, 0/Enter atira, , segura o ar. Na luneta sobe/
+   baixa a vista da luneta. Nada removido: G/T/Z/H/Shift e mouse
+   continuam. e.code fisico: Num Lock ligado ou desligado tanto faz. */
+var aimKeyDir=0,aimKeyTimer=null;
+function aimKeyStep(){
+  if(!aimKeyDir)return;
+  var v=cfg.sensSliders?cfg.sensSliders.aimY:50;
+  var d=aimKeyDir*(0.012+sensSliderFactor(v)*0.05);
+  if(typeof SCOPE!=="undefined"&&SCOPE.on)
+    freeLook.targetPitch=clamp(freeLook.targetPitch+d,LOOK_PITCH_MIN,LOOK_PITCH_MAX);
+  else setAimPitch(aimPitch+d);
+  freeLook.holdUntil=performance.now()+3200;
+}
+function aimKeyStart(dir){
+  aimKeyDir=dir;aimKeyStep();
+  clearInterval(aimKeyTimer);aimKeyTimer=setInterval(aimKeyStep,70);
+}
+function aimKeyStop(dir){
+  if(aimKeyDir===dir){aimKeyDir=0;clearInterval(aimKeyTimer);aimKeyTimer=null;}
+}
 window.addEventListener("keydown",function(e){
   var t=e.target;
   if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
@@ -273,6 +301,12 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
   if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
+  if(e.code==="KeyI"||e.code==="Numpad9"){e.preventDefault();if(!e.repeat)aimKeyStart(1);}
+  if(e.code==="KeyO"||e.code==="Numpad3"){e.preventDefault();if(!e.repeat)aimKeyStart(-1);}
+  if(e.code==="Numpad7"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
+  if(e.code==="NumpadAdd"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
+  if((e.code==="Numpad0"||e.code==="NumpadEnter")&&!e.repeat&&typeof playerShoot==="function")playerShoot();
+  if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
   if(e.code==="KeyJ"&&!e.repeat&&typeof playerPunch==="function")playerPunch(false);
   if(e.code==="KeyK"&&!e.repeat&&typeof playerPunch==="function")playerPunch(true);
@@ -287,6 +321,9 @@ window.addEventListener("keyup",function(e){
   if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
   if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
+  if(e.code==="KeyI"||e.code==="Numpad9")aimKeyStop(1);
+  if(e.code==="KeyO"||e.code==="Numpad3")aimKeyStop(-1);
+  if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined")SCOPE.holding=false;
 });
 function applyCameraVisibility(){
   var driver=cfg.camera==="driver";
@@ -2201,59 +2238,4 @@ function mpSendChat(text){
   try{
     var q=new URLSearchParams(window.location.search);
     var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
-    var nome=(q.get("nome")||"").trim().slice(0,16);
-    if(nome){$("mpName").value=nome;$("mpName2").value=nome;cfg.name=nome;}
-    if(sala){
-      $("mpCode").value=sala;$("mpCode2").value=sala;
-      mpStatus("Sala "+sala+" no link: escreve teu nome, escolhe personagem e roupa, e toca em “Entrar na sala do código”.");
-    }
-  }catch(e){}
-  mpUpdateChip();mpUpdateRoomInfo();
-})();
-
-
-/* ---- voz WebRTC na sala: mute próprio e mute por pessoa ---- */
-var VOICE={on:false,stream:null,peers:{},muted:{},ownMuted:false,starting:false};
-function voiceStatus(msg){
-  var el=$("voiceStatus");if(el)el.textContent=msg||"";
-}
-function voiceSend(to,kind,data){
-  if(typeof mpBroadcast!=="function")return;
-  mpBroadcast("voice",{i:MP.id,to:to,kind:kind,data:data,n:cfg.name});
-}
-function voicePeer(id,name){
-  var p=VOICE.peers[id];
-  if(p)return p;
-  var pc=new RTCPeerConnection({iceServers:[
-    {urls:"stun:stun.l.google.com:19302"},
-    {urls:"stun:stun1.l.google.com:19302"}]});
-  p={id:id,name:name||"Jogador",pc:pc,audio:null,pendingIce:[]};
-  VOICE.peers[id]=p;
-  if(VOICE.stream)VOICE.stream.getAudioTracks().forEach(function(track){
-    pc.addTrack(track,VOICE.stream);
-  });
-  pc.onicecandidate=function(ev){
-    if(ev.candidate)voiceSend(id,"ice",ev.candidate.toJSON());
-  };
-  pc.ontrack=function(ev){
-    if(!p.audio){
-      p.audio=document.createElement("audio");
-      p.audio.autoplay=true;p.audio.playsInline=true;
-      p.audio.style.display="none";document.body.appendChild(p.audio);
-    }
-    p.audio.srcObject=ev.streams[0];
-    p.audio.muted=!!VOICE.muted[id];
-    var play=p.audio.play();if(play&&play.catch)play.catch(function(){});
-    renderVoicePanel();
-  };
-  pc.onconnectionstatechange=function(){
-    if(pc.connectionState==="failed"||pc.connectionState==="closed")
-      voiceClosePeer(id);
-    renderVoicePanel();
-  };
-  return p;
-}
-function voiceClosePeer(id){
-  var p=VOICE.peers[id];if(!p)return;
-  try{p.pc.close();}catch(e){}
-  if(p.audio){p.audio.srcObject=null;if(p.audio.parentNode)p.audio.par
+    var nome=(q

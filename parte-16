@@ -1,4 +1,6 @@
-é."],
+ Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
+    amigos:["A gente vai comer acarajé já já. Chega junto!","Fome? Tem acarajé e coco aqui do lado."],
+    rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sorvete e acarajé."],
     mercadinho:["Tem fruta, bebida gelada, lanche… pede aí no balcão.","Compra do dia a dia é aqui comigo, preço de bairro."],
     padaria:["Pão quentinho, salgado e café coado. Vai querer o quê?","O pão acabou de sair do forno, aproveita!"],
     bar:["Tem suco gelado e petisco da casa. Senta que eu trago.","Petisco bom e conversa melhor ainda."],
@@ -2049,12 +2051,4 @@ function buildFisherVillage(cx,cz,rotY,parent){
   [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
     var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
       groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
-    cloth.rotation.z=(i%2?0.05:-0.05);
-  });
-  /* fogueira do terreiro: pedras, lenha e brasa acesa */
-  var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
-  for(var si=0;si<8;si++){
-    var sa=si/8*6.28;
-    var stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3,0),
-      mat(0x77705f,1));
-    stone.posi
+    cloth.

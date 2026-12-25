@@ -1,4 +1,10 @@
-Material({map:signTex(text,bg,fg),roughness:0.8}));
+  var detail=new THREE.Group();g.add(detail);
+  var pl={name:name,x:x,z:z,g:g,detail:detail,seen:false};
+  livingPlaces.push(pl);return pl;
+}
+function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
+  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
+    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
   s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
   (parent||scene).add(s);return s;
 }
@@ -2060,10 +2066,4 @@ function placeName(){
     if(x>=238&&z<95)return "Ondina";
     if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
       return "Água cristalina · peixes";
-    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
-      return "Área de jet ski";
-    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
-    if(z>82)return "Mar da Baía";
-  }
-  if(x<-158)return "Farol da Barra";
-  if(z>29)return x>-150&&x<-25?"Praia do Porto da 
+    if(Math

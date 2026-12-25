@@ -1,4 +1,56 @@
-ate||n.state};
+   src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+  }catch(e){}
+}
+function fightBubble(who,text,secs){
+  showBubble({name:who.name,x:who.x,z:who.z,scale:who.scale||0.95},
+    text,secs||2.8);
+}
+function fightPoliceSaw(reason){
+  if(FIGHT.policeCd>0)return;
+  var seen=false,who=null;
+  policeCars.forEach(function(p){
+    if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<42){seen=true;who=p;}});
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z)<38)
+    seen=true;
+  if(seen){
+    FIGHT.policeCd=22;
+    wantedAdd(1);
+    toast("A polícia viu a confusão e vem abordar! Estrela subiu — para ou foge.");
+  }
+}
+function fightWitnessCall(npc,chance){
+  if(FIGHT.policeCd>0||Math.random()>chance)return;
+  FIGHT.policeCd=22;
+  wantedAdd(1);
+  fightBubble(npc,"Alô, polícia! Tem um cara batendo no povo aqui na orla!",3.4);
+}
+function fightStartIncident(victim,kind){
+  FIGHT.incidentHits++;
+  FIGHT.incidentT=18;
+  /* multidão em volta: filma, se afasta, grita, alguns denunciam */
+  var witnesses=[];
+  npcs.forEach(function(n){
+    if(n===victim||!fightEligible(n))return;
+    var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+    if(d<19)witnesses.push({n:n,d:d});
+  });
+  witnesses.sort(function(a,b){return a.d-b.d;});
+  witnesses.slice(0,8).forEach(function(w,i){
+    var n=w.n;
+    if(n.fight&&(n.fight.mode==="fight"||n.fight.mode==="down"))return;
+    var friend=n.partner===victim||n.leader===victim||
+      (victim&&victim.leader===n)||
+      (victim&&n.role===victim.role&&w.d<9);
+    var pers=fightPersonality(n);
+    if(friend&&pers.courage>0.45&&FIGHT.incidentHits>=1&&i<3){
+      n.fight={mode:"fight",t:14,hp:55,cool:0.7+Math.random()*0.6,
+        helper:true,returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
+    }else if(i%3===0){
+      n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
       n.state="fightReact";
       if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
     }else if(w.d<8){

@@ -1,4 +1,8 @@
-);poles.setMatrixAt(i,mtx);
+EE.SphereGeometry(0.34,10,8);
+  var heads=new THREE.InstancedMesh(headGeo,
+    new THREE.MeshStandardMaterial({color:0xfff3cf,emissive:0xffdf94,emissiveIntensity:0.55}),lampSpots.length);
+  lampSpots.forEach(function(p,i){
+    mtx.compose(new THREE.Vector3(p[0],0,p[1]),new THREE.Quaternion(),one);poles.setMatrixAt(i,mtx);
     mtx.compose(new THREE.Vector3(p[0],6.9,p[1]),new THREE.Quaternion(),one);heads.setMatrixAt(i,mtx);
     circleColliders.push({x:p[0],z:p[1],r:0.45});
   });
@@ -2136,13 +2140,4 @@ function pickTrafficRoute(x,z,heading){
       var segHeading=Math.atan2(abx,abz);
       var align=Math.abs(angleDiff(segHeading,heading));
       var score=dist+align*14+(u>0.97?25:0);
-      if(score<bestScore){bestScore=score;
-        best={route:route,wpIndex:(i+1)%route.length};}
-    }
-  });
-  return best;
-}
-var DRIVER_NAMES=["Marcos","Aline","Roberto","Camila","Diego","Fernanda","Igor","Patrícia","André","Juliana"];
-function buildTraffic(){
-  for(var i=0;i<12;i++){
-    var route=TRAFFIC_ROUTES[i%TRAFFIC_ROUTES.
+      if(score<bestScore){bestScore=score

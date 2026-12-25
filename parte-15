@@ -1,4 +1,13 @@
-length];
+;
+        best={route:route,wpIndex:(i+1)%route.length};}
+    }
+  });
+  return best;
+}
+var DRIVER_NAMES=["Marcos","Aline","Roberto","Camila","Diego","Fernanda","Igor","Patrícia","André","Juliana"];
+function buildTraffic(){
+  for(var i=0;i<12;i++){
+    var route=TRAFFIC_ROUTES[i%TRAFFIC_ROUTES.length];
     var seg=i%route.length;
     var a=route[seg],b=route[(seg+1)%route.length];
     var frac=0.15+((i*37)%70)/100;
@@ -2044,6 +2053,4 @@ var DIALOG_LINES={
   },
   comida:{
     vendedor:["Tem acarajé quentinho, abará, água de coco e milho cozido. Vai querer o quê?","O acarajé acabou de sair do azeite. Com pimenta ou sem?"],
-    praia:["Depois do banho, o acarajé do Seu Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
-    amigos:["A gente vai comer acarajé já já. Chega junto!","Fome? Tem acarajé e coco aqui do lado."],
-    rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sorvete e acaraj
+    praia:["Depois do banho, o acarajé do Seu
