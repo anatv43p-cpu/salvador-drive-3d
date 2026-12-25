@@ -1,4 +1,49 @@
-scene.add(fronds);scene.add(coconuts);
+nderGeometry(0.16,0.31,7.6,8);
+  trunkGeo.translate(0,3.8,0);
+  var trunks=new THREE.InstancedMesh(trunkGeo,
+    new THREE.MeshStandardMaterial({map:palmTrunkTex,roughness:1}),palmSpots.length);
+  var fronds=new THREE.InstancedMesh(frondGeometry(4.6),
+    new THREE.MeshStandardMaterial({roughness:0.95,side:THREE.DoubleSide}),
+    palmSpots.length*13);
+  var coconuts=new THREE.InstancedMesh(new THREE.SphereGeometry(0.2,9,7),
+    mat(0x6e7d2e,0.9),palmSpots.length*3);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),one=new THREE.Vector3(1,1,1);
+  var pcol=new THREE.Color();
+  var palmData=palmSpots.map(function(p){
+    var lean=(rnd()-0.5)*0.24,leanZ=(rnd()-0.5)*0.24,h=0.92+rnd()*0.42;
+    return {p:p,lean:lean,leanZ:leanZ,h:h,rot:rnd()*6.28,
+      topX:p[0]-Math.sin(lean)*7.6*h,topZ:p[1]+Math.sin(leanZ)*7.6*h,
+      topY:7.6*h};
+  });
+  palmData.forEach(function(pd,i){
+    e.set(pd.leanZ,pd.rot,pd.lean);q.setFromEuler(e);
+    mtx.compose(new THREE.Vector3(pd.p[0],-0.1,pd.p[1]),q,new THREE.Vector3(1,pd.h,1));
+    trunks.setMatrixAt(i,mtx);
+    circleColliders.push({x:pd.p[0],z:pd.p[1],r:0.55});
+  });
+  var fi=0;
+  for(var f=0;f<13;f++)palmData.forEach(function(pd){
+    var a=pd.rot+f/13*Math.PI*2+rnd()*0.22;
+    e.set(0,-a,-0.1-rnd()*0.5+(f%3)*0.16,"YZX");q.setFromEuler(e);
+    var fs=0.9+rnd()*0.32;
+    mtx.compose(new THREE.Vector3(pd.topX,pd.topY,pd.topZ),q,
+      new THREE.Vector3(fs,fs,fs));
+    fronds.setMatrixAt(fi,mtx);
+    fronds.setColorAt(fi,pcol.setHex(
+      [0x2f9e57,0x37b364,0x27924e,0x63b84f][Math.floor(rnd()*4)]));
+    fi++;
+  });
+  var ki=0;
+  for(var k=0;k<3;k++)palmData.forEach(function(pd){
+    var a=pd.rot+k*2.2;
+    mtx.compose(new THREE.Vector3(pd.topX+Math.cos(a)*0.32,pd.topY-0.34,
+      pd.topZ+Math.sin(a)*0.32),new THREE.Quaternion(),
+      new THREE.Vector3(1,1.18,1));
+    coconuts.setMatrixAt(ki++,mtx);
+  });
+  trunks.castShadow=true;fronds.castShadow=true;
+  trunks.frustumCulled=fronds.frustumCulled=coconuts.frustumCulled=false;
+  scene.add(trunks);scene.add(fronds);scene.add(coconuts);
   /* árvores de sombra na praça do Farol e em pontos do calçadão */
   [[-156,19,1.05],[-140,26.5,0.9],[-164,25,0.95],[-24,24.8,0.85],
    [96,24.8,0.9],[176,24.8,0.85]].forEach(function(ts){
@@ -2098,43 +2143,4 @@ function buildTrafficLights(){
       [cx+9.6,-8.9,0,"vert"]              /* quem sobe da orla */
     ];
     heads.forEach(function(hd){
-      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,3.6,8),poleMat);
-      pole.position.set(hd[0],1.8,hd[1]);pole.castShadow=true;scene.add(pole);
-      var head=new THREE.Mesh(new THREE.PlaneGeometry(0.46,1.12),
-        new THREE.MeshBasicMaterial({map:lightTex("red"),side:THREE.DoubleSide}));
-      head.position.set(hd[0],3.55,hd[1]);head.rotation.y=hd[2];scene.add(head);
-      var back=box(0.5,1.18,0.16,mat(0x1c2126,0.8),hd[0],3.55,hd[1],scene,false);
-      back.rotation.y=hd[2];
-      trafficHeads.push({mesh:head,axis:hd[3],cxIndex:ci,last:""});
-      circleColliders.push({x:hd[0],z:hd[1],r:0.32});
-    });
-  });
-}
-function updateTrafficLights(t){
-  trafficHeads.forEach(function(hd){
-    var st=lightState(hd.cxIndex,t)[hd.axis];
-    if(st!==hd.last){hd.last=st;hd.mesh.material.map=lightTex(st);hd.mesh.material.needsUpdate=true;}
-  });
-}
-/* ---- trânsito circulando, com mão certa e rotas pelos quarteirões ---- */
-var trafficCars=[];
-var TRAFFIC_QUALITY={low:3,med:7,high:11,ultra:15};
-/* Mão direita brasileira (CTB) em todas as rotas, sem exceção:
-   leste pelo lado sul da via, oeste pelo lado norte, norte pelo
-   lado leste, sul pelo lado oeste — quem está do outro lado da
-   faixa amarela dupla anda sempre no sentido contrário. Cada
-   rota é um circuito fechado anti-horário no centro da faixa:
-   o trecho que fecha o circuito também respeita a mão, nada de
-   voltar pela faixa de quem vai. A última rota usa o retorno
-   sinalizado no fim oeste da orla (abertura na faixa amarela),
-   que é como quem volta pelo lado norte retoma o sentido leste. */
-var TRAFFIC_ROUTES=[
-  [[-107,4.5],[142,4.5],[142,-49.75],[-107,-49.75]],
-  [[-32,4.5],[202,4.5],[202,-89.4],[-32,-89.4]],
-  [[-32,-46.25],[142,-46.25],[142,-89.4],[-32,-89.4]],
-  [[-107,-46.25],[57,-46.25],[57,-89.4],[-107,-89.4]],
-  [[-186,4.5],[202,4.5],[202,-49.75],[53,-49.75],[53,-0.5],[-186,-0.5]],
-  /* orla inteira até o Rio Vermelho: leste pelo lado sul, retorno
-     sinalizado na ponta, volta pelo lado norte e desce pela
-     transversal da Barra no lado certo p/ retomar o leste */
-  [
+      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,3.6,

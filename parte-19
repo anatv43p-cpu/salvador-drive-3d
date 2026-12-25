@@ -1,4 +1,50 @@
-ância p/ não perder o outro de vista */
+t=proj(parkedPatrol.x,parkedPatrol.z);
+    if(ppt[0]>-8&&ppt[0]<W+8&&ppt[1]>-8&&ppt[1]<H+8){
+      g.fillStyle="#b8a077";g.strokeStyle="#17303c";g.lineWidth=1.5;
+      g.beginPath();g.arc(ppt[0],ppt[1],5.5,0,7);g.fill();g.stroke();
+      g.fillStyle="#17303c";g.font="900 7.5px Arial";g.textAlign="center";
+      g.fillText("PM",ppt[0],ppt[1]+0.5);
+    }
+  }
+  if(typeof livingMoto!=="undefined"&&livingMoto){
+    var mpt=proj(livingMoto.x,livingMoto.z);
+    if(mpt[0]>2&&mpt[0]<W-2&&mpt[1]>2&&mpt[1]<H-2){
+      g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.3;
+      g.beginPath();g.arc(mpt[0],mpt[1],3.6,0,7);g.fill();g.stroke();
+    }
+  }
+  policeCars.forEach(function(p){
+    var pt=proj(p.x,p.z);
+    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.strokeStyle="#ffffff";g.lineWidth=1.8;
+    g.beginPath();g.arc(pt[0],pt[1],5,0,7);g.fill();g.stroke();
+  });
+  if(typeof remoteGhosts!=="undefined")remoteGhosts.police.forEach(function(rg){
+    if(!rg.car.group.visible)return;
+    var gpt=proj(rg.x,rg.z);
+    g.fillStyle=Math.sin(performance.now()/160)>0?"#e63946":"#2563eb";
+    g.strokeStyle="#ffffff";g.lineWidth=1.8;
+    g.beginPath();g.arc(gpt[0],gpt[1],5,0,7);g.fill();g.stroke();
+  });
+  fleeingPeople.forEach(function(f){
+    var fpt=proj(f.x,f.z);
+    if(fpt[0]<2||fpt[0]>W-2||fpt[1]<2||fpt[1]>H-2)return;
+    g.fillStyle="#ff8c42";g.strokeStyle="#17303c";g.lineWidth=1.4;
+    g.beginPath();g.arc(fpt[0],fpt[1],4.4,0,7);g.fill();g.stroke();
+  });
+  /* rota amarela p/ voltar ao aeroporto, mesmo fora do quadro */
+  if(inAirMap&&typeof AIRPORT!=="undefined"&&S.airportGuide!==false){
+    var apt2=proj(AIRPORT.x,AIRPORT.z);
+    var ax2=clamp(apt2[0],13,W-13),ay2=clamp(apt2[1],13,H-13);
+    g.strokeStyle="rgba(255,183,3,.92)";g.lineWidth=2.6;g.setLineDash([6,5]);
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(ax2,ay2);g.stroke();g.setLineDash([]);
+    g.fillStyle="#1d3557";g.strokeStyle="#ffd166";g.lineWidth=2;
+    g.beginPath();g.arc(ax2,ay2,9,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="900 8px Arial";g.textAlign="center";
+    g.fillText("AERO",ax2,ay2+0.5);
+  }
+  /* quem está na sala contigo: ponto rosa; voando, gruda na borda
+     do minimapa com nome/distância p/ não perder o outro de vista */
   if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
     var r=MP.remotes[id];
     var rpt2=proj(r.x,r.z);
@@ -196,16 +242,30 @@ function kbHas(key){
     if(v===key||(Array.isArray(v)&&v.indexOf(key)>=0))return true;}
   return false;
 }
+/* voo no teclado: SUBIR = E, PgUp ou 9 do numerico (mao direita);
+   DESCER = Q, PgDn ou 3 do numerico. So valem dentro da aeronave;
+   fora dela E/Q trocam marcha e 9/3 sobem/baixam a mira. */
+var FLYKEYS={KeyE:"up",PageUp:"up",Numpad9:"up",
+  KeyQ:"down",PageDown:"down",Numpad3:"down"};
+function kbFlyHas(key){
+  if(!(typeof isAirMode==="function"&&isAirMode(S.mode)))return false;
+  for(var code in kbHeld){if(FLYKEYS[code]===key)return true;}
+  return false;
+}
 function syncDriveInput(){
   ["left","right","gas","brake","reverse","hand"].forEach(function(key){
     input[key]=!!touchHeld[key]||kbHas(key);});
+  /* up/down: botao SUBIR/DESCER segurado com mouse/dedo OU tecla de voo.
+     Sem isto o botao acendia mas a aeronave nunca subia. */
+  input.up=!!touchHeld.up||kbFlyHas("up");
+  input.down=!!touchHeld.down||kbFlyHas("down");
 }
 function bindHold(id,key){
   var el=$(id),held={};
   function refresh(){
     var any=Object.keys(held).length>0;
     touchHeld[key]=any;syncDriveInput();
-    el.classList.toggle("active",any||kbHas(key));
+    el.classList.toggle("active",any||kbHas(key)||kbFlyHas(key));
   }
   function on(e){
     e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
@@ -233,7 +293,7 @@ function clearAllInput(){
     var el=$(id);if(el&&el._clearHeld)el._clearHeld();
   });
   input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
-  input.up=input.down=false;
+  input.up=input.down=false;syncDriveInput();
   aimVertHeld={};aimVertVel=0;aimTurnVel=0;
   ["btnAimUp","btnAimDown"].forEach(function(id){
     var el=$(id);if(el)el.classList.remove("active");});
@@ -387,33 +447,53 @@ var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
 function aimKeyStart(code,dir){aimVertHold(code,dir);}
 function aimKeyStop(code){aimVertHold(code,0);}
 window.addEventListener("keydown",function(e){
+  document.body.classList.add("kbUsed"); /* mostra atalho no cantinho */
   var t=e.target;
   if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
      t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
   if(KEYMAP[e.code]){kbHeld[e.code]=true;syncDriveInput();e.preventDefault();initAudio();}
   if(e.code==="KeyC"&&!e.repeat)toggleCamera();
-  if(e.code==="KeyF"&&!e.repeat)doAction();
+  if(e.code==="KeyF"&&!e.repeat&&$("elevPanel").classList.contains("hidden"))doAction();
   if(e.code==="KeyV"&&!e.repeat)toggleDive();
   if(e.code==="KeyB"&&!e.repeat)surfaceDive();
   if(e.code==="KeyR"&&S.playing)resetToRoad();
-  if(e.code==="KeyE"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.up=true;else shiftGear(1);}
-  if(e.code==="KeyQ"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.down=true;else shiftGear(-1);}
-  if(e.code==="PageUp")input.up=true;
-  if(e.code==="PageDown")input.down=true;
+  /* voo: E/PgUp/9 sobe, Q/PgDn/3 desce (segurar); fora da aeronave
+     E/Q = marcha manual e 9/3 = mira, como ja era */
+  if(FLYKEYS[e.code]&&typeof isAirMode==="function"&&isAirMode(S.mode)){
+    kbHeld[e.code]=true;syncDriveInput();e.preventDefault();initAudio();
+    var fb=$(FLYKEYS[e.code]==="up"?"btnFlyUp":"btnFlyDown");
+    if(fb)fb.classList.add("active");
+  }else if(e.code==="KeyE")shiftGear(1);
+  else if(e.code==="KeyQ")shiftGear(-1);
+  if(e.code==="KeyY"&&!e.repeat){
+    if(S.mode==="busPassenger")busHonk();else doCallAction();}
+  if(e.code==="KeyN"&&!e.repeat)$("btnSound").click();
+  if((e.code==="Digit5"||e.code==="Numpad5")&&!e.repeat&&
+     typeof isAirMode==="function"&&isAirMode(S.mode))$("btnAirportGuide").click();
+  if(e.code==="Enter"&&!e.repeat&&S.mode==="busPassenger")exitBus();
+  if(e.code==="KeyT"&&!e.repeat&&S.mode==="busPassenger")talkOnBus();
+  /* painel do elevador aberto: 1 terreo, 2 laje, F sair */
+  var elevOpen=!$("elevPanel").classList.contains("hidden");
+  if(elevOpen&&!e.repeat){
+    if(e.code==="Digit1")$("btnElevGround").click();
+    else if(e.code==="Digit2")$("btnElevRoof").click();
+    else if(e.code==="KeyF")$("btnElevExit").click();
+  }
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
   if(e.code==="KeyX"&&!e.repeat&&typeof cycleWeapon==="function")cycleWeapon();
-  if(!e.repeat&&typeof enterPosture==="function"){
+  if(!e.repeat&&typeof enterPosture==="function"&&
+     $("elevPanel").classList.contains("hidden")){
     if(e.code==="Digit1")enterPosture("crouch");
     else if(e.code==="Digit2")enterPosture("prone");
     else if(e.code==="Digit3")enterPosture("sit");
     else if(e.code==="Digit4"&&typeof standPosture==="function")standPosture();
   }
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
-  if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
+  if(e.code==="KeyT"&&!e.repeat&&S.mode!=="busPassenger"&&typeof toggleScope==="function")toggleScope();
   if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
-  if(e.code==="KeyI"||e.code==="Numpad9"){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,1);}
-  if(e.code==="KeyO"||e.code==="Numpad3"){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,-1);}
+  if(e.code==="KeyI"||(e.code==="Numpad9"&&!(typeof isAirMode==="function"&&isAirMode(S.mode)))){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,1);}
+  if(e.code==="KeyO"||(e.code==="Numpad3"&&!(typeof isAirMode==="function"&&isAirMode(S.mode)))){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,-1);}
   if(e.code==="Numpad7"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="NumpadAdd"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
   if((e.code==="Numpad0"||e.code==="NumpadEnter")&&!e.repeat&&typeof playerShoot==="function")playerShoot();
@@ -430,8 +510,9 @@ window.addEventListener("keydown",function(e){
 });
 window.addEventListener("keyup",function(e){
   if(KEYMAP[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();}
-  if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
-  if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
+  if(FLYKEYS[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();
+    var fb2=$(FLYKEYS[e.code]==="up"?"btnFlyUp":"btnFlyDown");
+    if(fb2&&!input[FLYKEYS[e.code]])fb2.classList.remove("active");}
   if(e.code==="ShiftLeft"||e.code==="ShiftRight"){delete kbHeld[e.code];
     if(typeof SCOPE!=="undefined")SCOPE.holding=false;}
   if(e.code==="KeyI"||e.code==="Numpad9"||
@@ -2145,109 +2226,4 @@ function mpNames(){
 function mpUpdateChip(){
   var chip=$("mpChip");
   if(!chip)return;
-  if(!MP.code){chip.style.display="none";return;}
-  chip.style.display="block";
-  chip.className="hud plate"+(MP.joined
-    ?(mpNames().length>1?"":" wait"):" off");
-  var who=mpEscape(mpNames().join(" + "));
-  chip.innerHTML="<span class=\"dot\"></span>Sala "+escHtml(MP.code)+
-    "<small>"+(MP.joined
-      ?(who||"conectado")+(mpNames().length>1?"":" · esperando entrar…")
-      :"reconectando…")+"</small>";
-}
-function mpUpdateRoomInfo(){
-  var info=$("mpRoomInfo");
-  var copy=$("btnMpCopy"),leave=$("btnMpLeave");
-  if(info){
-    if(MP.code){
-      var who=mpEscape(mpNames().join(" + "));
-      info.innerHTML="<p>Você está na sala</p><div class=\"mpCodeBig\">"+escHtml(MP.code)+"</div>"+
-        "<p>"+(MP.joined
-          ?(mpNames().length>1?"Na sala: <b>"+who+"</b>. Vocês já se veem na Barra."
-            :"Esperando a outra pessoa entrar com esse código pelo link do jogo.")
-          :"Reconectando… o jogo continua, a sala volta sozinha.")+"</p>";
-    }else{
-      info.innerHTML="<p>Você está jogando sozinho. Cria uma sala e manda o código,"+
-        " ou entra na sala de quem te chamou — vocês se veem passeando e conversam em balãozinho.</p>";
-    }
-  }
-  if(copy)copy.classList.toggle("hidden",!MP.code);
-  if(leave)leave.classList.toggle("hidden",!MP.code);
-  mpUpdateChip();
-}
-function mpCopyCode(){
-  if(!MP.code)return;
-  var done=function(){
-    toast("Código "+MP.code+" copiado. Manda junto do link do jogo pra outra pessoa entrar.");
-    mpStatus("Código "+MP.code+" copiado.");
-  };
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(MP.code).then(done,function(){
-      toast("Código da sala: "+MP.code);
-    });
-  }else toast("Código da sala: "+MP.code);
-}
-function mpLeaveRoom(){
-  if(!MP.code)return;
-  if(S.mode==="passenger"){
-    toast("Você saiu da sala e assumiu o volante pra seguir o passeio.");
-    assumeWheel();
-  }
-  mpClearGhosts();MP.lastSceneAt=0;
-  MP.manualClose=true;
-  clearTimeout(MP.startTimer);
-  clearTimeout(MP.reconnectTimer);
-  clearInterval(MP.heartbeat);MP.heartbeat=null;
-  if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
-  if(MP.ws){
-    mpRaw(MP.room,"phx_leave",{});
-    try{MP.ws.close();}catch(e){}
-    MP.ws=null;
-  }
-  Object.keys(MP.remotes).slice().forEach(function(id){mpRemoveRemote(id,false);});
-  MP.presence={};MP.code=null;MP.room=null;MP.joined=false;MP.connecting=false;
-  MP.everJoined=false;
-  $("btnChat").classList.add("hidden");
-  $("btnVoice").classList.add("hidden");
-  if(typeof VOICE!=="undefined"&&VOICE.on)stopVoice(false);
-  var vp=$("voicePanel");if(vp)vp.style.display="none";
-  mpCloseChat();
-  mpStatus("Você saiu da sala. Dá pra jogar sozinho ou entrar de novo quando quiser.");
-  mpUpdateChip();mpUpdateRoomInfo();
-  toast("Você saiu da sala. O passeio continua sozinho.");
-}
-/* conversa da sala: barra fina + balãozinho na cabeça de quem fala */
-function mpOpenChat(){
-  if(!MP.code){toast("Entra numa sala primeiro pra conversar.");return;}
-  if(typeof dialog!=="undefined"&&dialog.open)closeDialog();
-  var bar=$("mpChat");
-  bar.style.display="block";
-  var names=mpNames().filter(function(n){return n!==cfg.name;});
-  $("mpChatTitle").textContent=names.length
-    ?"Conversando com "+names.join(", ")+" · "+MP.code
-    :"Sala "+MP.code+" · esperando entrar…";
-}
-function mpCloseChat(){
-  var bar=$("mpChat");
-  if(bar)bar.style.display="none";
-}
-function mpSendChat(text){
-  text=String(text||"").trim().slice(0,120);
-  if(!text)return;
-  if(!MP.joined){toast("A sala ainda está conectando — tenta de novo já já.");return;}
-  showBubbleMe(text,3.4);
-  mpBroadcast("chat",{i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,text:text});
-}
-(function mpInit(){
-  var quick=["Oi!","Vem cá","Vamos pra praia?","Pega um carro",
-    "Tô perto do Farol","Espera aí","Vamos passear juntos"];
-  var wrap=$("mpQuick");
-  quick.forEach(function(q){
-    var b=document.createElement("button");
-    b.className="dlgBtn";b.textContent=q;
-    b.addEventListener("click",function(){mpSendChat(q);});
-    wrap.appendChild(b);
-  });
-  $("btnMpCreate").addEventListener("click",mpCreateRoom);
-  $("btnMpJoin").addEventListener("click",mpJoinRoom);
-  $("btnMpCreate2").addEventListener("click",function(){mpCreateR
+  if(!MP.code){chip.style.displ

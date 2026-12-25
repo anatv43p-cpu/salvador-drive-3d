@@ -1,4 +1,54 @@
-THREE.Mesh(new THREE.CircleGeometry(0.25,12),
+th.cos(a)*rr,z=isl.z+Math.sin(a)*rr*0.86;
+    var s=0.9+rnd()*1.7;
+    e.set(rnd()*3,rnd()*3,rnd()*3);q.setFromEuler(e);
+    mtx.compose(new THREE.Vector3(x,s*0.22,z),q,
+      new THREE.Vector3(s,s*0.72,s));
+    rocks.setMatrixAt(i,mtx);
+    circleColliders.push({x:x,z:z,r:s*1.05});
+    seaSolids.push({x:x,z:z,r:s*1.02,label:"a pedra da beira da ilha"});
+  }
+  rocks.castShadow=rocks.receiveShadow=true;
+  rocks.frustumCulled=false;
+  scene.add(rocks);
+}
+/* trilha de areia batida ligando píer, aldeia e casas */
+function buildTrail(points){
+  var spots=[];
+  for(var i=0;i<points.length-1;i++){
+    var A=points[i],B=points[i+1];
+    var d=Math.hypot(B[0]-A[0],B[1]-A[1]),steps=Math.max(2,Math.round(d/1.5));
+    for(var s=0;s<steps;s++)
+      spots.push([A[0]+(B[0]-A[0])*s/steps,A[1]+(B[1]-A[1])*s/steps]);
+  }
+  var geo=new THREE.CircleGeometry(1.45,14);
+  geo.rotateX(-Math.PI/2);
+  var trail=new THREE.InstancedMesh(geo,
+    new THREE.MeshStandardMaterial({map:sandTex,color:0xe8d5a4,roughness:1}),
+    spots.length);
+  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
+  spots.forEach(function(p,i){
+    mtx.compose(new THREE.Vector3(p[0],groundYAt(p[0],p[1])+0.045,p[1]),q,
+      new THREE.Vector3(1,1,0.82));
+    trail.setMatrixAt(i,mtx);
+  });
+  trail.receiveShadow=true;trail.frustumCulled=false;
+  scene.add(trail);
+}
+/* pote de ração e pote de água: todo bicho doméstico tem os seus,
+   do lado da casa do dono */
+function buildBowls(x,z,parent){
+  var g=new THREE.Group();
+  g.position.set(x,groundYAt(x,z),z);
+  var food=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
+    mat(0xd7263d,0.7));
+  food.position.set(-0.34,0.09,0);food.castShadow=true;g.add(food);
+  var kibble=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,7),
+    mat(0x8a5a30,1));
+  kibble.scale.y=0.42;kibble.position.set(-0.34,0.17,0);g.add(kibble);
+  var water=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
+    mat(0x2a7fc4,0.7));
+  water.position.set(0.34,0.09,0);water.castShadow=true;g.add(water);
+  var surf=new THREE.Mesh(new THREE.CircleGeometry(0.25,12),
     new THREE.MeshStandardMaterial({color:0x7fd4e8,roughness:0.15,
       transparent:true,opacity:0.9}));
   surf.rotation.x=-Math.PI/2;surf.position.set(0.34,0.175,0);g.add(surf);
@@ -825,10 +875,10 @@ function enterAircraft(ac){
   if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
   if(typeof toast==="function")toast(
     ac.type==="heli"
-      ?"Você entrou no helicóptero! Segura SUBIR p/ decolar, ACELERAR p/ ir p/ frente, ◀ ▶ gira, DESCER pousa no H. Desliza o dedo p/ olhar a cidade."
+      ?"Você entrou no helicóptero! Segura SUBIR (botão, tecla E ou 9 do numérico) p/ decolar, ACELERAR (↑/W/8) p/ ir p/ frente, ◀ ▶ gira, DESCER (Q ou 3) pousa no H, F sai pousado. Desliza o dedo p/ olhar a cidade."
       :ac.type==="plane"
-      ?"Você entrou no avião pequeno! Acelera pela pista até passar de 60 km/h e segura SUBIR p/ decolar. FREIO segura no pouso."
-      :"Você entrou no jatinho particular! Acelera forte pela pista, depois de 95 km/h segura SUBIR. Ele é rápido: pousa com calma, FREIO até parar.");
+      ?"Você entrou no avião pequeno! Acelera pela pista (↑/W/8) até passar de 60 km/h e segura SUBIR (botão, E ou 9 do numérico) p/ decolar; DESCER é Q ou 3, FREIO ↓/S/2 no pouso, F sai parado."
+      :"Você entrou no jatinho particular! Acelera forte pela pista (↑/W/8), depois de 95 km/h segura SUBIR (botão, E ou 9 do numérico). DESCER Q ou 3; pousa com calma, FREIO até parar, F sai parado.");
   if(typeof mpSendPos==="function")mpSendPos(true);
   if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
 }
@@ -2029,55 +2079,4 @@ function updateSeaLife(dt,t,guest){
       d.avoidX+=awayX*dt*7;d.avoidZ+=awayZ*dt*7;
       d.dive=Math.min(1,d.dive+dt*1.8);
       if(d.warnCd<0&&distRaw<13){
-        d.warnCd=14;
-        seaToast("Golfinho perto! Ele mergulhou de lado pra não bater — passa devagar.");
-      }
-    }else d.dive=Math.max(0,d.dive-dt*0.7);
-    d.warnCd-=dt;
-    d.avoidX*=Math.exp(-dt*0.55);d.avoidZ*=Math.exp(-dt*0.55);
-    var finalP=seaLifePushOut(pushed[0]+d.avoidX,pushed[1]+d.avoidZ,5);
-    d.x=finalP[0];d.z=finalP[1];
-    d.heading=Math.atan2(nx-cx+d.avoidX*0.4,nz-cz+d.avoidZ*0.4);
-    var jump=Math.sin(t*1.35+d.phase);
-    var y=-0.55+Math.max(0,jump)*1.5-d.dive*1.7;
-    var distP=Math.hypot(S.pos.x-d.x,S.pos.z-d.z);
-    d.built.group.visible=distP<430;
-    d.built.group.position.set(d.x,y,d.z);
-    d.built.group.rotation.y=d.heading;
-    d.built.group.rotation.x=clamp(-Math.cos(t*1.35+d.phase)*0.55,-0.6,0.6)+d.dive*0.35;
-    d.built.tailG.rotation.x=Math.sin(t*7+d.phase)*0.4;
-    d.soundCd-=dt;
-    if(d.soundCd<0&&distP<65&&jump>0.75&&d.dive<0.4&&S.started){
-      dolphinSound(distP);d.soundCd=9+Math.random()*8;
-      if(distP<42)seaToast("Golfinho passando! Ele pulou do lado do caminho.");
-    }
-  });
-  /* baleia longe na superfície + baleia no fundo perto das ilhas */
-  whales.forEach(function(w){
-    var x,z,y,heading,pitch=0,spoutOn=false;
-    if(!w.deep){
-      x=-300+((t*2.1)%760);z=408+Math.sin(t*0.05)*26;
-      heading=Math.PI/2;
-      var surf=Math.sin(t*0.16);
-      y=-2.6+Math.max(0,surf)*2.9;
-      pitch=clamp(-Math.cos(t*0.16)*0.16,-0.2,0.2);
-      spoutOn=surf>0.86;
-    }else{
-      var ang=t*0.03+2.2;
-      x=-150+Math.cos(ang)*150;z=285+Math.sin(ang)*72;
-      var nx=-150+Math.cos(ang+0.02)*150,nz=285+Math.sin(ang+0.02)*72;
-      heading=Math.atan2(nx-x,nz-z);
-      var surf2=Math.sin(t*0.11+1.4);
-      y=-3.4+Math.max(0,surf2)*3.6;
-      pitch=clamp(-Math.cos(t*0.11+1.4)*0.14,-0.18,0.18);
-      spoutOn=surf2>0.9;
-    }
-    var pushedW=seaLifePushOut(x,z,13);
-    x=pushedW[0];z=pushedW[1];
-    /* jet chegando perto: ela avisa, desvia e mergulha com carinho,
-       sem bater e sem machucar ninguém */
-    if(w.avoidX==null){w.avoidX=0;w.avoidZ=0;w.dive=0;w.warnCd=0;}
-    var distRawW=Math.hypot(S.pos.x-x,S.pos.z-z);
-    if(playerSea&&distRawW<34&&playerSpeed>2.5){
-      var awayX=(x-S.pos.x)/(distRawW||1),awayZ=(z-S.pos.z)/(distRawW||1);
-      w.a
+ 

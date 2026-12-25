@@ -1,4 +1,21 @@
- mar:{
+ criança é perfeito: mar sem onda e calçadão pra passear.","A gente gosta do calçadão, da praia e do sorvete na volta."],
+    crianca:["Tem mar, sorvete e um farol grandão lá na ponta!","Tem barquinho, castelo de areia e água morninha!"],
+    amigos:["A boa é praia de dia e Rio Vermelho à noite.","Tem o calçadão, o Porto e sempre alguém conhecido passando."],
+    corredor:["O calçadão inteiro é pista: daqui até o Farol é o melhor trecho.","De bom? Ar do mar e vista da baía o caminho todo."],
+    patinete:["A ciclovia da orla inteira, sem trânsito. Melhor que carro!","De bom é cruzar a Barra sem pegar engarrafamento."],
+    passeio:["O Farol, o Forte e o pôr do sol na baía. Não tem igual.","Segue pelo calçadão que você vê a Barra inteira."],
+    mercadinho:["Aqui tem de tudo um pouco, e o Porto fica logo ali.","O mercadinho salva quem vem pra praia sem nada."],
+    padaria:["Ondina é calma, verde e com cheiro de pão de manhã.","Daqui dá p/ ir a pé até o Rio Vermelho pela orla."],
+    bar:["Mesa na orla, brisa do mar e conversa boa. Precisa mais?","Segue a orla que tem bar, feira e acarajé até o Rio Vermelho."],
+    feirante:["A feirinha é o coração do Rio Vermelho de dia.","Fruta, tempero, flor e coco: tudo aqui na feira."],
+    academia:["Treinar olhando o mar da Barra não tem preço.","Barra fixa, supino e alongamento, tudo de graça na orla."],
+    "dominó":["A praça é nosso clube: dominó, sombra e conversa.","Quem passa pela orla sempre para p/ ver o jogo."],
+    baiana:["Acarajé bom é aqui: tabuleiro na orla, vista pro mar.","Depois do acarajé, segue até o Farol p/ ver o pôr do sol."],
+    coco:["Eu cruzo o calçadão inteiro com o carrinho de coco.","De bom? Coco gelado e banho de mar no Porto."],
+    "ônibus":["O ônibus da orla liga Barra, Ondina e Rio Vermelho.","Ele para em todos os pontos, é só esperar aqui."],
+    rua:["Praia, Farol, acarajé… a Barra tem de tudo um pouco.","Se não conhece, começa pelo Porto e termina no Farol."]
+  },
+  mar:{
     salva:["Tá seguro sim: mar calmo, sem corrente forte. Só não vai pro fundo sozinho.","Hoje tá tranquilo. Fica onde dá pé e perto da gente."],
     praia:["Tá morninha e transparente, dá pra ver os pés no fundo!","Uma delícia. Parece piscina, de tão calmo."],
     vendedor:["O mar tá clarinho hoje, depois do banho passa aqui pro coco!","Tá bom demais. Banho de mar e acarajé: combo da Barra."],
@@ -1976,54 +1993,4 @@ function shoreRocks(isl,seed,count){
   var mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(var i=0;i<count;i++){
     var a=rnd()*6.28,rr=isl.sandR*(0.94+rnd()*0.14);
-    var x=isl.x+Math.cos(a)*rr,z=isl.z+Math.sin(a)*rr*0.86;
-    var s=0.9+rnd()*1.7;
-    e.set(rnd()*3,rnd()*3,rnd()*3);q.setFromEuler(e);
-    mtx.compose(new THREE.Vector3(x,s*0.22,z),q,
-      new THREE.Vector3(s,s*0.72,s));
-    rocks.setMatrixAt(i,mtx);
-    circleColliders.push({x:x,z:z,r:s*1.05});
-    seaSolids.push({x:x,z:z,r:s*1.02,label:"a pedra da beira da ilha"});
-  }
-  rocks.castShadow=rocks.receiveShadow=true;
-  rocks.frustumCulled=false;
-  scene.add(rocks);
-}
-/* trilha de areia batida ligando píer, aldeia e casas */
-function buildTrail(points){
-  var spots=[];
-  for(var i=0;i<points.length-1;i++){
-    var A=points[i],B=points[i+1];
-    var d=Math.hypot(B[0]-A[0],B[1]-A[1]),steps=Math.max(2,Math.round(d/1.5));
-    for(var s=0;s<steps;s++)
-      spots.push([A[0]+(B[0]-A[0])*s/steps,A[1]+(B[1]-A[1])*s/steps]);
-  }
-  var geo=new THREE.CircleGeometry(1.45,14);
-  geo.rotateX(-Math.PI/2);
-  var trail=new THREE.InstancedMesh(geo,
-    new THREE.MeshStandardMaterial({map:sandTex,color:0xe8d5a4,roughness:1}),
-    spots.length);
-  var mtx=new THREE.Matrix4(),q=new THREE.Quaternion();
-  spots.forEach(function(p,i){
-    mtx.compose(new THREE.Vector3(p[0],groundYAt(p[0],p[1])+0.045,p[1]),q,
-      new THREE.Vector3(1,1,0.82));
-    trail.setMatrixAt(i,mtx);
-  });
-  trail.receiveShadow=true;trail.frustumCulled=false;
-  scene.add(trail);
-}
-/* pote de ração e pote de água: todo bicho doméstico tem os seus,
-   do lado da casa do dono */
-function buildBowls(x,z,parent){
-  var g=new THREE.Group();
-  g.position.set(x,groundYAt(x,z),z);
-  var food=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
-    mat(0xd7263d,0.7));
-  food.position.set(-0.34,0.09,0);food.castShadow=true;g.add(food);
-  var kibble=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,7),
-    mat(0x8a5a30,1));
-  kibble.scale.y=0.42;kibble.position.set(-0.34,0.17,0);g.add(kibble);
-  var water=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
-    mat(0x2a7fc4,0.7));
-  water.position.set(0.34,0.09,0);water.castShadow=true;g.add(water);
-  var surf=new 
+    var x=isl.x+Ma

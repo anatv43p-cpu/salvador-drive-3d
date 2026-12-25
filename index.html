@@ -64,6 +64,21 @@
     text-shadow:0 1px 2px rgba(0,0,0,.45);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
   .ctl small{font-size:10px;letter-spacing:.8px;opacity:.92}
+  /* atalho do teclado no cantinho de cada botão (pedido no PC):
+     aparece com mouse/teclado, não polui a tela do celular */
+  button[data-kbd]{position:relative}
+  @media (hover:hover) and (pointer:fine){
+    button[data-kbd]::after{content:attr(data-kbd);position:absolute;
+      top:2px;right:3px;z-index:2;pointer-events:none;
+      font-size:8.5px;font-weight:800;letter-spacing:.3px;line-height:1;
+      color:#ffd166;background:rgba(0,0,0,.55);border:1px solid rgba(255,209,102,.5);
+      border-radius:5px;padding:2px 4px;text-shadow:none;white-space:nowrap}
+  }
+  body.kbUsed button[data-kbd]::after{content:attr(data-kbd);position:absolute;
+    top:2px;right:3px;z-index:2;pointer-events:none;
+    font-size:8.5px;font-weight:800;letter-spacing:.3px;line-height:1;
+    color:#ffd166;background:rgba(0,0,0,.55);border:1px solid rgba(255,209,102,.5);
+    border-radius:5px;padding:2px 4px;text-shadow:none;white-space:nowrap}
   .ctl.active{background:#ffb703;color:#17303c;border-color:#fff;transform:scale(.96);text-shadow:none}
   .steerBtn{width:68px;height:68px;font-size:28px;line-height:1;border-radius:50%}
   .steerBtn small{font-size:8.5px;letter-spacing:.4px}
@@ -696,11 +711,11 @@
 <div class="hud" id="mapWrap">
   <canvas id="minimap" width="264" height="192" title="Minimapa — gira com o carro, direção para cima; toque p/ abrir o mapa grande e marcar destino"></canvas>
   <div id="btnCol">
-    <button class="iconBtn" id="btnCamera" aria-label="Trocar câmera">
+    <button class="iconBtn" id="btnCamera" data-kbd="C" aria-label="Trocar câmera">
       <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>CÂMERA</button>
-    <button class="iconBtn" id="btnSound" aria-label="Som liga e desliga">
+    <button class="iconBtn" id="btnSound" data-kbd="N" aria-label="Som liga e desliga">
       <svg viewBox="0 0 24 24"><path d="M4 10v4h4l6 5V5l-6 5H4z"/><path d="M17 9c1.6 1.8 1.6 4.2 0 6"/></svg>SOM</button>
-    <button class="iconBtn" id="btnPause" aria-label="Pausar e ajustes">
+    <button class="iconBtn" id="btnPause" data-kbd="ESC" aria-label="Pausar e ajustes">
       <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>PAUSA</button>
     <button class="iconBtn hidden" id="btnChat" aria-label="Conversar na sala">
       <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>FALAR</button>
@@ -714,33 +729,33 @@
 </div>
 
 <div class="hud" id="steerPad">
-  <button class="ctl steerBtn" id="btnLeft" aria-label="Virar à esquerda">◀<small>ESQUERDA</small></button>
-  <button class="ctl steerBtn" id="btnRight" aria-label="Virar à direita">▶<small>DIREITA</small></button>
+  <button class="ctl steerBtn" id="btnLeft" data-kbd="← A 4" aria-label="Virar à esquerda">◀<small>ESQUERDA</small></button>
+  <button class="ctl steerBtn" id="btnRight" data-kbd="→ D 6" aria-label="Virar à direita">▶<small>DIREITA</small></button>
 </div>
 <div class="hud hidden" id="aimPad" role="group" aria-label="Subir e baixar a mira">
-  <button class="ctl" id="btnAimUp" aria-label="Subir a mira: segure">▲<small>MIRA</small></button>
-  <button class="ctl" id="btnAimDown" aria-label="Baixar a mira: segure">▼<small>MIRA</small></button>
+  <button class="ctl" id="btnAimUp" data-kbd="↑ I 9" aria-label="Subir a mira: segure">▲<small>MIRA</small></button>
+  <button class="ctl" id="btnAimDown" data-kbd="↓ O 3" aria-label="Baixar a mira: segure">▼<small>MIRA</small></button>
 </div>
 
 <div class="hud" id="pedalPad">
   <div id="gearBtns">
-    <button class="ctl gearBtn" id="btnGearUp" aria-label="Subir marcha">+</button>
-    <button class="ctl gearBtn" id="btnGearDown" aria-label="Descer marcha">−</button>
+    <button class="ctl gearBtn" id="btnGearUp" data-kbd="E" aria-label="Subir marcha">+</button>
+    <button class="ctl gearBtn" id="btnGearDown" data-kbd="Q" aria-label="Descer marcha">−</button>
   </div>
   <div id="sideBtns">
-    <button class="ctl smallCtl" id="btnAction" aria-label="Descer, entrar, pegar ou falar">DESCER<br>do carro</button>
-    <button class="ctl smallCtl hidden" id="btnCall" aria-label="Chamar para carona">CHAMAR<br>carona</button>
+    <button class="ctl smallCtl" id="btnAction" data-kbd="F" aria-label="Descer, entrar, pegar ou falar">DESCER<br>do carro</button>
+    <button class="ctl smallCtl hidden" id="btnCall" data-kbd="Y" aria-label="Chamar para carona">CHAMAR<br>carona</button>
     <div id="diveStack">
-      <button class="ctl smallCtl hidden" id="btnDive" aria-label="Mergulhar, e tocar de novo ou segurar para mergulhar mais fundo">MERGULHAR<small>ver peixes</small></button>
-      <button class="ctl smallCtl hidden" id="btnSurface" aria-label="Subir para boiar na superfície">SUBIR<small>boiar</small></button>
+      <button class="ctl smallCtl hidden" id="btnDive" data-kbd="V" aria-label="Mergulhar, e tocar de novo ou segurar para mergulhar mais fundo">MERGULHAR<small>ver peixes</small></button>
+      <button class="ctl smallCtl hidden" id="btnSurface" data-kbd="B" aria-label="Subir para boiar na superfície">SUBIR<small>boiar</small></button>
     </div>
-    <button class="ctl smallCtl" id="btnHand" aria-label="Freio de mão">FREIO<br>DE MÃO</button>
+    <button class="ctl smallCtl" id="btnHand" data-kbd="ESPAÇO" aria-label="Freio de mão">FREIO<br>DE MÃO</button>
   </div>
   <div id="brakeCol">
-    <button class="ctl" id="btnReverse" aria-label="Ré: segure para andar para trás">RÉ<small>segure</small></button>
-    <button class="ctl" id="btnBrake">FREIO<small>para o carro</small></button>
+    <button class="ctl" id="btnReverse" data-kbd="X" aria-label="Ré: segure para andar para trás">RÉ<small>segure</small></button>
+    <button class="ctl" id="btnBrake" data-kbd="↓ S 2">FREIO<small>para o carro</small></button>
   </div>
-  <button class="ctl" id="btnGas">ACELERAR<small>pedal</small></button>
+  <button class="ctl" id="btnGas" data-kbd="↑ W 8">ACELERAR<small>pedal</small></button>
 </div>
 
 <div id="voicePanel" role="dialog" aria-label="Voz na sala">
@@ -756,39 +771,39 @@
 <div class="hud plate" id="airHud" role="status"><div id="airLabel">FÔLEGO 100%</div><div id="airBar"><div id="airFill"></div></div></div>
 <div class="hud plate hidden" id="rideHud" role="status"></div>
 <div class="hud hidden" id="busBar">
-  <button class="ctl rideBtn" id="btnBusStop" aria-label="Pedir parada do ônibus">PEDIR PARADA<small>próximo ponto</small></button>
-  <button class="ctl rideBtn" id="btnBusHonk" aria-label="Buzina do ônibus">BUZINA<small>chamar atenção</small></button>
-  <button class="ctl rideBtn dim" id="btnBusExit" aria-label="Descer do ônibus">DESCER<small>no próximo ponto</small></button>
-  <button class="ctl rideBtn" id="btnBusTalk" aria-label="Conversar no ônibus">CONVERSAR<small>passageiro/motorista</small></button>
+  <button class="ctl rideBtn" id="btnBusStop" data-kbd="F" aria-label="Pedir parada do ônibus">PEDIR PARADA<small>próximo ponto</small></button>
+  <button class="ctl rideBtn" id="btnBusHonk" data-kbd="Y" aria-label="Buzina do ônibus">BUZINA<small>chamar atenção</small></button>
+  <button class="ctl rideBtn dim" id="btnBusExit" data-kbd="ENTER" aria-label="Descer do ônibus">DESCER<small>no próximo ponto</small></button>
+  <button class="ctl rideBtn" id="btnBusTalk" data-kbd="T" aria-label="Conversar no ônibus">CONVERSAR<small>passageiro/motorista</small></button>
 </div>
 <div class="hud hidden" id="flightBar">
-  <button class="ctl rideBtn" id="btnFlyUp" aria-label="Subir: segure">SUBIR<small>segure</small></button>
-  <button class="ctl rideBtn" id="btnFlyDown" aria-label="Descer altitude: segure">DESCER<small>segure · pousar</small></button>
-  <button class="ctl rideBtn" id="btnAirportGuide" aria-label="Rota de volta ao aeroporto"><span class="guideArrow">↑</span> AEROPORTO<small>rota e distância</small></button>
-  <button class="ctl rideBtn dim" id="btnFlyExit" aria-label="Sair da aeronave">SAIR<small>pousa primeiro</small></button>
+  <button class="ctl rideBtn" id="btnFlyUp" data-kbd="E · 9" aria-label="Subir a aeronave: segure o botão ou a tecla E ou 9 do numérico">SUBIR<small>segure · E ou 9</small></button>
+  <button class="ctl rideBtn" id="btnFlyDown" data-kbd="Q · 3" aria-label="Descer a aeronave: segure o botão ou a tecla Q ou 3 do numérico">DESCER<small>segure · Q ou 3</small></button>
+  <button class="ctl rideBtn" id="btnAirportGuide" data-kbd="5" aria-label="Rota de volta ao aeroporto"><span class="guideArrow">↑</span> AEROPORTO<small>rota e distância</small></button>
+  <button class="ctl rideBtn dim" id="btnFlyExit" data-kbd="F" aria-label="Sair da aeronave com a tecla F">SAIR<small>pousa · F</small></button>
 </div>
 <div id="flightMarkers" aria-hidden="true"></div>
 
 <div id="underwater"></div>
 <div class="hud hidden" id="weaponPad">
-  <button class="ctl smallCtl" id="btnWeapon" aria-label="Sacar ou guardar a arma">SACAR<small>arma</small></button>
-  <button class="ctl smallCtl hidden" id="btnScope" aria-label="Mira telescópica: entrar ou sair da luneta">MIRA<small>luneta</small></button>
-  <button class="ctl smallCtl hidden" id="btnZoom" aria-label="Zoom da luneta: 2, 4 ou 6 vezes">ZOOM<small>2x</small></button>
-  <button class="ctl smallCtl hidden" id="btnBreath" aria-label="Segurar a respiração para firmar a mira">SEGURAR AR<small>firmar</small></button>
-  <button class="ctl smallCtl hidden" id="btnSwap" aria-label="Trocar de arma: escolhe qual das tuas armas usar">TROCAR<small>arma</small></button>
-  <button class="ctl smallCtl hidden" id="btnShoot" aria-label="Atirar">ATIRAR<small>mira</small></button>
+  <button class="ctl smallCtl" id="btnWeapon" data-kbd="G" aria-label="Sacar ou guardar a arma">SACAR<small>arma</small></button>
+  <button class="ctl smallCtl hidden" id="btnScope" data-kbd="T · 7" aria-label="Mira telescópica: entrar ou sair da luneta">MIRA<small>luneta</small></button>
+  <button class="ctl smallCtl hidden" id="btnZoom" data-kbd="Z · +" aria-label="Zoom da luneta: 2, 4 ou 6 vezes">ZOOM<small>2x</small></button>
+  <button class="ctl smallCtl hidden" id="btnBreath" data-kbd="SHIFT" aria-label="Segurar a respiração para firmar a mira">SEGURAR AR<small>firmar</small></button>
+  <button class="ctl smallCtl hidden" id="btnSwap" data-kbd="X" aria-label="Trocar de arma: escolhe qual das tuas armas usar">TROCAR<small>arma</small></button>
+  <button class="ctl smallCtl hidden" id="btnShoot" data-kbd="H · 0" aria-label="Atirar">ATIRAR<small>mira</small></button>
 </div>
 <div class="hud hidden" id="posturePad" role="group" aria-label="Posturas a pé">
-  <button class="ctl smallCtl" id="btnCrouch" aria-label="Agachar pela metade, andar devagar agachado, olhar e mirar">AGACHAR<small>pela metade</small></button>
-  <button class="ctl smallCtl" id="btnProne" aria-label="Deitar no chão, rastejar devagar, olhar, mirar e atirar">DEITAR<small>no chão</small></button>
-  <button class="ctl smallCtl" id="btnSitRoof" aria-label="Sentar no chão, olhar e mirar">SENTAR<small>no chão</small></button>
-  <button class="ctl smallCtl dim" id="btnStandPosture" aria-label="Levantar rápido da postura">LEVANTAR<small>rápido</small></button>
+  <button class="ctl smallCtl" id="btnCrouch" data-kbd="1" aria-label="Agachar pela metade, andar devagar agachado, olhar e mirar">AGACHAR<small>pela metade</small></button>
+  <button class="ctl smallCtl" id="btnProne" data-kbd="2" aria-label="Deitar no chão, rastejar devagar, olhar, mirar e atirar">DEITAR<small>no chão</small></button>
+  <button class="ctl smallCtl" id="btnSitRoof" data-kbd="3" aria-label="Sentar no chão, olhar e mirar">SENTAR<small>no chão</small></button>
+  <button class="ctl smallCtl dim" id="btnStandPosture" data-kbd="4" aria-label="Levantar rápido da postura">LEVANTAR<small>rápido</small></button>
 </div>
 <div class="hidden" id="elevPanel" role="group" aria-label="Painel do elevador do Edifício Mirante do Vale">
   <span id="elevFloor">ELEVADOR · TÉRREO</span>
-  <button id="btnElevGround" aria-label="Elevador: descer para o térreo">TÉRREO<small>descer</small></button>
-  <button id="btnElevRoof" aria-label="Elevador: subir para a laje">LAJE<small>subir</small></button>
-  <button id="btnElevExit" aria-label="Sair do elevador">SAIR<small>porta</small></button>
+  <button id="btnElevGround" data-kbd="1" aria-label="Elevador: descer para o térreo">TÉRREO<small>descer</small></button>
+  <button id="btnElevRoof" data-kbd="2" aria-label="Elevador: subir para a laje">LAJE<small>subir</small></button>
+  <button id="btnElevExit" data-kbd="F" aria-label="Sair do elevador">SAIR<small>porta</small></button>
 </div>
 <div id="hudEditor" class="hidden" role="dialog" aria-label="Editar HUD: arrastar botões e mudar tamanho">
   <h3>✏️ EDITAR HUD · botões do teu jeito</h3>
@@ -1109,7 +1124,7 @@
         <button class="bigBtn alt" id="btnStartTilt">Sozinho · inclinação invertida</button>
       </div>
       <p class="hint">Todas as configurações estão aqui e também na pausa, durante o jogo.
-      No computador (clique na tela do jogo primeiro): ↑ ou W ou 8 do teclado numérico da direita = acelerar p/ frente, ↓ ou S ou 2 do numérico = frear e, segurando depois de parar, dar ré, ← → ou A/D ou 4 e 6 do numérico = virar p/ esquerda/direita (numérico funciona com Num Lock ligado ou desligado), X = ré direta, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), a pé W ou ↑ ou 8 do numérico já corre p/ frente e Shift+W/↑/8 dispara mais rápido (com arma na mão W/8 andam mirando, ↑ sobe a mira e Shift na luneta segura o ar), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Mira com arma na mão: G = sacar/guardar, ↑ = subir a mira e ↓ = baixar a mira (segurar, ponto a ponto, também na luneta com zoom; W/S e 8/2 do numérico continuam andando enquanto mira, e sem arma ou no carro ↑↓ voltam a andar/acelerar/frear/ré), I = subir a mira (segurar), O = baixar a mira (segurar), T = luneta, Z = zoom 2x/4x/6x, Shift = segurar o ar p/ firmar, H = atirar; mão direita no numérico: 9 sobe a mira, 3 baixa, 7 luneta, + zoom, 0 ou Enter atira, vírgula do numérico segura o ar. Mirando, esquerda/direita e subir/baixar andam ponto a ponto por quadro: toque curto mexe um pontinho p/ colocar a mira onde quer, segurar acelera suave. No celular em pé ou deitado, com a arma na mão os botões ▲▼ MIRA ficam embaixo das setinhas ◀▶ p/ subir/baixar a mira segurando, além de arrastar o dedo p/ cima/baixo. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
+      No computador (clique na tela do jogo primeiro): ↑ ou W ou 8 do teclado numérico da direita = acelerar p/ frente, ↓ ou S ou 2 do numérico = frear e, segurando depois de parar, dar ré, ← → ou A/D ou 4 e 6 do numérico = virar p/ esquerda/direita (numérico funciona com Num Lock ligado ou desligado), X = ré direta, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), a pé W ou ↑ ou 8 do numérico já corre p/ frente e Shift+W/↑/8 dispara mais rápido (com arma na mão W/8 andam mirando, ↑ sobe a mira e Shift na luneta segura o ar), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Mira com arma na mão: G = sacar/guardar, ↑ = subir a mira e ↓ = baixar a mira (segurar, ponto a ponto, também na luneta com zoom; W/S e 8/2 do numérico continuam andando enquanto mira, e sem arma ou no carro ↑↓ voltam a andar/acelerar/frear/ré), I = subir a mira (segurar), O = baixar a mira (segurar), T = luneta, Z = zoom 2x/4x/6x, Shift = segurar o ar p/ firmar, H = atirar; mão direita no numérico: 9 sobe a mira, 3 baixa, 7 luneta, + zoom, 0 ou Enter atira, vírgula do numérico segura o ar. Mirando, esquerda/direita e subir/baixar andam ponto a ponto por quadro: toque curto mexe um pontinho p/ colocar a mira onde quer, segurar acelera suave. No celular em pé ou deitado, com a arma na mão os botões ▲▼ MIRA ficam embaixo das setinhas ◀▶ p/ subir/baixar a mira segurando, além de arrastar o dedo p/ cima/baixo. Avião/helicóptero/jatinho no computador: F entra e sai (pousado), ↑/W/8 acelera p/ frente, ←→/A/D/4/6 viram, SUBIR segurando o botão ou tecla E ou 9 do numérico da direita (PgUp também), DESCER segurando o botão ou Q ou 3 do numérico (PgDn também), ↓/S/2 freia, espaço freio forte, 5 liga/desliga a rota do aeroporto, C câmera. Cada botão mostra o atalho dele no cantinho de cima, no computador. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
       Qualidade abre sozinha no nível que teu aparelho aguenta: Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra (ultra alta) p/ celular avançado e topo de linha com mais resolução, sombra, distância, gente, carros e peixes, até 60/120 FPS quando o aparelho aguentar — detecção automática com escolha manual sempre disponível.</p>
     </div>
   </div>
@@ -10011,10 +10026,10 @@ function enterAircraft(ac){
   if(typeof syncAvatar==="function")syncAvatar(0,performance.now()/1000);
   if(typeof toast==="function")toast(
     ac.type==="heli"
-      ?"Você entrou no helicóptero! Segura SUBIR p/ decolar, ACELERAR p/ ir p/ frente, ◀ ▶ gira, DESCER pousa no H. Desliza o dedo p/ olhar a cidade."
+      ?"Você entrou no helicóptero! Segura SUBIR (botão, tecla E ou 9 do numérico) p/ decolar, ACELERAR (↑/W/8) p/ ir p/ frente, ◀ ▶ gira, DESCER (Q ou 3) pousa no H, F sai pousado. Desliza o dedo p/ olhar a cidade."
       :ac.type==="plane"
-      ?"Você entrou no avião pequeno! Acelera pela pista até passar de 60 km/h e segura SUBIR p/ decolar. FREIO segura no pouso."
-      :"Você entrou no jatinho particular! Acelera forte pela pista, depois de 95 km/h segura SUBIR. Ele é rápido: pousa com calma, FREIO até parar.");
+      ?"Você entrou no avião pequeno! Acelera pela pista (↑/W/8) até passar de 60 km/h e segura SUBIR (botão, E ou 9 do numérico) p/ decolar; DESCER é Q ou 3, FREIO ↓/S/2 no pouso, F sai parado."
+      :"Você entrou no jatinho particular! Acelera forte pela pista (↑/W/8), depois de 95 km/h segura SUBIR (botão, E ou 9 do numérico). DESCER Q ou 3; pousa com calma, FREIO até parar, F sai parado.");
   if(typeof mpSendPos==="function")mpSendPos(true);
   if(typeof updateActionUI==="function"){lastActionLabel="";updateActionUI();}
 }
@@ -13544,16 +13559,30 @@ function kbHas(key){
     if(v===key||(Array.isArray(v)&&v.indexOf(key)>=0))return true;}
   return false;
 }
+/* voo no teclado: SUBIR = E, PgUp ou 9 do numerico (mao direita);
+   DESCER = Q, PgDn ou 3 do numerico. So valem dentro da aeronave;
+   fora dela E/Q trocam marcha e 9/3 sobem/baixam a mira. */
+var FLYKEYS={KeyE:"up",PageUp:"up",Numpad9:"up",
+  KeyQ:"down",PageDown:"down",Numpad3:"down"};
+function kbFlyHas(key){
+  if(!(typeof isAirMode==="function"&&isAirMode(S.mode)))return false;
+  for(var code in kbHeld){if(FLYKEYS[code]===key)return true;}
+  return false;
+}
 function syncDriveInput(){
   ["left","right","gas","brake","reverse","hand"].forEach(function(key){
     input[key]=!!touchHeld[key]||kbHas(key);});
+  /* up/down: botao SUBIR/DESCER segurado com mouse/dedo OU tecla de voo.
+     Sem isto o botao acendia mas a aeronave nunca subia. */
+  input.up=!!touchHeld.up||kbFlyHas("up");
+  input.down=!!touchHeld.down||kbFlyHas("down");
 }
 function bindHold(id,key){
   var el=$(id),held={};
   function refresh(){
     var any=Object.keys(held).length>0;
     touchHeld[key]=any;syncDriveInput();
-    el.classList.toggle("active",any||kbHas(key));
+    el.classList.toggle("active",any||kbHas(key)||kbFlyHas(key));
   }
   function on(e){
     e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
@@ -13581,7 +13610,7 @@ function clearAllInput(){
     var el=$(id);if(el&&el._clearHeld)el._clearHeld();
   });
   input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
-  input.up=input.down=false;
+  input.up=input.down=false;syncDriveInput();
   aimVertHeld={};aimVertVel=0;aimTurnVel=0;
   ["btnAimUp","btnAimDown"].forEach(function(id){
     var el=$(id);if(el)el.classList.remove("active");});
@@ -13735,33 +13764,53 @@ var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
 function aimKeyStart(code,dir){aimVertHold(code,dir);}
 function aimKeyStop(code){aimVertHold(code,0);}
 window.addEventListener("keydown",function(e){
+  document.body.classList.add("kbUsed"); /* mostra atalho no cantinho */
   var t=e.target;
   if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
      t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
   if(KEYMAP[e.code]){kbHeld[e.code]=true;syncDriveInput();e.preventDefault();initAudio();}
   if(e.code==="KeyC"&&!e.repeat)toggleCamera();
-  if(e.code==="KeyF"&&!e.repeat)doAction();
+  if(e.code==="KeyF"&&!e.repeat&&$("elevPanel").classList.contains("hidden"))doAction();
   if(e.code==="KeyV"&&!e.repeat)toggleDive();
   if(e.code==="KeyB"&&!e.repeat)surfaceDive();
   if(e.code==="KeyR"&&S.playing)resetToRoad();
-  if(e.code==="KeyE"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.up=true;else shiftGear(1);}
-  if(e.code==="KeyQ"){if(typeof isAirMode==="function"&&isAirMode(S.mode))input.down=true;else shiftGear(-1);}
-  if(e.code==="PageUp")input.up=true;
-  if(e.code==="PageDown")input.down=true;
+  /* voo: E/PgUp/9 sobe, Q/PgDn/3 desce (segurar); fora da aeronave
+     E/Q = marcha manual e 9/3 = mira, como ja era */
+  if(FLYKEYS[e.code]&&typeof isAirMode==="function"&&isAirMode(S.mode)){
+    kbHeld[e.code]=true;syncDriveInput();e.preventDefault();initAudio();
+    var fb=$(FLYKEYS[e.code]==="up"?"btnFlyUp":"btnFlyDown");
+    if(fb)fb.classList.add("active");
+  }else if(e.code==="KeyE")shiftGear(1);
+  else if(e.code==="KeyQ")shiftGear(-1);
+  if(e.code==="KeyY"&&!e.repeat){
+    if(S.mode==="busPassenger")busHonk();else doCallAction();}
+  if(e.code==="KeyN"&&!e.repeat)$("btnSound").click();
+  if((e.code==="Digit5"||e.code==="Numpad5")&&!e.repeat&&
+     typeof isAirMode==="function"&&isAirMode(S.mode))$("btnAirportGuide").click();
+  if(e.code==="Enter"&&!e.repeat&&S.mode==="busPassenger")exitBus();
+  if(e.code==="KeyT"&&!e.repeat&&S.mode==="busPassenger")talkOnBus();
+  /* painel do elevador aberto: 1 terreo, 2 laje, F sair */
+  var elevOpen=!$("elevPanel").classList.contains("hidden");
+  if(elevOpen&&!e.repeat){
+    if(e.code==="Digit1")$("btnElevGround").click();
+    else if(e.code==="Digit2")$("btnElevRoof").click();
+    else if(e.code==="KeyF")$("btnElevExit").click();
+  }
   if(e.code==="KeyL"&&!e.repeat)toggleSiren();
   if(e.code==="KeyG"&&!e.repeat&&typeof toggleWeapon==="function")toggleWeapon();
   if(e.code==="KeyX"&&!e.repeat&&typeof cycleWeapon==="function")cycleWeapon();
-  if(!e.repeat&&typeof enterPosture==="function"){
+  if(!e.repeat&&typeof enterPosture==="function"&&
+     $("elevPanel").classList.contains("hidden")){
     if(e.code==="Digit1")enterPosture("crouch");
     else if(e.code==="Digit2")enterPosture("prone");
     else if(e.code==="Digit3")enterPosture("sit");
     else if(e.code==="Digit4"&&typeof standPosture==="function")standPosture();
   }
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
-  if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
+  if(e.code==="KeyT"&&!e.repeat&&S.mode!=="busPassenger"&&typeof toggleScope==="function")toggleScope();
   if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
-  if(e.code==="KeyI"||e.code==="Numpad9"){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,1);}
-  if(e.code==="KeyO"||e.code==="Numpad3"){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,-1);}
+  if(e.code==="KeyI"||(e.code==="Numpad9"&&!(typeof isAirMode==="function"&&isAirMode(S.mode)))){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,1);}
+  if(e.code==="KeyO"||(e.code==="Numpad3"&&!(typeof isAirMode==="function"&&isAirMode(S.mode)))){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,-1);}
   if(e.code==="Numpad7"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="NumpadAdd"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
   if((e.code==="Numpad0"||e.code==="NumpadEnter")&&!e.repeat&&typeof playerShoot==="function")playerShoot();
@@ -13778,8 +13827,9 @@ window.addEventListener("keydown",function(e){
 });
 window.addEventListener("keyup",function(e){
   if(KEYMAP[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();}
-  if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
-  if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
+  if(FLYKEYS[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();
+    var fb2=$(FLYKEYS[e.code]==="up"?"btnFlyUp":"btnFlyDown");
+    if(fb2&&!input[FLYKEYS[e.code]])fb2.classList.remove("active");}
   if(e.code==="ShiftLeft"||e.code==="ShiftRight"){delete kbHeld[e.code];
     if(typeof SCOPE!=="undefined")SCOPE.holding=false;}
   if(e.code==="KeyI"||e.code==="Numpad9"||

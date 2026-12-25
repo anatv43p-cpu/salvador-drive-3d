@@ -1,4 +1,109 @@
-oom();});
+ay="none";return;}
+  chip.style.display="block";
+  chip.className="hud plate"+(MP.joined
+    ?(mpNames().length>1?"":" wait"):" off");
+  var who=mpEscape(mpNames().join(" + "));
+  chip.innerHTML="<span class=\"dot\"></span>Sala "+escHtml(MP.code)+
+    "<small>"+(MP.joined
+      ?(who||"conectado")+(mpNames().length>1?"":" · esperando entrar…")
+      :"reconectando…")+"</small>";
+}
+function mpUpdateRoomInfo(){
+  var info=$("mpRoomInfo");
+  var copy=$("btnMpCopy"),leave=$("btnMpLeave");
+  if(info){
+    if(MP.code){
+      var who=mpEscape(mpNames().join(" + "));
+      info.innerHTML="<p>Você está na sala</p><div class=\"mpCodeBig\">"+escHtml(MP.code)+"</div>"+
+        "<p>"+(MP.joined
+          ?(mpNames().length>1?"Na sala: <b>"+who+"</b>. Vocês já se veem na Barra."
+            :"Esperando a outra pessoa entrar com esse código pelo link do jogo.")
+          :"Reconectando… o jogo continua, a sala volta sozinha.")+"</p>";
+    }else{
+      info.innerHTML="<p>Você está jogando sozinho. Cria uma sala e manda o código,"+
+        " ou entra na sala de quem te chamou — vocês se veem passeando e conversam em balãozinho.</p>";
+    }
+  }
+  if(copy)copy.classList.toggle("hidden",!MP.code);
+  if(leave)leave.classList.toggle("hidden",!MP.code);
+  mpUpdateChip();
+}
+function mpCopyCode(){
+  if(!MP.code)return;
+  var done=function(){
+    toast("Código "+MP.code+" copiado. Manda junto do link do jogo pra outra pessoa entrar.");
+    mpStatus("Código "+MP.code+" copiado.");
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(MP.code).then(done,function(){
+      toast("Código da sala: "+MP.code);
+    });
+  }else toast("Código da sala: "+MP.code);
+}
+function mpLeaveRoom(){
+  if(!MP.code)return;
+  if(S.mode==="passenger"){
+    toast("Você saiu da sala e assumiu o volante pra seguir o passeio.");
+    assumeWheel();
+  }
+  mpClearGhosts();MP.lastSceneAt=0;
+  MP.manualClose=true;
+  clearTimeout(MP.startTimer);
+  clearTimeout(MP.reconnectTimer);
+  clearInterval(MP.heartbeat);MP.heartbeat=null;
+  if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
+  if(MP.ws){
+    mpRaw(MP.room,"phx_leave",{});
+    try{MP.ws.close();}catch(e){}
+    MP.ws=null;
+  }
+  Object.keys(MP.remotes).slice().forEach(function(id){mpRemoveRemote(id,false);});
+  MP.presence={};MP.code=null;MP.room=null;MP.joined=false;MP.connecting=false;
+  MP.everJoined=false;
+  $("btnChat").classList.add("hidden");
+  $("btnVoice").classList.add("hidden");
+  if(typeof VOICE!=="undefined"&&VOICE.on)stopVoice(false);
+  var vp=$("voicePanel");if(vp)vp.style.display="none";
+  mpCloseChat();
+  mpStatus("Você saiu da sala. Dá pra jogar sozinho ou entrar de novo quando quiser.");
+  mpUpdateChip();mpUpdateRoomInfo();
+  toast("Você saiu da sala. O passeio continua sozinho.");
+}
+/* conversa da sala: barra fina + balãozinho na cabeça de quem fala */
+function mpOpenChat(){
+  if(!MP.code){toast("Entra numa sala primeiro pra conversar.");return;}
+  if(typeof dialog!=="undefined"&&dialog.open)closeDialog();
+  var bar=$("mpChat");
+  bar.style.display="block";
+  var names=mpNames().filter(function(n){return n!==cfg.name;});
+  $("mpChatTitle").textContent=names.length
+    ?"Conversando com "+names.join(", ")+" · "+MP.code
+    :"Sala "+MP.code+" · esperando entrar…";
+}
+function mpCloseChat(){
+  var bar=$("mpChat");
+  if(bar)bar.style.display="none";
+}
+function mpSendChat(text){
+  text=String(text||"").trim().slice(0,120);
+  if(!text)return;
+  if(!MP.joined){toast("A sala ainda está conectando — tenta de novo já já.");return;}
+  showBubbleMe(text,3.4);
+  mpBroadcast("chat",{i:MP.id,n:cfg.name||"Jogador",g:cfg.gender,o:cfg.outfit,text:text});
+}
+(function mpInit(){
+  var quick=["Oi!","Vem cá","Vamos pra praia?","Pega um carro",
+    "Tô perto do Farol","Espera aí","Vamos passear juntos"];
+  var wrap=$("mpQuick");
+  quick.forEach(function(q){
+    var b=document.createElement("button");
+    b.className="dlgBtn";b.textContent=q;
+    b.addEventListener("click",function(){mpSendChat(q);});
+    wrap.appendChild(b);
+  });
+  $("btnMpCreate").addEventListener("click",mpCreateRoom);
+  $("btnMpJoin").addEventListener("click",mpJoinRoom);
+  $("btnMpCreate2").addEventListener("click",function(){mpCreateRoom();});
   $("btnMpJoin2").addEventListener("click",function(){mpJoinRoom();});
   $("btnMpCopy").addEventListener("click",mpCopyCode);
   $("btnMpLeave").addEventListener("click",mpLeaveRoom);
@@ -1996,90 +2101,4 @@ function buildValeExpansion(){
     var y=commGroundY(x,z);y=y==null?-0.05:y;
     pos.push(x,y-0.05,z);
     cTmp.setHex(y>11?0x5f9e57:y>5?0x74ad63:0x8ab873);
-    var vary=0.92+0.13*Math.abs(Math.sin(x*0.41+z*0.47));
-    col.push(cTmp.r*vary,cTmp.g*vary,cTmp.b*vary);
-  }
-  for(var rz=0;rz<SEGZ;rz++)for(var rx=0;rx<SEGX;rx++){
-    var a0=rz*(SEGX+1)+rx,b0=a0+SEGX+1;
-    idx.push(a0,b0,a0+1,a0+1,b0,b0+1);
-  }
-  var terrGeo=new THREE.BufferGeometry();
-  terrGeo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  terrGeo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-  terrGeo.setIndex(idx);terrGeo.computeVertexNormals();
-  var terrain=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial(
-    {vertexColors:true,roughness:1,side:THREE.DoubleSide}));
-  terrain.receiveShadow=true;g.add(terrain);
-  /* becos e vielas navegáveis: oeste novo + vielas internas */
-  [176,192].forEach(function(bx){
-    commPath([[bx,-132],[bx,-164],[bx,-196],[bx,-228]],2.6,0xb8ab8d,g);
-  });
-  commPath([[160,-164],[192,-164],[228,-160],[262,-156],[296,-152]],2.8,0xb8ab8d,g);
-  commPath([[164,-196],[200,-196],[238,-200],[268,-206]],2.8,0xb8ab8d,g);
-  commPath([[192,-132],[224,-128],[258,-126],[286,-128]],2.6,0xb8ab8d,g);
-  [286,314,344].forEach(function(bx){
-    commPath([[bx,-112],[bx,-140],[bx,-172],[bx,-204]],2.1,0xc2b496,g);
-  });
-  [-123,-173,-190,-206].forEach(function(bz){
-    commPath([[238,bz],[286,bz],[330,bz],[366,bz]],2.2,0xc2b496,g);
-  });
-  /* escadarias nos becos novos */
-  var steps=[];
-  [176,192,286,314].forEach(function(bx){
-    for(var sz=-136;sz>=-224;sz-=2.4){
-      steps.push({x:bx,y:(commGroundY(bx,sz)||0)+0.13,z:sz,sx:2.2,sy:0.2,sz:1.05,
-        c:(Math.floor(-sz/2.4)%2)?0xcac0aa:0xb8ab8d});
-    }
-  });
-  instBoxes(commDetail,steps);
-  /* casas empilhadas do oeste + segundo andar sobre lajes do miolo */
-  var bodies=[],lajes=[],tanks=[],windows=[],doors=[],clothes=[],antennas=[];
-  function valeHouse(jx,jz,stacked){
-    var floors=stacked?1:(1+Math.floor(rnd()*3)),hh=floors*2.7;
-    var w=4.8+rnd()*1.7,d=4.6+rnd()*1.3;
-    var gy=commGroundY(jx,jz)||0;
-    var color=palette[Math.floor(rnd()*palette.length)];
-    bodies.push({x:jx,y:gy+hh/2-0.6,z:jz,sx:w,sy:hh+1.2,sz:d,c:color});
-    lajes.push({x:jx,y:gy+hh+0.07,z:jz,sx:w+0.45,sy:0.22,sz:d+0.45,c:0xd8d2c2});
-    if(rnd()<0.75)tanks.push({x:jx-w*0.26,y:gy+hh+0.66,z:jz-d*0.2,
-      sx:1.15,sy:1,sz:1.15,c:0x2c5f7c});
-    if(rnd()<0.5)antennas.push({x:jx+w*0.3,y:gy+hh+1.1,z:jz,sx:0.07,sy:2.2,sz:0.07,c:0x3c454d});
-    doors.push({x:jx-w*0.22,y:gy+1,z:jz+d/2+0.06,sx:0.9,sy:2,sz:0.12,c:0x4a3220});
-    for(var fl=0;fl<floors;fl++)
-      windows.push({x:jx+w*0.24,y:gy+1.6+fl*2.7,z:jz+d/2+0.06,
-        sx:1,sy:1.05,sz:0.12,c:rnd()<0.3?0xffd98a:0x1a3442});
-    if(rnd()<0.6)for(var cl=0;cl<4;cl++)clothes.push({
-      x:jx-w*0.3+cl*w*0.2,y:gy+hh+0.8,z:jz+d*0.22,sx:0.68,sy:0.8,sz:0.06,
-      c:palette[Math.floor(rnd()*palette.length)]});
-    addBoxCollider(jx,jz,w,d,gy+hh);
-  }
-  [-140,-156,-172,-188,-204,-220].forEach(function(rowZ){
-    for(var hx=158;hx<=208;hx+=6.8){
-      var jx=hx+(rnd()-0.5)*1.4,jz=rowZ+(rnd()-0.5)*2;
-      if(Math.abs(jx-176)<4.6||Math.abs(jx-192)<4.6)continue;
-      if(Math.abs(jz+164)<4.4||Math.abs(jz+196)<4.4)continue;
-      if(rnd()<0.14)continue;
-      valeHouse(jx,jz,false);
-    }
-  });
-  /* miolo mais denso: puxadinho sobre a laje, caixa, antena, varal */
-  [-130,-166,-182,-198].forEach(function(rowZ){
-    for(var hx2=238;hx2<=368;hx2+=11){
-      var jx2=hx2+(rnd()-0.5)*2,jz2=rowZ+(rnd()-0.5)*2;
-      if(Math.hypot(jx2-COMM.largoX,jz2-COMM.largoZ)<32)continue;
-      if(Math.abs(jx2-272)<6||Math.abs(jx2-328)<6||Math.abs(jx2-286)<5||
-         Math.abs(jx2-314)<5||Math.abs(jx2-344)<5)continue;
-      if(rnd()<0.35)continue;
-      var gy2=commGroundY(jx2,jz2)||0;
-      var hh2=5.4+rnd()*2.7,w2=3.6+rnd()*1.2;
-      bodies.push({x:jx2,y:gy2+hh2+1.25,z:jz2,sx:w2,sy:2.5,sz:w2,
-        c:palette[Math.floor(rnd()*palette.length)]});
-      lajes.push({x:jx2,y:gy2+hh2+2.58,z:jz2,sx:w2+0.4,sy:0.2,sz:w2+0.4,c:0xd8d2c2});
-      tanks.push({x:jx2-w2*0.28,y:gy2+hh2+3.15,z:jz2,sx:1.05,sy:0.95,sz:1.05,c:0x2c5f7c});
-      windows.push({x:jx2,y:gy2+hh2+1.35,z:jz2+w2/2+0.06,sx:0.95,sy:1,sz:0.12,c:0xffd98a});
-    }
-  });
-  instBoxes(g,bodies);instBoxes(g,lajes);
-  instBoxes(commDetail,tanks);instBoxes(commDetail,windows);
-  instBoxes(commDetail,doors);instBoxes(commDetail,clothes);
-  instBoxes(com
+    var vary=0.92+0.13*Math.abs(

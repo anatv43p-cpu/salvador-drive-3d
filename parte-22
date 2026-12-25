@@ -1,4 +1,114 @@
-
+Math.sign(Math.sin(ARMORED.heading));
+      CROSS.forEach(function(cx,ci){
+        var stopX=dir>0?cx-6.4:cx+6.4;
+        var dd=(stopX-ARMORED.x)*dir;
+        if(dd>1.2&&dd<18&&lightState(ci,t).horiz!=="green")
+          desired=Math.min(desired,clamp((dd-2.4)*0.8,0,7.4));
+      });
+    }
+  }
+  ARMORED.speed+=clamp(desired-ARMORED.speed,-6.5*dt,2.4*dt);
+  if(ARMORED.speed<0.02&&desired===0)ARMORED.speed=0;
+  if(ARMORED.speed>0){
+    ARMORED.s+=ARMORED.speed*dt;
+    var pos=armoredPosAt(ARMORED.s);
+    ARMORED.x=pos.x;ARMORED.z=pos.z;
+    ARMORED.heading+=angleDiff(pos.heading,ARMORED.heading)*
+      Math.min(1,dt*3.2);
+  }
+  if(HEIST.truckState==="opening"){
+    HEIST.truckOpenT-=dt;
+    if(HEIST.truckOpenT<=0){
+      HEIST.truckState="open";
+      HEIST.truckBags.forEach(function(b,i){
+        b.visible=i<HEIST.truckBagsLeft;});
+      toast("Cofre de trás aberto! Chega atrás e toca PEGAR BOLSA — depois foge!");
+      lastActionLabel="";updateActionUI();
+    }
+  }
+  var doorTarget=(HEIST.truckState==="open"||HEIST.truckState==="done")?1:0;
+  ARMORED.doors.forEach(function(d){
+    var target=d.side*doorTarget*1.9;
+    d.hinge.rotation.y+=(target-d.hinge.rotation.y)*Math.min(1,dt*2.4);
+  });
+  if(ARMORED.beacon)
+    ARMORED.beacon.material.emissiveIntensity=
+      HEIST.truckState!=="route"?(Math.sin(t*9)>0?2.8:0.3):0.25;
+  if(HEIST.truckState==="done"||HEIST.truckBagsLeft<=0){
+    HEIST.truckCooldown-=dt;
+    if(dTruck>85&&HEIST.truckState==="done"){
+      HEIST.truckState="route"; /* vazio, volta a circular */
+      HEIST.escortGuards.forEach(function(gr){
+        gr.state="vehicle";gr.p.group.visible=false;
+        if(gr.gun)gr.gun.visible=false;});
+    }
+    if(HEIST.truckCooldown<=0&&HEIST.truckBagsLeft<=0){
+      HEIST.truckBagsLeft=2;
+      HEIST.escortGuards.forEach(function(gr){
+        gr.down=false;gr.p.group.rotation.x=0;});
+    }
+  }
+  /* fugiu p/ longe com o cofre aberto: escolta volta e ele segue */
+  if((HEIST.truckState==="open"||HEIST.truckState==="opening")&&
+     dTruck>95&&wanted.stars===0){
+    HEIST.truckState=HEIST.truckBagsLeft>0?"route":"done";
+    HEIST.truckBags.forEach(function(b){b.visible=false;});
+    HEIST.escortGuards.forEach(function(gr){
+      if(!gr.down){gr.state="vehicle";gr.p.group.visible=false;}
+      if(gr.gun)gr.gun.visible=false;});
+  }
+  syncArmoredMesh(dt);
+  /* vigias: banco e escolta miram e atiram sem sangue gráfico */
+  HEIST.guards.forEach(function(gr){
+    if(gr.down||gr.state==="vehicle"){
+      if(gr.gun)gr.gun.visible=false;
+      if(gr.down){gr.p.group.position.set(gr.x,0.25,gr.z);}
+      return;
+    }
+    var active=!gr.disarmed&&(gr.role==="banco"&&
+        (HEIST.bankState==="opening"||HEIST.bankState==="open"))||
+      (gr.role==="escolta"&&HEIST.truckState!=="route");
+    var dP=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
+    gr.p.group.visible=gr.role==="banco"?bankVisible:dTruck<220;
+    if(!gr.p.group.visible){if(gr.gun)gr.gun.visible=false;return;}
+    if(active&&S.started&&dP<60){
+      gr.heading=Math.atan2(S.pos.x-gr.x,S.pos.z-gr.z);
+      gr.aiming=true;
+      /* escolta mantém distância de tiro, sem colar no jogador */
+      if(gr.role==="escolta"&&dP>17){
+        var step=Math.min(dP-14,3.1*dt);
+        gr.x+=Math.sin(gr.heading)*step;
+        gr.z+=Math.cos(gr.heading)*step;
+        gr.phase+=dt*9;
+        posePerson(gr.p,"run",t,gr.phase,3.1);
+      }else posePerson(gr.p,"idle",t,gr.phase,0);
+      gr.p.armR.rotation.x=-1.42;gr.p.foreR.rotation.x=-0.12;
+      gr.cool-=dt;
+      if(gr.cool<=0&&dP<42&&!VALE.arrested){
+        gr.cool=1.7+Math.random()*1.1;
+        guardShoot(gr,dP);
+      }
+    }else{
+      gr.aiming=false;
+      posePerson(gr.p,"idle",t,gr.phase,0);
+    }
+    gr.p.group.position.set(gr.x,0,gr.z);
+    gr.p.group.rotation.y=gr.heading;
+    if(gr.gun){
+      gr.gun.visible=!!gr.aiming;
+      if(gr.aiming){
+        gr.gun.position.set(gr.x+Math.sin(gr.heading)*0.55+
+          Math.cos(gr.heading)*0.18,1.38,
+          gr.z+Math.cos(gr.heading)*0.55-Math.sin(gr.heading)*0.18);
+        gr.gun.rotation.y=gr.heading;
+      }
+    }
+  });
+}
+(function(){
+  var cv=$("bigMap");
+  function setZoom(z,cx,cz){BIGMAP_ZOOM=clamp(z,1,6);
+    if(cx!=null){BIGMAP_CX=clamp(cx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
       BIGMAP_CZ=clamp(cz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);}
     if(BIGMAP_ZOOM<=1.01){BIGMAP_CX=80;BIGMAP_CZ=85;}
     drawBigMap();}
@@ -2140,75 +2250,4 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   mpBuildScene:mpBuildScene,mpApplyScene:mpApplyScene,
   mpApplyActors:mpApplyActors,mpOnSceneEvent:mpOnSceneEvent,
   isSceneGuest:isSceneGuest,remoteGhosts:remoteGhosts,
-  passengerSeatFree:passengerSeatFree,
-  setGender:setGender,
-  freeLook:freeLook,recenterFreeLook:recenterFreeLook,updateCamera:updateCamera,
-  livingPlaces:livingPlaces,BUS_STOPS:BUS_STOPS,PLACE_NAMES:PLACE_NAMES,
-  getLivingBus:function(){return livingBus;},
-  getLivingMoto:function(){return livingMoto;},
-  updateLivingPlaces:updateLivingPlaces,buyFrom:buyFrom,
-  getWallet:function(){return wallet;},
-  placeQueues:placeQueues,
-  getBusWaiters:function(){return busWaiters;},
-  getBusPassengers:function(){return busPassengers;},
-  aircraft:aircraft,AIRPORT:AIRPORT,AIR_SPECS:AIR_SPECS,
-  enterAircraft:enterAircraft,exitAircraft:exitAircraft,
-  stepFlight:stepFlight,aircraftLanded:aircraftLanded,
-  busBarState:busBarState,updateRideBars:updateRideBars,
-  getParkedPatrol:function(){return parkedPatrol;},
-  stealPoliceCar:stealPoliceCar,toggleSiren:toggleSiren,
-  updateRollDynamics:updateRollDynamics,
-  collideGenericVehicle:collideGenericVehicle,
-  vehicleLift:vehicleLift,updateLivingBus:updateLivingBus,
-  getLivingBus2:function(){return livingBus;},
-  perfStats:perfStats,airportGuideInfo:airportGuideInfo,
-  updateFlightMarkers:updateFlightMarkers,
-  COMM:typeof COMM!=="undefined"?COMM:null,
-  commGroundY:typeof commGroundY!=="undefined"?commGroundY:null,
-  WRECKS:typeof WRECKS!=="undefined"?WRECKS:null,
-  treasures:typeof treasures!=="undefined"?treasures:null,
-  setDiveLevel:setDiveLevel,diveToBottom:diveToBottom,surfaceDive:surfaceDive,
-  doDiveShop:doDiveShop,collectTreasure:collectTreasure,busHonk:busHonk,
-  voice:typeof VOICE!=="undefined"?VOICE:null,toggleVoice:toggleVoice,
-  updateUnderwater:typeof updateUnderwater!=="undefined"?updateUnderwater:null,
-  VALE:typeof VALE!=="undefined"?VALE:null,
-  WEAPON:typeof WEAPON!=="undefined"?WEAPON:null,
-  valeHostile:typeof valeHostile!=="undefined"?valeHostile:null,
-  playerShoot:typeof playerShoot!=="undefined"?playerShoot:null,
-  toggleWeapon:typeof toggleWeapon!=="undefined"?toggleWeapon:null,
-  restartFromArrest:typeof restartFromArrest!=="undefined"?restartFromArrest:null,
-  BANK:typeof BANK!=="undefined"?BANK:null,
-  HEIST:typeof HEIST!=="undefined"?HEIST:null,
-  ARMORED:typeof ARMORED!=="undefined"?ARMORED:null,
-  openBigMap:typeof openBigMap!=="undefined"?openBigMap:null,
-  closeBigMap:typeof closeBigMap!=="undefined"?closeBigMap:null,
-  setWaypoint:typeof setWaypoint!=="undefined"?setWaypoint:null,
-  clearWaypoint:typeof clearWaypoint!=="undefined"?clearWaypoint:null,
-  getWaypoint:function(){return typeof WAYPOINT!=="undefined"?WAYPOINT:null;},
-  startBankRobbery:typeof startBankRobbery!=="undefined"?startBankRobbery:null,
-  startTruckRobbery:typeof startTruckRobbery!=="undefined"?startTruckRobbery:null,
-  updateHeistWorld:typeof updateHeistWorld!=="undefined"?updateHeistWorld:null,
-  FIGHT:typeof FIGHT!=="undefined"?FIGHT:null,
-  playerPunch:typeof playerPunch!=="undefined"?playerPunch:null,
-  fightTargetNear:typeof fightTargetNear!=="undefined"?fightTargetNear:null,
-  updateStreetFight:typeof updateStreetFight!=="undefined"?updateStreetFight:null,
-  JOY:typeof JOY!=="undefined"?JOY:null,
-  ACCOUNT:typeof ACCOUNT!=="undefined"?ACCOUNT:null,
-  accLogin:typeof accLogin!=="undefined"?accLogin:null,
-  accRegister:typeof accRegister!=="undefined"?accRegister:null,
-  accLogout:typeof accLogout!=="undefined"?accLogout:null,
-  accRecoverWithCode:typeof accRecoverWithCode!=="undefined"?accRecoverWithCode:null,
-  getCarried:function(){return typeof ACCOUNT!=="undefined"?ACCOUNT.carried:0;},
-  SCOPE:typeof SCOPE!=="undefined"?SCOPE:null,
-  toggleScope:typeof toggleScope!=="undefined"?toggleScope:null,
-  cycleScopeZoom:typeof cycleScopeZoom!=="undefined"?cycleScopeZoom:null,
-  MIRANTE:typeof MIRANTE!=="undefined"?MIRANTE:null,
-  miranteGroundY:typeof miranteGroundY!=="undefined"?miranteGroundY:null,
-  buildMirante:typeof buildMirante!=="undefined"?buildMirante:null,
-  callElevator:typeof callElevator!=="undefined"?callElevator:null,
-  goElevator:typeof goElevator!=="undefined"?goElevator:null,
-  enterPosture:typeof enterPosture!=="undefined"?enterPosture:null,
-  accProfile:typeof accProfile!=="undefined"?accProfile:null,
-  accApply:typeof accApply!=="undefined"?accApply:null,
-  addAmmo:typeof addAmmo!=="undefined"?addAmmo:null,
-  giveWeapon:ty
+  passeng

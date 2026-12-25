@@ -1,4 +1,90 @@
-mDetail,antennas);
+Math.sin(x*0.41+z*0.47));
+    col.push(cTmp.r*vary,cTmp.g*vary,cTmp.b*vary);
+  }
+  for(var rz=0;rz<SEGZ;rz++)for(var rx=0;rx<SEGX;rx++){
+    var a0=rz*(SEGX+1)+rx,b0=a0+SEGX+1;
+    idx.push(a0,b0,a0+1,a0+1,b0,b0+1);
+  }
+  var terrGeo=new THREE.BufferGeometry();
+  terrGeo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  terrGeo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  terrGeo.setIndex(idx);terrGeo.computeVertexNormals();
+  var terrain=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial(
+    {vertexColors:true,roughness:1,side:THREE.DoubleSide}));
+  terrain.receiveShadow=true;g.add(terrain);
+  /* becos e vielas navegáveis: oeste novo + vielas internas */
+  [176,192].forEach(function(bx){
+    commPath([[bx,-132],[bx,-164],[bx,-196],[bx,-228]],2.6,0xb8ab8d,g);
+  });
+  commPath([[160,-164],[192,-164],[228,-160],[262,-156],[296,-152]],2.8,0xb8ab8d,g);
+  commPath([[164,-196],[200,-196],[238,-200],[268,-206]],2.8,0xb8ab8d,g);
+  commPath([[192,-132],[224,-128],[258,-126],[286,-128]],2.6,0xb8ab8d,g);
+  [286,314,344].forEach(function(bx){
+    commPath([[bx,-112],[bx,-140],[bx,-172],[bx,-204]],2.1,0xc2b496,g);
+  });
+  [-123,-173,-190,-206].forEach(function(bz){
+    commPath([[238,bz],[286,bz],[330,bz],[366,bz]],2.2,0xc2b496,g);
+  });
+  /* escadarias nos becos novos */
+  var steps=[];
+  [176,192,286,314].forEach(function(bx){
+    for(var sz=-136;sz>=-224;sz-=2.4){
+      steps.push({x:bx,y:(commGroundY(bx,sz)||0)+0.13,z:sz,sx:2.2,sy:0.2,sz:1.05,
+        c:(Math.floor(-sz/2.4)%2)?0xcac0aa:0xb8ab8d});
+    }
+  });
+  instBoxes(commDetail,steps);
+  /* casas empilhadas do oeste + segundo andar sobre lajes do miolo */
+  var bodies=[],lajes=[],tanks=[],windows=[],doors=[],clothes=[],antennas=[];
+  function valeHouse(jx,jz,stacked){
+    var floors=stacked?1:(1+Math.floor(rnd()*3)),hh=floors*2.7;
+    var w=4.8+rnd()*1.7,d=4.6+rnd()*1.3;
+    var gy=commGroundY(jx,jz)||0;
+    var color=palette[Math.floor(rnd()*palette.length)];
+    bodies.push({x:jx,y:gy+hh/2-0.6,z:jz,sx:w,sy:hh+1.2,sz:d,c:color});
+    lajes.push({x:jx,y:gy+hh+0.07,z:jz,sx:w+0.45,sy:0.22,sz:d+0.45,c:0xd8d2c2});
+    if(rnd()<0.75)tanks.push({x:jx-w*0.26,y:gy+hh+0.66,z:jz-d*0.2,
+      sx:1.15,sy:1,sz:1.15,c:0x2c5f7c});
+    if(rnd()<0.5)antennas.push({x:jx+w*0.3,y:gy+hh+1.1,z:jz,sx:0.07,sy:2.2,sz:0.07,c:0x3c454d});
+    doors.push({x:jx-w*0.22,y:gy+1,z:jz+d/2+0.06,sx:0.9,sy:2,sz:0.12,c:0x4a3220});
+    for(var fl=0;fl<floors;fl++)
+      windows.push({x:jx+w*0.24,y:gy+1.6+fl*2.7,z:jz+d/2+0.06,
+        sx:1,sy:1.05,sz:0.12,c:rnd()<0.3?0xffd98a:0x1a3442});
+    if(rnd()<0.6)for(var cl=0;cl<4;cl++)clothes.push({
+      x:jx-w*0.3+cl*w*0.2,y:gy+hh+0.8,z:jz+d*0.22,sx:0.68,sy:0.8,sz:0.06,
+      c:palette[Math.floor(rnd()*palette.length)]});
+    addBoxCollider(jx,jz,w,d,gy+hh);
+  }
+  [-140,-156,-172,-188,-204,-220].forEach(function(rowZ){
+    for(var hx=158;hx<=208;hx+=6.8){
+      var jx=hx+(rnd()-0.5)*1.4,jz=rowZ+(rnd()-0.5)*2;
+      if(Math.abs(jx-176)<4.6||Math.abs(jx-192)<4.6)continue;
+      if(Math.abs(jz+164)<4.4||Math.abs(jz+196)<4.4)continue;
+      if(rnd()<0.14)continue;
+      valeHouse(jx,jz,false);
+    }
+  });
+  /* miolo mais denso: puxadinho sobre a laje, caixa, antena, varal */
+  [-130,-166,-182,-198].forEach(function(rowZ){
+    for(var hx2=238;hx2<=368;hx2+=11){
+      var jx2=hx2+(rnd()-0.5)*2,jz2=rowZ+(rnd()-0.5)*2;
+      if(Math.hypot(jx2-COMM.largoX,jz2-COMM.largoZ)<32)continue;
+      if(Math.abs(jx2-272)<6||Math.abs(jx2-328)<6||Math.abs(jx2-286)<5||
+         Math.abs(jx2-314)<5||Math.abs(jx2-344)<5)continue;
+      if(rnd()<0.35)continue;
+      var gy2=commGroundY(jx2,jz2)||0;
+      var hh2=5.4+rnd()*2.7,w2=3.6+rnd()*1.2;
+      bodies.push({x:jx2,y:gy2+hh2+1.25,z:jz2,sx:w2,sy:2.5,sz:w2,
+        c:palette[Math.floor(rnd()*palette.length)]});
+      lajes.push({x:jx2,y:gy2+hh2+2.58,z:jz2,sx:w2+0.4,sy:0.2,sz:w2+0.4,c:0xd8d2c2});
+      tanks.push({x:jx2-w2*0.28,y:gy2+hh2+3.15,z:jz2,sx:1.05,sy:0.95,sz:1.05,c:0x2c5f7c});
+      windows.push({x:jx2,y:gy2+hh2+1.35,z:jz2+w2/2+0.06,sx:0.95,sy:1,sz:0.12,c:0xffd98a});
+    }
+  });
+  instBoxes(g,bodies);instBoxes(g,lajes);
+  instBoxes(commDetail,tanks);instBoxes(commDetail,windows);
+  instBoxes(commDetail,doors);instBoxes(commDetail,clothes);
+  instBoxes(commDetail,antennas);
   /* fios cruzando becos + bandeirolas de festa no largo e nas vielas */
   var wirePts=[],flags=[];
   var poleSpots2=[];
@@ -1990,114 +2076,4 @@ function updateHeistWorld(dt,t){
     /* semáforo da orla, igual ao trânsito */
     if(Math.abs(Math.sin(ARMORED.heading))>0.7&&
        ARMORED.z>-8&&ARMORED.z<12){
-      var dir=Math.sign(Math.sin(ARMORED.heading));
-      CROSS.forEach(function(cx,ci){
-        var stopX=dir>0?cx-6.4:cx+6.4;
-        var dd=(stopX-ARMORED.x)*dir;
-        if(dd>1.2&&dd<18&&lightState(ci,t).horiz!=="green")
-          desired=Math.min(desired,clamp((dd-2.4)*0.8,0,7.4));
-      });
-    }
-  }
-  ARMORED.speed+=clamp(desired-ARMORED.speed,-6.5*dt,2.4*dt);
-  if(ARMORED.speed<0.02&&desired===0)ARMORED.speed=0;
-  if(ARMORED.speed>0){
-    ARMORED.s+=ARMORED.speed*dt;
-    var pos=armoredPosAt(ARMORED.s);
-    ARMORED.x=pos.x;ARMORED.z=pos.z;
-    ARMORED.heading+=angleDiff(pos.heading,ARMORED.heading)*
-      Math.min(1,dt*3.2);
-  }
-  if(HEIST.truckState==="opening"){
-    HEIST.truckOpenT-=dt;
-    if(HEIST.truckOpenT<=0){
-      HEIST.truckState="open";
-      HEIST.truckBags.forEach(function(b,i){
-        b.visible=i<HEIST.truckBagsLeft;});
-      toast("Cofre de trás aberto! Chega atrás e toca PEGAR BOLSA — depois foge!");
-      lastActionLabel="";updateActionUI();
-    }
-  }
-  var doorTarget=(HEIST.truckState==="open"||HEIST.truckState==="done")?1:0;
-  ARMORED.doors.forEach(function(d){
-    var target=d.side*doorTarget*1.9;
-    d.hinge.rotation.y+=(target-d.hinge.rotation.y)*Math.min(1,dt*2.4);
-  });
-  if(ARMORED.beacon)
-    ARMORED.beacon.material.emissiveIntensity=
-      HEIST.truckState!=="route"?(Math.sin(t*9)>0?2.8:0.3):0.25;
-  if(HEIST.truckState==="done"||HEIST.truckBagsLeft<=0){
-    HEIST.truckCooldown-=dt;
-    if(dTruck>85&&HEIST.truckState==="done"){
-      HEIST.truckState="route"; /* vazio, volta a circular */
-      HEIST.escortGuards.forEach(function(gr){
-        gr.state="vehicle";gr.p.group.visible=false;
-        if(gr.gun)gr.gun.visible=false;});
-    }
-    if(HEIST.truckCooldown<=0&&HEIST.truckBagsLeft<=0){
-      HEIST.truckBagsLeft=2;
-      HEIST.escortGuards.forEach(function(gr){
-        gr.down=false;gr.p.group.rotation.x=0;});
-    }
-  }
-  /* fugiu p/ longe com o cofre aberto: escolta volta e ele segue */
-  if((HEIST.truckState==="open"||HEIST.truckState==="opening")&&
-     dTruck>95&&wanted.stars===0){
-    HEIST.truckState=HEIST.truckBagsLeft>0?"route":"done";
-    HEIST.truckBags.forEach(function(b){b.visible=false;});
-    HEIST.escortGuards.forEach(function(gr){
-      if(!gr.down){gr.state="vehicle";gr.p.group.visible=false;}
-      if(gr.gun)gr.gun.visible=false;});
-  }
-  syncArmoredMesh(dt);
-  /* vigias: banco e escolta miram e atiram sem sangue gráfico */
-  HEIST.guards.forEach(function(gr){
-    if(gr.down||gr.state==="vehicle"){
-      if(gr.gun)gr.gun.visible=false;
-      if(gr.down){gr.p.group.position.set(gr.x,0.25,gr.z);}
-      return;
-    }
-    var active=!gr.disarmed&&(gr.role==="banco"&&
-        (HEIST.bankState==="opening"||HEIST.bankState==="open"))||
-      (gr.role==="escolta"&&HEIST.truckState!=="route");
-    var dP=Math.hypot(S.pos.x-gr.x,S.pos.z-gr.z);
-    gr.p.group.visible=gr.role==="banco"?bankVisible:dTruck<220;
-    if(!gr.p.group.visible){if(gr.gun)gr.gun.visible=false;return;}
-    if(active&&S.started&&dP<60){
-      gr.heading=Math.atan2(S.pos.x-gr.x,S.pos.z-gr.z);
-      gr.aiming=true;
-      /* escolta mantém distância de tiro, sem colar no jogador */
-      if(gr.role==="escolta"&&dP>17){
-        var step=Math.min(dP-14,3.1*dt);
-        gr.x+=Math.sin(gr.heading)*step;
-        gr.z+=Math.cos(gr.heading)*step;
-        gr.phase+=dt*9;
-        posePerson(gr.p,"run",t,gr.phase,3.1);
-      }else posePerson(gr.p,"idle",t,gr.phase,0);
-      gr.p.armR.rotation.x=-1.42;gr.p.foreR.rotation.x=-0.12;
-      gr.cool-=dt;
-      if(gr.cool<=0&&dP<42&&!VALE.arrested){
-        gr.cool=1.7+Math.random()*1.1;
-        guardShoot(gr,dP);
-      }
-    }else{
-      gr.aiming=false;
-      posePerson(gr.p,"idle",t,gr.phase,0);
-    }
-    gr.p.group.position.set(gr.x,0,gr.z);
-    gr.p.group.rotation.y=gr.heading;
-    if(gr.gun){
-      gr.gun.visible=!!gr.aiming;
-      if(gr.aiming){
-        gr.gun.position.set(gr.x+Math.sin(gr.heading)*0.55+
-          Math.cos(gr.heading)*0.18,1.38,
-          gr.z+Math.cos(gr.heading)*0.55-Math.sin(gr.heading)*0.18);
-        gr.gun.rotation.y=gr.heading;
-      }
-    }
-  });
-}
-(function(){
-  var cv=$("bigMap");
-  function setZoom(z,cx,cz){BIGMAP_ZOOM=clamp(z,1,6);
-    if(cx!=null){BIGMAP_CX=clamp(cx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
+      var dir=
