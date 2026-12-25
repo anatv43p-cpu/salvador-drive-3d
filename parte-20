@@ -1,3 +1,19 @@
+entNode.removeChild(p.audio);}
+  delete VOICE.peers[id];
+}
+function voiceCall(id,name){
+  if(!VOICE.on||!VOICE.stream||VOICE.peers[id])return;
+  var p=voicePeer(id,name);
+  p.pc.createOffer().then(function(offer){
+    return p.pc.setLocalDescription(offer);
+  }).then(function(){
+    voiceSend(id,"offer",p.pc.localDescription.toJSON());
+  }).catch(function(){});
+}
+function voiceSignal(d){
+  if(!d||d.to!==MP.id||!VOICE.on||!VOICE.stream)return;
+  var p=voicePeer(d.i,d.n);
+  if(d.kind==="offer"){
     p.pc.setRemoteDescription(new RTCSessionDescription(d.data)).then(function(){
       return p.pc.createAnswer();
     }).then(function(answer){
@@ -2057,14 +2073,4 @@ function buildValeActors(){
     hide:{x:266,z:-218},
     look:valeLook(0xffb703,0x22262b,{cap:0x22262b,sunglasses:true})});
   valeActor({name:"Rapaz da esquina",role:"grupo",x:274.5,z:-213,heading:3.0,
-    rifle:true,hide:{x:268,z:-222},
-    look:valeLook(0x2a9d8f,0x22262b,{beard:true})});
-  /* contato ilegal no beco: rápido, barato, sem registro, com risco */
-  var contato=valeActor({name:"Contato do beco",role:"contato",
-    x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,heading:Math.PI,
-    hide:{x:328,z:-198},
-    look:valeLook(0x3c454d,0x1c2126,{cap:0x1c2126,sunglasses:true})});
-  contato.isContact=true;
-  var cmarker=new THREE.Group();
-  var cring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.08,8,24),
-    ne
+    rifle:

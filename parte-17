@@ -1,3 +1,7 @@
+tion.set(fx+Math.cos(sa)*0.85,fy+0.16,fz+Math.sin(sa)*0.85);
+    stone.castShadow=true;g.add(stone);
+  }
+  for(var li=0;li<4;li++){
     var log=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,1.15,7),
       mat(0x5d4630,1));
     log.rotation.z=Math.PI/2;log.rotation.y=li*0.8;
@@ -2070,6 +2074,4 @@ function placeGroup(name,x,z){
 }
 function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
   var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
-    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
-  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
-  (parent||scen
+    new THREE.MeshStandard

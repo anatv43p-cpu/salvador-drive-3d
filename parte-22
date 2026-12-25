@@ -1,4 +1,16 @@
-,0.55);
+ate||n.state};
+      n.state="fightReact";
+      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
+    }else if(w.d<8){
+      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
+    }
+  });
+  fightPoliceSaw(kind);
+  if(FIGHT.incidentHits>=3)
+    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z},0.55);
 }
 function fightReact(victim,kind){
   /* kind: soco | empurrao — decide pela personalidade e pelo lugar */

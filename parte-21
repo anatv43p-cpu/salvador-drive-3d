@@ -1,4 +1,14 @@
-w THREE.MeshBasicMaterial({color:0xef476f,transparent:true,opacity:0.9}));
+true,hide:{x:268,z:-222},
+    look:valeLook(0x2a9d8f,0x22262b,{beard:true})});
+  /* contato ilegal no beco: rápido, barato, sem registro, com risco */
+  var contato=valeActor({name:"Contato do beco",role:"contato",
+    x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,heading:Math.PI,
+    hide:{x:328,z:-198},
+    look:valeLook(0x3c454d,0x1c2126,{cap:0x1c2126,sunglasses:true})});
+  contato.isContact=true;
+  var cmarker=new THREE.Group();
+  var cring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.08,8,24),
+    new THREE.MeshBasicMaterial({color:0xef476f,transparent:true,opacity:0.9}));
   cring.rotation.x=Math.PI/2;cmarker.add(cring);
   var cpin=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.9,12),
     new THREE.MeshBasicMaterial({color:0xef476f}));
@@ -2125,16 +2135,4 @@ function fightStartIncident(victim,kind){
       fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
     }else if(i%3===0){
       n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
-        returnState:n.returnState||n.homeState||n.state};
-      n.state="fightReact";
-      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
-    }else if(w.d<8){
-      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
-        returnState:n.returnState||n.homeState||n.state};
-      n.state="fightReact";
-      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
-    }
-  });
-  fightPoliceSaw(kind);
-  if(FIGHT.incidentHits>=3)
-    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z}
+        returnState:n.returnState||n.homeSt

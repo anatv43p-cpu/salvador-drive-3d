@@ -1,3 +1,5 @@
+);poles.setMatrixAt(i,mtx);
+    mtx.compose(new THREE.Vector3(p[0],6.9,p[1]),new THREE.Quaternion(),one);heads.setMatrixAt(i,mtx);
     circleColliders.push({x:p[0],z:p[1],r:0.45});
   });
   poles.castShadow=true;scene.add(poles);scene.add(heads);
@@ -2143,8 +2145,4 @@ function pickTrafficRoute(x,z,heading){
 var DRIVER_NAMES=["Marcos","Aline","Roberto","Camila","Diego","Fernanda","Igor","Patrícia","André","Juliana"];
 function buildTraffic(){
   for(var i=0;i<12;i++){
-    var route=TRAFFIC_ROUTES[i%TRAFFIC_ROUTES.length];
-    var seg=i%route.length;
-    var a=route[seg],b=route[(seg+1)%route.length];
-    var frac=0.15+((i*37)%70)/100;
-    var
+    var route=TRAFFIC_ROUTES[i%TRAFFIC_ROUTES.

@@ -1,4 +1,7 @@
-16){
+Barra":"Praia da Barra";
+  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
+  if(z>12)return "Calçadão da Barra";
+  if(z<-16){
     var near=CROSS.some(function(c){return Math.abs(x-c)<10;});
     if(near)return "Rua transversal da Barra";
     if(Math.abs(z-MID_Z)<9)return "Rua do meio da Barra";
@@ -234,11 +237,16 @@ function shiftGear(d){
 }
 /* Teclado do computador: ↑/W acelera, ↓/S freia e segurando dá ré
    (também no câmbio manual), ←→/A/D viram, X é ré direta e espaço é
-   freio de mão. kbHeld guarda cada tecla: segurar ↑+→ junto funciona e
-   soltar uma não cancela a outra. */
-var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
-  ArrowUp:"gas",KeyW:"gas",ArrowDown:["brake","reverse"],
-  KeyS:["brake","reverse"],KeyX:"reverse",Space:"hand"};
+   freio de mão. Teclado numérico da direita p/ mão direita: 8 acelera,
+   2 freia/ré, 4/6 viram — pelo e.code físico (Numpad8 etc.), então
+   funciona com Num Lock ligado (número) ou desligado (setinha impressa
+   na tecla). kbHeld guarda cada tecla: segurar ↑+→ ou 8+6 junto
+   funciona e soltar uma não cancela a outra. */
+var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
+  ArrowRight:"right",KeyD:"right",Numpad6:"right",
+  ArrowUp:"gas",KeyW:"gas",Numpad8:"gas",
+  ArrowDown:["brake","reverse"],KeyS:["brake","reverse"],
+  Numpad2:["brake","reverse"],KeyX:"reverse",Space:"hand"};
 window.addEventListener("keydown",function(e){
   var t=e.target;
   if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
@@ -605,7 +613,7 @@ function startGame(steerMode){
   snapChaseCamera();
   applyCameraVisibility();
   updateModeUI();
-  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. No PC: ↑ acelera, ↓ freia e segura p/ ré, ← → viram. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
+  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. No PC: ↑ acelera, ↓ freia e segura p/ ré, ← → viram; mão direita no numérico: 8 acelera, 2 freia/ré, 4 e 6 viram. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
   refreshOptions();
 }
 $("btnStartTouch").addEventListener("click",function(){startGame("touch");});
@@ -2248,19 +2256,4 @@ function voicePeer(id,name){
 function voiceClosePeer(id){
   var p=VOICE.peers[id];if(!p)return;
   try{p.pc.close();}catch(e){}
-  if(p.audio){p.audio.srcObject=null;if(p.audio.parentNode)p.audio.parentNode.removeChild(p.audio);}
-  delete VOICE.peers[id];
-}
-function voiceCall(id,name){
-  if(!VOICE.on||!VOICE.stream||VOICE.peers[id])return;
-  var p=voicePeer(id,name);
-  p.pc.createOffer().then(function(offer){
-    return p.pc.setLocalDescription(offer);
-  }).then(function(){
-    voiceSend(id,"offer",p.pc.localDescription.toJSON());
-  }).catch(function(){});
-}
-function voiceSignal(d){
-  if(!d||d.to!==MP.id||!VOICE.on||!VOICE.stream)return;
-  var p=voicePeer(d.i,d.n);
-  if(d.kind==="offer"){
+  if(p.audio){p.audio.srcObject=null;if(p.audio.parentNode)p.audio.par

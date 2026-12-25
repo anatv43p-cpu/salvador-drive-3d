@@ -1,4 +1,6 @@
-e).add(s);return s;
+Material({map:signTex(text,bg,fg),roughness:0.8}));
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
+  (parent||scene).add(s);return s;
 }
 var stripeTexCache={};
 function stripeMat(c1,c2){
@@ -2064,7 +2066,4 @@ function placeName(){
     if(z>82)return "Mar da Baía";
   }
   if(x<-158)return "Farol da Barra";
-  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
-  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
-  if(z>12)return "Calçadão da Barra";
-  if(z<-
+  if(z>29)return x>-150&&x<-25?"Praia do Porto da 
