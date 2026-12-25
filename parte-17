@@ -1,4 +1,36 @@
-rotation.z=(i%2?0.05:-0.05);
+e de pesca secando entre dois mourões */
+  var netTex=canvasTex(128,96,function(g2,w,h){
+    g2.clearRect(0,0,w,h);
+    g2.strokeStyle="rgba(240,238,225,.9)";g2.lineWidth=1.6;
+    for(var x=-h;x<w+h;x+=11){
+      g2.beginPath();g2.moveTo(x,0);g2.lineTo(x+h,h);g2.stroke();
+      g2.beginPath();g2.moveTo(x+h,0);g2.lineTo(x,h);g2.stroke();
+    }
+  },3,2);
+  [-2.6,2.6].forEach(function(off){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.5,7),
+      mat(0x8a6d4a,1));
+    post.position.set(cx+3.2+off,groundYAt(cx+3.2+off,cz+6.5)+1.25,cz+6.5);
+    post.castShadow=true;g.add(post);
+  });
+  var net=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.9),
+    new THREE.MeshBasicMaterial({map:netTex,transparent:true,
+      side:THREE.DoubleSide,depthWrite:false}));
+  net.position.set(cx+3.2,groundYAt(cx+3.2,cz+6.5)+1.55,cz+6.5);
+  g.add(net);
+  /* varal com roupa colorida */
+  [-2.4,2.4].forEach(function(off){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.3,7),
+      mat(0x8a6d4a,1));
+    post.position.set(cx-6.5+off,groundYAt(cx-6.5+off,cz+7)+1.15,cz+7);
+    g.add(post);
+  });
+  var line=box(4.9,0.03,0.03,mat(0xf4f6f8,0.8),cx-6.5,
+    groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
+  [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
+    var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
+      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
+    cloth.rotation.z=(i%2?0.05:-0.05);
   });
   /* fogueira do terreiro: pedras, lenha e brasa acesa */
   var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
@@ -2050,29 +2082,4 @@ function updateSeaLife(dt,t,guest){
    Lugares abertos: entra a pé, senta nas mesas e bancos, conversa
    com quem trabalha e frequenta em balão e pede comida/bebida com
    dinheiro fictício da sessão (sem sistema pesado). Detalhe só
-   perto do jogador e conforme a qualidade — leve p/ o Galaxy A32.
-   Na sala, quem cria é a fonte: ônibus, motoboy e gente dos lugares
-   viajam na cena sincronizada e quem entra vê a mesma orla viva. */
-var livingPlaces=[],livingBus=null,livingMoto=null;
-var placeQueues=[],busWaiters={},busPassengers=[];
-var wallet=60,placeSeen={},livingLodT=0;
-var BUS_STOPS=[
-  {name:"Barra",dir:1,x:48,z:8.2,shelterX:48,shelterZ:16.4,waitX:46.8,waitZ:15.6},
-  {name:"Ondina",dir:1,x:296,z:8.2,shelterX:296,shelterZ:16.4,waitX:294.8,waitZ:15.6},
-  {name:"Rio Vermelho",dir:1,x:414,z:8.2,shelterX:414,shelterZ:16.4,waitX:412.8,waitZ:15.6},
-  {name:"Rio Vermelho",dir:-1,x:420,z:-0.5,shelterX:420,shelterZ:-11.8,waitX:421.2,waitZ:-10.9},
-  {name:"Ondina",dir:-1,x:302,z:-0.5,shelterX:302,shelterZ:-11.8,waitX:303.2,waitZ:-10.9},
-  {name:"Barra",dir:-1,x:92,z:-0.5,shelterX:88,shelterZ:-11.8,waitX:86.6,waitZ:-10.9}
-];
-var PLACE_NAMES=[
-  {name:"Mercadinho do Porto · Barra",x:-2,z:22,r:17},
-  {name:"Academia de rua · Barra",x:72,z:21,r:16},
-  {name:"Praça do Farol · dominó",x:-149,z:21,r:16},
-  {name:"Barzinho da Ondina",x:278,z:22,r:17},
-  {name:"Padaria da Ondina",x:314,z:22,r:16},
-  {name:"Feirinha do Rio Vermelho",x:398,z:23,r:19},
-  {name:"Bar do Rio Vermelho",x:434,z:22,r:17},
-  {name:"Praça do dominó · Rio Vermelho",x:456,z:21,r:14}
-];
-function placeGroup(name,x,z){
-  var g=new THREE.Group();scene.add(g);
+   pert

@@ -1,4 +1,56 @@
-.get("nome")||"").trim().slice(0,16);
+dGFsbCIsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoY2FjaGVzLm9wZW4oQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgIHJldHVybiBjLmFkZEFsbChDT1JFLm1hcChmdW5jdGlvbiAodSkgewogICAgICByZXR1cm4gbmV3IFVSTCh1LCBzZWxmLnJlZ2lzdHJhdGlvbi5zY29wZSkudG9TdHJpbmcoKTsKICAgIH0pKTsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuc2tpcFdhaXRpbmcoKTsgfSkuY2F0Y2goZnVuY3Rpb24gKCkge30pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiYWN0aXZhdGUiLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMuZmlsdGVyKGZ1bmN0aW9uIChrKSB7IHJldHVybiBrICE9PSBDQUNIRTsgfSkKICAgICAgLm1hcChmdW5jdGlvbiAoaykgeyByZXR1cm4gY2FjaGVzLmRlbGV0ZShrKTsgfSkpOwogIH0pLnRoZW4oZnVuY3Rpb24gKCkgeyByZXR1cm4gc2VsZi5jbGllbnRzLmNsYWltKCk7IH0pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiZmV0Y2giLCBmdW5jdGlvbiAoZSkgewogIGlmIChlLnJlcXVlc3QubWV0aG9kICE9PSAiR0VUIikgcmV0dXJuOwogIGUucmVzcG9uZFdpdGgoZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyZXMpIHsKICAgIHZhciBjb3B5ID0gcmVzLmNsb25lKCk7CiAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyBjLnB1dChlLnJlcXVlc3QsIGNvcHkpOyB9KTsKICAgIHJldHVybiByZXM7CiAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgewogICAgcmV0dXJuIGNhY2hlcy5tYXRjaChlLnJlcXVlc3QsIHsgaWdub3JlU2VhcmNoOiB0cnVlIH0pOwogIH0pKTsKfSk7Cg==");
+      }).catch(function(){});
+    }catch(e){}
+  }
+  renderVoicePanel();
+  $("mpChip").addEventListener("click",mpCopyCode);
+  $("btnChat").addEventListener("click",function(){
+    if($("mpChat").style.display==="block")mpCloseChat();
+    else mpOpenChat();
+  });
+  $("mpChatClose").addEventListener("click",mpCloseChat);
+  $("mpChatSend").addEventListener("click",function(){
+    var input=$("mpChatInput");
+    mpSendChat(input.value);
+    input.value="";
+    input.blur(); /* fecha o teclado e libera a frente */
+  });
+  $("mpChatInput").addEventListener("keydown",function(e){
+    e.stopPropagation();
+    if(e.code==="Enter")$("mpChatSend").click();
+  });
+  ["mpName","mpName2"].forEach(function(id){
+    $(id).addEventListener("input",mpReadName);
+    $(id).addEventListener("keydown",function(e){e.stopPropagation();});
+  });
+  ["mpCode","mpCode2"].forEach(function(id){
+    $(id).addEventListener("keydown",function(e){
+      e.stopPropagation();
+      if(e.code==="Enter")mpJoinRoom();
+    });
+  });
+  window.addEventListener("keydown",function(e){
+    if(e.code==="Enter"&&MP.code&&S.started&&!S.paused&&
+       !(typeof dialog!=="undefined"&&dialog.open)&&
+       document.activeElement&&document.activeElement.tagName!=="INPUT"){
+      mpOpenChat();
+      $("mpChatInput").focus();
+    }
+  });
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden||!MP.code||MP.manualClose)return;
+    if(!MP.ws||MP.ws.readyState>1)mpConnect(MP.code,MP.created,true);
+    else mpSendPos(true);
+  });
+  window.addEventListener("pagehide",function(){
+    if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
+    if(MP.ws){try{MP.ws.close();}catch(e){}}
+  });
+  /* link com ?sala=BARRA-1234&nome=Erica já deixa tudo preenchido */
+  try{
+    var q=new URLSearchParams(window.location.search);
+    var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
+    var nome=(q.get("nome")||"").trim().slice(0,16);
     if(nome){$("mpName").value=nome;$("mpName2").value=nome;cfg.name=nome;}
     if(sala){
       $("mpCode").value=sala;$("mpCode2").value=sala;
@@ -2034,65 +2086,4 @@ function buildValeExpansion(){
   });
   /* caixa de som do bar do largo (som ambiente visual) */
   [[311,-141],[325,-141]].forEach(function(sp){
-    box(0.9,1.5,0.8,mat(0x1c2126,0.8),sp[0],COMM.largoY+0.95,sp[1],g);
-    var cone=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.16,0.12,14),
-      mat(0x3c454d,0.7));
-    cone.rotation.x=Math.PI/2;cone.position.set(sp[0],COMM.largoY+1.15,sp[1]+0.44);
-    g.add(cone);
-  });
-  /* base comunitária na entrada, como as de Salvador */
-  var bcsY=valeGround(252,-72);
-  box(9,3.6,7,mat(0xe8e2d4,0.92),252,bcsY+1.8,-72,g);
-  box(9.6,0.25,7.6,mat(0x14532d,0.95),252,bcsY+3.75,-72,g);
-  signBoard("BASE COMUNITÁRIA DO VALE","#14532d","#ffffff",8.4,252,bcsY+3.1,-68.3,g,0);
-  addBoxCollider(252,-72,9,7);
-  /* portas de aço do comércio do largo: fecham na suspeita */
-  [[284,-160.2,0.45],[316,-160.2,-0.45],[320,-146.8,Math.PI-0.4],
-   [281,-145.8,Math.PI+0.45]].forEach(function(sh){
-    var shutter=box(7.5,2.6,0.14,mat(0x8a939c,0.6,0.45),sh[0],
-      COMM.largoY+3.4,sh[1],g,false);
-    shutter.rotation.y=sh[2];shutter.visible=false;
-    VALE.shutters.push(shutter);
-  });
-  PLACE_NAMES.push({name:"Comunidade do Vale · becos de cima",x:184,z:-180,r:36});
-  PLACE_NAMES.push({name:"Base Comunitária do Vale",x:252,z:-72,r:20});
-  buildValeActors();
-  buildLegalShop();
-}
-function buildLegalShop(){
-  /* loja legal fora da comunidade, na orla da Ondina: registrada,
-     cara, com papelada e espera — marcador visível no mundo e no mapa */
-  var g=new THREE.Group();g.position.set(LEGAL_SHOP.x,0,LEGAL_SHOP.z);
-  scene.add(g);
-  box(10,4.2,0.4,mat(0x2b3a46,0.9),0,2.1,-2.6,g);
-  box(0.4,4.2,5.6,mat(0x2b3a46,0.9),-5,2.1,0,g);
-  box(0.4,4.2,5.6,mat(0x2b3a46,0.9),5,2.1,0,g);
-  box(10.6,0.3,6.2,mat(0x17303c,0.95),0,4.35,0,g);
-  signBoard("ESPORTE E DEFESA · LOJA REGISTRADA","#17303c","#ffd166",9.6,0,3.7,2.95,g,0);
-  box(6.5,1.05,0.9,mat(0x5b4632,0.85),0,0.53,1.2,g);      /* balcão */
-  box(8.6,2.2,0.25,mat(0x9fd4e8,0.25,0.3),0,1.7,-2.35,g,false); /* vitrine */
-  [-2.6,0,2.6].forEach(function(off){
-    var display=gunMesh(false,false);
-    display.position.set(off,1.55,-2.1);display.rotation.y=0.4;g.add(display);
-  });
-  var marker=new THREE.Group();
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.09,8,26),
-    new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.95}));
-  ring.rotation.x=Math.PI/2;marker.add(ring);
-  var pin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,12),
-    new THREE.MeshBasicMaterial({color:0xffd166}));
-  pin.rotation.x=Math.PI;pin.position.y=0.85;marker.add(pin);
-  marker.position.set(LEGAL_SHOP.x,6.4,LEGAL_SHOP.z);
-  scene.add(marker);VALE.legalMarker=marker;
-  addBoxCollider(LEGAL_SHOP.x,LEGAL_SHOP.z-2.6,10,0.8);
-  PLACE_NAMES.push({name:"Loja registrada · esporte e defesa",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,r:18});
-}
-function buildValeActors(){
-  /* olheiro da entrada, com a moto dele do lado — dá p/ pegar e correr */
-  var entrada=valeActor({name:"Olheiro da entrada",role:"olheiro",
-    x:264.5,z:-91,heading:0.5,hide:{x:272,z:-118},
-    look:valeLook(0x22262b,0x33566b,{cap:0x11151c,sunglasses:true,bodyType:"strong"})});
-  entrada.isEntrance=true;
-  var built=buildMoto(0x22262b);
-  built.group.position.set(262.2,valeGround(262.2,-89.5),-89.5);
-  built.group.rotation.y=0.9;sc
+    box(0.9,1.5,0.8,mat(0x1c2126,0.8),sp[0]

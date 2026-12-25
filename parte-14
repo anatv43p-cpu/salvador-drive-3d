@@ -1,4 +1,6 @@
-EE.SphereGeometry(0.34,10,8);
+y(0.11,0.14,6.8,7);poleGeo.translate(0,3.4,0);
+  var poles=new THREE.InstancedMesh(poleGeo,mat(0x3c454d,0.55,0.5),lampSpots.length);
+  var headGeo=new THREE.SphereGeometry(0.34,10,8);
   var heads=new THREE.InstancedMesh(headGeo,
     new THREE.MeshStandardMaterial({color:0xfff3cf,emissive:0xffdf94,emissiveIntensity:0.55}),lampSpots.length);
   lampSpots.forEach(function(p,i){
@@ -2137,7 +2139,4 @@ function pickTrafficRoute(x,z,heading){
       var u=clamp(((x-a[0])*abx+(z-a[1])*abz)/len2,0,1);
       var px=a[0]+abx*u,pz=a[1]+abz*u;
       var dist=Math.hypot(x-px,z-pz);
-      var segHeading=Math.atan2(abx,abz);
-      var align=Math.abs(angleDiff(segHeading,heading));
-      var score=dist+align*14+(u>0.97?25:0);
-      if(score<bestScore){bestScore=score
+      var segHeading=Math.atan2

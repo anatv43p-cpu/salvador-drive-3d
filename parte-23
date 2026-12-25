@@ -1,0 +1,48 @@
+Id(returnTo).classList.remove("hidden");
+    returnTo=null;
+    if(typeof toast==="function")toast("HUD salvo do teu jeito neste aparelho. P/ voltar ao padrão: Pausa → Editar HUD → Restaurar padrão.");
+  }
+  [].forEach.call(document.querySelectorAll(".hudEditOpen"),function(b){
+    b.addEventListener("click",openEditor);});
+  document.getElementById("hudDone").addEventListener("click",closeEditor);
+  document.getElementById("hudReset").addEventListener("click",function(){
+    data={};save();applyAll();if(sel)select(sel);
+    if(typeof toast==="function")toast("HUD restaurado ao padrão: setinhas embaixo sem arma, verdes um pouquinho mais baixos.");
+  });
+  document.getElementById("hudSize").addEventListener("input",function(){
+    var pct=+this.value;
+    document.getElementById("hudSizeVal").textContent=pct+"%";
+    if(!sel||!sel.id)return;
+    var d=data[sel.id]||(data[sel.id]={x:0,y:0,s:1});
+    d.s=pct/100;apply(sel);save();
+  });
+  document.addEventListener("pointerdown",function(e){
+    if(!document.body.classList.contains("hudEditing"))return;
+    var b=e.target.closest?e.target.closest(".hudEditBtn"):null;
+    if(!b)return;
+    e.preventDefault();e.stopPropagation();
+    select(b);
+    var d=data[b.id]||(data[b.id]={x:0,y:0,s:1});
+    drag={id:e.pointerId,b:b,sx:e.clientX,sy:e.clientY,ox:d.x||0,oy:d.y||0};
+  },true);
+  window.addEventListener("pointermove",function(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    e.preventDefault();
+    var d=data[drag.b.id];
+    d.x=Math.max(-innerWidth,Math.min(innerWidth,drag.ox+e.clientX-drag.sx));
+    d.y=Math.max(-innerHeight,Math.min(innerHeight,drag.oy+e.clientY-drag.sy));
+    apply(drag.b);
+  },{passive:false});
+  function endDrag(e){
+    if(!drag||(e.pointerId!=null&&e.pointerId!==drag.id))return;
+    drag=null;save();
+  }
+  window.addEventListener("pointerup",endDrag);
+  window.addEventListener("pointercancel",endDrag);
+  applyAll();
+  window.SD3D_HUD={open:openEditor,close:closeEditor,data:function(){return data;}};
+})();
+
+</script>
+</body>
+</html>

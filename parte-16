@@ -1,4 +1,5 @@
- Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
+ua de coco e milho cozido. Vai querer o quê?","O acarajé acabou de sair do azeite. Com pimenta ou sem?"],
+    praia:["Depois do banho, o acarajé do Seu Zé ali é lei.","Tem coco gelado no calçadão e acarajé na esquina."],
     amigos:["A gente vai comer acarajé já já. Chega junto!","Fome? Tem acarajé e coco aqui do lado."],
     rua:["Procura a baiana do acarajé no calçadão, não tem erro.","Tem de tudo: coco, milho, sorvete e acarajé."],
     mercadinho:["Tem fruta, bebida gelada, lanche… pede aí no balcão.","Compra do dia a dia é aqui comigo, preço de bairro."],
@@ -294,7 +295,31 @@ function stepFoot(dt){
       fJ.z*(-JOY.dy*invJ)+rJ.z*(JOY.dx*invJ));
     var joyTurn=postureTurn*joyTurnFactor(cfg.sensSliders?cfg.sensSliders.joy:50);
     S.heading+=clamp(angleDiff(desJ,S.heading),-dt*joyTurn,dt*joyTurn);
+  }else if(((typeof SCOPE!=="undefined"&&SCOPE.on)||
+      (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn))&&
+      !(S.waterDepth>1.38)){
+    /* MIRANDO (arma na mao ou luneta): esquerda/direita das setas,
+       A/D, 4/6 do numerico e botoes ◀ ▶ gira ponto a ponto por
+       quadro, sem pulo: toque curto mexe um pontinho p/ colocar a
+       mira onde quer, segurar acelera suave ate a velocidade da
+       barra de mira, soltar para onde esta. Andando sem arma e
+       dirigindo continuam exatamente como estavam. */
+    var aimDir=(input.right?1:0)-(input.left?1:0);
+    var av=cfg.sensSliders?cfg.sensSliders.aim:50;
+    var maxRate=0.16+sensSliderFactor(av)*1.05; /* rad/s segurando */
+    if(S.posture==="prone")maxRate*=0.55;
+    else if(S.posture)maxRate*=0.75;
+    if(typeof SCOPE!=="undefined"&&SCOPE.on)
+      maxRate*=(SCOPE.holding?0.45:0.95)/SCOPE.zoom;
+    var targetVel=aimDir*maxRate;
+    var tauT=aimDir?0.34:0.04;
+    aimTurnVel+=(targetVel-aimTurnVel)*(1-Math.exp(-dt/tauT));
+    if(!aimDir&&Math.abs(aimTurnVel)<0.0015)aimTurnVel=0;
+    S.heading-=aimTurnVel*dt;
+    S.steer=0; /* nao acumula rampa de direcao p/ virar num pulo ao guardar a arma */
+    if(aimDir)freeLook.holdUntil=performance.now()+3200;
   }else{
+    aimTurnVel=0;
     var turn=input.left||input.right||cfg.steer!=="touch"?S.steer:0;
     S.heading-=turn*dt*(S.posture==="prone"?1.15:S.posture?1.55:
       S.waterDepth>1.38?1.85:2.45); /* steer + = direita; deitado vira devagar */
@@ -2019,36 +2044,4 @@ function buildFisherVillage(cx,cz,rotY,parent){
     var hx=cx+hp[0],hz=cz+hp[1];
     fisherHouse(hx,hz,rotY+hp[2],walls[i%4],roofs[i%4],g);
   });
-  /* rede de pesca secando entre dois mourões */
-  var netTex=canvasTex(128,96,function(g2,w,h){
-    g2.clearRect(0,0,w,h);
-    g2.strokeStyle="rgba(240,238,225,.9)";g2.lineWidth=1.6;
-    for(var x=-h;x<w+h;x+=11){
-      g2.beginPath();g2.moveTo(x,0);g2.lineTo(x+h,h);g2.stroke();
-      g2.beginPath();g2.moveTo(x+h,0);g2.lineTo(x,h);g2.stroke();
-    }
-  },3,2);
-  [-2.6,2.6].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.5,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx+3.2+off,groundYAt(cx+3.2+off,cz+6.5)+1.25,cz+6.5);
-    post.castShadow=true;g.add(post);
-  });
-  var net=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.9),
-    new THREE.MeshBasicMaterial({map:netTex,transparent:true,
-      side:THREE.DoubleSide,depthWrite:false}));
-  net.position.set(cx+3.2,groundYAt(cx+3.2,cz+6.5)+1.55,cz+6.5);
-  g.add(net);
-  /* varal com roupa colorida */
-  [-2.4,2.4].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.3,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx-6.5+off,groundYAt(cx-6.5+off,cz+7)+1.15,cz+7);
-    g.add(post);
-  });
-  var line=box(4.9,0.03,0.03,mat(0xf4f6f8,0.8),cx-6.5,
-    groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
-  [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
-    var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
-      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
-    cloth.
+  /* red

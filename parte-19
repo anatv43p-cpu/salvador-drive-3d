@@ -1,4 +1,77 @@
-.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
+eginPath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
+    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.8;
+    g.beginPath();g.moveTo(wx2,wy2+7);g.lineTo(wx2-6,wy2-6);
+    g.lineTo(wx2+6,wy2-6);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.arc(wx2,wy2-9,4.6,0,7);g.fill();g.stroke();
+  }
+  /* bússola: o N gira e mostra p/ onde ficou o norte */
+  var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
+  var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
+  g.fillStyle="rgba(7,34,46,.68)";g.beginPath();g.arc(bx,by,br,0,7);g.fill();
+  g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1.6;g.stroke();
+  g.strokeStyle="#ffb703";g.lineWidth=2.4;g.lineCap="round";
+  g.beginPath();g.moveTo(bx-ndx*br*0.5,by-ndy*br*0.5);
+  g.lineTo(bx+ndx*br*0.42,by+ndy*br*0.42);g.stroke();
+  g.fillStyle="#ffffff";g.font="800 "+Math.round(br*0.78)+"px Arial";
+  g.fillText("N",bx+ndx*br*0.66,by+ndy*br*0.66);
+  /* seta do carro: fixa, apontando p/ cima = direção que está indo */
+  var a=H*0.075;
+  g.fillStyle="rgba(255,255,255,.20)";                            /* cone à frente */
+  g.beginPath();g.moveTo(cx,cy-a*0.4);g.lineTo(cx-a*1.5,cy-a*3.4);
+  g.lineTo(cx+a*1.5,cy-a*3.4);g.closePath();g.fill();
+  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.6;g.lineJoin="round";
+  g.beginPath();g.moveTo(cx,cy-a*1.75);g.lineTo(cx+a,cy+a*1.15);
+  g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
+}
+$("minimap").addEventListener("click",function(){
+  if(typeof openBigMap==="function")openBigMap();
+});
+
+/* ============ HUD / avisos ============ */
+var toastTimer=null;
+function toast(msg,actionLabel,actionFn){
+  var t=$("toast");t.innerHTML="";
+  t.appendChild(document.createTextNode(msg));
+  if(actionLabel){
+    var b=document.createElement("button");b.textContent=actionLabel;
+    b.addEventListener("click",function(){hideToast();if(actionFn)actionFn();});
+    t.appendChild(b);
+  }
+  t.style.display="block";
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(hideToast,actionLabel?9000:3400);
+}
+function hideToast(){$("toast").style.display="none";}
+function placeName(){
+  var x=S.pos.x,z=S.pos.z;
+  if(typeof miranteInside==="function"&&miranteInside(x,z,2)&&S.mode==="foot")
+    return (S.floorY||0)>=17.6?"Edifício Mirante do Vale · laje":
+      "Edifício Mirante do Vale · "+(Math.floor((S.floorY||0)/3)+1)+"º andar";
+  if(typeof PLACE_NAMES!=="undefined"){
+    for(var pi=0;pi<PLACE_NAMES.length;pi++){
+      var pl=PLACE_NAMES[pi];
+      if(Math.hypot(x-pl.x,z-pl.z)<pl.r)return pl.name;
+    }
+  }
+  if(typeof AIRPORT!=="undefined"&&onAirport(x,z))
+    return (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
+      ?"Aeroporto da Baía · voando":"Aeroporto da Baía";
+  if(typeof ISLAND!=="undefined"){
+    if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
+    if(Math.hypot(x-FAR_ISLAND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
+    if(typeof WRECKS!=="undefined"){
+      for(var wi=0;wi<WRECKS.length;wi++)
+        if(Math.hypot(x-WRECKS[wi].x,z-WRECKS[wi].z)<30)
+          return WRECKS[wi].name+" · naufrágio";
+    }
+    if(typeof COMM!=="undefined"&&x>212&&x<398&&z<-88&&z>-242)
+      return Math.hypot(x-COMM.largoX,z-COMM.largoZ)<34?
+        "Comunidade do Vale · largo":"Comunidade do Vale";
+    if(x>=340&&z<95)return "Rio Vermelho";
+    if(x>=238&&z<95)return "Ondina";
+    if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
+      return "Água cristalina · peixes";
+    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
       return "Área de jet ski";
     if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
     if(z>82)return "Mar da Baía";
@@ -113,6 +186,9 @@ function clearAllInput(){
   });
   input.left=input.right=input.gas=input.brake=input.reverse=input.hand=false;
   input.up=input.down=false;
+  aimVertHeld={};aimVertVel=0;aimTurnVel=0;
+  ["btnAimUp","btnAimDown"].forEach(function(id){
+    var el=$(id);if(el)el.classList.remove("active");});
   freeLook.dragId=null;
   if(typeof joyClear==="function")joyClear();
   if(typeof SCOPE!=="undefined")SCOPE.holding=false;
@@ -123,18 +199,16 @@ bindHold("btnLeft","left");bindHold("btnRight","right");
 bindHold("btnGas","gas");bindHold("btnBrake","brake");
 bindHold("btnReverse","reverse");bindHold("btnHand","hand");
 bindHold("btnFlyUp","up");bindHold("btnFlyDown","down");
-/* ▲▼ subir/baixar mira: toque mexe um pouco, segurar continua */
+/* ▲▼ subir/baixar mira: segurar move continuo ponto a ponto por
+   quadro (applyAimVertical), toque curto mexe um pontinho */
 (function(){
   function wire(id,dir){
-    var el=$(id);if(!el)return;var timer=null;
-    function step(){var v=cfg.sensSliders?cfg.sensSliders.aimY:50;
-      setAimPitch(aimPitch+dir*(0.012+sensSliderFactor(v)*0.05));
-      freeLook.holdUntil=performance.now()+3200;}
-    function start(e){e.preventDefault();initAudio();step();
-      clearInterval(timer);timer=setInterval(step,70);
+    var el=$(id);if(!el)return;
+    function start(e){e.preventDefault();initAudio();
+      aimVertHold(id,dir);
       el.classList.add("active");
       try{el.setPointerCapture(e.pointerId);}catch(err){}}
-    function stop(){clearInterval(timer);timer=null;el.classList.remove("active");}
+    function stop(){aimVertHold(id,0);el.classList.remove("active");}
     el.addEventListener("pointerdown",start);
     ["pointerup","pointercancel","lostpointercapture"].forEach(function(ev){
       el.addEventListener(ev,stop);});
@@ -258,23 +332,10 @@ var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
    7 luneta, + zoom, 0/Enter atira, , segura o ar. Na luneta sobe/
    baixa a vista da luneta. Nada removido: G/T/Z/H/Shift e mouse
    continuam. e.code fisico: Num Lock ligado ou desligado tanto faz. */
-var aimKeyDir=0,aimKeyTimer=null;
-function aimKeyStep(){
-  if(!aimKeyDir)return;
-  var v=cfg.sensSliders?cfg.sensSliders.aimY:50;
-  var d=aimKeyDir*(0.012+sensSliderFactor(v)*0.05);
-  if(typeof SCOPE!=="undefined"&&SCOPE.on)
-    freeLook.targetPitch=clamp(freeLook.targetPitch+d,LOOK_PITCH_MIN,LOOK_PITCH_MAX);
-  else setAimPitch(aimPitch+d);
-  freeLook.holdUntil=performance.now()+3200;
-}
-function aimKeyStart(dir){
-  aimKeyDir=dir;aimKeyStep();
-  clearInterval(aimKeyTimer);aimKeyTimer=setInterval(aimKeyStep,70);
-}
-function aimKeyStop(dir){
-  if(aimKeyDir===dir){aimKeyDir=0;clearInterval(aimKeyTimer);aimKeyTimer=null;}
-}
+/* cada tecla guardada por si: soltar o 9 nao cancela o I segurado,
+   e o movimento sai continuo por quadro em applyAimVertical */
+function aimKeyStart(code,dir){aimVertHold(code,dir);}
+function aimKeyStop(code){aimVertHold(code,0);}
 window.addEventListener("keydown",function(e){
   var t=e.target;
   if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
@@ -301,8 +362,8 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyH"&&!e.repeat&&typeof playerShoot==="function")playerShoot();
   if(e.code==="KeyT"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="KeyZ"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
-  if(e.code==="KeyI"||e.code==="Numpad9"){e.preventDefault();if(!e.repeat)aimKeyStart(1);}
-  if(e.code==="KeyO"||e.code==="Numpad3"){e.preventDefault();if(!e.repeat)aimKeyStart(-1);}
+  if(e.code==="KeyI"||e.code==="Numpad9"){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,1);}
+  if(e.code==="KeyO"||e.code==="Numpad3"){e.preventDefault();if(!e.repeat)aimKeyStart(e.code,-1);}
   if(e.code==="Numpad7"&&!e.repeat&&typeof toggleScope==="function")toggleScope();
   if(e.code==="NumpadAdd"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
   if((e.code==="Numpad0"||e.code==="NumpadEnter")&&!e.repeat&&typeof playerShoot==="function")playerShoot();
@@ -321,8 +382,8 @@ window.addEventListener("keyup",function(e){
   if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
   if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
-  if(e.code==="KeyI"||e.code==="Numpad9")aimKeyStop(1);
-  if(e.code==="KeyO"||e.code==="Numpad3")aimKeyStop(-1);
+  if(e.code==="KeyI"||e.code==="Numpad9"||
+     e.code==="KeyO"||e.code==="Numpad3")aimKeyStop(e.code);
   if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined")SCOPE.holding=false;
 });
 function applyCameraVisibility(){
@@ -2186,56 +2247,4 @@ function mpSendChat(text){
   if("serviceWorker" in navigator&&/^https?:$/.test(window.location.protocol)){
     try{
       navigator.serviceWorker.register("sw.js").catch(function(){
-        return navigator.serviceWorker.register("data:application/javascript;base64,LyogU2FsdmFkb3IgRHJpdmUgM0Qg4oCUIHNlcnZpY2Ugd29ya2VyIGRvIFBXQS4KICAgR3VhcmRhIG8gam9nbyBwLyBhYnJpciByw6FwaWRvIGUgZnVuY2lvbmFyIHNlbSBpbnRlcm5ldCBkZXBvaXMgZGEKICAgcHJpbWVpcmEgdmlzaXRhLiBSZWRlIHByaW1laXJvIHAvIG51bmNhIHByZW5kZXIgdmVyc8OjbyB2ZWxoYToKICAgYnVzY2EgbmEgcmVkZSwgYXR1YWxpemEgbyBjYWNoZSBlIHPDsyB1c2EgbyBjYWNoZSBzZSBhIHJlZGUgZmFsaGFyLiAqLwp2YXIgQ0FDSEUgPSAic2FsdmFkb3ItZHJpdmUtM2QtdjEiOwp2YXIgQ09SRSA9IFsiLi4vaW5kZXguaHRtbCIsICJ0aHJlZS5taW4uanMiLCAibWFuaWZlc3Qud2VibWFuaWZlc3QiLAogICJpY29uLTE5Mi5wbmciLCAiaWNvbi01MTIucG5nIl07CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5zdGFsbCIsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoY2FjaGVzLm9wZW4oQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgIHJldHVybiBjLmFkZEFsbChDT1JFLm1hcChmdW5jdGlvbiAodSkgewogICAgICByZXR1cm4gbmV3IFVSTCh1LCBzZWxmLnJlZ2lzdHJhdGlvbi5zY29wZSkudG9TdHJpbmcoKTsKICAgIH0pKTsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuc2tpcFdhaXRpbmcoKTsgfSkuY2F0Y2goZnVuY3Rpb24gKCkge30pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiYWN0aXZhdGUiLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMuZmlsdGVyKGZ1bmN0aW9uIChrKSB7IHJldHVybiBrICE9PSBDQUNIRTsgfSkKICAgICAgLm1hcChmdW5jdGlvbiAoaykgeyByZXR1cm4gY2FjaGVzLmRlbGV0ZShrKTsgfSkpOwogIH0pLnRoZW4oZnVuY3Rpb24gKCkgeyByZXR1cm4gc2VsZi5jbGllbnRzLmNsYWltKCk7IH0pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiZmV0Y2giLCBmdW5jdGlvbiAoZSkgewogIGlmIChlLnJlcXVlc3QubWV0aG9kICE9PSAiR0VUIikgcmV0dXJuOwogIGUucmVzcG9uZFdpdGgoZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyZXMpIHsKICAgIHZhciBjb3B5ID0gcmVzLmNsb25lKCk7CiAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyBjLnB1dChlLnJlcXVlc3QsIGNvcHkpOyB9KTsKICAgIHJldHVybiByZXM7CiAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgewogICAgcmV0dXJuIGNhY2hlcy5tYXRjaChlLnJlcXVlc3QsIHsgaWdub3JlU2VhcmNoOiB0cnVlIH0pOwogIH0pKTsKfSk7Cg==");
-      }).catch(function(){});
-    }catch(e){}
-  }
-  renderVoicePanel();
-  $("mpChip").addEventListener("click",mpCopyCode);
-  $("btnChat").addEventListener("click",function(){
-    if($("mpChat").style.display==="block")mpCloseChat();
-    else mpOpenChat();
-  });
-  $("mpChatClose").addEventListener("click",mpCloseChat);
-  $("mpChatSend").addEventListener("click",function(){
-    var input=$("mpChatInput");
-    mpSendChat(input.value);
-    input.value="";
-    input.blur(); /* fecha o teclado e libera a frente */
-  });
-  $("mpChatInput").addEventListener("keydown",function(e){
-    e.stopPropagation();
-    if(e.code==="Enter")$("mpChatSend").click();
-  });
-  ["mpName","mpName2"].forEach(function(id){
-    $(id).addEventListener("input",mpReadName);
-    $(id).addEventListener("keydown",function(e){e.stopPropagation();});
-  });
-  ["mpCode","mpCode2"].forEach(function(id){
-    $(id).addEventListener("keydown",function(e){
-      e.stopPropagation();
-      if(e.code==="Enter")mpJoinRoom();
-    });
-  });
-  window.addEventListener("keydown",function(e){
-    if(e.code==="Enter"&&MP.code&&S.started&&!S.paused&&
-       !(typeof dialog!=="undefined"&&dialog.open)&&
-       document.activeElement&&document.activeElement.tagName!=="INPUT"){
-      mpOpenChat();
-      $("mpChatInput").focus();
-    }
-  });
-  document.addEventListener("visibilitychange",function(){
-    if(document.hidden||!MP.code||MP.manualClose)return;
-    if(!MP.ws||MP.ws.readyState>1)mpConnect(MP.code,MP.created,true);
-    else mpSendPos(true);
-  });
-  window.addEventListener("pagehide",function(){
-    if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
-    if(MP.ws){try{MP.ws.close();}catch(e){}}
-  });
-  /* link com ?sala=BARRA-1234&nome=Erica já deixa tudo preenchido */
-  try{
-    var q=new URLSearchParams(window.location.search);
-    var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
-    var nome=(q
+        return navigator.serviceWorker.register("data:application/javascript;base64,LyogU2FsdmFkb3IgRHJpdmUgM0Qg4oCUIHNlcnZpY2Ugd29ya2VyIGRvIFBXQS4KICAgR3VhcmRhIG8gam9nbyBwLyBhYnJpciByw6FwaWRvIGUgZnVuY2lvbmFyIHNlbSBpbnRlcm5ldCBkZXBvaXMgZGEKICAgcHJpbWVpcmEgdmlzaXRhLiBSZWRlIHByaW1laXJvIHAvIG51bmNhIHByZW5kZXIgdmVyc8OjbyB2ZWxoYToKICAgYnVzY2EgbmEgcmVkZSwgYXR1YWxpemEgbyBjYWNoZSBlIHPDsyB1c2EgbyBjYWNoZSBzZSBhIHJlZGUgZmFsaGFyLiAqLwp2YXIgQ0FDSEUgPSAic2FsdmFkb3ItZHJpdmUtM2QtdjEiOwp2YXIgQ09SRSA9IFsiLi4vaW5kZXguaHRtbCIsICJ0aHJlZS5taW4uanMiLCAibWFuaWZlc3Qud2VibWFuaWZlc3QiLAogICJpY29uLTE5Mi5wbmciLCAiaWNvbi01MTIucG5nIl07CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5z

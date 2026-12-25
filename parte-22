@@ -1,4 +1,79 @@
-   src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+tes lutam com soco
+   e defesa, amigo da vítima entra, multidão filma e se afasta.
+   Na Comunidade do Vale morador e olheiro reagem pior e chamam o
+   grupo. Polícia que vê aborda e a estrela sobe. Vida do jogador
+   cai e ele pode cair e recomeçar; pedestre caído levanta e foge,
+   sem morte gráfica. Medo/raiva/fuga/denúncia também p/ empurrão,
+   arma sacada e carro quase atropelando. Criança nunca é alvo. */
+var FIGHT={cool:0,punchT:0,punchArm:1,target:null,scanT:0,
+  incidentHits:0,incidentT:0,policeCd:0,gunReactCd:0,hint:false};
+function fightHash(name){
+  var h=0;for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%9973;
+  return h/9973;
+}
+function fightPersonality(npc){
+  if(npc._pers)return npc._pers;
+  var h=fightHash(npc.name||"pessoa");
+  var role=npc.role||"";
+  var courage=0.15+h*0.8,temper=fightHash((npc.name||"")+"t"),
+      strength=0.35+fightHash((npc.name||"")+"s")*0.6;
+  if(role==="pescador"||role==="corredor"||role==="salva-vidas"){
+    courage+=0.22;strength+=0.3;}
+  if(role==="família"||role==="banhista"||role==="criança"){
+    courage-=0.3;strength-=0.15;}
+  if(role==="vendedor"||role==="amigos"){temper+=0.2;courage+=0.08;}
+  if(npc.scale&&npc.scale>1.02)strength+=0.15;
+  if(npc.scale&&npc.scale<0.82){strength-=0.18;courage-=0.12;}
+  npc._pers={courage:clamp(courage,0.02,0.98),
+    temper:clamp(temper,0,1),strength:clamp(strength,0.1,1.15)};
+  return npc._pers;
+}
+function fightEligible(npc){
+  if(!npc||npc.role==="criança")return false;
+  if(["swim","sit","lie","ride","rideRemote","onBus","board","alight",
+      "hit","getup","work","train","domino","queue","waitBus","toCar"]
+      .indexOf(npc.state)>=0)return false;
+  if(npc===npcPassenger||npc===npcComing)return false;
+  return true;
+}
+function fightTargetNear(maxDist){
+  var best=null,bestD=maxDist||3.1;
+  npcs.forEach(function(npc){
+    if(!fightEligible(npc))return;
+    if(npc.fight&&npc.fight.mode==="down")return;
+    var d=Math.hypot(S.pos.x-npc.x,S.pos.z-npc.z);
+    if(d<bestD){bestD=d;best={kind:"npc",npc:npc,x:npc.x,z:npc.z,
+      name:npc.name.split(",")[0],dist:d};}
+  });
+  if(typeof VALE!=="undefined"&&VALE.built){
+    VALE.residents.forEach(function(r){
+      if(r.fight&&r.fight.mode==="down")return;
+      var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+      if(d<bestD){bestD=d;best={kind:"resident",npc:r,x:r.x,z:r.z,
+        name:r.name,dist:d};}
+    });
+    VALE.actors.forEach(function(a){
+      if(a.down)return;
+      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+      if(d<bestD){bestD=d;best={kind:"actor",npc:a,x:a.x,z:a.z,
+        name:a.name,dist:d};}
+    });
+  }
+  return best;
+}
+function thumpSound(strong){
+  if(!AC||!cfg.sound)return;
+  try{
+    var t0=AC.currentTime,len=0.13;
+    var buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++)
+      d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.8);
+    var src=AC.createBufferSource();src.buffer=buf;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.value=strong?420:650;
+    var g=AC.createGain();g.gain.value=strong?0.5:0.32;
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
   }catch(e){}
 }
 function fightBubble(who,text,secs){
@@ -2132,51 +2207,4 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
     btns.forEach(function(x){x.classList.remove("hudSel");});
     save();applyAll();
     if(typeof updateWeaponUI==="function")updateWeaponUI();
-    if(returnTo)document.getElementById(returnTo).classList.remove("hidden");
-    returnTo=null;
-    if(typeof toast==="function")toast("HUD salvo do teu jeito neste aparelho. P/ voltar ao padrão: Pausa → Editar HUD → Restaurar padrão.");
-  }
-  [].forEach.call(document.querySelectorAll(".hudEditOpen"),function(b){
-    b.addEventListener("click",openEditor);});
-  document.getElementById("hudDone").addEventListener("click",closeEditor);
-  document.getElementById("hudReset").addEventListener("click",function(){
-    data={};save();applyAll();if(sel)select(sel);
-    if(typeof toast==="function")toast("HUD restaurado ao padrão: setinhas embaixo sem arma, verdes um pouquinho mais baixos.");
-  });
-  document.getElementById("hudSize").addEventListener("input",function(){
-    var pct=+this.value;
-    document.getElementById("hudSizeVal").textContent=pct+"%";
-    if(!sel||!sel.id)return;
-    var d=data[sel.id]||(data[sel.id]={x:0,y:0,s:1});
-    d.s=pct/100;apply(sel);save();
-  });
-  document.addEventListener("pointerdown",function(e){
-    if(!document.body.classList.contains("hudEditing"))return;
-    var b=e.target.closest?e.target.closest(".hudEditBtn"):null;
-    if(!b)return;
-    e.preventDefault();e.stopPropagation();
-    select(b);
-    var d=data[b.id]||(data[b.id]={x:0,y:0,s:1});
-    drag={id:e.pointerId,b:b,sx:e.clientX,sy:e.clientY,ox:d.x||0,oy:d.y||0};
-  },true);
-  window.addEventListener("pointermove",function(e){
-    if(!drag||e.pointerId!==drag.id)return;
-    e.preventDefault();
-    var d=data[drag.b.id];
-    d.x=Math.max(-innerWidth,Math.min(innerWidth,drag.ox+e.clientX-drag.sx));
-    d.y=Math.max(-innerHeight,Math.min(innerHeight,drag.oy+e.clientY-drag.sy));
-    apply(drag.b);
-  },{passive:false});
-  function endDrag(e){
-    if(!drag||(e.pointerId!=null&&e.pointerId!==drag.id))return;
-    drag=null;save();
-  }
-  window.addEventListener("pointerup",endDrag);
-  window.addEventListener("pointercancel",endDrag);
-  applyAll();
-  window.SD3D_HUD={open:openEditor,close:closeEditor,data:function(){return data;}};
-})();
-
-</script>
-</body>
-</html>
+    if(returnTo)document.getElementBy

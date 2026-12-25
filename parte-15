@@ -1,4 +1,7 @@
-;
+(abx,abz);
+      var align=Math.abs(angleDiff(segHeading,heading));
+      var score=dist+align*14+(u>0.97?25:0);
+      if(score<bestScore){bestScore=score;
         best={route:route,wpIndex:(i+1)%route.length};}
     }
   });
@@ -2052,5 +2055,4 @@ var DIALOG_LINES={
     rua:["O Porto é mar de baía: calmo e transparente, bom pra nadar.","Tá ótimo hoje, bem clarinho perto da areia."]
   },
   comida:{
-    vendedor:["Tem acarajé quentinho, abará, água de coco e milho cozido. Vai querer o quê?","O acarajé acabou de sair do azeite. Com pimenta ou sem?"],
-    praia:["Depois do banho, o acarajé do Seu
+    vendedor:["Tem acarajé quentinho, abará, ág
