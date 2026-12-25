@@ -1,4 +1,6 @@
- morninha e transparente, dá pra ver os pés no fundo!","Uma delícia. Parece piscina, de tão calmo."],
+ mar:{
+    salva:["Tá seguro sim: mar calmo, sem corrente forte. Só não vai pro fundo sozinho.","Hoje tá tranquilo. Fica onde dá pé e perto da gente."],
+    praia:["Tá morninha e transparente, dá pra ver os pés no fundo!","Uma delícia. Parece piscina, de tão calmo."],
     vendedor:["O mar tá clarinho hoje, depois do banho passa aqui pro coco!","Tá bom demais. Banho de mar e acarajé: combo da Barra."],
     crianca:["A água tá quentinha! Eu já entrei três vezes!","Tá boa! Não tem onda grande pra me derrubar."],
     rua:["O Porto é mar de baía: calmo e transparente, bom pra nadar.","Tá ótimo hoje, bem clarinho perto da areia."]
@@ -331,8 +333,11 @@ function stepFoot(dt){
       S.waterDepth>1.38?1.85:2.45); /* steer + = direita; deitado vira devagar */
   }
   /* CORRER funciona sozinho, sem precisar segurar ANDAR junto;
-     arrastar longe também corre */
-  var runBtn=input.hand||(joyOn&&JOY.mag>0.74);
+     arrastar longe também corre. No teclado do computador, W, seta
+     p/ cima (sem arma na mão) e 8 do numérico já correm p/ frente
+     (antes só andavam devagar); Shift junto dispara mais rápido.
+     Com arma na mão/luneta, W/8 andam mirando e ↑ continua sendo
+     a mira p/ cima — Shift na luneta continua segurando o ar. */
   /* Com a arma na mao ou na luneta a pe, as setas cima/baixo sao a
      mira p/ cima/baixo (ponto a ponto em applyAimVertical), nao andar
      p/ frente/tras. Andar mirando continua no W/S, no 8/2 do numerico
@@ -340,8 +345,10 @@ function stepFoot(dt){
      setas voltam a andar e no carro continuam acelerar/frear/re. */
   var arrowAim=S.mode==="foot"&&((typeof SCOPE!=="undefined"&&SCOPE.on)||
     (typeof WEAPON!=="undefined"&&WEAPON.has&&WEAPON.drawn));
-  var footGas=input.hand||touchHeld.gas||kbHeld.KeyW||kbHeld.Numpad8||
-    (!arrowAim&&kbHeld.ArrowUp);
+  var kbForward=kbHeld.KeyW||kbHeld.Numpad8||(!arrowAim&&kbHeld.ArrowUp);
+  var kbSprint=kbForward&&!arrowAim&&(kbHeld.ShiftLeft||kbHeld.ShiftRight);
+  var runBtn=input.hand||(joyOn&&JOY.mag>0.74)||(kbForward&&!arrowAim);
+  var footGas=input.hand||touchHeld.gas||kbForward;
   var footBrake=touchHeld.brake||touchHeld.reverse||kbHeld.KeyS||
     kbHeld.Numpad2||kbHeld.KeyX||(!arrowAim&&kbHeld.ArrowDown);
   var dir=(footGas?1:0)-(footBrake?1:0);
@@ -377,15 +384,16 @@ function stepFoot(dt){
       :depth>0.95?(runBtn?1.6:1.12)                  /* peito */
       :depth>0.45?(runBtn?2.25:1.5)                  /* cintura */
       :depth>0.12?(runBtn?3.4:1.9)                   /* raso */
-      :(runBtn?4.8:2.35);                            /* seco */
+      :(runBtn?5.6:3.05);                            /* seco: andar firme, correr de verdade */
     if(joyOn&&!footGas)
       targetSpeed*=0.3+0.7*clamp((JOY.mag-0.14)/0.86,0,1); /* perto devagar, longe rápido */
+    if(kbSprint&&depth<=0.12&&!S.posture)targetSpeed=6.9; /* Shift+W/↑/8 dispara */
     if(S.posture)targetSpeed=Math.min(targetSpeed,
       S.posture==="prone"?0.78:S.posture==="sit"?0.55:1.32); /* rasteja/agacha devagar */
     if(depth<=0.12&&S.pos.z>34&&S.pos.z<80&&!(typeof miranteInside==="function"&&miranteInside(S.pos.x,S.pos.z,1)))targetSpeed*=0.82; /* areia */
   }else if(dir<0){
     targetSpeed=S.posture?(S.posture==="prone"?-0.42:-0.62):
-      swimming?-1.15:depth>0.45?-0.95:-1.7;
+      swimming?-1.15:depth>0.45?-0.95:((kbHeld.ShiftLeft||kbHeld.ShiftRight)?-3.1:-2.4);
   }else targetSpeed=0;               /* parado no fundo = boiando */
   if(typeof updateSwimUI==="function")updateSwimUI();
   if(dir>0&&depth<=0.12&&typeof hillGroundY==="function"){
@@ -2018,20 +2026,4 @@ function buildBowls(x,z,parent){
   var water=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.2,0.17,12),
     mat(0x2a7fc4,0.7));
   water.position.set(0.34,0.09,0);water.castShadow=true;g.add(water);
-  var surf=new THREE.Mesh(new THREE.CircleGeometry(0.25,12),
-    new THREE.MeshStandardMaterial({color:0x7fd4e8,roughness:0.15,
-      transparent:true,opacity:0.9}));
-  surf.rotation.x=-Math.PI/2;surf.position.set(0.34,0.175,0);g.add(surf);
-  (parent||scene).add(g);
-  return g;
-}
-/* casinha de pescador: parede colorida, telhado, varanda, porta e
-   janela — forma simples e bonita, sem bloco seco */
-function fisherHouse(x,z,rotY,wallColor,roofColor,parent){
-  var g=new THREE.Group();
-  g.position.set(x,groundYAt(x,z),z);g.rotation.y=rotY;
-  box(5.6,2.9,4.4,mat(wallColor,0.95),0,1.45,0,g);
-  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,1.9,4),
-    mat(roofColor,0.95));
-  roof.position.y=3.85;roof.rotation.y=Math.PI/4;
-  roof.scale.set(1.12,1,0.92);roof.castShadow=t
+  var surf=new 

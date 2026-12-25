@@ -1,4 +1,7 @@
-á
+[-32,4.5],[448,4.5],[448,-0.5],[-32,-0.5]]
+];
+/* rota e trecho certos p/ um carro que entra no trânsito fora da
+   rota (dono que recuperou o carro): o trecho cuja faixa está
    mais perto e cujo sentido combina com a frente do carro, p/
    ele retomar a mão certa sem andar na contramão */
 function pickTrafficRoute(x,z,heading){
@@ -2059,6 +2062,4 @@ var DIALOG_LINES={
     "ônibus":["O ônibus da orla liga Barra, Ondina e Rio Vermelho.","Ele para em todos os pontos, é só esperar aqui."],
     rua:["Praia, Farol, acarajé… a Barra tem de tudo um pouco.","Se não conhece, começa pelo Porto e termina no Farol."]
   },
-  mar:{
-    salva:["Tá seguro sim: mar calmo, sem corrente forte. Só não vai pro fundo sozinho.","Hoje tá tranquilo. Fica onde dá pé e perto da gente."],
-    praia:["Tá
+ 

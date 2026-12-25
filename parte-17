@@ -1,4 +1,20 @@
-rue;g.add(roof);
+THREE.Mesh(new THREE.CircleGeometry(0.25,12),
+    new THREE.MeshStandardMaterial({color:0x7fd4e8,roughness:0.15,
+      transparent:true,opacity:0.9}));
+  surf.rotation.x=-Math.PI/2;surf.position.set(0.34,0.175,0);g.add(surf);
+  (parent||scene).add(g);
+  return g;
+}
+/* casinha de pescador: parede colorida, telhado, varanda, porta e
+   janela — forma simples e bonita, sem bloco seco */
+function fisherHouse(x,z,rotY,wallColor,roofColor,parent){
+  var g=new THREE.Group();
+  g.position.set(x,groundYAt(x,z),z);g.rotation.y=rotY;
+  box(5.6,2.9,4.4,mat(wallColor,0.95),0,1.45,0,g);
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,1.9,4),
+    mat(roofColor,0.95));
+  roof.position.y=3.85;roof.rotation.y=Math.PI/4;
+  roof.scale.set(1.12,1,0.92);roof.castShadow=true;g.add(roof);
   box(5.9,0.18,1.7,mat(0xa9825a,0.95),0,0.32,2.95,g);      /* varanda */
   [-2.6,2.6].forEach(function(px){
     box(0.16,2.3,0.16,mat(0x8a6d4a,0.95),px,1.45,3.65,g);
@@ -2064,22 +2080,4 @@ function updateSeaLife(dt,t,guest){
     var distRawW=Math.hypot(S.pos.x-x,S.pos.z-z);
     if(playerSea&&distRawW<34&&playerSpeed>2.5){
       var awayX=(x-S.pos.x)/(distRawW||1),awayZ=(z-S.pos.z)/(distRawW||1);
-      w.avoidX+=awayX*dt*4.6;w.avoidZ+=awayZ*dt*4.6;
-      w.dive=Math.min(1,w.dive+dt*(distRawW<18?1.5:0.8));
-      if(w.warnCd<0){
-        w.warnCd=18;
-        seaToast(distRawW<18?
-          "Baleia bem perto! Ela mergulhou pra não bater no teu jet — passa devagar, com carinho.":
-          "Baleia no caminho! Desvia devagar que ela mergulha pra te deixar passar.");
-        whaleSound(Math.max(distRawW,8));
-      }
-    }else w.dive=Math.max(0,w.dive-dt*0.35);
-    w.warnCd-=dt;
-    w.avoidX*=Math.exp(-dt*0.4);w.avoidZ*=Math.exp(-dt*0.4);
-    var finalW=seaLifePushOut(x+w.avoidX,z+w.avoidZ,10);
-    x=finalW[0];z=finalW[1];
-    y-=w.dive*4.2;
-    pitch+=w.dive*0.3;
-    spoutOn=spoutOn&&w.dive<0.35;
-    w.x=x;w.z=z;w.heading=heading;
-    var distP=Math.hypot(S.pos
+      w.a

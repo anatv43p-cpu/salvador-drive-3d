@@ -1,4 +1,20 @@
-[1],mx,my,mz,mx,my,mz,p2[0],y2,p2[1]);
+mDetail,antennas);
+  /* fios cruzando becos + bandeirolas de festa no largo e nas vielas */
+  var wirePts=[],flags=[];
+  var poleSpots2=[];
+  for(var pz=-140;pz>=-220;pz-=16){poleSpots2.push([179,pz]);poleSpots2.push([195,pz-8]);}
+  for(var pz2=-120;pz2>=-208;pz2-=16){poleSpots2.push([289,pz2]);poleSpots2.push([317,pz2-8]);}
+  var poleList2=[];
+  poleSpots2.forEach(function(p){
+    var py=commGroundY(p[0],p[1])||0;
+    poleList2.push({x:p[0],y:py+3.3,z:p[1],sx:0.2,sy:6.6,sz:0.2,c:0x6b5a44});
+  });
+  instBoxes(commDetail,poleList2);
+  for(var wi=0;wi<poleSpots2.length;wi++){
+    var p1=poleSpots2[wi],p2=poleSpots2[(wi+3)%poleSpots2.length];
+    var y1=(commGroundY(p1[0],p1[1])||0)+6.4,y2=(commGroundY(p2[0],p2[1])||0)+6.4;
+    var mx=(p1[0]+p2[0])/2,mz=(p1[1]+p2[1])/2,my=(y1+y2)/2-0.9;
+    wirePts.push(p1[0],y1,p1[1],mx,my,mz,mx,my,mz,p2[0],y2,p2[1]);
     for(var fl2=1;fl2<6;fl2++){
       var ft=fl2/6;
       flags.push({x:lerp(p1[0],p2[0],ft),
@@ -2085,18 +2101,3 @@ function updateHeistWorld(dt,t){
   var cv=$("bigMap");
   function setZoom(z,cx,cz){BIGMAP_ZOOM=clamp(z,1,6);
     if(cx!=null){BIGMAP_CX=clamp(cx,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
-      BIGMAP_CZ=clamp(cz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);}
-    if(BIGMAP_ZOOM<=1.01){BIGMAP_CX=80;BIGMAP_CZ=85;}
-    drawBigMap();}
-  var zi=$("bigMapZoomIn"),zo=$("bigMapZoomOut");
-  if(zi)zi.addEventListener("click",function(){setZoom(BIGMAP_ZOOM*1.6,S.pos.x,S.pos.z);});
-  if(zo)zo.addEventListener("click",function(){setZoom(BIGMAP_ZOOM/1.6);});
-  if(cv){
-    var drag=null,pinch=null;
-    cv.addEventListener("wheel",function(e){e.preventDefault();
-      setZoom(BIGMAP_ZOOM*(e.deltaY<0?1.25:0.8),S.pos.x,S.pos.z);},{passive:false});
-    cv.addEventListener("pointerdown",function(e){e.preventDefault();
-      drag={x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};});
-    cv.addEventListener("pointermove",function(e){
-      if(!drag||e.pointerId!==drag.id)return;
-      var dx=e.clientX-drag.x,dy=e.client

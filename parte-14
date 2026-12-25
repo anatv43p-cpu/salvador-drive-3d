@@ -1,4 +1,6 @@
-,
+scene.add(fronds);scene.add(coconuts);
+  /* árvores de sombra na praça do Farol e em pontos do calçadão */
+  [[-156,19,1.05],[-140,26.5,0.9],[-164,25,0.95],[-24,24.8,0.85],
    [96,24.8,0.9],[176,24.8,0.85]].forEach(function(ts){
     addTreeSpot(ts[0],ts[1],ts[2],0);
   });
@@ -2135,7 +2137,4 @@ var TRAFFIC_ROUTES=[
   /* orla inteira até o Rio Vermelho: leste pelo lado sul, retorno
      sinalizado na ponta, volta pelo lado norte e desce pela
      transversal da Barra no lado certo p/ retomar o leste */
-  [[-32,4.5],[448,4.5],[448,-0.5],[-32,-0.5]]
-];
-/* rota e trecho certos p/ um carro que entra no trânsito fora da
-   rota (dono que recuperou o carro): o trecho cuja faixa est
+  [

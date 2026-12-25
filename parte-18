@@ -1,4 +1,22 @@
-.x-x,S.pos.z-z);
+voidX+=awayX*dt*4.6;w.avoidZ+=awayZ*dt*4.6;
+      w.dive=Math.min(1,w.dive+dt*(distRawW<18?1.5:0.8));
+      if(w.warnCd<0){
+        w.warnCd=18;
+        seaToast(distRawW<18?
+          "Baleia bem perto! Ela mergulhou pra não bater no teu jet — passa devagar, com carinho.":
+          "Baleia no caminho! Desvia devagar que ela mergulha pra te deixar passar.");
+        whaleSound(Math.max(distRawW,8));
+      }
+    }else w.dive=Math.max(0,w.dive-dt*0.35);
+    w.warnCd-=dt;
+    w.avoidX*=Math.exp(-dt*0.4);w.avoidZ*=Math.exp(-dt*0.4);
+    var finalW=seaLifePushOut(x+w.avoidX,z+w.avoidZ,10);
+    x=finalW[0];z=finalW[1];
+    y-=w.dive*4.2;
+    pitch+=w.dive*0.3;
+    spoutOn=spoutOn&&w.dive<0.35;
+    w.x=x;w.z=z;w.heading=heading;
+    var distP=Math.hypot(S.pos.x-x,S.pos.z-z);
     w.built.group.visible=distP<560;
     w.built.group.position.set(x,y,z);
     w.built.group.rotation.y=heading;
@@ -2060,17 +2078,4 @@ function drawMinimap(){
     g.fillText("AERO",ax2,ay2+0.5);
   }
   /* quem está na sala contigo: ponto rosa; voando, gruda na borda
-     do minimapa com nome/distância p/ não perder o outro de vista */
-  if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
-    var r=MP.remotes[id];
-    var rpt2=proj(r.x,r.z);
-    if(!inAirMap&&(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8))return;
-    var rx2=clamp(rpt2[0],10,W-10),ry2=clamp(rpt2[1],10,H-10);
-    g.fillStyle="#ef476f";g.strokeStyle="#ffffff";g.lineWidth=2;
-    g.beginPath();g.arc(rx2,ry2,6.5,0,7);g.fill();g.stroke();
-    g.fillStyle="#ffffff";g.font="800 8.5px Arial";
-    g.fillText((r.name||"?").charAt(0).toUpperCase(),rx2,ry2+0.5);
-    if(inAirMap){
-      var rd=Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z));
-      g.font="800 8px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
-      var rlabel=(r.name||"Jogador").slice(0,9)+" "+
+     do minimapa com nome/dist

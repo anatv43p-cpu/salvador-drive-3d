@@ -1,4 +1,17 @@
-rd+"m";
+ância p/ não perder o outro de vista */
+  if(typeof MP!=="undefined")Object.keys(MP.remotes).forEach(function(id){
+    var r=MP.remotes[id];
+    var rpt2=proj(r.x,r.z);
+    if(!inAirMap&&(rpt2[0]<-8||rpt2[0]>W+8||rpt2[1]<-8||rpt2[1]>H+8))return;
+    var rx2=clamp(rpt2[0],10,W-10),ry2=clamp(rpt2[1],10,H-10);
+    g.fillStyle="#ef476f";g.strokeStyle="#ffffff";g.lineWidth=2;
+    g.beginPath();g.arc(rx2,ry2,6.5,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffffff";g.font="800 8.5px Arial";
+    g.fillText((r.name||"?").charAt(0).toUpperCase(),rx2,ry2+0.5);
+    if(inAirMap){
+      var rd=Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z));
+      g.font="800 8px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
+      var rlabel=(r.name||"Jogador").slice(0,9)+" "+rd+"m";
       g.strokeText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
       g.fillStyle="#ffffff";
       g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
@@ -405,7 +418,8 @@ window.addEventListener("keydown",function(e){
   if(e.code==="NumpadAdd"&&!e.repeat&&typeof cycleScopeZoom==="function")cycleScopeZoom();
   if((e.code==="Numpad0"||e.code==="NumpadEnter")&&!e.repeat&&typeof playerShoot==="function")playerShoot();
   if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
-  if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;
+  if(e.code==="ShiftLeft"||e.code==="ShiftRight"){kbHeld[e.code]=true;
+    if(typeof SCOPE!=="undefined"&&SCOPE.on&&!SCOPE.exhausted)SCOPE.holding=true;}
   if(e.code==="KeyJ"&&!e.repeat&&typeof playerPunch==="function")playerPunch(false);
   if(e.code==="KeyK"&&!e.repeat&&typeof playerPunch==="function")playerPunch(true);
   if(e.code==="KeyM"&&!e.repeat&&typeof openBigMap==="function"){
@@ -418,7 +432,8 @@ window.addEventListener("keyup",function(e){
   if(KEYMAP[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();}
   if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
   if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
-  if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
+  if(e.code==="ShiftLeft"||e.code==="ShiftRight"){delete kbHeld[e.code];
+    if(typeof SCOPE!=="undefined")SCOPE.holding=false;}
   if(e.code==="KeyI"||e.code==="Numpad9"||
      e.code==="KeyO"||e.code==="Numpad3")aimKeyStop(e.code);
   if(e.code==="NumpadDecimal"&&typeof SCOPE!=="undefined")SCOPE.holding=false;
@@ -2235,24 +2250,4 @@ function mpSendChat(text){
   });
   $("btnMpCreate").addEventListener("click",mpCreateRoom);
   $("btnMpJoin").addEventListener("click",mpJoinRoom);
-  $("btnMpCreate2").addEventListener("click",function(){mpCreateRoom();});
-  $("btnMpJoin2").addEventListener("click",function(){mpJoinRoom();});
-  $("btnMpCopy").addEventListener("click",mpCopyCode);
-  $("btnMpLeave").addEventListener("click",mpLeaveRoom);
-  var voiceBtn=$("btnVoice");
-  if(voiceBtn)voiceBtn.addEventListener("click",function(){
-    var panel=$("voicePanel");
-    var open=panel.style.display==="block";
-    panel.style.display=open?"none":"block";
-    if(!open)renderVoicePanel();
-  });
-  var voiceToggle=$("btnVoiceToggle");
-  if(voiceToggle)voiceToggle.addEventListener("click",toggleVoice);
-  var voiceOwn=$("btnVoiceOwn");
-  if(voiceOwn)voiceOwn.addEventListener("click",function(){
-    if(!VOICE.on||!VOICE.stream)return;
-    VOICE.ownMuted=!VOICE.ownMuted;
-    VOICE.stream.getAudioTracks().forEach(function(track){
-      track.enabled=!VOICE.ownMuted;
-    });
- 
+  $("btnMpCreate2").addEventListener("click",function(){mpCreateR

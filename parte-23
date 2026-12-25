@@ -1,4 +1,17 @@
-torAll(
+peof giveWeapon!=="undefined"?giveWeapon:null,
+  takeWeaponInHand:typeof takeWeaponInHand!=="undefined"?takeWeaponInHand:null,
+  cycleWeapon:typeof cycleWeapon!=="undefined"?cycleWeapon:null,
+  LOOK_SENS:typeof LOOK_SENS!=="undefined"?LOOK_SENS:null,
+  standPosture:typeof standPosture!=="undefined"?standPosture:null,
+  miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
+  camera:camera,renderer:renderer};
+/* ===== HUD configurável: arrastar cada botão, tamanho por botão,
+   salvo no aparelho, restaurar padrão. Só posição/tamanho visual;
+   função de cada botão não muda. ===== */
+(function(){
+  var KEY="sd3d_hud_v1",data={},sel=null,drag=null,returnTo=null;
+  try{data=JSON.parse(window.localStorage.getItem(KEY)||"{}")||{};}catch(e){data={};}
+  var btns=[].slice.call(document.querySelectorAll(
     "#steerPad button,#aimPad button,#posturePad button,#pedalPad button,"+
     "#weaponPad button,#fightPad button,#btnCol button"));
   btns.forEach(function(b){b.classList.add("hudEditBtn");});

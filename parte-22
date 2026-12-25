@@ -1,4 +1,19 @@
-Y-drag.y;
+
+      BIGMAP_CZ=clamp(cz,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);}
+    if(BIGMAP_ZOOM<=1.01){BIGMAP_CX=80;BIGMAP_CZ=85;}
+    drawBigMap();}
+  var zi=$("bigMapZoomIn"),zo=$("bigMapZoomOut");
+  if(zi)zi.addEventListener("click",function(){setZoom(BIGMAP_ZOOM*1.6,S.pos.x,S.pos.z);});
+  if(zo)zo.addEventListener("click",function(){setZoom(BIGMAP_ZOOM/1.6);});
+  if(cv){
+    var drag=null,pinch=null;
+    cv.addEventListener("wheel",function(e){e.preventDefault();
+      setZoom(BIGMAP_ZOOM*(e.deltaY<0?1.25:0.8),S.pos.x,S.pos.z);},{passive:false});
+    cv.addEventListener("pointerdown",function(e){e.preventDefault();
+      drag={x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};});
+    cv.addEventListener("pointermove",function(e){
+      if(!drag||e.pointerId!==drag.id)return;
+      var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(Math.abs(dx)+Math.abs(dy)>8)drag.moved=true;
       if(drag.moved&&BIGMAP_ZOOM>1){
         var r=cv.getBoundingClientRect(),pr=bigMapProj(r.width,r.height);
@@ -2196,17 +2211,4 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
   accProfile:typeof accProfile!=="undefined"?accProfile:null,
   accApply:typeof accApply!=="undefined"?accApply:null,
   addAmmo:typeof addAmmo!=="undefined"?addAmmo:null,
-  giveWeapon:typeof giveWeapon!=="undefined"?giveWeapon:null,
-  takeWeaponInHand:typeof takeWeaponInHand!=="undefined"?takeWeaponInHand:null,
-  cycleWeapon:typeof cycleWeapon!=="undefined"?cycleWeapon:null,
-  LOOK_SENS:typeof LOOK_SENS!=="undefined"?LOOK_SENS:null,
-  standPosture:typeof standPosture!=="undefined"?standPosture:null,
-  miranteOnRoof:typeof miranteOnRoof!=="undefined"?miranteOnRoof:null,
-  camera:camera,renderer:renderer};
-/* ===== HUD configurável: arrastar cada botão, tamanho por botão,
-   salvo no aparelho, restaurar padrão. Só posição/tamanho visual;
-   função de cada botão não muda. ===== */
-(function(){
-  var KEY="sd3d_hud_v1",data={},sel=null,drag=null,returnTo=null;
-  try{data=JSON.parse(window.localStorage.getItem(KEY)||"{}")||{};}catch(e){data={};}
-  var btns=[].slice.call(document.querySelec
+  giveWeapon:ty
