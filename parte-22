@@ -1,4 +1,44 @@
-tes lutam com soco
+Y-drag.y;
+      if(Math.abs(dx)+Math.abs(dy)>8)drag.moved=true;
+      if(drag.moved&&BIGMAP_ZOOM>1){
+        var r=cv.getBoundingClientRect(),pr=bigMapProj(r.width,r.height);
+        BIGMAP_CX=clamp(BIGMAP_CX-dx/pr.s,BIGMAP_BOUNDS.minX,BIGMAP_BOUNDS.maxX);
+        BIGMAP_CZ=clamp(BIGMAP_CZ-dy/pr.s,BIGMAP_BOUNDS.minZ,BIGMAP_BOUNDS.maxZ);
+        drag.x=e.clientX;drag.y=e.clientY;drawBigMap();}});
+    cv.addEventListener("pointerup",function(e){
+      if(drag&&!drag.moved)bigMapTap(e);drag=null;});
+    cv.addEventListener("touchmove",function(e){
+      if(e.touches.length===2){e.preventDefault();
+        var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+          e.touches[0].clientY-e.touches[1].clientY);
+        if(pinch)setZoom(BIGMAP_ZOOM*d/pinch,S.pos.x,S.pos.z);
+        pinch=d;}},{passive:false});
+    cv.addEventListener("touchend",function(){pinch=null;});
+  }
+  var closeBtn=$("bigMapClose");
+  if(closeBtn)closeBtn.addEventListener("click",closeBigMap);
+  var closeBtn2=$("bigMapClose2");
+  if(closeBtn2)closeBtn2.addEventListener("click",closeBigMap);
+  var clearBtn=$("bigMapClear");
+  if(clearBtn)clearBtn.addEventListener("click",function(){
+    clearWaypoint("Marcação limpa.");});
+  var navClear=$("navClear");
+  if(navClear)navClear.addEventListener("click",function(e){
+    e.stopPropagation();clearWaypoint("Marcação limpa.");});
+  var chip=$("navChip");
+  if(chip)chip.addEventListener("click",openBigMap);
+  window.addEventListener("resize",function(){
+    if(bigMapOpen)drawBigMap();});
+})();
+
+
+
+/* ============ briga de rua inteligente, sem sangue gráfico ============
+   Pedido do Jefferson: bater nas pessoas na rua igual GTA, mas com
+   reação pensada. Botão SOCAR (e EMPURRAR) perto de pedestre a pé.
+   Cada pessoa tem personalidade (coragem, força, temperamento):
+   uns fogem gritando e chamam a polícia, uns tiram satisfação com
+   balão de fala e empurram de volta, os mais fortes lutam com soco
    e defesa, amigo da vítima entra, multidão filma e se afasta.
    Na Comunidade do Vale morador e olheiro reagem pior e chamam o
    grupo. Polícia que vê aborda e a estrela sobe. Vida do jogador
@@ -2169,42 +2209,4 @@ window.SD3D={S:S,cfg:cfg,input:input,startGame:startGame,resetToRoad:resetToRoad
 (function(){
   var KEY="sd3d_hud_v1",data={},sel=null,drag=null,returnTo=null;
   try{data=JSON.parse(window.localStorage.getItem(KEY)||"{}")||{};}catch(e){data={};}
-  var btns=[].slice.call(document.querySelectorAll(
-    "#steerPad button,#aimPad button,#posturePad button,#pedalPad button,"+
-    "#weaponPad button,#fightPad button,#btnCol button"));
-  btns.forEach(function(b){b.classList.add("hudEditBtn");});
-  function apply(b){
-    var d=b.id?data[b.id]:null;
-    if(d&&(d.x||d.y||(d.s&&d.s!==1))){
-      b.style.transform="translate("+(d.x||0)+"px,"+(d.y||0)+"px) scale("+(d.s||1)+")";
-      b.classList.add("hudCustom");
-    }else{b.style.transform="";b.classList.remove("hudCustom");}
-  }
-  function applyAll(){btns.forEach(apply);}
-  function save(){try{window.localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
-  function nameOf(b){return (b.textContent||b.id).replace(/\s+/g," ").trim().slice(0,34);}
-  function select(b){
-    sel=b;btns.forEach(function(x){x.classList.toggle("hudSel",x===b);});
-    var d=(b&&data[b.id])||{},pct=Math.round((d.s||1)*100);
-    document.getElementById("hudSelName").textContent=b?nameOf(b):"— toca num botão —";
-    document.getElementById("hudSize").value=pct;
-    document.getElementById("hudSizeVal").textContent=pct+"%";
-  }
-  function openEditor(){
-    returnTo=null;
-    ["pauseOverlay","startOverlay"].forEach(function(id){
-      var o=document.getElementById(id);
-      if(o&&!o.classList.contains("hidden")){returnTo=id;o.classList.add("hidden");}
-    });
-    document.body.classList.add("hudEditing");
-    document.getElementById("hudEditor").classList.remove("hidden");
-    select(document.getElementById("btnLeft"));
-    if(typeof toast==="function")toast("Editar HUD: arrasta os botões p/ onde quiser, toca num p/ mudar o tamanho na barra de cima.");
-  }
-  function closeEditor(){
-    document.body.classList.remove("hudEditing");
-    document.getElementById("hudEditor").classList.add("hidden");
-    btns.forEach(function(x){x.classList.remove("hudSel");});
-    save();applyAll();
-    if(typeof updateWeaponUI==="function")updateWeaponUI();
-    if(returnTo)document.getElementBy
+  var btns=[].slice.call(document.querySelec

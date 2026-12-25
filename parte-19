@@ -1,4 +1,39 @@
-eginPath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
+rd+"m";
+      g.strokeText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
+      g.fillStyle="#ffffff";
+      g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
+    }
+  });
+  /* banco, carro-forte e destino marcado no minimapa */
+  if(typeof BANK!=="undefined"&&BANK&&
+     Math.hypot(S.pos.x-BANK.x,S.pos.z-BANK.z)<320){
+    var bkpt=proj(BANK.x,BANK.z);
+    if(bkpt[0]>-10&&bkpt[0]<W+10&&bkpt[1]>-10&&bkpt[1]<H+10){
+      g.fillStyle="#1d9e57";g.strokeStyle="#ffffff";g.lineWidth=1.8;
+      g.beginPath();g.arc(bkpt[0],bkpt[1],7,0,7);g.fill();g.stroke();
+      g.fillStyle="#ffffff";g.font="900 9px Arial";g.textAlign="center";
+      g.fillText("$",bkpt[0],bkpt[1]+0.5);
+      if(big){g.font="800 9.5px Arial";g.fillText("BANCO",bkpt[0],bkpt[1]+15);}
+    }
+  }
+  if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group&&
+     Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z)<340){
+    var afpt=proj(ARMORED.x,ARMORED.z);
+    afpt=[clamp(afpt[0],11,W-11),clamp(afpt[1],11,H-11)];
+    g.fillStyle="#17303c";g.strokeStyle="#ffd166";g.lineWidth=2;
+    g.beginPath();g.arc(afpt[0],afpt[1],7.5,0,7);g.fill();g.stroke();
+    g.fillStyle="#ffd166";g.font="900 9px Arial";g.textAlign="center";
+    g.fillText("$",afpt[0],afpt[1]+0.5);
+    g.font="800 8.5px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
+    g.strokeText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
+    g.fillStyle="#ffd166";
+    g.fillText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
+  }
+  if(typeof WAYPOINT!=="undefined"&&WAYPOINT){
+    var wpt=proj(WAYPOINT.x,WAYPOINT.z);
+    var wx2=clamp(wpt[0],13,W-13),wy2=clamp(wpt[1],13,H-13);
+    g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=2.6;g.setLineDash([6,5]);
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
     g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.8;
     g.beginPath();g.moveTo(wx2,wy2+7);g.lineTo(wx2-6,wy2-6);
     g.lineTo(wx2+6,wy2-6);g.closePath();g.fill();g.stroke();
@@ -327,7 +362,9 @@ var KEYMAP={ArrowLeft:"left",KeyA:"left",Numpad4:"left",
   ArrowUp:"gas",KeyW:"gas",Numpad8:"gas",
   ArrowDown:["brake","reverse"],KeyS:["brake","reverse"],
   Numpad2:["brake","reverse"],KeyX:"reverse",Space:"hand"};
-/* Mira no teclado: I sobe e O baixa nas letras; mao direita no
+/* Mira no teclado: setas cima/baixo sobem/baixam a mira com a arma
+   na mao ou na luneta (aimVertDir le kbHeld; sem arma andam, no carro
+   aceleram/freiam), I sobe e O baixa nas letras; mao direita no
    numerico: 9 sobe, 3 baixa (segurar continua, igual botao ▲▼),
    7 luneta, + zoom, 0/Enter atira, , segura o ar. Na luneta sobe/
    baixa a vista da luneta. Nada removido: G/T/Z/H/Shift e mouse
@@ -2218,33 +2255,4 @@ function mpSendChat(text){
     VOICE.stream.getAudioTracks().forEach(function(track){
       track.enabled=!VOICE.ownMuted;
     });
-    renderVoicePanel();
-    toast(VOICE.ownMuted?"Teu microfone tá mutado.":"Teu microfone voltou.");
-  });
-  var voiceClose=$("btnVoiceClose");
-  if(voiceClose)voiceClose.addEventListener("click",function(){
-    $("voicePanel").style.display="none";
-  });
-  /* PWA: manifesto + service worker onde o navegador permitir.
-     Na raiz (GitHub/Vercel) o SW da raiz controla o jogo inteiro;
-     nesta cópia ele mora em assets/. */
-  var deferredInstall=null;
-  window.addEventListener("beforeinstallprompt",function(e){
-    e.preventDefault();deferredInstall=e;
-    var btn=$("btnInstall");if(btn)btn.classList.remove("hidden");
-  });
-  var installBtn=$("btnInstall");
-  if(installBtn)installBtn.addEventListener("click",function(){
-    if(!deferredInstall){
-      toast("Pra instalar: abre o menu do navegador e toca em \u201cAdicionar à tela inicial\u201d.");
-      return;
-    }
-    deferredInstall["prompt"](); /* convite de instalação do PWA */
-    deferredInstall.userChoice.then(function(){
-      deferredInstall=null;installBtn.classList.add("hidden");
-    });
-  });
-  if("serviceWorker" in navigator&&/^https?:$/.test(window.location.protocol)){
-    try{
-      navigator.serviceWorker.register("sw.js").catch(function(){
-        return navigator.serviceWorker.register("data:application/javascript;base64,LyogU2FsdmFkb3IgRHJpdmUgM0Qg4oCUIHNlcnZpY2Ugd29ya2VyIGRvIFBXQS4KICAgR3VhcmRhIG8gam9nbyBwLyBhYnJpciByw6FwaWRvIGUgZnVuY2lvbmFyIHNlbSBpbnRlcm5ldCBkZXBvaXMgZGEKICAgcHJpbWVpcmEgdmlzaXRhLiBSZWRlIHByaW1laXJvIHAvIG51bmNhIHByZW5kZXIgdmVyc8OjbyB2ZWxoYToKICAgYnVzY2EgbmEgcmVkZSwgYXR1YWxpemEgbyBjYWNoZSBlIHPDsyB1c2EgbyBjYWNoZSBzZSBhIHJlZGUgZmFsaGFyLiAqLwp2YXIgQ0FDSEUgPSAic2FsdmFkb3ItZHJpdmUtM2QtdjEiOwp2YXIgQ09SRSA9IFsiLi4vaW5kZXguaHRtbCIsICJ0aHJlZS5taW4uanMiLCAibWFuaWZlc3Qud2VibWFuaWZlc3QiLAogICJpY29uLTE5Mi5wbmciLCAiaWNvbi01MTIucG5nIl07CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5z
+ 

@@ -1,4 +1,42 @@
-Id(returnTo).classList.remove("hidden");
+torAll(
+    "#steerPad button,#aimPad button,#posturePad button,#pedalPad button,"+
+    "#weaponPad button,#fightPad button,#btnCol button"));
+  btns.forEach(function(b){b.classList.add("hudEditBtn");});
+  function apply(b){
+    var d=b.id?data[b.id]:null;
+    if(d&&(d.x||d.y||(d.s&&d.s!==1))){
+      b.style.transform="translate("+(d.x||0)+"px,"+(d.y||0)+"px) scale("+(d.s||1)+")";
+      b.classList.add("hudCustom");
+    }else{b.style.transform="";b.classList.remove("hudCustom");}
+  }
+  function applyAll(){btns.forEach(apply);}
+  function save(){try{window.localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+  function nameOf(b){return (b.textContent||b.id).replace(/\s+/g," ").trim().slice(0,34);}
+  function select(b){
+    sel=b;btns.forEach(function(x){x.classList.toggle("hudSel",x===b);});
+    var d=(b&&data[b.id])||{},pct=Math.round((d.s||1)*100);
+    document.getElementById("hudSelName").textContent=b?nameOf(b):"— toca num botão —";
+    document.getElementById("hudSize").value=pct;
+    document.getElementById("hudSizeVal").textContent=pct+"%";
+  }
+  function openEditor(){
+    returnTo=null;
+    ["pauseOverlay","startOverlay"].forEach(function(id){
+      var o=document.getElementById(id);
+      if(o&&!o.classList.contains("hidden")){returnTo=id;o.classList.add("hidden");}
+    });
+    document.body.classList.add("hudEditing");
+    document.getElementById("hudEditor").classList.remove("hidden");
+    select(document.getElementById("btnLeft"));
+    if(typeof toast==="function")toast("Editar HUD: arrasta os botões p/ onde quiser, toca num p/ mudar o tamanho na barra de cima.");
+  }
+  function closeEditor(){
+    document.body.classList.remove("hudEditing");
+    document.getElementById("hudEditor").classList.add("hidden");
+    btns.forEach(function(x){x.classList.remove("hudSel");});
+    save();applyAll();
+    if(typeof updateWeaponUI==="function")updateWeaponUI();
+    if(returnTo)document.getElementById(returnTo).classList.remove("hidden");
     returnTo=null;
     if(typeof toast==="function")toast("HUD salvo do teu jeito neste aparelho. P/ voltar ao padrão: Pausa → Editar HUD → Restaurar padrão.");
   }

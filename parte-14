@@ -1,4 +1,15 @@
-y(0.11,0.14,6.8,7);poleGeo.translate(0,3.4,0);
+,
+   [96,24.8,0.9],[176,24.8,0.85]].forEach(function(ts){
+    addTreeSpot(ts[0],ts[1],ts[2],0);
+  });
+  /* postes da orla */
+  var lampSpots=[];
+  for(var lx=-220;lx<468;lx+=26)lampSpots.push([lx,15.1]); /* calçadão, fora da ciclovia */
+  for(var lx2=-207;lx2<468;lx2+=26)lampSpots.push([lx2,-8.6]);
+  for(var lx3=-158;lx3<230;lx3+=34)lampSpots.push([lx3,MID_Z+9.9]);
+  for(var lx4=-170;lx4<230;lx4+=38)lampSpots.push([lx4,-79.6]);
+  lampSpots=lampSpots.filter(function(p){return foraDaPista(p[0],p[1]);});
+  var poleGeo=new THREE.CylinderGeometry(0.11,0.14,6.8,7);poleGeo.translate(0,3.4,0);
   var poles=new THREE.InstancedMesh(poleGeo,mat(0x3c454d,0.55,0.5),lampSpots.length);
   var headGeo=new THREE.SphereGeometry(0.34,10,8);
   var heads=new THREE.InstancedMesh(headGeo,
@@ -2127,16 +2138,4 @@ var TRAFFIC_ROUTES=[
   [[-32,4.5],[448,4.5],[448,-0.5],[-32,-0.5]]
 ];
 /* rota e trecho certos p/ um carro que entra no trânsito fora da
-   rota (dono que recuperou o carro): o trecho cuja faixa está
-   mais perto e cujo sentido combina com a frente do carro, p/
-   ele retomar a mão certa sem andar na contramão */
-function pickTrafficRoute(x,z,heading){
-  var best=null,bestScore=1e9;
-  TRAFFIC_ROUTES.forEach(function(route){
-    for(var i=0;i<route.length;i++){
-      var a=route[i],b=route[(i+1)%route.length];
-      var abx=b[0]-a[0],abz=b[1]-a[1],len2=abx*abx+abz*abz||1;
-      var u=clamp(((x-a[0])*abx+(z-a[1])*abz)/len2,0,1);
-      var px=a[0]+abx*u,pz=a[1]+abz*u;
-      var dist=Math.hypot(x-px,z-pz);
-      var segHeading=Math.atan2
+   rota (dono que recuperou o carro): o trecho cuja faixa est

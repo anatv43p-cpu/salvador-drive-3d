@@ -1,4 +1,31 @@
-o do jogador e conforme a qualidade — leve p/ o Galaxy A32.
+.x-x,S.pos.z-z);
+    w.built.group.visible=distP<560;
+    w.built.group.position.set(x,y,z);
+    w.built.group.rotation.y=heading;
+    w.built.group.rotation.x=pitch;
+    w.built.tailG.rotation.x=Math.sin(t*1.15)*0.3;
+    w.built.spout.material.opacity=spoutOn?0.55:0;
+    w.built.spout.scale.y=spoutOn?1+Math.sin(t*9)*0.15:0.4;
+    w.soundCd-=dt;
+    if(w.soundCd<0&&distP<180&&S.started){
+      whaleSound(distP);w.soundCd=17+Math.random()*12;
+      if(distP<120)seaToast(w.deep?
+        "Uma baleia passou no fundo, perto das ilhas. Escuta o canto dela.":
+        "Baleia ao longe! Olha o esguicho dela no horizonte.");
+    }
+  });
+  /* peixes desenhados: updateUnderwater, no bloco do fundo do mar */
+}
+
+
+/* ============ lugares vivos: Barra, Ondina e Rio Vermelho ============
+   Mercadinho, padaria, barzinho de orla, feirinha, academia de rua,
+   praça do dominó, baiana do acarajé, vendedor de coco, pontos de
+   ônibus com ônibus circulando na mão direita e motoboy de entrega.
+   Lugares abertos: entra a pé, senta nas mesas e bancos, conversa
+   com quem trabalha e frequenta em balão e pede comida/bebida com
+   dinheiro fictício da sessão (sem sistema pesado). Detalhe só
+   perto do jogador e conforme a qualidade — leve p/ o Galaxy A32.
    Na sala, quem cria é a fonte: ônibus, motoboy e gente dos lugares
    viajam na cena sincronizada e quem entra vê a mesma orla viva. */
 var livingPlaces=[],livingBus=null,livingMoto=null;
@@ -1322,7 +1349,8 @@ function smoothAimPitch(dt){
   aimPitch+=d*(1-Math.exp(-Math.max(dt,0.001)*26));
   paintAimPitch();
 }
-/* Subir/baixar a mira ponto a ponto: I/O, 9/3 do numerico e botoes
+/* Subir/baixar a mira ponto a ponto: setas cima/baixo (arma na mao
+   ou luneta), I/O, 9/3 do numerico e botoes
    ▲▼ segurados entram aqui e o movimento sai continuo por quadro
    (antes era um degrau a cada 70ms, pulando). Toque curto mexe um
    pontinho; segurar acelera suave ate a velocidade da barra ↕;
@@ -1331,6 +1359,16 @@ function smoothAimPitch(dt){
 var aimVertHeld={},aimVertVel=0,aimTurnVel=0;
 function aimVertDir(){
   var d=0;for(var k in aimVertHeld)d+=aimVertHeld[k];
+  /* setas de direcao cima/baixo do teclado tambem miram p/ cima/baixo:
+     so chegam aqui quando applyAimVertical confirmou arma na mao ou
+     luneta a pe. Sem arma elas continuam andando (KEYMAP) e no carro
+     continuam acelerar/frear/re. Lendo kbHeld a cada quadro, segurar
+     a seta e sacar/guardar a arma troca o papel da tecla na hora, sem
+     precisar soltar e apertar de novo. */
+  if(typeof kbHeld!=="undefined"){
+    if(kbHeld.ArrowUp)d+=1;
+    if(kbHeld.ArrowDown)d-=1;
+  }
   return clamp(d,-1,1);
 }
 function aimVertHold(src,dir){
@@ -2035,39 +2073,4 @@ function drawMinimap(){
     if(inAirMap){
       var rd=Math.round(Math.hypot(r.x-S.pos.x,r.z-S.pos.z));
       g.font="800 8px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
-      var rlabel=(r.name||"Jogador").slice(0,9)+" "+rd+"m";
-      g.strokeText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
-      g.fillStyle="#ffffff";
-      g.fillText(rlabel,clamp(rx2,34,W-34),clamp(ry2+13,12,H-6));
-    }
-  });
-  /* banco, carro-forte e destino marcado no minimapa */
-  if(typeof BANK!=="undefined"&&BANK&&
-     Math.hypot(S.pos.x-BANK.x,S.pos.z-BANK.z)<320){
-    var bkpt=proj(BANK.x,BANK.z);
-    if(bkpt[0]>-10&&bkpt[0]<W+10&&bkpt[1]>-10&&bkpt[1]<H+10){
-      g.fillStyle="#1d9e57";g.strokeStyle="#ffffff";g.lineWidth=1.8;
-      g.beginPath();g.arc(bkpt[0],bkpt[1],7,0,7);g.fill();g.stroke();
-      g.fillStyle="#ffffff";g.font="900 9px Arial";g.textAlign="center";
-      g.fillText("$",bkpt[0],bkpt[1]+0.5);
-      if(big){g.font="800 9.5px Arial";g.fillText("BANCO",bkpt[0],bkpt[1]+15);}
-    }
-  }
-  if(typeof ARMORED!=="undefined"&&ARMORED&&ARMORED.group&&
-     Math.hypot(S.pos.x-ARMORED.x,S.pos.z-ARMORED.z)<340){
-    var afpt=proj(ARMORED.x,ARMORED.z);
-    afpt=[clamp(afpt[0],11,W-11),clamp(afpt[1],11,H-11)];
-    g.fillStyle="#17303c";g.strokeStyle="#ffd166";g.lineWidth=2;
-    g.beginPath();g.arc(afpt[0],afpt[1],7.5,0,7);g.fill();g.stroke();
-    g.fillStyle="#ffd166";g.font="900 9px Arial";g.textAlign="center";
-    g.fillText("$",afpt[0],afpt[1]+0.5);
-    g.font="800 8.5px Arial";g.strokeStyle="rgba(7,34,46,.85)";g.lineWidth=3;
-    g.strokeText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
-    g.fillStyle="#ffd166";
-    g.fillText("CARRO-FORTE",clamp(afpt[0],38,W-38),clamp(afpt[1]+16,12,H-5));
-  }
-  if(typeof WAYPOINT!=="undefined"&&WAYPOINT){
-    var wpt=proj(WAYPOINT.x,WAYPOINT.z);
-    var wx2=clamp(wpt[0],13,W-13),wy2=clamp(wpt[1],13,H-13);
-    g.strokeStyle="rgba(255,183,3,.95)";g.lineWidth=2.6;g.setLineDash([6,5]);
-    g.b
+      var rlabel=(r.name||"Jogador").slice(0,9)+" "+

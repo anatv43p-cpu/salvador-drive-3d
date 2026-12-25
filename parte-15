@@ -1,4 +1,16 @@
-(abx,abz);
+á
+   mais perto e cujo sentido combina com a frente do carro, p/
+   ele retomar a mão certa sem andar na contramão */
+function pickTrafficRoute(x,z,heading){
+  var best=null,bestScore=1e9;
+  TRAFFIC_ROUTES.forEach(function(route){
+    for(var i=0;i<route.length;i++){
+      var a=route[i],b=route[(i+1)%route.length];
+      var abx=b[0]-a[0],abz=b[1]-a[1],len2=abx*abx+abz*abz||1;
+      var u=clamp(((x-a[0])*abx+(z-a[1])*abz)/len2,0,1);
+      var px=a[0]+abx*u,pz=a[1]+abz*u;
+      var dist=Math.hypot(x-px,z-pz);
+      var segHeading=Math.atan2(abx,abz);
       var align=Math.abs(angleDiff(segHeading,heading));
       var score=dist+align*14+(u>0.97?25:0);
       if(score<bestScore){bestScore=score;
@@ -2049,10 +2061,4 @@ var DIALOG_LINES={
   },
   mar:{
     salva:["Tá seguro sim: mar calmo, sem corrente forte. Só não vai pro fundo sozinho.","Hoje tá tranquilo. Fica onde dá pé e perto da gente."],
-    praia:["Tá morninha e transparente, dá pra ver os pés no fundo!","Uma delícia. Parece piscina, de tão calmo."],
-    vendedor:["O mar tá clarinho hoje, depois do banho passa aqui pro coco!","Tá bom demais. Banho de mar e acarajé: combo da Barra."],
-    crianca:["A água tá quentinha! Eu já entrei três vezes!","Tá boa! Não tem onda grande pra me derrubar."],
-    rua:["O Porto é mar de baía: calmo e transparente, bom pra nadar.","Tá ótimo hoje, bem clarinho perto da areia."]
-  },
-  comida:{
-    vendedor:["Tem acarajé quentinho, abará, ág
+    praia:["Tá
