@@ -1109,7 +1109,7 @@
         <button class="bigBtn alt" id="btnStartTilt">Sozinho · inclinação invertida</button>
       </div>
       <p class="hint">Todas as configurações estão aqui e também na pausa, durante o jogo.
-      No computador: setas ou WASD, X = ré, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
+      No computador (clique na tela do jogo primeiro): ↑ ou W = acelerar p/ frente, ↓ ou S = frear e, segurando depois de parar, dar ré, ← → ou A/D = virar p/ esquerda/direita, X = ré direta, F = descer/entrar/pegar/falar, espaço = freio de mão (a pé, correr; nadando, braçada forte), V = mergulhar/mais fundo, B = subir p/ boiar, C = câmera, R = voltar à rua, M = mapa grande, J = socar, K = empurrar. Arrastar o mouse (ou deslizar o dedo) na área livre da tela olha p/ os lados, p/ cima e p/ baixo; dois toques/cliques recentralizam atrás de ti.
       Qualidade abre sozinha no nível que teu aparelho aguenta: Simples/Padrão p/ aparelho fraco (referência Galaxy A32), Alto e Ultra (ultra alta) p/ celular avançado e topo de linha com mais resolução, sombra, distância, gente, carros e peixes, até 60/120 FPS quando o aparelho aguentar — detecção automática com escolha manual sempre disponível.</p>
     </div>
   </div>
@@ -13435,11 +13435,22 @@ function updateHUD(){
 }
 
 /* ============ controles: toque, teclado, inclinação ============ */
+var kbHeld={},touchHeld={};
+function kbHas(key){
+  for(var code in kbHeld){var v=KEYMAP[code];
+    if(v===key||(Array.isArray(v)&&v.indexOf(key)>=0))return true;}
+  return false;
+}
+function syncDriveInput(){
+  ["left","right","gas","brake","reverse","hand"].forEach(function(key){
+    input[key]=!!touchHeld[key]||kbHas(key);});
+}
 function bindHold(id,key){
   var el=$(id),held={};
   function refresh(){
     var any=Object.keys(held).length>0;
-    input[key]=any;el.classList.toggle("active",any);
+    touchHeld[key]=any;syncDriveInput();
+    el.classList.toggle("active",any||kbHas(key));
   }
   function on(e){
     e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
@@ -13461,6 +13472,7 @@ function bindHold(id,key){
 /* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
    acelerando ou virando sozinho ao voltar */
 function clearAllInput(){
+  kbHeld={};touchHeld={};
   ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
    "btnFlyUp","btnFlyDown"].forEach(function(id){
     var el=$(id);if(el&&el._clearHeld)el._clearHeld();
@@ -13595,10 +13607,18 @@ function shiftGear(d){
   S.gear=clamp(S.gear+d,-1,5);
   toast(S.gear<0?"Ré engatada":S.gear===0?"Neutro":"Marcha "+S.gear);
 }
+/* Teclado do computador: ↑/W acelera, ↓/S freia e segurando dá ré
+   (também no câmbio manual), ←→/A/D viram, X é ré direta e espaço é
+   freio de mão. kbHeld guarda cada tecla: segurar ↑+→ junto funciona e
+   soltar uma não cancela a outra. */
 var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
-  ArrowUp:"gas",KeyW:"gas",ArrowDown:"brake",KeyS:"brake",KeyX:"reverse",Space:"hand"};
+  ArrowUp:"gas",KeyW:"gas",ArrowDown:["brake","reverse"],
+  KeyS:["brake","reverse"],KeyX:"reverse",Space:"hand"};
 window.addEventListener("keydown",function(e){
-  if(KEYMAP[e.code]){input[KEYMAP[e.code]]=true;e.preventDefault();initAudio();}
+  var t=e.target;
+  if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
+     t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
+  if(KEYMAP[e.code]){kbHeld[e.code]=true;syncDriveInput();e.preventDefault();initAudio();}
   if(e.code==="KeyC"&&!e.repeat)toggleCamera();
   if(e.code==="KeyF"&&!e.repeat)doAction();
   if(e.code==="KeyV"&&!e.repeat)toggleDive();
@@ -13630,7 +13650,7 @@ window.addEventListener("keydown",function(e){
   else if(e.code==="Escape"&&S.started)togglePause();
 });
 window.addEventListener("keyup",function(e){
-  if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
+  if(KEYMAP[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();}
   if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
   if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
@@ -13936,6 +13956,8 @@ $("btnInfo").addEventListener("click",function(){$("infoBox").classList.toggle("
 function togglePause(force){
   if(!S.started)return;
   S.paused=(force!=null)?force:!S.paused;
+  if(!S.paused&&document.activeElement&&document.activeElement.blur)
+    document.activeElement.blur();
   $("pauseOverlay").classList.toggle("hidden",!S.paused);
   if(S.paused)refreshOptions();
 }
@@ -13944,6 +13966,8 @@ $("btnResume").addEventListener("click",function(){togglePause(false);});
 
 function startGame(steerMode){
   initAudio();
+  if(document.activeElement&&document.activeElement.blur)
+    document.activeElement.blur(); /* setas do teclado vão p/ o jogo, não p/ slider */
   if(steerMode==="tilt")steerMode="tiltInv";
   if(steerChosen)steerMode=cfg.steer; /* configuração da 1ª tela manda */
   cfg.steer=steerMode;
@@ -13956,7 +13980,7 @@ function startGame(steerMode){
   snapChaseCamera();
   applyCameraVisibility();
   updateModeUI();
-  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
+  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. No PC: ↑ acelera, ↓ freia e segura p/ ré, ← → viram. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
   refreshOptions();
 }
 $("btnStartTouch").addEventListener("click",function(){startGame("touch");});

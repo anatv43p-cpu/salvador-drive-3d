@@ -1,83 +1,3 @@
-e pescador: parede colorida, telhado, varanda, porta e
-   janela — forma simples e bonita, sem bloco seco */
-function fisherHouse(x,z,rotY,wallColor,roofColor,parent){
-  var g=new THREE.Group();
-  g.position.set(x,groundYAt(x,z),z);g.rotation.y=rotY;
-  box(5.6,2.9,4.4,mat(wallColor,0.95),0,1.45,0,g);
-  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,1.9,4),
-    mat(roofColor,0.95));
-  roof.position.y=3.85;roof.rotation.y=Math.PI/4;
-  roof.scale.set(1.12,1,0.92);roof.castShadow=true;g.add(roof);
-  box(5.9,0.18,1.7,mat(0xa9825a,0.95),0,0.32,2.95,g);      /* varanda */
-  [-2.6,2.6].forEach(function(px){
-    box(0.16,2.3,0.16,mat(0x8a6d4a,0.95),px,1.45,3.65,g);
-  });
-  var proof=box(6.1,0.12,2.1,mat(roofColor,0.95),0,2.68,3.0,g);
-  proof.rotation.x=0.24;
-  box(1.05,2.15,0.14,mat(0x5d4630,0.9),-1.25,1.1,2.26,g);  /* porta */
-  box(1.25,1.05,0.12,mat(0xbfe3f2,0.3),1.35,1.75,2.26,g);  /* janela */
-  box(1.45,0.12,0.2,mat(0xf7ead2,0.9),1.35,2.34,2.28,g);
-  box(0.5,0.65,0.5,mat(0xc96f24,0.9),2.15,0.55,3.1,g);     /* caixote */
-  (parent||scene).add(g);
-  addBoxCollider(x,z,6.2,5.4);
-  return g;
-}
-/* aldeia/vila de pescadores: casinhas, rede de pesca secando, varal,
-   fogueira, canoa na areia e vida simples — quem cuida dos animais
-   é o povo da aldeia */
-function buildFisherVillage(cx,cz,rotY,parent){
-  var g=new THREE.Group();(parent||scene).add(g);
-  var walls=[0xf7ead2,0xf3d9b8,0xd8ecd8,0xf6cfa8];
-  var roofs=[0xa34a32,0x8a5a30,0xb3543e,0x7a4a2e];
-  var houses=[[-7.5,-2,0.35],[0,-6.5,0.1],[7.5,-2.5,-0.3],[-3.5,4.5,2.85]];
-  houses.forEach(function(hp,i){
-    var hx=cx+hp[0],hz=cz+hp[1];
-    fisherHouse(hx,hz,rotY+hp[2],walls[i%4],roofs[i%4],g);
-  });
-  /* rede de pesca secando entre dois mourões */
-  var netTex=canvasTex(128,96,function(g2,w,h){
-    g2.clearRect(0,0,w,h);
-    g2.strokeStyle="rgba(240,238,225,.9)";g2.lineWidth=1.6;
-    for(var x=-h;x<w+h;x+=11){
-      g2.beginPath();g2.moveTo(x,0);g2.lineTo(x+h,h);g2.stroke();
-      g2.beginPath();g2.moveTo(x+h,0);g2.lineTo(x,h);g2.stroke();
-    }
-  },3,2);
-  [-2.6,2.6].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.5,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx+3.2+off,groundYAt(cx+3.2+off,cz+6.5)+1.25,cz+6.5);
-    post.castShadow=true;g.add(post);
-  });
-  var net=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.9),
-    new THREE.MeshBasicMaterial({map:netTex,transparent:true,
-      side:THREE.DoubleSide,depthWrite:false}));
-  net.position.set(cx+3.2,groundYAt(cx+3.2,cz+6.5)+1.55,cz+6.5);
-  g.add(net);
-  /* varal com roupa colorida */
-  [-2.4,2.4].forEach(function(off){
-    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.3,7),
-      mat(0x8a6d4a,1));
-    post.position.set(cx-6.5+off,groundYAt(cx-6.5+off,cz+7)+1.15,cz+7);
-    g.add(post);
-  });
-  var line=box(4.9,0.03,0.03,mat(0xf4f6f8,0.8),cx-6.5,
-    groundYAt(cx-6.5,cz+7)+2.22,cz+7,g,false);
-  [0xe63946,0xffb703,0x2a9d8f,0x457b9d,0xf4f6f8].forEach(function(cc,i){
-    var cloth=box(0.72,0.95,0.04,mat(cc,0.95),cx-8.3+i*0.92,
-      groundYAt(cx-6.5,cz+7)+1.72,cz+7,g,false);
-    cloth.rotation.z=(i%2?0.05:-0.05);
-  });
-  /* fogueira do terreiro: pedras, lenha e brasa acesa */
-  var fx=cx+0.5,fz=cz+2.5,fy=groundYAt(fx,fz);
-  for(var si=0;si<8;si++){
-    var sa=si/8*6.28;
-    var stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.3,0),
-      mat(0x77705f,1));
-    stone.position.set(fx+Math.cos(sa)*0.85,fy+0.16,fz+Math.sin(sa)*0.85);
-    stone.castShadow=true;g.add(stone);
-  }
-  for(var li=0;li<4;li++){
     var log=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,1.15,7),
       mat(0x5d4630,1));
     log.rotation.z=Math.PI/2;log.rotation.y=li*0.8;
@@ -2074,4 +1994,82 @@ function updateSeaLife(dt,t,guest){
     if(playerSea&&distRawW<34&&playerSpeed>2.5){
       var awayX=(x-S.pos.x)/(distRawW||1),awayZ=(z-S.pos.z)/(distRawW||1);
       w.avoidX+=awayX*dt*4.6;w.avoidZ+=awayZ*dt*4.6;
-      w.dive=Math
+      w.dive=Math.min(1,w.dive+dt*(distRawW<18?1.5:0.8));
+      if(w.warnCd<0){
+        w.warnCd=18;
+        seaToast(distRawW<18?
+          "Baleia bem perto! Ela mergulhou pra não bater no teu jet — passa devagar, com carinho.":
+          "Baleia no caminho! Desvia devagar que ela mergulha pra te deixar passar.");
+        whaleSound(Math.max(distRawW,8));
+      }
+    }else w.dive=Math.max(0,w.dive-dt*0.35);
+    w.warnCd-=dt;
+    w.avoidX*=Math.exp(-dt*0.4);w.avoidZ*=Math.exp(-dt*0.4);
+    var finalW=seaLifePushOut(x+w.avoidX,z+w.avoidZ,10);
+    x=finalW[0];z=finalW[1];
+    y-=w.dive*4.2;
+    pitch+=w.dive*0.3;
+    spoutOn=spoutOn&&w.dive<0.35;
+    w.x=x;w.z=z;w.heading=heading;
+    var distP=Math.hypot(S.pos.x-x,S.pos.z-z);
+    w.built.group.visible=distP<560;
+    w.built.group.position.set(x,y,z);
+    w.built.group.rotation.y=heading;
+    w.built.group.rotation.x=pitch;
+    w.built.tailG.rotation.x=Math.sin(t*1.15)*0.3;
+    w.built.spout.material.opacity=spoutOn?0.55:0;
+    w.built.spout.scale.y=spoutOn?1+Math.sin(t*9)*0.15:0.4;
+    w.soundCd-=dt;
+    if(w.soundCd<0&&distP<180&&S.started){
+      whaleSound(distP);w.soundCd=17+Math.random()*12;
+      if(distP<120)seaToast(w.deep?
+        "Uma baleia passou no fundo, perto das ilhas. Escuta o canto dela.":
+        "Baleia ao longe! Olha o esguicho dela no horizonte.");
+    }
+  });
+  /* peixes desenhados: updateUnderwater, no bloco do fundo do mar */
+}
+
+
+/* ============ lugares vivos: Barra, Ondina e Rio Vermelho ============
+   Mercadinho, padaria, barzinho de orla, feirinha, academia de rua,
+   praça do dominó, baiana do acarajé, vendedor de coco, pontos de
+   ônibus com ônibus circulando na mão direita e motoboy de entrega.
+   Lugares abertos: entra a pé, senta nas mesas e bancos, conversa
+   com quem trabalha e frequenta em balão e pede comida/bebida com
+   dinheiro fictício da sessão (sem sistema pesado). Detalhe só
+   perto do jogador e conforme a qualidade — leve p/ o Galaxy A32.
+   Na sala, quem cria é a fonte: ônibus, motoboy e gente dos lugares
+   viajam na cena sincronizada e quem entra vê a mesma orla viva. */
+var livingPlaces=[],livingBus=null,livingMoto=null;
+var placeQueues=[],busWaiters={},busPassengers=[];
+var wallet=60,placeSeen={},livingLodT=0;
+var BUS_STOPS=[
+  {name:"Barra",dir:1,x:48,z:8.2,shelterX:48,shelterZ:16.4,waitX:46.8,waitZ:15.6},
+  {name:"Ondina",dir:1,x:296,z:8.2,shelterX:296,shelterZ:16.4,waitX:294.8,waitZ:15.6},
+  {name:"Rio Vermelho",dir:1,x:414,z:8.2,shelterX:414,shelterZ:16.4,waitX:412.8,waitZ:15.6},
+  {name:"Rio Vermelho",dir:-1,x:420,z:-0.5,shelterX:420,shelterZ:-11.8,waitX:421.2,waitZ:-10.9},
+  {name:"Ondina",dir:-1,x:302,z:-0.5,shelterX:302,shelterZ:-11.8,waitX:303.2,waitZ:-10.9},
+  {name:"Barra",dir:-1,x:92,z:-0.5,shelterX:88,shelterZ:-11.8,waitX:86.6,waitZ:-10.9}
+];
+var PLACE_NAMES=[
+  {name:"Mercadinho do Porto · Barra",x:-2,z:22,r:17},
+  {name:"Academia de rua · Barra",x:72,z:21,r:16},
+  {name:"Praça do Farol · dominó",x:-149,z:21,r:16},
+  {name:"Barzinho da Ondina",x:278,z:22,r:17},
+  {name:"Padaria da Ondina",x:314,z:22,r:16},
+  {name:"Feirinha do Rio Vermelho",x:398,z:23,r:19},
+  {name:"Bar do Rio Vermelho",x:434,z:22,r:17},
+  {name:"Praça do dominó · Rio Vermelho",x:456,z:21,r:14}
+];
+function placeGroup(name,x,z){
+  var g=new THREE.Group();scene.add(g);
+  var detail=new THREE.Group();g.add(detail);
+  var pl={name:name,x:x,z:z,g:g,detail:detail,seen:false};
+  livingPlaces.push(pl);return pl;
+}
+function signBoard(text,bg,fg,w,x,y,z,parent,rotY){
+  var s=new THREE.Mesh(new THREE.BoxGeometry(w,Math.min(w*0.24,1.3),0.22),
+    new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),roughness:0.8}));
+  s.position.set(x,y,z);s.rotation.y=rotY||0;s.castShadow=false;
+  (parent||scen

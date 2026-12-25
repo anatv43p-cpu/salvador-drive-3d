@@ -612,4 +612,7 @@
       bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #posturePad button{width:58px;height:40px}}
   /* painel do elevador: aparece só dentro da cabine */
-  #elevPanel{position:fixed;z-index:8;left:50%;transf
+  #elevPanel{position:fixed;z-index:8;left:50%;transform:translateX(-50%);
+    bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex;align-items:center;gap:8px;padding:8px 10px;
+    background:rgba(7,34,46,.92);border:2px 

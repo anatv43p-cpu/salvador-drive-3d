@@ -1,59 +1,4 @@
-Marker=marker;
-  addBoxCollider(LEGAL_SHOP.x,LEGAL_SHOP.z-2.6,10,0.8);
-  PLACE_NAMES.push({name:"Loja registrada · esporte e defesa",x:LEGAL_SHOP.x,z:LEGAL_SHOP.z,r:18});
-}
-function buildValeActors(){
-  /* olheiro da entrada, com a moto dele do lado — dá p/ pegar e correr */
-  var entrada=valeActor({name:"Olheiro da entrada",role:"olheiro",
-    x:264.5,z:-91,heading:0.5,hide:{x:272,z:-118},
-    look:valeLook(0x22262b,0x33566b,{cap:0x11151c,sunglasses:true,bodyType:"strong"})});
-  entrada.isEntrance=true;
-  var built=buildMoto(0x22262b);
-  built.group.position.set(262.2,valeGround(262.2,-89.5),-89.5);
-  built.group.rotation.y=0.9;scene.add(built.group);
-  var ownerMoto={type:"moto",name:"moto do olheiro",group:built.group,
-    wheels:built.wheels,steer:built.steer||null,wheelR:built.wheelR,
-    wake:null,spray:null,marker:null,x:262.2,z:-89.5,heading:0.9,
-    valeOwner:entrada,homeX:262.2,homeZ:-89.5,homeHeading:0.9};
-  rideables.push(ownerMoto);VALE.ownerMoto=ownerMoto;
-  /* olheiros do topo com luneta, dos becos e das saídas */
-  valeActor({name:"Olheiro do mirante",role:"olheiro",x:306.5,z:-227,
-    heading:0.2,rifle:true,scope:true,hide:{x:300,z:-214},
-    look:valeLook(0x334155,0x1c2126,{cap:0x1c2126,sunglasses:true})});
-  valeActor({name:"Olheiro da laje",role:"olheiro",x:336,z:-202,
-    heading:-0.6,rifle:true,scope:true,hide:{x:328,z:-190},
-    look:valeLook(0x3f3d56,0x22262b,{cap:0x22262b})});
-  valeActor({name:"Olheiro do beco",role:"olheiro",x:273.5,z:-176,
-    heading:Math.PI,rifle:true,hide:{x:272,z:-196},
-    look:valeLook(0x7a2e2e,0x22262b,{cap:0x7a2e2e,sunglasses:true})});
-  valeActor({name:"Olheiro da viela",role:"olheiro",x:329.5,z:-150,
-    heading:-1.2,hide:{x:328,z:-168},
-    look:valeLook(0x14532d,0x33566b,{cap:0x14532d})});
-  valeActor({name:"Olheiro de cima",role:"olheiro",x:193.5,z:-188,
-    heading:0.8,rifle:true,scope:true,hide:{x:192,z:-206},
-    look:valeLook(0x1d3557,0x22262b,{cap:0x1d3557,sunglasses:true})});
-  valeActor({name:"Olheiro da saída",role:"olheiro",x:356,z:-204,
-    heading:-2.2,hide:{x:344,z:-196},
-    look:valeLook(0x5b2a86,0x22262b,{cap:0x22262b})});
-  /* grupo de fundo, discreto, sem nome de facção: conversa, rádio, some */
-  valeActor({name:"Rapaz do beco",role:"grupo",x:270.5,z:-212,heading:2.6,
-    rifle:true,hide:{x:264,z:-220},
-    look:valeLook(0xf4f6f8,0x1d3557,{cap:0xe63946,bodyType:"strong"})});
-  valeActor({name:"Rapaz do rádio",role:"grupo",x:272.8,z:-210.5,heading:-2.8,
-    hide:{x:266,z:-218},
-    look:valeLook(0xffb703,0x22262b,{cap:0x22262b,sunglasses:true})});
-  valeActor({name:"Rapaz da esquina",role:"grupo",x:274.5,z:-213,heading:3.0,
-    rifle:true,hide:{x:268,z:-222},
-    look:valeLook(0x2a9d8f,0x22262b,{beard:true})});
-  /* contato ilegal no beco: rápido, barato, sem registro, com risco */
-  var contato=valeActor({name:"Contato do beco",role:"contato",
-    x:ILLEGAL_SPOT.x,z:ILLEGAL_SPOT.z,heading:Math.PI,
-    hide:{x:328,z:-198},
-    look:valeLook(0x3c454d,0x1c2126,{cap:0x1c2126,sunglasses:true})});
-  contato.isContact=true;
-  var cmarker=new THREE.Group();
-  var cring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.08,8,24),
-    new THREE.MeshBasicMaterial({color:0xef476f,transparent:true,opacity:0.9}));
+w THREE.MeshBasicMaterial({color:0xef476f,transparent:true,opacity:0.9}));
   cring.rotation.x=Math.PI/2;cmarker.add(cring);
   var cpin=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.9,12),
     new THREE.MeshBasicMaterial({color:0xef476f}));
@@ -2103,4 +2048,93 @@ function fightTargetNear(maxDist){
   if(typeof VALE!=="undefined"&&VALE.built){
     VALE.residents.forEach(function(r){
       if(r.fight&&r.fight.mode==="down")return;
-      var d=Mat
+      var d=Math.hypot(S.pos.x-r.x,S.pos.z-r.z);
+      if(d<bestD){bestD=d;best={kind:"resident",npc:r,x:r.x,z:r.z,
+        name:r.name,dist:d};}
+    });
+    VALE.actors.forEach(function(a){
+      if(a.down)return;
+      var d=Math.hypot(S.pos.x-a.x,S.pos.z-a.z);
+      if(d<bestD){bestD=d;best={kind:"actor",npc:a,x:a.x,z:a.z,
+        name:a.name,dist:d};}
+    });
+  }
+  return best;
+}
+function thumpSound(strong){
+  if(!AC||!cfg.sound)return;
+  try{
+    var t0=AC.currentTime,len=0.13;
+    var buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++)
+      d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.8);
+    var src=AC.createBufferSource();src.buffer=buf;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.value=strong?420:650;
+    var g=AC.createGain();g.gain.value=strong?0.5:0.32;
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
+  }catch(e){}
+}
+function fightBubble(who,text,secs){
+  showBubble({name:who.name,x:who.x,z:who.z,scale:who.scale||0.95},
+    text,secs||2.8);
+}
+function fightPoliceSaw(reason){
+  if(FIGHT.policeCd>0)return;
+  var seen=false,who=null;
+  policeCars.forEach(function(p){
+    if(Math.hypot(S.pos.x-p.x,S.pos.z-p.z)<42){seen=true;who=p;}});
+  if(typeof parkedPatrol!=="undefined"&&parkedPatrol&&
+     Math.hypot(S.pos.x-parkedPatrol.x,S.pos.z-parkedPatrol.z)<38)
+    seen=true;
+  if(seen){
+    FIGHT.policeCd=22;
+    wantedAdd(1);
+    toast("A polícia viu a confusão e vem abordar! Estrela subiu — para ou foge.");
+  }
+}
+function fightWitnessCall(npc,chance){
+  if(FIGHT.policeCd>0||Math.random()>chance)return;
+  FIGHT.policeCd=22;
+  wantedAdd(1);
+  fightBubble(npc,"Alô, polícia! Tem um cara batendo no povo aqui na orla!",3.4);
+}
+function fightStartIncident(victim,kind){
+  FIGHT.incidentHits++;
+  FIGHT.incidentT=18;
+  /* multidão em volta: filma, se afasta, grita, alguns denunciam */
+  var witnesses=[];
+  npcs.forEach(function(n){
+    if(n===victim||!fightEligible(n))return;
+    var d=Math.hypot(S.pos.x-n.x,S.pos.z-n.z);
+    if(d<19)witnesses.push({n:n,d:d});
+  });
+  witnesses.sort(function(a,b){return a.d-b.d;});
+  witnesses.slice(0,8).forEach(function(w,i){
+    var n=w.n;
+    if(n.fight&&(n.fight.mode==="fight"||n.fight.mode==="down"))return;
+    var friend=n.partner===victim||n.leader===victim||
+      (victim&&victim.leader===n)||
+      (victim&&n.role===victim.role&&w.d<9);
+    var pers=fightPersonality(n);
+    if(friend&&pers.courage>0.45&&FIGHT.incidentHits>=1&&i<3){
+      n.fight={mode:"fight",t:14,hp:55,cool:0.7+Math.random()*0.6,
+        helper:true,returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      fightBubble(n,"Ei! Mexeu com meu amigo, mexeu comigo!",3);
+    }else if(i%3===0){
+      n.fight={mode:"film",t:7+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===0)fightBubble(n,"Tô filmando tudo! Isso vai pra polícia!",3);
+    }else if(w.d<8){
+      n.fight={mode:"watch",t:6+Math.random()*4,hp:45,cool:0,
+        returnState:n.returnState||n.homeState||n.state};
+      n.state="fightReact";
+      if(i===1)fightBubble(n,"Para com isso! Alguém chama a polícia!",2.8);
+    }
+  });
+  fightPoliceSaw(kind);
+  if(FIGHT.incidentHits>=3)
+    fightWitnessCall(victim||{name:"Testemunha",x:S.pos.x,z:S.pos.z}

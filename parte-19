@@ -1,86 +1,4 @@
-ath();g.moveTo(cx,cy);g.lineTo(wx2,wy2);g.stroke();g.setLineDash([]);
-    g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=1.8;
-    g.beginPath();g.moveTo(wx2,wy2+7);g.lineTo(wx2-6,wy2-6);
-    g.lineTo(wx2+6,wy2-6);g.closePath();g.fill();g.stroke();
-    g.beginPath();g.arc(wx2,wy2-9,4.6,0,7);g.fill();g.stroke();
-  }
-  /* bússola: o N gira e mostra p/ onde ficou o norte */
-  var br=Math.max(15,H*0.082),bx=br+7,by=br+7;
-  var ndx=-Math.sin(h),ndy=Math.cos(h);   /* norte na tela do mapa */
-  g.fillStyle="rgba(7,34,46,.68)";g.beginPath();g.arc(bx,by,br,0,7);g.fill();
-  g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1.6;g.stroke();
-  g.strokeStyle="#ffb703";g.lineWidth=2.4;g.lineCap="round";
-  g.beginPath();g.moveTo(bx-ndx*br*0.5,by-ndy*br*0.5);
-  g.lineTo(bx+ndx*br*0.42,by+ndy*br*0.42);g.stroke();
-  g.fillStyle="#ffffff";g.font="800 "+Math.round(br*0.78)+"px Arial";
-  g.fillText("N",bx+ndx*br*0.66,by+ndy*br*0.66);
-  /* seta do carro: fixa, apontando p/ cima = direção que está indo */
-  var a=H*0.075;
-  g.fillStyle="rgba(255,255,255,.20)";                            /* cone à frente */
-  g.beginPath();g.moveTo(cx,cy-a*0.4);g.lineTo(cx-a*1.5,cy-a*3.4);
-  g.lineTo(cx+a*1.5,cy-a*3.4);g.closePath();g.fill();
-  g.fillStyle="#ffb703";g.strokeStyle="#17303c";g.lineWidth=2.6;g.lineJoin="round";
-  g.beginPath();g.moveTo(cx,cy-a*1.75);g.lineTo(cx+a,cy+a*1.15);
-  g.lineTo(cx,cy+a*0.5);g.lineTo(cx-a,cy+a*1.15);g.closePath();g.fill();g.stroke();
-}
-$("minimap").addEventListener("click",function(){
-  if(typeof openBigMap==="function")openBigMap();
-});
-
-/* ============ HUD / avisos ============ */
-var toastTimer=null;
-function toast(msg,actionLabel,actionFn){
-  var t=$("toast");t.innerHTML="";
-  t.appendChild(document.createTextNode(msg));
-  if(actionLabel){
-    var b=document.createElement("button");b.textContent=actionLabel;
-    b.addEventListener("click",function(){hideToast();if(actionFn)actionFn();});
-    t.appendChild(b);
-  }
-  t.style.display="block";
-  clearTimeout(toastTimer);
-  toastTimer=setTimeout(hideToast,actionLabel?9000:3400);
-}
-function hideToast(){$("toast").style.display="none";}
-function placeName(){
-  var x=S.pos.x,z=S.pos.z;
-  if(typeof miranteInside==="function"&&miranteInside(x,z,2)&&S.mode==="foot")
-    return (S.floorY||0)>=17.6?"Edifício Mirante do Vale · laje":
-      "Edifício Mirante do Vale · "+(Math.floor((S.floorY||0)/3)+1)+"º andar";
-  if(typeof PLACE_NAMES!=="undefined"){
-    for(var pi=0;pi<PLACE_NAMES.length;pi++){
-      var pl=PLACE_NAMES[pi];
-      if(Math.hypot(x-pl.x,z-pl.z)<pl.r)return pl.name;
-    }
-  }
-  if(typeof AIRPORT!=="undefined"&&onAirport(x,z))
-    return (typeof isAirMode==="function"&&isAirMode(S.mode))||S.mode==="airPassenger"
-      ?"Aeroporto da Baía · voando":"Aeroporto da Baía";
-  if(typeof ISLAND!=="undefined"){
-    if(Math.hypot(x-ISLAND.x,z-ISLAND.z)<46)return "Ilha da Baía";
-    if(Math.hypot(x-FAR_ISLAND.x,z-FAR_ISLAND.z)<66)return "Praia da Mata";
-    if(typeof WRECKS!=="undefined"){
-      for(var wi=0;wi<WRECKS.length;wi++)
-        if(Math.hypot(x-WRECKS[wi].x,z-WRECKS[wi].z)<30)
-          return WRECKS[wi].name+" · naufrágio";
-    }
-    if(typeof COMM!=="undefined"&&x>212&&x<398&&z<-88&&z>-242)
-      return Math.hypot(x-COMM.largoX,z-COMM.largoZ)<34?
-        "Comunidade do Vale · largo":"Comunidade do Vale";
-    if(x>=340&&z<95)return "Rio Vermelho";
-    if(x>=238&&z<95)return "Ondina";
-    if(Math.hypot(x-CLEAR_COVE.x,z-CLEAR_COVE.z)<CLEAR_COVE.r)
-      return "Água cristalina · peixes";
-    if(Math.abs(x-JET_AREA.x)<JET_AREA.w/2&&Math.abs(z-JET_AREA.z)<JET_AREA.d/2)
-      return "Área de jet ski";
-    if(Math.abs(x-PIER.x)<7&&z>24&&z<105)return "Píer do Porto";
-    if(z>82)return "Mar da Baía";
-  }
-  if(x<-158)return "Farol da Barra";
-  if(z>29)return x>-150&&x<-25?"Praia do Porto da Barra":"Praia da Barra";
-  if(x>-114&&x<-50&&z>12)return "Estacionamento do Porto";
-  if(z>12)return "Calçadão da Barra";
-  if(z<-16){
+16){
     var near=CROSS.some(function(c){return Math.abs(x-c)<10;});
     if(near)return "Rua transversal da Barra";
     if(Math.abs(z-MID_Z)<9)return "Rua do meio da Barra";
@@ -142,11 +60,22 @@ function updateHUD(){
 }
 
 /* ============ controles: toque, teclado, inclinação ============ */
+var kbHeld={},touchHeld={};
+function kbHas(key){
+  for(var code in kbHeld){var v=KEYMAP[code];
+    if(v===key||(Array.isArray(v)&&v.indexOf(key)>=0))return true;}
+  return false;
+}
+function syncDriveInput(){
+  ["left","right","gas","brake","reverse","hand"].forEach(function(key){
+    input[key]=!!touchHeld[key]||kbHas(key);});
+}
 function bindHold(id,key){
   var el=$(id),held={};
   function refresh(){
     var any=Object.keys(held).length>0;
-    input[key]=any;el.classList.toggle("active",any);
+    touchHeld[key]=any;syncDriveInput();
+    el.classList.toggle("active",any||kbHas(key));
   }
   function on(e){
     e.preventDefault();held[e.pointerId]=true;refresh();initAudio();
@@ -168,6 +97,7 @@ function bindHold(id,key){
 /* se o app perde o foco (notificação, troca de tela), nada fica "grudado"
    acelerando ou virando sozinho ao voltar */
 function clearAllInput(){
+  kbHeld={};touchHeld={};
   ["btnLeft","btnRight","btnGas","btnBrake","btnReverse","btnHand",
    "btnFlyUp","btnFlyDown"].forEach(function(id){
     var el=$(id);if(el&&el._clearHeld)el._clearHeld();
@@ -302,10 +232,18 @@ function shiftGear(d){
   S.gear=clamp(S.gear+d,-1,5);
   toast(S.gear<0?"Ré engatada":S.gear===0?"Neutro":"Marcha "+S.gear);
 }
+/* Teclado do computador: ↑/W acelera, ↓/S freia e segurando dá ré
+   (também no câmbio manual), ←→/A/D viram, X é ré direta e espaço é
+   freio de mão. kbHeld guarda cada tecla: segurar ↑+→ junto funciona e
+   soltar uma não cancela a outra. */
 var KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",
-  ArrowUp:"gas",KeyW:"gas",ArrowDown:"brake",KeyS:"brake",KeyX:"reverse",Space:"hand"};
+  ArrowUp:"gas",KeyW:"gas",ArrowDown:["brake","reverse"],
+  KeyS:["brake","reverse"],KeyX:"reverse",Space:"hand"};
 window.addEventListener("keydown",function(e){
-  if(KEYMAP[e.code]){input[KEYMAP[e.code]]=true;e.preventDefault();initAudio();}
+  var t=e.target;
+  if(t&&((t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit)$/.test(t.type||""))||
+     t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
+  if(KEYMAP[e.code]){kbHeld[e.code]=true;syncDriveInput();e.preventDefault();initAudio();}
   if(e.code==="KeyC"&&!e.repeat)toggleCamera();
   if(e.code==="KeyF"&&!e.repeat)doAction();
   if(e.code==="KeyV"&&!e.repeat)toggleDive();
@@ -337,7 +275,7 @@ window.addEventListener("keydown",function(e){
   else if(e.code==="Escape"&&S.started)togglePause();
 });
 window.addEventListener("keyup",function(e){
-  if(KEYMAP[e.code])input[KEYMAP[e.code]]=false;
+  if(KEYMAP[e.code]){delete kbHeld[e.code];syncDriveInput();e.preventDefault();}
   if(e.code==="KeyE"||e.code==="PageUp")input.up=false;
   if(e.code==="KeyQ"||e.code==="PageDown")input.down=false;
   if((e.code==="ShiftLeft"||e.code==="ShiftRight")&&typeof SCOPE!=="undefined")SCOPE.holding=false;
@@ -643,6 +581,8 @@ $("btnInfo").addEventListener("click",function(){$("infoBox").classList.toggle("
 function togglePause(force){
   if(!S.started)return;
   S.paused=(force!=null)?force:!S.paused;
+  if(!S.paused&&document.activeElement&&document.activeElement.blur)
+    document.activeElement.blur();
   $("pauseOverlay").classList.toggle("hidden",!S.paused);
   if(S.paused)refreshOptions();
 }
@@ -651,6 +591,8 @@ $("btnResume").addEventListener("click",function(){togglePause(false);});
 
 function startGame(steerMode){
   initAudio();
+  if(document.activeElement&&document.activeElement.blur)
+    document.activeElement.blur(); /* setas do teclado vão p/ o jogo, não p/ slider */
   if(steerMode==="tilt")steerMode="tiltInv";
   if(steerChosen)steerMode=cfg.steer; /* configuração da 1ª tela manda */
   cfg.steer=steerMode;
@@ -663,7 +605,7 @@ function startGame(steerMode){
   snapChaseCamera();
   applyCameraVisibility();
   updateModeUI();
-  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
+  toast("Orla à frente, praia à esquerda. Verde acelera, RÉ anda para trás. No PC: ↑ acelera, ↓ freia e segura p/ ré, ← → viram. Pare e toque DESCER para andar a pé, falar com as pessoas e pegar moto ou patinete. A pé, arrasta o dedo esquerdo p/ andar (longe corre) e o direito p/ olhar; dois toques recentralizam.");
   refreshOptions();
 }
 $("btnStartTouch").addEventListener("click",function(){startGame("touch");});
@@ -2240,4 +2182,85 @@ function mpSendChat(text){
   });
   document.addEventListener("visibilitychange",function(){
     if(document.hidden||!MP.code||MP.manualClose)return;
-    if(!MP.ws||MP.ws.readyState>1)mpConnect(MP.c
+    if(!MP.ws||MP.ws.readyState>1)mpConnect(MP.code,MP.created,true);
+    else mpSendPos(true);
+  });
+  window.addEventListener("pagehide",function(){
+    if(MP.joined)mpBroadcast("bye",{i:MP.id,n:cfg.name});
+    if(MP.ws){try{MP.ws.close();}catch(e){}}
+  });
+  /* link com ?sala=BARRA-1234&nome=Erica já deixa tudo preenchido */
+  try{
+    var q=new URLSearchParams(window.location.search);
+    var sala=mpNormalizeCode(q.get("sala")||q.get("codigo")||"");
+    var nome=(q.get("nome")||"").trim().slice(0,16);
+    if(nome){$("mpName").value=nome;$("mpName2").value=nome;cfg.name=nome;}
+    if(sala){
+      $("mpCode").value=sala;$("mpCode2").value=sala;
+      mpStatus("Sala "+sala+" no link: escreve teu nome, escolhe personagem e roupa, e toca em “Entrar na sala do código”.");
+    }
+  }catch(e){}
+  mpUpdateChip();mpUpdateRoomInfo();
+})();
+
+
+/* ---- voz WebRTC na sala: mute próprio e mute por pessoa ---- */
+var VOICE={on:false,stream:null,peers:{},muted:{},ownMuted:false,starting:false};
+function voiceStatus(msg){
+  var el=$("voiceStatus");if(el)el.textContent=msg||"";
+}
+function voiceSend(to,kind,data){
+  if(typeof mpBroadcast!=="function")return;
+  mpBroadcast("voice",{i:MP.id,to:to,kind:kind,data:data,n:cfg.name});
+}
+function voicePeer(id,name){
+  var p=VOICE.peers[id];
+  if(p)return p;
+  var pc=new RTCPeerConnection({iceServers:[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:"stun:stun1.l.google.com:19302"}]});
+  p={id:id,name:name||"Jogador",pc:pc,audio:null,pendingIce:[]};
+  VOICE.peers[id]=p;
+  if(VOICE.stream)VOICE.stream.getAudioTracks().forEach(function(track){
+    pc.addTrack(track,VOICE.stream);
+  });
+  pc.onicecandidate=function(ev){
+    if(ev.candidate)voiceSend(id,"ice",ev.candidate.toJSON());
+  };
+  pc.ontrack=function(ev){
+    if(!p.audio){
+      p.audio=document.createElement("audio");
+      p.audio.autoplay=true;p.audio.playsInline=true;
+      p.audio.style.display="none";document.body.appendChild(p.audio);
+    }
+    p.audio.srcObject=ev.streams[0];
+    p.audio.muted=!!VOICE.muted[id];
+    var play=p.audio.play();if(play&&play.catch)play.catch(function(){});
+    renderVoicePanel();
+  };
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==="failed"||pc.connectionState==="closed")
+      voiceClosePeer(id);
+    renderVoicePanel();
+  };
+  return p;
+}
+function voiceClosePeer(id){
+  var p=VOICE.peers[id];if(!p)return;
+  try{p.pc.close();}catch(e){}
+  if(p.audio){p.audio.srcObject=null;if(p.audio.parentNode)p.audio.parentNode.removeChild(p.audio);}
+  delete VOICE.peers[id];
+}
+function voiceCall(id,name){
+  if(!VOICE.on||!VOICE.stream||VOICE.peers[id])return;
+  var p=voicePeer(id,name);
+  p.pc.createOffer().then(function(offer){
+    return p.pc.setLocalDescription(offer);
+  }).then(function(){
+    voiceSend(id,"offer",p.pc.localDescription.toJSON());
+  }).catch(function(){});
+}
+function voiceSignal(d){
+  if(!d||d.to!==MP.id||!VOICE.on||!VOICE.stream)return;
+  var p=voicePeer(d.i,d.n);
+  if(d.kind==="offer"){
